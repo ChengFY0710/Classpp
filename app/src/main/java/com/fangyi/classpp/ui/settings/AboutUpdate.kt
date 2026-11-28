@@ -628,9 +628,13 @@ private fun UpdateReleaseHistory(releases: List<AppUpdateRelease>) {
     }
 }
 
+/** 版本卡头部行高：52dp 钉死（对齐 SheetCard 白卡「约 52dp 行高」规格），不随系统字号漂移 */
+private val UpdateReleaseHeaderHeight = 52.dp
+
 /**
  * 单个版本的更新日志卡：头部行（版本号 + 日期 + 箭头）可点收起/展开下方说明，样式对齐
- * [SettingsCard] 行规格（版本号 fieldLabel、日期/箭头 fieldValue·primary、行内距 16/14）。
+ * [SettingsCard] 行规格（版本号 fieldLabel、日期/箭头 fieldValue·primary、行内距 16），
+ * 头部行高钉 [UpdateReleaseHeaderHeight]（52dp，收起态即整卡高）。
  * [defaultExpanded] 只管首次进场（最新版/目标版展开、其余收起）；浮层每次打开重新计。
  * 「更新日志」历史与「检查更新」的目标版本说明共用本卡，字段由调用方从各自数据类取出。
  */
@@ -660,12 +664,10 @@ private fun UpdateReleaseCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(UpdateReleaseHeaderHeight)
                     // 行无自有 clip：矩形按压反馈原位接上，溢出由卡壳圆角兜住
                     .pressClickable(RectangleShape, shade = rowShade) { expanded = !expanded }
-                    .padding(
-                        horizontal = RowCardPaddingHorizontal,
-                        vertical = RowCardPaddingVertical,
-                    ),
+                    .padding(horizontal = RowCardPaddingHorizontal),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
