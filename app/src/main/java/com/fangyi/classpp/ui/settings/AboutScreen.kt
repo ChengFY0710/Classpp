@@ -182,11 +182,9 @@ fun AboutScreen(
                         items = listOf(
                             SettingsCardItem.Nav(
                                 label = stringResource(R.string.about_check_update),
-                                // 版本号来自 Gradle versionName，随构建产物变化
-                                description = stringResource(
-                                    R.string.about_current_version,
-                                    versionName,
-                                ),
+                                // 描述只展示版本号：来自 Gradle versionName，随构建产物变化
+                                //（「当前版本：」前缀只留给失败浮层的头部兜底文案）
+                                description = versionName,
                                 // 已知有新版本时行值（primary 色）补「新版本」，与「关于」入口卡同源
                                 value = if (aboutUpdateBadge) {
                                     stringResource(R.string.about_update_badge_new_version)

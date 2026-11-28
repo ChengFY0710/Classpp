@@ -98,7 +98,7 @@
     <string name="about_author_name">ChengFY</string>
     <string name="about_author_role">Design / Development</string>
     <string name="about_check_update">Check for updates</string>
-    <string name="about_current_version">Current version: v%1$s</string>
+    <string name="about_current_version">Current version: %1$s</string>
     <string name="about_changelog">Changelog</string>
     <string name="about_update_check_on_startup">Check for updates on startup</string>
     <string name="about_update_check_on_startup_desc">When on, the app automatically checks for updates at cold start</string>
@@ -111,10 +111,10 @@
     <string name="about_changelog_load_failed">Failed to load the changelog. Check your connection and try again</string>
     <string name="about_update_checking">Checking for updates…</string>
     <string name="about_update_up_to_date_title">You are up to date</string>
-    <string name="about_update_up_to_date_desc">v%1$s</string>
+    <string name="about_update_up_to_date_desc">%1$s</string>
     <string name="about_update_available_title">New version available</string>
-    <string name="about_update_version_desc">v%1$s · Released %2$s</string>
-    <string name="about_update_version_desc_no_date">v%1$s</string>
+    <string name="about_update_version_desc">%1$s · Released %2$s</string>
+    <string name="about_update_version_desc_no_date">%1$s</string>
     <string name="about_update_forced_hint">This version is no longer supported. Please update to continue.</string>
     <string name="about_update_changelog_empty">No release notes</string>
     <string name="about_update_action_update">Update</string>

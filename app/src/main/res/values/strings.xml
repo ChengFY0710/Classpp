@@ -232,7 +232,7 @@
     <string name="about_author_role">设计 / 开发</string>
     <string name="about_check_update">检查更新</string>
     <!-- 版本号运行时读取 Gradle versionName，不写死 -->
-    <string name="about_current_version">当前版本：v%1$s</string>
+    <string name="about_current_version">当前版本：%1$s</string>
     <string name="about_changelog">更新日志</string>
     <string name="about_update_check_on_startup">启动时检查更新</string>
     <string name="about_update_check_on_startup_desc">开启后，应用冷启动时自动检查更新</string>
@@ -244,10 +244,10 @@
     <string name="about_changelog_load_failed">更新日志加载失败，请检查网络后重试</string>
     <string name="about_update_checking">正在检查更新…</string>
     <string name="about_update_up_to_date_title">当前已是最新版本</string>
-    <string name="about_update_up_to_date_desc">v%1$s</string>
+    <string name="about_update_up_to_date_desc">%1$s</string>
     <string name="about_update_available_title">发现新版本</string>
-    <string name="about_update_version_desc">v%1$s · 发布于 %2$s</string>
-    <string name="about_update_version_desc_no_date">v%1$s</string>
+    <string name="about_update_version_desc">%1$s · 发布于 %2$s</string>
+    <string name="about_update_version_desc_no_date">%1$s</string>
     <string name="about_update_forced_hint">当前版本已不再受支持，请更新后继续使用</string>
     <string name="about_update_changelog_empty">暂无更新说明</string>
     <string name="about_update_action_update">更新</string>
