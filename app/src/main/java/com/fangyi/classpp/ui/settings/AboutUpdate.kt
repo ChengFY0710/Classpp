@@ -2,16 +2,21 @@ package com.fangyi.classpp.ui.settings
 
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -26,9 +31,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.AppToasts
@@ -56,9 +64,17 @@ import com.fangyi.classpp.ui.components.SheetCard
 import com.fangyi.classpp.ui.components.SheetImeBehavior
 import com.fangyi.classpp.ui.components.SheetInfoBanner
 import com.fangyi.classpp.ui.components.SheetTopAction
+import com.fangyi.classpp.ui.motion.Expandable
+import com.fangyi.classpp.ui.motion.Motion
+import com.fangyi.classpp.ui.motion.PressShade
+import com.fangyi.classpp.ui.motion.pressClickable
 import com.fangyi.classpp.ui.theme.ClassppTextTokens
+import com.fangyi.classpp.ui.theme.RowCardPaddingHorizontal
+import com.fangyi.classpp.ui.theme.RowCardPaddingVertical
 import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
 import com.fangyi.classpp.ui.theme.classppColors
+import com.fangyi.classpp.ui.theme.classppTextStyles
+import com.fangyi.classpp.ui.theme.isDarkTheme
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -587,21 +603,93 @@ private fun UpdateUpToDateContent(localVersionName: String) {
 }
 
 /**
- * 更新日志历史：按版本分组，只渲染有说明的版本；全空时给一行「暂无更新说明」。
- * 数据由 `AppUpdateChecker.loadChangelog()` 提供，只含当前安装版本及更早版本；
- * 更新提示（检查更新入口）只展示目标版本说明，不走这里。
+ * 更新日志历史：无分组标题，一个纯分组收下全部版本，每版一张卡（头部行 = 版本号 + 日期 +
+ * 展开箭头，可点收起/展开下方说明），只渲染有说明的版本；全空时给一行「暂无更新说明」。
+ * 数据由 `AppUpdateChecker.loadChangelog()` 提供，只含当前安装版本及更早版本（已按
+ * versionCode 降序）；更新提示（检查更新入口）只展示目标版本说明，不走这里。
  */
 @Composable
 private fun UpdateReleaseHistory(releases: List<AppUpdateRelease>) {
     val withNotes = releases.filter { it.changelog.isNotBlank() }
-    if (withNotes.isEmpty()) {
-        CardSection(title = stringResource(R.string.about_update_section_changelog)) {
+    CardSection {
+        if (withNotes.isEmpty()) {
             UpdateChangelogCard("")
+        } else {
+            withNotes.forEachIndexed { index, release ->
+                // 首个版本即最新版：默认展开，其余默认收起
+                UpdateReleaseCard(release, defaultExpanded = index == 0)
+            }
         }
-    } else {
-        withNotes.forEach { release ->
-            CardSection(title = updateReleaseTitle(release)) {
-                UpdateChangelogCard(release.changelog)
+    }
+}
+
+/**
+ * 单个版本的更新日志卡：头部行（版本号 + 日期 + 箭头）可点收起/展开下方说明，样式对齐
+ * [SettingsCard] 行规格（版本号 fieldLabel、日期/箭头 fieldValue·primary、行内距 16/14）。
+ * [defaultExpanded] 只管首次进场（最新版展开、其余收起）；浮层每次打开重新计。
+ */
+@Composable
+private fun UpdateReleaseCard(release: AppUpdateRelease, defaultExpanded: Boolean) {
+    var expanded by remember { mutableStateOf(defaultExpanded) }
+    // 头部行按压反馈：白卡内浅色压暗 / 深色提亮（同 SettingsCard 行）
+    val rowShade = if (MaterialTheme.isDarkTheme) PressShade.Brighten else PressShade.Darken
+    // chevron 旋转：固定一张 down 图转 180° 当 up 用，时长与 Expandable 高度动画同值
+    //（ExpandMillis），同帧启动、同帧收尾（TagChoosingCard 课程区同款）
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(Motion.ExpandMillis, easing = Motion.Standard),
+        label = "updateReleaseChevron",
+    )
+    SheetCard(
+        modifier = Modifier.fillMaxWidth(),
+        // 卡内自排版：头部行与说明内容各管内距，卡壳退为纯白底圆角
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 行无自有 clip：矩形按压反馈原位接上，溢出由卡壳圆角兜住
+                    .pressClickable(RectangleShape, shade = rowShade) { expanded = !expanded }
+                    .padding(
+                        horizontal = RowCardPaddingHorizontal,
+                        vertical = RowCardPaddingVertical,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = release.versionName,
+                    style = MaterialTheme.classppTextStyles.fieldLabel,
+                    modifier = Modifier.weight(1f),
+                )
+                if (release.publishedAt.isNotBlank()) {
+                    Text(
+                        text = release.publishedAt,
+                        style = MaterialTheme.classppTextStyles.fieldValue,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_down),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer { rotationZ = chevronRotation },
+                )
+            }
+            // 说明收在头部行之下：展开即窗帘式揭示（Expandable 统一规格，兄弟卡实时让位）。
+            // 内距对齐行规格：左右 16；上方留白由头部行的纵向内距提供，下方 14 对齐卡底
+            Expandable(expanded = expanded) {
+                Column(
+                    modifier = Modifier.padding(
+                        start = RowCardPaddingHorizontal,
+                        end = RowCardPaddingHorizontal,
+                        bottom = RowCardPaddingVertical,
+                    ),
+                ) {
+                    UpdateChangelogContent(markdown = release.changelog)
+                }
             }
         }
     }
@@ -759,30 +847,40 @@ private fun UpdateFailedContent(
     }
 }
 
-/** 更新内容卡：分语言 Markdown 渲染；没有说明时给一行中性占位 */
+/** 更新内容卡：独立白卡壳 + 说明内容；没有说明时给一行中性占位 */
 @Composable
 private fun UpdateChangelogCard(markdown: String) {
     SheetCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.weight(1f)) {
-            // SheetCard 只铺白底；显式对齐 onSurface，Markdown 的正文/表格/代码块颜色从它派生
-            CompositionLocalProvider(
-                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-            ) {
-                if (markdown.isBlank()) {
-                    Text(
-                        text = stringResource(R.string.about_update_changelog_empty),
-                        style = ClassppTextTokens.settingsDescription,
-                        color = MaterialTheme.classppColors.secondaryText,
-                    )
-                } else {
-                    SelectionContainer {
-                        ChatMarkdown(
-                            content = markdown,
-                            modifier = Modifier.fillMaxWidth(),
-                            mode = ChatMarkdownMode.Document,
-                        )
-                    }
-                }
+            UpdateChangelogContent(markdown = markdown)
+        }
+    }
+}
+
+/**
+ * 更新说明内容（不含卡壳与内距，由调用方补齐）：分语言 Markdown 渲染，没有说明时
+ * 给一行中性占位。供 [UpdateChangelogCard]（独立卡，SheetCard 默认内距）与
+ * [UpdateReleaseCard]（版本卡内嵌，调用点补 16/14 内距）两处复用。
+ */
+@Composable
+private fun UpdateChangelogContent(markdown: String) {
+    // SheetCard 只铺白底；显式对齐 onSurface，Markdown 的正文/表格/代码块颜色从它派生
+    CompositionLocalProvider(
+        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+    ) {
+        if (markdown.isBlank()) {
+            Text(
+                text = stringResource(R.string.about_update_changelog_empty),
+                style = ClassppTextTokens.settingsDescription,
+                color = MaterialTheme.classppColors.secondaryText,
+            )
+        } else {
+            SelectionContainer {
+                ChatMarkdown(
+                    content = markdown,
+                    modifier = Modifier.fillMaxWidth(),
+                    mode = ChatMarkdownMode.Document,
+                )
             }
         }
     }
@@ -798,19 +896,6 @@ private fun updateVersionDescription(update: AvailableUpdate): String =
             R.string.about_update_version_desc,
             update.versionName,
             update.publishedAt,
-        )
-    }
-
-/** 更新日志分组标题：版本号 + 发布日期（与更新提示的版本描述同一套文案） */
-@Composable
-private fun updateReleaseTitle(release: AppUpdateRelease): String =
-    if (release.publishedAt.isBlank()) {
-        stringResource(R.string.about_update_version_desc_no_date, release.versionName)
-    } else {
-        stringResource(
-            R.string.about_update_version_desc,
-            release.versionName,
-            release.publishedAt,
         )
     }
 
