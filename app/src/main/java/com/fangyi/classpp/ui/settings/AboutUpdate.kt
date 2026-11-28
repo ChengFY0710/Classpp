@@ -146,7 +146,7 @@ private data class UpdateSheetSpec(
     val onConfirm: () -> Unit = {},
     val rightAction: SheetTopAction,
     val dismissible: Boolean,
-    /** true = 确认胶囊在右、动作胶囊在左（有更新时「取消」在左、「更新」在右） */
+    /** true = 确认胶囊在右、动作胶囊在左（有更新时「关闭」在左、「更新」在右） */
     val confirmAtEnd: Boolean = false,
 )
 
@@ -154,7 +154,7 @@ private data class UpdateSheetSpec(
  * 关于页「检查更新 / 更新日志」浮层（两个入口共用一层 [OverlaySheet]，状态机互不干扰）：
  *
  * - 检查更新：浮层标题恒为「检查更新」；已是最新时顶栏只有右侧关闭，有更新时
- *   左侧「取消」、右侧「更新」（图标沿用更新动作），可应用内下载并校验 APK，
+ *   左侧「关闭」、右侧「更新」（图标沿用更新动作），可应用内下载并校验 APK，
  *   失败回退发布页；`forced`（当前版本低于 `minSupportedVersionCode`）时浮层
  *   不可关闭，只保留更新动作。「已是最新 / 非强制发现新版本」结果卡的 CardSection
  *   末位带「启动时检查更新」开关（见 [UpdateStartupCheckToggle]）；命中 / 已是最新的
@@ -345,7 +345,6 @@ internal fun AboutUpdateSheet(
     val checkTitle = stringResource(R.string.about_check_update)
     val changelogTitle = stringResource(R.string.about_changelog)
     val closeLabel = stringResource(R.string.switcher_close)
-    val cancelLabel = stringResource(R.string.settings_cancel)
     val backLabel = stringResource(R.string.about_update_action_back)
     val updateLabel = stringResource(R.string.about_update_action_update)
     val releaseLabel = stringResource(R.string.about_update_action_open_release)
@@ -356,13 +355,13 @@ internal fun AboutUpdateSheet(
     val spec: UpdateSheetSpec = when (current) {
         is UpdateSheetState.CheckingUpdate -> UpdateSheetSpec(
             title = checkTitle,
-            rightAction = sheetAction(cancelLabel, R.drawable.ic_dismiss_circle) { dismiss() },
+            rightAction = sheetAction(closeLabel, R.drawable.ic_dismiss_circle) { dismiss() },
             dismissible = false,
         )
 
         is UpdateSheetState.LoadingChangelog -> UpdateSheetSpec(
             title = changelogTitle,
-            rightAction = sheetAction(cancelLabel, R.drawable.ic_dismiss_circle) { dismiss() },
+            rightAction = sheetAction(closeLabel, R.drawable.ic_dismiss_circle) { dismiss() },
             dismissible = false,
         )
 
@@ -406,14 +405,14 @@ internal fun AboutUpdateSheet(
                     dismissible = false,
                 )
             } else {
-                // 有更新：左「取消」、右「更新」（图标沿用更新动作的图标）
+                // 有更新：左「关闭」、右「更新」（图标沿用更新动作的图标）
                 UpdateSheetSpec(
                     title = checkTitle,
                     confirmLabel = actionLabel,
                     confirmIcon = actionIcon,
                     onConfirm = action,
                     rightAction = sheetAction(
-                        cancelLabel,
+                        closeLabel,
                         R.drawable.ic_dismiss_circle,
                     ) { dismiss() },
                     dismissible = true,
@@ -424,7 +423,7 @@ internal fun AboutUpdateSheet(
 
         is UpdateSheetState.Downloading -> UpdateSheetSpec(
             title = checkTitle,
-            rightAction = sheetAction(cancelLabel, R.drawable.ic_dismiss_circle) {
+            rightAction = sheetAction(closeLabel, R.drawable.ic_dismiss_circle) {
                 currentJob?.cancel()
                 currentJob = null
                 state = UpdateSheetState.Available(current.update)
@@ -444,8 +443,8 @@ internal fun AboutUpdateSheet(
                     AppToasts.show(context, permissionFailedText)
                 }
             },
-            // 左「取消」直接关闭浮层，右「去设置」打开系统安装权限页
-            rightAction = sheetAction(cancelLabel, R.drawable.ic_dismiss_circle) { dismiss() },
+            // 左「关闭」直接关闭浮层，右「去设置」打开系统安装权限页
+            rightAction = sheetAction(closeLabel, R.drawable.ic_dismiss_circle) { dismiss() },
             dismissible = true,
             confirmAtEnd = true,
         )
