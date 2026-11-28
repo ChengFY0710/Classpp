@@ -617,7 +617,12 @@ private fun UpdateReleaseHistory(releases: List<AppUpdateRelease>) {
         } else {
             withNotes.forEachIndexed { index, release ->
                 // 首个版本即最新版：默认展开，其余默认收起
-                UpdateReleaseCard(release, defaultExpanded = index == 0)
+                UpdateReleaseCard(
+                    versionName = release.versionName,
+                    publishedAt = release.publishedAt,
+                    markdown = release.changelog,
+                    defaultExpanded = index == 0,
+                )
             }
         }
     }
@@ -626,10 +631,16 @@ private fun UpdateReleaseHistory(releases: List<AppUpdateRelease>) {
 /**
  * 单个版本的更新日志卡：头部行（版本号 + 日期 + 箭头）可点收起/展开下方说明，样式对齐
  * [SettingsCard] 行规格（版本号 fieldLabel、日期/箭头 fieldValue·primary、行内距 16/14）。
- * [defaultExpanded] 只管首次进场（最新版展开、其余收起）；浮层每次打开重新计。
+ * [defaultExpanded] 只管首次进场（最新版/目标版展开、其余收起）；浮层每次打开重新计。
+ * 「更新日志」历史与「检查更新」的目标版本说明共用本卡，字段由调用方从各自数据类取出。
  */
 @Composable
-private fun UpdateReleaseCard(release: AppUpdateRelease, defaultExpanded: Boolean) {
+private fun UpdateReleaseCard(
+    versionName: String,
+    publishedAt: String,
+    markdown: String,
+    defaultExpanded: Boolean,
+) {
     var expanded by remember { mutableStateOf(defaultExpanded) }
     // 头部行按压反馈：白卡内浅色压暗 / 深色提亮（同 SettingsCard 行）
     val rowShade = if (MaterialTheme.isDarkTheme) PressShade.Brighten else PressShade.Darken
@@ -658,13 +669,13 @@ private fun UpdateReleaseCard(release: AppUpdateRelease, defaultExpanded: Boolea
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = release.versionName,
+                    text = versionName,
                     style = MaterialTheme.classppTextStyles.fieldLabel,
                     modifier = Modifier.weight(1f),
                 )
-                if (release.publishedAt.isNotBlank()) {
+                if (publishedAt.isNotBlank()) {
                     Text(
-                        text = release.publishedAt,
+                        text = publishedAt,
                         style = MaterialTheme.classppTextStyles.fieldValue,
                     )
                     Spacer(Modifier.width(6.dp))
@@ -688,14 +699,14 @@ private fun UpdateReleaseCard(release: AppUpdateRelease, defaultExpanded: Boolea
                         bottom = RowCardPaddingVertical,
                     ),
                 ) {
-                    UpdateChangelogContent(markdown = release.changelog)
+                    UpdateChangelogContent(markdown = markdown)
                 }
             }
         }
     }
 }
 
-/** 有新版本：版本头部 + 强制提示（强制时不放设置项）+ 末位启动自动检查开关 + 目标版本说明 */
+    /** 有新版本：版本头部 + 强制提示（强制时不放设置项）+ 末位启动自动检查开关 + 目标版本说明卡 */
 @Composable
 private fun UpdateAvailableContent(update: AvailableUpdate) {
     CardSection {
@@ -713,8 +724,14 @@ private fun UpdateAvailableContent(update: AvailableUpdate) {
             UpdateStartupCheckToggle()
         }
     }
-    CardSection(title = stringResource(R.string.about_update_section_changelog)) {
-        UpdateChangelogCard(update.changelog)
+    // 目标版本说明卡：复用更新日志的版本卡样式，目标版即最新版、默认展开
+    CardSection {
+        UpdateReleaseCard(
+            versionName = update.versionName,
+            publishedAt = update.publishedAt,
+            markdown = update.changelog,
+            defaultExpanded = true,
+        )
     }
 }
 

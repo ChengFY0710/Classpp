@@ -249,7 +249,6 @@
     <string name="about_update_version_desc">v%1$s · 发布于 %2$s</string>
     <string name="about_update_version_desc_no_date">v%1$s</string>
     <string name="about_update_forced_hint">当前版本已不再受支持，请更新后继续使用</string>
-    <string name="about_update_section_changelog">更新内容</string>
     <string name="about_update_changelog_empty">暂无更新说明</string>
     <string name="about_update_action_update">更新</string>
     <string name="about_update_action_back">返回</string>
