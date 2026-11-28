@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +71,7 @@ import com.fangyi.classpp.ui.motion.Expandable
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.PressShade
 import com.fangyi.classpp.ui.motion.pressClickable
+import com.fangyi.classpp.ui.theme.CardSectionSpacing
 import com.fangyi.classpp.ui.theme.ClassppTextTokens
 import com.fangyi.classpp.ui.theme.RowCardPaddingHorizontal
 import com.fangyi.classpp.ui.theme.RowCardPaddingVertical
@@ -98,6 +102,22 @@ internal data class AboutUpdateRequest(
 /** 下载进度块内部的文字/进度条间距 */
 private val UpdateProgressTextGap = 8.dp
 private val UpdateProgressSizeGap = 6.dp
+
+/**
+ * lazy 内容模式（[OverlaySheet] 的 lazyContent）的 item key：各状态一个固定 key，更新日志
+ * 的版本卡按 versionCode 派生（唯一且稳定，展开态经 rememberSaveable 随 item 存取）。
+ */
+private const val UpdateSheetItemCheckingKey = "update_checking"
+private const val UpdateSheetItemLoadingChangelogKey = "update_loading_changelog"
+private const val UpdateSheetItemChangelogEmptyKey = "update_changelog_empty"
+private const val UpdateSheetItemUpToDateKey = "update_up_to_date"
+private const val UpdateSheetItemAvailableKey = "update_available"
+private const val UpdateSheetItemDownloadingKey = "update_downloading"
+private const val UpdateSheetItemInstallPermissionKey = "update_install_permission"
+private const val UpdateSheetItemFailedKey = "update_failed"
+
+/** 更新日志版本卡的 item key：versionCode 全局唯一，避免同名版本号撞 key */
+private fun updateSheetReleaseKey(versionCode: Long) = "update_release_$versionCode"
 
 /**
  * 浮层状态：「检查更新」走检查 → 下载 → 安装整条链路；
@@ -165,7 +185,9 @@ private data class UpdateSheetSpec(
  * - 启动自动检查（[startupUpdate] 非空，宿主在根级挂载本浮层）：冷启动静默检查已命中
  *   新版本，跳过「检查中」直接落到「发现新版本」；已是最新或检查失败宿主根本不挂载，
  *   不打扰启动。关闭/安装转场结束后经 [onStartupUpdateConsumed] 通知宿主清掉待展示数据；
- * - 检查/加载协程由本组件持有，关闭或取消时一并取消，不把结果写回已关闭的浮层。
+ * - 检查/加载协程由本组件持有，关闭或取消时一并取消，不把结果写回已关闭的浮层；
+ * - 内容走 [OverlaySheet] 的 lazy 内容模式：短内容状态各占一个 item，更新日志版本卡逐卡
+ *   懒组合（模式在实例内固定，所有状态一律走 lazy，见 [OverlaySheet] KDoc 的采样源约束）。
  *
  * 明确的信任边界：清单与 APK 直链只接受 https；APK 下载后必须同时通过大小与 SHA-256；
  * 安装交给系统安装器，本组件不做静默安装。
@@ -513,32 +535,43 @@ internal fun AboutUpdateSheet(
         dragDismissEnabled = spec.dismissible,
         imeBehavior = SheetImeBehavior.IgnoreIme,
         modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(SheetSectionSpacingBetween),
-        ) {
+        // lazy 内容模式：短内容状态各占一个 item，更新日志的版本卡逐卡一个 item（只组合
+        // 视口内的卡）。模式在本浮层实例内固定——所有状态一律走 lazy，不得只在日志态传
+        // lazyContent，否则会话内 null↔非 null 切换会重写滚动容器与采样源（见 OverlaySheet KDoc）
+        lazyContent = {
             when (current) {
-                is UpdateSheetState.CheckingUpdate -> UpdateLoadingContent(
-                    text = stringResource(R.string.about_update_checking),
-                )
+                is UpdateSheetState.CheckingUpdate -> item(key = UpdateSheetItemCheckingKey) {
+                    UpdateLoadingContent(text = stringResource(R.string.about_update_checking))
+                }
 
-                is UpdateSheetState.LoadingChangelog -> UpdateLoadingContent(
-                    text = stringResource(R.string.about_changelog_loading),
-                )
+                is UpdateSheetState.LoadingChangelog -> item(
+                    key = UpdateSheetItemLoadingChangelogKey,
+                ) {
+                    UpdateLoadingContent(text = stringResource(R.string.about_changelog_loading))
+                }
 
                 // 更新日志：纯只读，按版本分组展示当前安装版本及更早版本
-                is UpdateSheetState.Changelog -> UpdateReleaseHistory(current.releases)
+                is UpdateSheetState.Changelog -> updateReleaseHistoryItems(current.releases)
 
-                is UpdateSheetState.UpToDate -> UpdateUpToDateContent(localVersionName)
+                is UpdateSheetState.UpToDate -> item(key = UpdateSheetItemUpToDateKey) {
+                    UpdateUpToDateContent(localVersionName)
+                }
 
-                is UpdateSheetState.Available -> UpdateAvailableContent(current.update)
+                is UpdateSheetState.Available -> item(key = UpdateSheetItemAvailableKey) {
+                    UpdateAvailableContent(current.update)
+                }
 
-                is UpdateSheetState.Downloading -> UpdateDownloadingContent(current)
+                is UpdateSheetState.Downloading -> item(key = UpdateSheetItemDownloadingKey) {
+                    UpdateDownloadingContent(current)
+                }
 
-                is UpdateSheetState.InstallPermission -> UpdatePermissionContent(current.update)
+                is UpdateSheetState.InstallPermission -> item(
+                    key = UpdateSheetItemInstallPermissionKey,
+                ) {
+                    UpdatePermissionContent(current.update)
+                }
 
-                is UpdateSheetState.Failed -> {
+                is UpdateSheetState.Failed -> item(key = UpdateSheetItemFailedKey) {
                     val update = current.update
                     val releaseAction: (() -> Unit)? =
                         if (update != null && update.canOpenRelease) {
@@ -554,8 +587,8 @@ internal fun AboutUpdateSheet(
                     )
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 /** 加载中（检查更新 / 更新日志共用）：与同步/备份加载卡同款「小转圈 + 文案」 */
@@ -602,27 +635,34 @@ private fun UpdateUpToDateContent(localVersionName: String) {
 }
 
 /**
- * 更新日志历史：无分组标题，一个纯分组收下全部版本，每版一张卡（头部行 = 版本号 + 日期 +
- * 展开箭头，可点收起/展开下方说明），只渲染有说明的版本；全空时给一行「暂无更新说明」。
+ * 更新日志历史（lazy 内容模式）：无分组标题，每版一张卡、各自作为独立 lazy item（头部行 =
+ * 版本号 + 日期 + 展开箭头，可点收起/展开下方说明），只渲染有说明的版本；全空时给一行
+ * 「暂无更新说明」。卡↔卡的 10dp 节奏由 item 自带 bottom padding 承担、组末不垫
+ * （原 CardSection 的 spacedBy 语义在 lazy 列表里拆到各 item）。
  * 数据由 `AppUpdateChecker.loadChangelog()` 提供，只含当前安装版本及更早版本（已按
  * versionCode 降序）；更新提示（检查更新入口）只展示目标版本说明，不走这里。
  */
-@Composable
-private fun UpdateReleaseHistory(releases: List<AppUpdateRelease>) {
+private fun LazyListScope.updateReleaseHistoryItems(releases: List<AppUpdateRelease>) {
     val withNotes = releases.filter { it.changelog.isNotBlank() }
-    CardSection {
-        if (withNotes.isEmpty()) {
+    if (withNotes.isEmpty()) {
+        item(key = UpdateSheetItemChangelogEmptyKey) {
             UpdateChangelogCard("")
-        } else {
-            withNotes.forEachIndexed { index, release ->
-                // 首个版本即最新版：默认展开，其余默认收起
-                UpdateReleaseCard(
-                    versionName = release.versionName,
-                    publishedAt = release.publishedAt,
-                    markdown = release.changelog,
-                    defaultExpanded = index == 0,
-                )
-            }
+        }
+    } else {
+        itemsIndexed(
+            items = withNotes,
+            key = { _, release -> updateSheetReleaseKey(release.versionCode) },
+        ) { index, release ->
+            // 首个版本即最新版：默认展开，其余默认收起
+            UpdateReleaseCard(
+                versionName = release.versionName,
+                publishedAt = release.publishedAt,
+                markdown = release.changelog,
+                defaultExpanded = index == 0,
+                modifier = Modifier.padding(
+                    bottom = if (index == withNotes.lastIndex) 0.dp else CardSectionSpacing,
+                ),
+            )
         }
     }
 }
@@ -634,7 +674,8 @@ private val UpdateReleaseHeaderHeight = 52.dp
  * 单个版本的更新日志卡：头部行（版本号 + 日期 + 箭头）可点收起/展开下方说明，样式对齐
  * [SettingsCard] 行规格（版本号 fieldLabel、日期/箭头 fieldValue·primary、行内距 16），
  * 头部行高钉 [UpdateReleaseHeaderHeight]（52dp，收起态即整卡高）。
- * [defaultExpanded] 只管首次进场（最新版/目标版展开、其余收起）；浮层每次打开重新计。
+ * [defaultExpanded] 只管首次进场（最新版/目标版展开、其余收起）；浮层每次打开重新计
+ * （会话内的收起/展开经 rememberSaveable 随 item 保留，见 [UpdateReleaseCard] 的 expanded）。
  * 「更新日志」历史与「检查更新」的目标版本说明共用本卡，字段由调用方从各自数据类取出。
  */
 @Composable
@@ -643,8 +684,12 @@ private fun UpdateReleaseCard(
     publishedAt: String,
     markdown: String,
     defaultExpanded: Boolean,
+    // 卡↔卡节奏由 lazy item 调用点给（组内每卡 bottom CardSectionSpacing，组末不垫）
+    modifier: Modifier = Modifier,
 ) {
-    var expanded by remember { mutableStateOf(defaultExpanded) }
+    // 懒加载下卡滑出视口即被销毁：展开态走 rememberSaveable（item key 按 versionCode 稳定），
+    // 滑回视口才还原；浮层整体关闭随列表卸载，下次打开仍按 [defaultExpanded] 重计
+    var expanded by rememberSaveable { mutableStateOf(defaultExpanded) }
     // 头部行按压反馈：白卡内浅色压暗 / 深色提亮（同 SettingsCard 行）
     val rowShade = if (MaterialTheme.isDarkTheme) PressShade.Brighten else PressShade.Darken
     // chevron 旋转：固定一张 down 图转 180° 当 up 用，时长与 Expandable 高度动画同值
@@ -655,7 +700,7 @@ private fun UpdateReleaseCard(
         label = "updateReleaseChevron",
     )
     SheetCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         // 卡内自排版：头部行与说明内容各管内距，卡壳退为纯白底圆角
         contentPadding = PaddingValues(0.dp),
     ) {
@@ -725,8 +770,10 @@ private fun UpdateAvailableContent(update: AvailableUpdate) {
             UpdateStartupCheckToggle()
         }
     }
-    // 目标版本说明卡：复用更新日志的版本卡样式，目标版即最新版、默认展开
-    CardSection {
+    // 目标版本说明卡：复用更新日志的版本卡样式，目标版即最新版、默认展开；两个分段的
+    // 18dp 组间距由本卡 top padding 承担（lazy 内容模式下原外层 content 列的 spacedBy
+    // 不在了，同 SchoolPicker 的分段语义）
+    CardSection(modifier = Modifier.padding(top = SheetSectionSpacingBetween)) {
         UpdateReleaseCard(
             versionName = update.versionName,
             publishedAt = update.publishedAt,
@@ -852,7 +899,8 @@ private fun UpdateFailedContent(
         )
     }
     if (onOpenRelease != null) {
-        CardSection {
+        // 两个分段的 18dp 组间距由本卡 top padding 承担（同 UpdateAvailableContent）
+        CardSection(modifier = Modifier.padding(top = SheetSectionSpacingBetween)) {
             SettingsCard(
                 items = listOf(
                     SettingsCardItem.Nav(
