@@ -52,6 +52,7 @@ import com.fangyi.classpp.ui.motion.rememberOffsetOverscrollEffect
 import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
 import com.fangyi.classpp.ui.schedule.DefaultTimeSlots
+import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.TimeSlot
 import com.fangyi.classpp.ui.schedule.cardHeightMinScale
 import com.fangyi.classpp.ui.schedule.shortestDurationMinutes
@@ -113,6 +114,12 @@ fun PersonalizationScreen(
     // 课程卡片「显示教师」开关（State 实例透传纪律同上）
     showTeacher: State<Boolean> = mutableStateOf(true),
     onShowTeacherChange: (Boolean) -> Unit = {},
+    // 网格线显示开关（State 实例透传纪律同上）
+    showGridLines: State<Boolean> = mutableStateOf(true),
+    onShowGridLinesChange: (Boolean) -> Unit = {},
+    // 课表样式选择行（State 实例透传纪律同上，值只在 ScheduleSection 叶子内读）
+    scheduleCardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
+    onScheduleCardStyleChange: (ScheduleCardStyle) -> Unit = {},
     // 玻璃材质开关（State 实例透传纪律同上，值只在 ColorModeSection 叶子内读；
     // 兜底值与 GlassPreferences 默认一致为开启）
     glassStyle: State<Boolean> = mutableStateOf(true),
@@ -187,6 +194,8 @@ fun PersonalizationScreen(
                         inputs = listOf(
                             cardHeights.value,
                             showTeacher.value,
+                            showGridLines.value,
+                            scheduleCardStyle.value,
                             glassStyle.value,
                             overlayTopBarBlur.value,
                             todoMasonry.value,
@@ -238,6 +247,11 @@ fun PersonalizationScreen(
                     onCardHeightsChange = onCardHeightsChange,
                     showTeacher = showTeacher,
                     onShowTeacherChange = onShowTeacherChange,
+                    showGridLines = showGridLines,
+                    onShowGridLinesChange = onShowGridLinesChange,
+                    scheduleCardStyle = scheduleCardStyle,
+                    onScheduleCardStyleChange = onScheduleCardStyleChange,
+                    hazeState = hazeState,
                 )
                 TodoSection(
                     masonryView = todoMasonry,
@@ -355,17 +369,22 @@ private fun GeneralSection(
 }
 
 /**
- * 「课表」分组：课程卡片高度滑条 + 「显示教师」开关，各占一张独立卡片（CardSection
- * 卡间距分隔）。滑条调节**用户倍率**（可存储范围 [CardHeightPreferences.Range]，0.1–1.5，
- * 默认 1.0 = 基准行高）：网格行高随每节课实际时长伸缩（见
- * [com.fangyi.classpp.ui.schedule.slotRowHeight]），倍率整体缩放。
+ * 「课表」分组：课程卡片高度滑条 + 「显示教师」「显示网格线」双开关 + 课表样式选择行，
+ * 滑条与开关卡、样式卡各占一张独立卡片（CardSection 卡间距分隔）。滑条调节**用户倍率**
+ * （可存储范围 [CardHeightPreferences.Range]，0.1–1.5，默认 1.0 = 基准行高）：网格行高
+ * 随每节课实际时长伸缩（见 [com.fangyi.classpp.ui.schedule.slotRowHeight]），倍率整体缩放。
  * 可调下限由当前课表最短一节与「显示教师」开关决定（[cardHeightMinScale]）：它是让卡片高度
  * 刚好触发当前最低高度的倍率，再低只会让短节被行高下限钳住、更长节继续缩小而破坏时间比例。
  * 显示值与网格渲染都不低于该下限；自动抬高不写库，课表变长/短节移除后自动回落。
  * 值等于 100% 时右上显示「默认」，否则显示百分比。5 天 / 7 天模式各存一份倍率
  * （[daysPerWeek] 决定当前编辑哪份），切换模式互不覆盖。开关控制课程卡片上教师行的显隐
  * （[TeacherDisplayPreferences]），关闭后地点行上移、行高预算自动归还课程名/地点，
- * 最低高度（60→44dp）与滑条下限同步降低。
+ * 最低高度（60→44dp）与滑条下限同步降低。网格线开关（[com.fangyi.classpp.ui.schedule.GridLinePreferences]）
+ * 控制课表页列分隔、行分隔、日期带分隔线与翻页接缝线的显隐，默认开启。
+ * 样式选择行（[ScheduleCardStyle]）两选一：「简约高级」为原白卡样式，「明快清新」为页面底转
+ * surface、顶栏带转 background 的课程色浅底样式；菜单选中即交回并落盘
+ * （[com.fangyi.classpp.ui.schedule.ScheduleCardStylePreferences]），课表页页面底、顶栏、
+ * 周数胶囊与课程卡即时换色。
  */
 @Composable
 private fun ScheduleSection(
@@ -375,10 +394,17 @@ private fun ScheduleSection(
     onCardHeightsChange: (CardHeightScales) -> Unit,
     showTeacher: State<Boolean>,
     onShowTeacherChange: (Boolean) -> Unit,
+    showGridLines: State<Boolean>,
+    onShowGridLinesChange: (Boolean) -> Unit,
+    scheduleCardStyle: State<ScheduleCardStyle>,
+    onScheduleCardStyleChange: (ScheduleCardStyle) -> Unit,
+    hazeState: HazeState,
 ) {
     // 值读取点（叶子）：拖动时只有本函数及其子树（卡片/滑条）每帧重组
     val sevenDay = daysPerWeek > 5
     val showTeacherOnCard = showTeacher.value
+    val showGridLinesOnGrid = showGridLines.value
+    val cardStyleOnCard = scheduleCardStyle.value
     // 当前课表下卡片触发最低高度所需的倍率 = 滑条可调下限；最低高度随教师开关变
     val fontScale = LocalDensity.current.fontScale
     val minScale = remember(slots, daysPerWeek, fontScale, showTeacherOnCard) {
@@ -427,13 +453,39 @@ private fun ScheduleSection(
                 ),
             ),
         )
-        // 独立一张卡片：开关与滑条分开（组内卡间距 10dp，见 CardSection）
+        // 独立一张卡片：两枚显示开关收在同一卡（同「玻璃材质」双开关卡），与滑条分开
+        //（组内卡间距 10dp，见 CardSection）
         SettingsCard(
             items = listOf(
                 SettingsCardItem.Toggle(
                     label = stringResource(R.string.show_teacher),
                     checked = showTeacherOnCard,
                     onCheckedChange = onShowTeacherChange,
+                ),
+                SettingsCardItem.Toggle(
+                    label = stringResource(R.string.show_grid_lines),
+                    checked = showGridLinesOnGrid,
+                    onCheckedChange = onShowGridLinesChange,
+                ),
+            ),
+        )
+        // 独立一张卡片：课表样式两选一（选择行菜单与「默认首页」同款，选中即落盘；
+        // 选项 id 用 labelRes，天然互异且随语言切换）
+        SettingsCard(
+            hazeState = hazeState,
+            items = listOf(
+                SettingsCardItem.Select(
+                    label = stringResource(R.string.schedule_card_style),
+                    description = stringResource(R.string.schedule_card_style_desc),
+                    value = stringResource(cardStyleOnCard.labelRes),
+                    items = ScheduleCardStyle.entries.map { style ->
+                        style.labelRes to stringResource(style.labelRes)
+                    },
+                    selectedId = cardStyleOnCard.labelRes,
+                    onPick = { labelRes ->
+                        ScheduleCardStyle.entries.firstOrNull { it.labelRes == labelRes }
+                            ?.let(onScheduleCardStyleChange)
+                    },
                 ),
             ),
         )

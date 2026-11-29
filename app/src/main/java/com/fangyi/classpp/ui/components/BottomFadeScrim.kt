@@ -27,18 +27,20 @@ import com.fangyi.classpp.ui.theme.LocalNavigationBarHeight
 private fun scrimHeight(): Dp =
     LocalNavigationBarHeight.current + NavReserve + GradientOverhang
 
-/** 渐变本体：底部 Background、向上渐隐到透明（两种显隐模式共用同一材质）。 */
+/** 渐变本体：底部 [fadeColor]、向上渐隐到透明（两种显隐模式共用同一材质）。 */
 @Composable
-private fun scrimBrush(): Brush =
+private fun scrimBrush(fadeColor: Color): Brush =
     Brush.verticalGradient(
         0f to Color.Transparent,
-        1f to MaterialTheme.colorScheme.background,
+        1f to fadeColor,
     )
 
 /**
- * 底部渐变遮罩：全宽垂直渐变（底部 Background → 向上透明），盖住滚进导航栏区域的
+ * 底部渐变遮罩：全宽垂直渐变（底部 [fadeColor] → 向上透明），盖住滚进导航栏区域的
  * 页面内容。原为 BottomNavBar 内置层，现下沉为各页面自绘——切 tab 转场中遮罩随页面
- * 一起滑动，页面也因此能自带不同的遮罩。调用方负责对齐
+ * 一起滑动，页面也因此能自带不同的遮罩。[fadeColor] 默认页面底色 background；
+ * 页面底换色的样式（如课表「明快清新」页面底为 surface）由调用方传入同色，
+ * 遮罩终点才能与页面底对齐。调用方负责对齐
  * （如 Modifier.align(Alignment.BottomCenter)）与压在滚动内容之上、页面浮层之下的层序。
  *
  * 两种显隐模式：
@@ -56,6 +58,7 @@ fun BottomFadeScrim(
     visible: Boolean = true,
     modifier: Modifier = Modifier,
     progress: (() -> Float)? = null,
+    fadeColor: Color = MaterialTheme.colorScheme.background,
 ) {
     if (progress != null) {
         Box(
@@ -65,7 +68,7 @@ fun BottomFadeScrim(
                 .graphicsLayer {
                     translationY = (1f - progress().coerceIn(0f, 1f)) * size.height
                 }
-                .background(scrimBrush()),
+                .background(scrimBrush(fadeColor)),
         )
     } else {
         AnimatedVisibility(
@@ -82,7 +85,7 @@ fun BottomFadeScrim(
                 Modifier
                     .fillMaxWidth()
                     .height(scrimHeight())
-                    .background(scrimBrush()),
+                    .background(scrimBrush(fadeColor)),
             )
         }
     }

@@ -647,6 +647,11 @@
     <string name="card_height_default">默认</string>
     <string name="card_height_value">%1$d%%</string>
     <string name="show_teacher">显示教师</string>
+    <string name="show_grid_lines">显示网格线</string>
+    <string name="schedule_card_style">课表样式</string>
+    <string name="schedule_card_style_desc">课程卡片与顶栏的配色</string>
+    <string name="schedule_card_style_simple_premium">简约高级</string>
+    <string name="schedule_card_style_fresh_bright">明快清新</string>
     <!-- 待办（个性化页） -->
     <string name="section_todo">待办</string>
     <string name="todo_masonry_view">瀑布流视图</string>

@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
@@ -54,6 +55,9 @@ import com.fangyi.classpp.ui.theme.isDarkTheme
 
 private val CardShape = RoundedCornerShape(6.dp)
 private val BarWidth = 3.dp
+
+/** 「明快清新」卡底混色比例：课程色 20% 预混到页面底色，预混结果为不透明色（网格线不透出） */
+private const val ScheduleCardTintAlpha = 0.2f
 
 /** 内容区内边距：行预算的固定开销与实测文本宽度都由这里推导，改 padding 不必再同步改预算 */
 private val CardPaddingStart = 4.dp
@@ -107,8 +111,8 @@ internal fun resolveCardVisibility(
     showEndTime = cardHeightDp >= fullContentDp,
 )
 
-/** [CourseColor] 到卡片竖条/时间文字颜色的浅色映射（白卡底，马卡龙原色；深色见 [barColorDark]）。
- *  分支顺序与枚举声明一致（颜色选集 18 色） */
+/** [CourseColor] 到卡片竖条/时间文字颜色的浅色映射（浅色主题用，马卡龙原色；深色见 [barColorDark]）。
+ *  「明快清新」下同一色板还用于卡底混色与次级文字。分支顺序与枚举声明一致（颜色选集 18 色） */
 private val CourseColor.barColorLight: Color
     get() = when (this) {
         CourseColor.Pink -> Color(0xFFEDB5C9)
@@ -243,7 +247,12 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
 }
 
 /**
- * 课程卡片：白底圆角卡 + 左侧彩色竖条。
+ * 课程卡片：圆角卡 + 左侧彩色竖条。
+ *
+ * [style] 为个性化页「课表」分组的样式选择（默认 [ScheduleCardStyle.SimplePremium]，白卡）；
+ * [ScheduleCardStyle.BrightFresh] 下卡底 = 当前板课程色 20% 预混到页面底 surface（不透明），
+ * 课程名取反板课程色（浅色主题用深色板、深色主题用浅色板），教师/地点随起止时间取当前板
+ * 课程色；整卡置灰（本周不上）的规则两种样式一致。
  *
  * 自上而下：开始时间（竖条同色）→ 课程名 → 教师 → @楼名 房间，底部对齐结束时间。
  * 卡高不足时按「结束时间 → 开始时间」的顺序收起（阈值见 [cardContentHeightDp]）：
@@ -272,18 +281,25 @@ fun CourseCard(
     slot: TimeSlot,
     modifier: Modifier = Modifier,
     showTeacher: Boolean = true,
+    style: ScheduleCardStyle = ScheduleCardStyle.SimplePremium,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     endTime: String = slot.endTime,
 ) {
     val inactiveColor = MaterialTheme.classppColors.negative
     val dark = MaterialTheme.isDarkTheme
+    val freshStyle = style == ScheduleCardStyle.BrightFresh
     val barColor = if (course.active) {
         course.color.barColor(dark)
     } else {
         inactiveColor
     }
-    val secondaryColor = if (course.active) MaterialTheme.classppColors.secondaryText else inactiveColor
+    // 教师/地点：明快清新取当前板课程色（与起止时间同色），原作维持次级文字色；置灰卡恒 negative
+    val secondaryColor = when {
+        !course.active -> inactiveColor
+        freshStyle -> barColor
+        else -> MaterialTheme.classppColors.secondaryText
+    }
     // 调课卡在课程名前内联一个 Primary 色的「调」字：与课名同排同行，不再占角标宽度；
     // 无障碍描述带上原名次，视障用户也能知道这张卡是从哪次课调过来的
     val adjustedDescription = if (course.adjustmentId != null) {
@@ -291,7 +307,20 @@ fun CourseCard(
     } else {
         null
     }
-    val nameColor = if (course.active) MaterialTheme.colorScheme.onSurface else inactiveColor
+    // 课程名：明快清新取反板课程色（浅色主题用深色板、深色主题用浅色板），保证彩色卡底上可读
+    val nameColor = when {
+        !course.active -> inactiveColor
+        freshStyle -> course.color.barColor(dark = !dark)
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    // 卡底：明快清新页面底为 surface，当前板课程色 20% 预混到页面上（置灰卡 barColor 已是
+    // negative，自动得灰底）；预混为不透明色，网格线与按压提亮都不会从卡底透出
+    val cardColor = if (freshStyle) {
+        barColor.copy(alpha = ScheduleCardTintAlpha)
+            .compositeOver(MaterialTheme.colorScheme.surface)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
     val primaryColor = MaterialTheme.colorScheme.primary
     val namePrefix = if (course.adjustmentId != null) {
         stringResource(R.string.course_adjusted_prefix)
@@ -335,7 +364,7 @@ fun CourseCard(
         modifier = modifier
             .then(pressModifier)
             .clip(CardShape)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(cardColor)
             .then(clickModifier),
     ) {
         // 左侧彩色竖条：3:1 分段对单节卡与跨节卡（requiredHeight 撑出的整卡高度）都成立

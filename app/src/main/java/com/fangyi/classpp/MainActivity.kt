@@ -81,6 +81,9 @@ import com.fangyi.classpp.ui.note.TodoInboxPreferences
 import com.fangyi.classpp.ui.note.TodoScreen
 import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
+import com.fangyi.classpp.ui.schedule.GridLinePreferences
+import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
+import com.fangyi.classpp.ui.schedule.ScheduleCardStylePreferences
 import com.fangyi.classpp.ui.schedule.ScheduleScreen
 import com.fangyi.classpp.ui.schedule.TeacherDisplayPreferences
 import com.fangyi.classpp.ui.settings.AboutUpdateSheet
@@ -286,6 +289,10 @@ class MainActivity : ComponentActivity() {
         val savedCardScales = CardHeightPreferences.load(this)
         // 课程卡片「显示教师」开关：同为 SharedPreferences 真源，冷启动读一次
         val savedShowTeacher = TeacherDisplayPreferences.load(this)
+        // 课表网格线显示开关：同为 SharedPreferences 真源，冷启动读一次
+        val savedShowGridLines = GridLinePreferences.load(this)
+        // 课表样式（简约高级 / 明快清新）：同为 SharedPreferences 真源，冷启动读一次
+        val savedScheduleCardStyle = ScheduleCardStylePreferences.load(this)
         // 玻璃材质开关（更高级的玻璃材质）：同为 SharedPreferences 真源，冷启动读一次
         val savedGlassStyle = GlassPreferences.load(this)
         // 待办收集箱「瀑布流视图」开关：同为 SharedPreferences 真源，冷启动读一次
@@ -359,6 +366,11 @@ class MainActivity : ComponentActivity() {
             // 「显示教师」开关状态：prefs 真源、重建时重读；布尔翻转无连续变化，
             // 落盘在回调里即时完成（同 themeMode），无需去抖
             val showTeacherState = remember { mutableStateOf(savedShowTeacher) }
+            // 网格线显示开关状态：同 showTeacher（prefs 真源、回调即时落盘）
+            val showGridLinesState = remember { mutableStateOf(savedShowGridLines) }
+            // 课表样式状态：同 showTeacher（prefs 真源、回调即时落盘）；
+            // State 实例同时喂课表页渲染与个性化页选择行
+            val scheduleCardStyleState = remember { mutableStateOf(savedScheduleCardStyle) }
             // 玻璃材质开关状态：同 showTeacher（prefs 真源、回调即时落盘）
             val glassStyleState = remember { mutableStateOf(savedGlassStyle) }
             // 待办收集箱「瀑布流视图」开关状态：同 showTeacher（prefs 真源、回调即时落盘）；
@@ -563,6 +575,18 @@ class MainActivity : ComponentActivity() {
                         { show: Boolean ->
                             showTeacherState.value = show
                             TeacherDisplayPreferences.save(this@MainActivity, show)
+                        }
+                    }
+                    val onSettingsShowGridLinesChange = remember {
+                        { show: Boolean ->
+                            showGridLinesState.value = show
+                            GridLinePreferences.save(this@MainActivity, show)
+                        }
+                    }
+                    val onSettingsScheduleCardStyleChange = remember {
+                        { style: ScheduleCardStyle ->
+                            scheduleCardStyleState.value = style
+                            ScheduleCardStylePreferences.save(this@MainActivity, style)
                         }
                     }
                     val onSettingsGlassStyleChange = remember {
@@ -923,6 +947,10 @@ class MainActivity : ComponentActivity() {
                                                 cardHeights = gridCardHeightsState,
                                                 // 课程卡片教师行显隐（个性化页开关写入）
                                                 showTeacher = showTeacherState,
+                                                // 网格线显隐（个性化页开关写入）
+                                                showGridLines = showGridLinesState,
+                                                // 课表样式（个性化页选择行写入）：顶栏与课程卡配色
+                                                cardStyle = scheduleCardStyleState,
                                             )
                                             AppTab.Todo -> CompositionLocalProvider(
                                                 LocalTodoSourceBadges provides todoSourceBadges,
@@ -1056,6 +1084,12 @@ class MainActivity : ComponentActivity() {
                                 showTeacher = showTeacherState,
                                 // 只改内存即时生效 + 即时落盘（布尔翻转无连续变化，无需去抖）
                                 onShowTeacherChange = onSettingsShowTeacherChange,
+                                showGridLines = showGridLinesState,
+                                // 只改内存即时生效 + 即时落盘（同 showTeacher）
+                                onShowGridLinesChange = onSettingsShowGridLinesChange,
+                                scheduleCardStyle = scheduleCardStyleState,
+                                // 只改内存即时生效 + 即时落盘（同 showTeacher）
+                                onScheduleCardStyleChange = onSettingsScheduleCardStyleChange,
                                 glassStyle = glassStyleState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
                                 onGlassStyleChange = onSettingsGlassStyleChange,

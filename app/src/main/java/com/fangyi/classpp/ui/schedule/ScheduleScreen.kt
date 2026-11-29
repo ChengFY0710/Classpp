@@ -210,6 +210,11 @@ fun ScheduleScreen(
     cardHeights: State<CardHeightScales> = mutableStateOf(CardHeightScales()),
     // 课程卡片「显示教师」开关（MainActivity 持有、个性化页写入）：State 实例透传纪律同上
     showTeacher: State<Boolean> = mutableStateOf(true),
+    // 网格线显示开关（MainActivity 持有、个性化页写入）：State 实例透传纪律同上
+    showGridLines: State<Boolean> = mutableStateOf(true),
+    // 课表样式（MainActivity 持有、个性化页写入）：State 实例透传纪律同上。
+    // 网格在 CourseGrid 内读取（叶片读值），顶栏只需离散切换的纯枚举
+    cardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
 ) {
     // get() 返回即 bootstrap 完成，此分支仅首帧毫秒级；早返回后下方 smart cast 为非空
     if (repository == null) {
@@ -351,13 +356,16 @@ fun ScheduleScreen(
 
     val listState = rememberLazyListState()
     val hazeState = rememberHazeState()
+    // 页面底（明快清新取 surface，与展开态顶栏带互换）：Scaffold、玻璃采样底色与底部
+    // 渐隐遮罩共用；样式为离散切换，这里读一次值、切换时随整屏重组一次
+    val pageBackground = cardStyle.value.pageBackground()
     // 顶栏周数胶囊的液态玻璃：设置页「更高级的玻璃材质」开关 + API 31+（RenderEffect）
     // 双门控，关闭即原实心底（blurProgress 渐变的扁平灰底→surface）。采样层 = 页面
     // 底色 + 课程网格——网格从顶栏下滚过，玻璃才有东西可折射（底色必须画进采样层，
     // 否则漏透明像素）；胶囊在采样节点之外，玻璃不会照见自己。采样与顶栏的 Haze
     // 磨砂同源（hazeSource / layerBackdrop 挂同一节点），两套采样互不干扰
     val glassPillEnabled = isGlassStyleEnabled()
-    val weekPillBackdrop = rememberGlassBackdrop(MaterialTheme.colorScheme.background)
+    val weekPillBackdrop = rememberGlassBackdrop(pageBackground)
 
     // 顶栏实测高度（含状态栏 inset）→ 网格顶部留白。两种模式各存一份：
     // 编辑转场期间 CourseGrid 按 editProgress 在两个实测值之间插值，网格随顶栏
@@ -382,6 +390,8 @@ fun ScheduleScreen(
         modifier = modifier.fillMaxSize(),
         // 统一不避让横向 inset：内容全宽出血；纵向由头部与网格自理
         contentWindowInsets = WindowInsets(0),
+        // 页面底随课表样式：简约高级 background、明快清新 surface
+        containerColor = pageBackground,
     ) { contentPadding ->
         // contentWindowInsets = WindowInsets(0)：padding 恒为 0；显式消费以满足 Scaffold
         // 的内容内距约定，纵向 inset 仍由头部与网格自理
@@ -1319,6 +1329,8 @@ fun ScheduleScreen(
                     // State 实例透传，值在 CourseGrid 内读取（拖动时本屏 skip 的关键）
                     cardHeights = cardHeights,
                     showTeacher = showTeacher,
+                    showGridLines = showGridLines,
+                    cardStyle = cardStyle,
                     onAddClick = onAddClick,
                     onEditClick = onEditClick,
                     onCourseLongClick = onCourseLongClick,
@@ -1369,6 +1381,8 @@ fun ScheduleScreen(
                 BottomFadeScrim(
                     visible = editSession == null,
                     modifier = Modifier.align(Alignment.BottomCenter),
+                    // 渐隐终点随课表样式对齐页面底（明快清新为 surface）
+                    fadeColor = pageBackground,
                 )
                 // 顶栏 ↔ 编辑栏进出场：新内容自顶部滑入淡入、旧内容向上滑出淡出，进退对称。
                 // 与网格收拢、底部遮罩、导航栏共用 [Motion.EditMillis]，同一个 editing 翻转
@@ -1412,6 +1426,7 @@ fun ScheduleScreen(
                             overlayTransitionState = effectiveOverlayTransform,
                             termStartWeekdayIndex = termStartWeekdayIndex,
                             termEndWeekdayIndex = termEndWeekdayIndex,
+                            style = cardStyle.value,
                             modifier = Modifier.onGloballyPositioned { coords ->
                                 headerHeight = with(density) { coords.size.height.toFloat().toDp() }
                             },

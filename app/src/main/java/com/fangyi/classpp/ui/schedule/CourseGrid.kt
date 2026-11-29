@@ -278,6 +278,12 @@ fun CourseGrid(
     // 课程卡片「显示教师」开关（个性化页开关，State 实例传递纪律同上）：
     // 值在下方读取一次为布尔，经 WeekPage/GridRow 传给各课程卡片
     showTeacher: State<Boolean> = mutableStateOf(true),
+    // 网格线显示开关（个性化页开关，State 实例传递纪律同上）：值在下方读取一次，
+    // 经 WeekPage/GridRow 控制各网格线绘制
+    showGridLines: State<Boolean> = mutableStateOf(true),
+    // 课表样式（个性化页选择行，State 实例传递纪律同上）：值在下方读取一次，
+    // 经 WeekPage/GridRow 传给各课程卡片
+    cardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
     onAddClick: ((day: Int, slot: TimeSlot) -> Unit)? = null,
     // adjustmentId 非空 = 被点的是调课卡（编辑态据此打开调课面板而不是课程面板）
     onEditClick: ((courseId: String, adjustmentId: String?) -> Unit)? = null,
@@ -295,6 +301,12 @@ fun CourseGrid(
     val scales = cardHeights.value
     // 教师行显隐：同 scales 一样在本组件读取一次，向下传纯布尔
     val showTeacherOnCard = showTeacher.value
+    // 网格线显隐：同 showTeacher 在本组件读取一次，向下传纯布尔
+    val showGridLinesOnGrid = showGridLines.value
+    // 课表样式：同 showTeacher 在本组件读取一次，向下传纯枚举
+    val cardStyleOnCard = cardStyle.value
+    // 页面底：简约高级 background、明快清新 surface（与展开态顶栏带互换）
+    val pageBackground = cardStyleOnCard.pageBackground()
     // 内容下限随教师开关与系统字号变；页高/跨节卡高度自动跟随
     val fontScale = LocalDensity.current.fontScale
     val minRowHeight = remember(showTeacherOnCard, fontScale) {
@@ -358,6 +370,8 @@ fun CourseGrid(
                 days = days,
                 rowHeights = rowHeights,
                 showTeacher = showTeacherOnCard,
+                showGridLines = showGridLinesOnGrid,
+                cardStyle = cardStyleOnCard,
                 showDates = showDates,
                 dateBandHeight = dateBandHeight,
                 editProgress = editProgress,
@@ -368,7 +382,7 @@ fun CourseGrid(
         LazyColumn(
             state = state,
             contentPadding = resolvedPadding,
-            modifier = gridModifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            modifier = gridModifier.fillMaxSize().background(pageBackground),
         ) {
             item(key = "weekPager") {
                 HorizontalPager(
@@ -399,6 +413,8 @@ fun CourseGrid(
                         days = days,
                         rowHeights = rowHeights,
                         showTeacher = showTeacherOnCard,
+                        showGridLines = showGridLinesOnGrid,
+                        cardStyle = cardStyleOnCard,
                         seamVisible = seamVisible,
                         listState = state,
                         showDates = showDates,
@@ -469,6 +485,8 @@ private fun WeekExitLayer(
     days: Int,
     rowHeights: List<Dp>,
     showTeacher: Boolean,
+    showGridLines: Boolean,
+    cardStyle: ScheduleCardStyle,
     showDates: Boolean,
     dateBandHeight: Dp,
     editProgress: State<Float>,
@@ -492,7 +510,7 @@ private fun WeekExitLayer(
                 scaleY = shrink
             }
             .clipToBounds()
-            .background(MaterialTheme.colorScheme.background),
+            .background(cardStyle.pageBackground()),
     ) {
         Box(
             modifier = Modifier
@@ -526,6 +544,8 @@ private fun WeekExitLayer(
                     days = days,
                     rowHeights = rowHeights,
                     showTeacher = showTeacher,
+                    showGridLines = showGridLines,
+                    cardStyle = cardStyle,
                     seamVisible = seamVisible,
                     listState = listState,
                     showDates = showDates,
@@ -573,6 +593,8 @@ private fun WeekPage(
     // 主行循环与跨节卡叠加层按下标取同一行的值，两层才能逐行对齐
     rowHeights: List<Dp>,
     showTeacher: Boolean,
+    showGridLines: Boolean,
+    cardStyle: ScheduleCardStyle,
     seamVisible: State<Boolean>,
     listState: LazyListState,
     showDates: Boolean,
@@ -592,12 +614,12 @@ private fun WeekPage(
     val density = LocalDensity.current
     val bandPx = with(density) { dateBandHeight.toPx() }
     val trailingPx = with(density) { TrailingScrollSpace.toPx() }
-    val outline = MaterialTheme.colorScheme.outline
+    val outline = cardStyle.gridLineColor()
     Box(
         modifier = modifier
             .graphicsLayer { }
             .drawBehind {
-                if (seamVisible.value) {
+                if (seamVisible.value && showGridLines) {
                     val stroke = GridLineWidth.toPx()
                     // 页右缘正是最后一列的边界（列按宽度等分）→ 与末尾接缝线同一条
                     val x = size.width - stroke / 2f
@@ -617,6 +639,8 @@ private fun WeekPage(
                 DateBand(
                     weekDates = content.dates,
                     days = days,
+                    cardStyle = cardStyle,
+                    showGridLines = showGridLines,
                     height = dateBandHeight,
                     highlightDate = content.highlightDate,
                     highlightIsToday = content.highlightIsToday,
@@ -634,6 +658,8 @@ private fun WeekPage(
                     days = days,
                     rowHeight = rowHeights[index],
                     showTeacher = showTeacher,
+                    showGridLines = showGridLines,
+                    cardStyle = cardStyle,
                     editProgress = editProgress,
                     addCardsMounted = addCardsMounted,
                     editMode = editMode,
@@ -680,6 +706,7 @@ private fun WeekPage(
                                     course = course,
                                     slot = slot,
                                     showTeacher = showTeacher,
+                                    style = cardStyle,
                                     endTime = timeSlots[lastIdx].endTime,
                                     // 必须 required：单元格内容区最高只有一行（行高 − 内边距），
                                     // 普通 height() 会被父约束钳回单行高度，跨不出去。
@@ -741,6 +768,8 @@ private fun WeekPage(
 private fun DateBand(
     weekDates: List<Date>,
     days: Int,
+    cardStyle: ScheduleCardStyle,
+    showGridLines: Boolean,
     height: Dp,
     highlightDate: Date,
     highlightIsToday: Boolean,
@@ -752,7 +781,7 @@ private fun DateBand(
 ) {
     val density = LocalDensity.current
     val bandHeightPx = with(density) { DateBandHeight.toPx() }
-    val outline = MaterialTheme.colorScheme.outline
+    val outline = cardStyle.gridLineColor()
 
     Row(
         modifier = Modifier
@@ -777,10 +806,11 @@ private fun DateBand(
                 clip = true
             }
 
-            .background(MaterialTheme.colorScheme.background)
+            .background(cardStyle.pageBackground())
             // 网格线画在 graphicsLayer 之后（更内层），随日期带渐隐一起淡出；
             // 画在 background 之后，线条压在带底色之上
             .drawBehind {
+                if (!showGridLines) return@drawBehind
                 val stroke = GridLineWidth.toPx()
                 // 各列内部边界（共 days-1 条）；末列右界即页右缘，与接缝线同一条故不重复画
                 columnDividerXs(size.width, days).forEach { x ->
@@ -864,6 +894,8 @@ private fun GridRow(
     days: Int,
     rowHeight: Dp,
     showTeacher: Boolean,
+    showGridLines: Boolean,
+    cardStyle: ScheduleCardStyle,
     editProgress: State<Float>,
     addCardsMounted: Boolean,
     editMode: Boolean,
@@ -872,12 +904,13 @@ private fun GridRow(
     onCourseLongClick: ((courseId: String, adjustmentId: String?, anchor: Rect) -> Unit)?,
     onSlotLongClick: ((day: Int, slot: TimeSlot, anchor: Rect) -> Unit)?,
 ) {
-    val outline = MaterialTheme.colorScheme.outline
+    val outline = cardStyle.gridLineColor()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(rowHeight)
             .drawBehind {
+                if (!showGridLines) return@drawBehind
                 val stroke = GridLineWidth.toPx()
                 columnDividerXs(size.width, days).forEach { x ->
                     drawLine(outline, Offset(x, 0f), Offset(x, size.height), strokeWidth = stroke)
@@ -939,6 +972,7 @@ private fun GridRow(
                         course = course,
                         slot = slot,
                         showTeacher = showTeacher,
+                        style = cardStyle,
                         modifier = Modifier
                             .fillMaxSize()
                             // 长按菜单的锚点取卡片自身窗口坐标（填满格 = 格坐标）

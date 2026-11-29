@@ -51,6 +51,7 @@ import com.fangyi.classpp.ui.motion.ProvideOverscroll
 import com.fangyi.classpp.ui.motion.rememberPageOverlayTransitionState
 import com.fangyi.classpp.ui.motion.rubberBandVerticalScroll
 import com.fangyi.classpp.ui.schedule.CardHeightScales
+import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schools.SchoolUiBindings
 import com.fangyi.classpp.ui.theme.LocalNavigationBarHeight
 import com.fangyi.classpp.ui.theme.PageHorizontalSpacing
@@ -242,6 +243,12 @@ fun SettingsScreen(
     // 课程卡片「显示教师」开关（同 cardHeights 的透传纪律）
     showTeacher: State<Boolean> = mutableStateOf(true),
     onShowTeacherChange: (Boolean) -> Unit = {},
+    // 网格线显示开关（同 cardHeights 的透传纪律）
+    showGridLines: State<Boolean> = mutableStateOf(true),
+    onShowGridLinesChange: (Boolean) -> Unit = {},
+    // 课表样式选择行（同 cardHeights 的透传纪律）
+    scheduleCardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
+    onScheduleCardStyleChange: (ScheduleCardStyle) -> Unit = {},
     // 玻璃材质开关（同 cardHeights 的透传纪律；兜底值与 GlassPreferences 默认一致为开启）
     glassStyle: State<Boolean> = mutableStateOf(true),
     onGlassStyleChange: (Boolean) -> Unit = {},
@@ -562,6 +569,10 @@ fun SettingsScreen(
                                                 onCardHeightsChange = onCardHeightsChange,
                                                 showTeacher = showTeacher,
                                                 onShowTeacherChange = onShowTeacherChange,
+                                                showGridLines = showGridLines,
+                                                onShowGridLinesChange = onShowGridLinesChange,
+                                                scheduleCardStyle = scheduleCardStyle,
+                                                onScheduleCardStyleChange = onScheduleCardStyleChange,
                                                 glassStyle = glassStyle,
                                                 onGlassStyleChange = onGlassStyleChange,
                                                 todoMasonry = todoMasonry,

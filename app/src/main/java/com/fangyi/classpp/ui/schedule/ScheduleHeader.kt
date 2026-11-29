@@ -348,8 +348,9 @@ internal fun collapsedPillX(
  * 不先改回周五就无法从设置页切回 5 天，这个开关是那条退路）。
  *
  * [blurProgress] ∈ [0,1]（与日期带渐隐同步）：>0 时头部背景改为
- * Haze 背景模糊（叠在 surface 兜底色之上），顶部最强、向下渐弱；
- * 同时驱动周数胶囊从扁平灰底过渡到半透明白 + 投影。
+ * Haze 背景模糊（叠在兜底色之上，简约高级为 surface、明快清新为 background），
+ * 顶部最强、向下渐弱；同时驱动周数胶囊从扁平灰底过渡到半透明白 + 投影
+ * （明快清新下胶囊恒为 surface 底，投影照旧随进度长出）。
  * 传 [State] 而非 Float：兜底色 / 胶囊底材 / 投影 / 玻璃 alpha 与 Haze Style 全在
  * 绘制期（或 Style 解析时）读它，滚动不触发重组；null（如 @Preview）视作 0，
  * 保持不透明背景。State 身份必须由宿主 remember 稳定持有。
@@ -365,6 +366,10 @@ internal fun collapsedPillX(
  * 折叠终态改液态玻璃底 + Q弹按压放大——玻璃随 [blurProgress] 淡入接替实心底渐变
  * （展开态的扁平灰底形态不变，见 WeekPill）；null（默认，如 @Preview / 玻璃开关
  * 关闭）维持原实心底 + pressFeedback。
+ *
+ * [style] 为个性化页「课表」分组的样式选择（默认 [ScheduleCardStyle.SimplePremium]）：
+ * [ScheduleCardStyle.BrightFresh] 下页面底取 surface、展开态顶栏带取 background（与页面底
+ * 互换），滚动时兜底色渐回页面底 surface；周数胶囊取 surface（两端同色）。Haze 与玻璃行为不变。
  *
  * [termStartWeekdayIndex]/[termEndWeekdayIndex] 非空时星期行的对应列绿（Correct）/红（Error）：
  * 查看开学/结课所在周时由调用方传入该日期的星期下标（周一起始，与 [weekIndex] 同规则），
@@ -394,6 +399,7 @@ fun ScheduleHeader(
     // 本页自己的覆盖层转场状态（AI/教务网页的视差）：非空时优先于
     // [LocalPageOverlayTransform] 注入的外层状态，用于视差期间顶栏冻结
     overlayTransitionState: PageOverlayTransitionState? = null,
+    style: ScheduleCardStyle = ScheduleCardStyle.SimplePremium,
 ) {
     val fraction = collapseFraction.coerceIn(0f, 1f)
     val iconAlpha = 1f - fraction
@@ -403,9 +409,15 @@ fun ScheduleHeader(
     fun progress(): Float = (blurProgress?.value ?: 0f).coerceIn(0f, 1f)
     // Haze 效果只在进度跨过 0 时挂载 / 卸载：派生成布尔，组合期只在端点翻转一次
     val hazeActive by remember(blurProgress) { derivedStateOf { progress() > 0f } }
-    // 兜底色两端：随主题在组合期取好，插值进度留到 draw 阶段读
-    val fallbackSurface = MaterialTheme.colorScheme.surface
-    val fallbackBackground = MaterialTheme.colorScheme.background
+    // 兜底色两端：展开端（进度 0）与页面底（进度 1）。简约高级 surface → background；
+    // 明快清新页面底与顶栏带互换，展开端 background → 滚动端 surface。
+    // 颜色在组合期取好，插值进度留到 draw 阶段读
+    val pageBase = style.pageBackground()
+    val bandBase = if (style == ScheduleCardStyle.BrightFresh) {
+        MaterialTheme.colorScheme.background
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
 
     val calendar = remember(date) { Calendar.getInstance().apply { time = date } }
     val monthDay = stringResource(
@@ -603,6 +615,7 @@ fun ScheduleHeader(
                 hazeState = hazeState,
                 backdrop = pillBackdrop,
                 onMenuExpandedChange = onMenuExpandedChange,
+                style = style,
             )
         },
         modifier = modifier
@@ -617,14 +630,15 @@ fun ScheduleHeader(
                     Modifier
                 },
             )
-            // 兜底色随模糊进度由 surface 渐向 background：progress≈0 时与原不透明背景逐帧一致；
+            // 兜底色随模糊进度由展开端色渐向页面底（简约高级 surface→background，
+            // 明快清新 background→surface）：progress≈0 时与原不透明背景逐帧一致；
             // 模糊激活后，模糊输出盖不到的区域（跨多周跳转整块平移网格时的覆盖缺口、
             // progressive 渐弱到 0 的顶栏底缘）露出的就是这层兜底——对齐到下方页面基础底色
             // background，缺口才不会以亮一档的 surface 闪出白块（深色主题同理）。
             // 稳态下源图层满屏、兜底色完全被模糊盖住，此渐变对正常观感无影响
             // 颜色在组合期取好，进度在 draw 阶段读——滚动不触发重组
             .drawBehind {
-                drawRect(lerp(fallbackSurface, fallbackBackground, progress()))
+                drawRect(lerp(bandBase, pageBase, progress()))
             }
             .then(
                 if (hazeState != null && hazeActive) {
@@ -750,6 +764,7 @@ private fun WeekPill(
     modifier: Modifier = Modifier,
     blurProgress: State<Float>? = null,
     backdrop: Backdrop? = null,
+    style: ScheduleCardStyle = ScheduleCardStyle.SimplePremium,
     onMenuExpandedChange: (Boolean) -> Unit = {},
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -812,9 +827,13 @@ private fun WeekPill(
         // 滚动进度只在绘制期读；null 视作 0（预览 / 无进度宿主）
         fun pillProgress(): Float = (blurProgress?.value ?: 0f).coerceIn(0f, 1f)
         // 底材两端色与玻璃染色随主题在组合期取好（DrawScope 读不了组合上下文），
-        // 插值进度留到 draw 阶段
+        // 插值进度留到 draw 阶段。明快清新展开端也取 surface（两端同色 → 胶囊恒为 surface 底）
         val pillSurface = MaterialTheme.colorScheme.surface
-        val pillBackground = MaterialTheme.colorScheme.background
+        val pillBackground = if (style == ScheduleCardStyle.BrightFresh) {
+            pillSurface
+        } else {
+            MaterialTheme.colorScheme.background
+        }
         // 玻璃表面染色：叠原 surface 底色——白玻璃
         val surfaceTint = pillSurface.copy(alpha = LiquidGlassStyle.Pill.tintAlpha)
         // 胶囊 = 按压反馈 + 柔影 + 手势 + 内容；底材单独拆成底层子 Box——玻璃要随
@@ -850,7 +869,8 @@ private fun WeekPill(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            // 底材层：扁平灰底 → surface 的原渐变原样保留（玻璃模式也不改终点）——
+            // 底材层：扁平灰底 → surface 的原渐变原样保留（玻璃模式也不改终点；明快清新两端
+            // 同色）——
             // 玻璃输出本身不透明（采样层画了页面底色），直接在不透明底材上淡入即可：
             // 中段是两张不透明图像的干净叠化，不会有半透明底透出原始网格的发暗感。
             // 底材插值与玻璃 alpha 都在 draw 阶段读进度，滚动期间零重组

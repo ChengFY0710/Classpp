@@ -517,6 +517,11 @@
     <string name="card_height_default">Default</string>
     <string name="card_height_value">%1$d%%</string>
     <string name="show_teacher">Show teacher</string>
+    <string name="show_grid_lines">Show grid lines</string>
+    <string name="schedule_card_style">Timetable style</string>
+    <string name="schedule_card_style_desc">Colors for course cards and the top bar</string>
+    <string name="schedule_card_style_simple_premium">Simple and premium</string>
+    <string name="schedule_card_style_fresh_bright">Bright and fresh</string>
     <!-- Todo (Personalization) -->
     <string name="section_todo">Todo</string>
     <string name="todo_masonry_view">Waterfall view</string>
