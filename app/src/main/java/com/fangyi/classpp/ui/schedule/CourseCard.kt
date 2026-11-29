@@ -47,6 +47,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
+import com.fangyi.classpp.ui.components.darkened
 import com.fangyi.classpp.ui.motion.pressFeedback
 import com.fangyi.classpp.ui.theme.ClassppTextTokens
 import com.fangyi.classpp.ui.theme.ClassppTheme
@@ -56,8 +57,11 @@ import com.fangyi.classpp.ui.theme.isDarkTheme
 private val CardShape = RoundedCornerShape(6.dp)
 private val BarWidth = 3.dp
 
-/** 「明快清新」卡底混色比例：课程色 20% 预混到页面底色，预混结果为不透明色（网格线不透出） */
-private const val ScheduleCardTintAlpha = 0.2f
+/** 「明快清新」卡底混色比例：课程色 15% 预混到页面底色，预混结果为不透明色（网格线不透出） */
+private const val ScheduleCardTintAlpha = 0.15f
+
+/** 「明快清新」课程名的压暗系数：反板课程色再同比压暗一档（两种主题同系数） */
+private const val ScheduleCardTitleDim = 0.85f
 
 /** 内容区内边距：行预算的固定开销与实测文本宽度都由这里推导，改 padding 不必再同步改预算 */
 private val CardPaddingStart = 4.dp
@@ -250,9 +254,9 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
  * 课程卡片：圆角卡 + 左侧彩色竖条。
  *
  * [style] 为个性化页「课表」分组的样式选择（默认 [ScheduleCardStyle.SimplePremium]，白卡）；
- * [ScheduleCardStyle.BrightFresh] 下卡底 = 当前板课程色 20% 预混到页面底 surface（不透明），
- * 课程名取反板课程色（浅色主题用深色板、深色主题用浅色板），教师/地点随起止时间取当前板
- * 课程色；整卡置灰（本周不上）的规则两种样式一致。
+ * [ScheduleCardStyle.BrightFresh] 下卡底 = 当前板课程色 15% 预混到页面底 surface（不透明），
+ * 课程名取反板课程色（浅色主题用深色板、深色主题用浅色板）再同比压暗一档，教师/地点随
+ * 起止时间取当前板课程色；整卡置灰（本周不上）的规则两种样式一致。
  *
  * 自上而下：开始时间（竖条同色）→ 课程名 → 教师 → @楼名 房间，底部对齐结束时间。
  * 卡高不足时按「结束时间 → 开始时间」的顺序收起（阈值见 [cardContentHeightDp]）：
@@ -307,13 +311,14 @@ fun CourseCard(
     } else {
         null
     }
-    // 课程名：明快清新取反板课程色（浅色主题用深色板、深色主题用浅色板），保证彩色卡底上可读
+    // 课程名：明快清新取反板课程色（浅色主题用深色板、深色主题用浅色板）后再同比压暗一档，
+    // 保证彩色卡底上足够沉、可读
     val nameColor = when {
         !course.active -> inactiveColor
-        freshStyle -> course.color.barColor(dark = !dark)
+        freshStyle -> course.color.barColor(dark = !dark).darkened(ScheduleCardTitleDim)
         else -> MaterialTheme.colorScheme.onSurface
     }
-    // 卡底：明快清新页面底为 surface，当前板课程色 20% 预混到页面上（置灰卡 barColor 已是
+    // 卡底：明快清新页面底为 surface，当前板课程色 15% 预混到页面上（置灰卡 barColor 已是
     // negative，自动得灰底）；预混为不透明色，网格线与按压提亮都不会从卡底透出
     val cardColor = if (freshStyle) {
         barColor.copy(alpha = ScheduleCardTintAlpha)
