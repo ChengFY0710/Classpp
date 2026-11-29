@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseIn
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -682,11 +682,11 @@ internal fun DayScreen(
     // 滚动只在 04 开启）、04 列表在顶部时也由根级接管——图片卡/内容卡上任意起手都
     // 用同一份原始 dy 推进 collapse，没有起手阈值。
     val bandTintBrush = remember {
-        // 接近 HazeProgressive 的 EaseIn 渐隐：01 底部 30% 黑 tint，只是拆到 Haze 外，
+        // 与 DayBandStyle 的 LinearEasing 渐入同曲线：01 底部 30% 黑 tint，只是拆到 Haze 外，
         // 让 02 起能把 tint 干净地降到 0（Haze style 在组合期固定，不能逐帧改 tint）。
         Brush.verticalGradient(
             colors = List(11) { index ->
-                Color.Black.copy(alpha = EaseIn.transform(index / 10f))
+                Color.Black.copy(alpha = index / 10f)
             },
         )
     }
@@ -2413,20 +2413,32 @@ private fun DayTopBar(
 }
 
 /**
- * 01 顶部磨砂配方：顶部最强向下渐隐，黑色 tint 24%（照片底恒定用黑，不随主题）。
+ * 01 顶部磨砂配方：顶部最强向下线性渐隐，黑色 tint 24%（照片底恒定用黑，不随主题）。
  * 无参数、不读主题，提成单例共享；2.1 的 Style 按 identity 比较，单例天然稳定。
  */
 private val DayTopScrimStyle: HazeBlurStyle = HazeBlurStyle {
     blurRadius(25.dp)
-    progressive(HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f))
+    progressive(
+        HazeProgressive.verticalGradient(
+            easing = LinearEasing,
+            startIntensity = 1f,
+            endIntensity = 0f,
+        )
+    )
     colorEffects(listOf(HazeColorEffect.tint(Color.Black.copy(alpha = 0.24f))))
     noiseFactor(0f)
 }
 
-/** 图片卡下段模糊带：只出模糊，tint 由 drawWithContent 的渐变叠层按进度控制。 */
+/** 图片卡下段模糊带：只出模糊线性渐入，tint 由 drawWithContent 的渐变叠层按进度控制。 */
 private val DayBandStyle: HazeBlurStyle = HazeBlurStyle {
     blurRadius(25.dp)
-    progressive(HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f))
+    progressive(
+        HazeProgressive.verticalGradient(
+            easing = LinearEasing,
+            startIntensity = 0f,
+            endIntensity = 1f,
+        )
+    )
     noiseFactor(0f)
 }
 

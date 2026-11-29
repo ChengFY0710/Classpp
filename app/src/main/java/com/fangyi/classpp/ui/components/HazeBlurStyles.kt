@@ -1,5 +1,6 @@
 package com.fangyi.classpp.ui.components
 
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -37,7 +38,7 @@ internal fun hazeSources(state: HazeState): HazeInput.Sources =
 private const val HazeTopBarTintAlpha = 0.30f
 
 /**
- * 顶栏渐变磨砂：顶部最强、向下渐弱（vertical 1→0），磨砂 tint 30%。
+ * 顶栏渐变磨砂：顶部最强、向下线性渐弱（vertical 1→0 + LinearEasing），磨砂 tint 30%。
  *
  * 1.x 的 `hazeEffect { blurRadius = ...; progressive = ...; tints = ... }` 在 2.0 改为
  * 不可变、可共享的 [HazeBlurStyle]：属性写入变成 Style 函数，tint 由 [HazeColorEffect] 工厂创建。
@@ -59,7 +60,13 @@ internal fun hazeTopBarStyle(
     return remember(radius, tint, opacity) {
         HazeBlurStyle {
             blurRadius(radius)
-            progressive(HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f))
+            progressive(
+                HazeProgressive.verticalGradient(
+                    easing = LinearEasing,
+                    startIntensity = 1f,
+                    endIntensity = 0f,
+                )
+            )
             colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = HazeTopBarTintAlpha))))
             noiseFactor(0f)
             alpha((opacity?.value ?: 1f).coerceIn(0f, 1f))
