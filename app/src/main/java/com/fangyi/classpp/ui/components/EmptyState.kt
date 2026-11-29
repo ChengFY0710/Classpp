@@ -36,7 +36,7 @@ private val EmptyStateVerticalPadding = 48.dp
 private val EmptyStateIconTitleSpacing = 8.dp
 
 /** 标题 ↔ 描述默认间距：3dp。 */
-private val EmptyStateTitleDescriptionSpacing = 3.dp
+private val EmptyStateTitleDescriptionSpacing = 6.dp
 
 /** 描述 ↔ 操作默认间距：12dp。 */
 private val EmptyStateDescriptionActionSpacing = 12.dp
