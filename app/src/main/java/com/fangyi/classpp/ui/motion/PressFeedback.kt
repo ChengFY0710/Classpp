@@ -41,9 +41,10 @@ import kotlinx.coroutines.launch
  * 先等按压动画完整播完再回弹，保证每次按下都完整可见（对标系统 ripple 的最短可见
  * 时长做法）；Cancel（拖动被滚动抢走）则立即回弹，列表起手不闪。
  *
- * 时长与曲线取 ui.motion 的公共 token：按下 [Motion.FastMillis] + [Motion.Decelerate]
- * （起步即全速，无迟滞感），松手 [Motion.Settle] 弹簧回位。放大倍率、提亮幅度等
- * 仅供本效果使用的参数留在本文件。
+ * 曲线取 ui.motion 的公共 token：按下 [Motion.Decelerate]（起步即全速，无迟滞感），
+ * 松手 [Motion.Settle] 弹簧回位。按压上行时长独用 [PressMillis]、不与 [Motion.FastMillis]
+ * 共用——150ms 是选中/开关这类状态切换的节奏，按压是持续态，多留一拍才不显仓促。
+ * 放大倍率、提亮幅度等仅供本效果使用的参数留在本文件。
  *
  * 提亮刻意没有走 graphicsLayer 的 colorFilter：colorFilter 会让 Compose 把整层内容
  * 渲染进一张与图层同尺寸的离屏缓冲（RenderNode 合成层），子树里向轮廓外溢出的投影
@@ -84,7 +85,7 @@ fun Modifier.pressFeedback(
                     exitJob?.cancel()
                     pressJob?.cancel()
                     pressJob = launch {
-                        progress.animateTo(1f, tween(Motion.FastMillis, easing = Motion.Decelerate))
+                        progress.animateTo(1f, tween(PressMillis, easing = Motion.Decelerate))
                     }
                 }
                 is PressInteraction.Release -> {
@@ -147,6 +148,9 @@ fun Modifier.pressFeedback(
 
 /** 默认按压放大倍率：中小控件够用；大卡片可传更小值、小图标钮可传更大值。 */
 private const val DefaultPressScale = 1.04f
+
+/** 按压上行时长：不与 [Motion.FastMillis]（150ms）共用——按压是持续态，比状态切换多留一拍更从容。 */
+private const val PressMillis = 200
 
 /** 提亮幅度（加色白的峰值透明度）。白底组件物理上无法更亮，反馈由缩放承担。 */
 private const val BrightnessLift = 0.15f
