@@ -46,6 +46,7 @@ import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
 import com.fangyi.classpp.appVersionCode
 import com.fangyi.classpp.appVersionName
+import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.update.ApkDownloadError
 import com.fangyi.classpp.data.update.ApkDownloadResult
 import com.fangyi.classpp.data.update.ApkDownloader
@@ -670,10 +671,16 @@ private fun LazyListScope.updateReleaseHistoryItems(releases: List<AppUpdateRele
 /** 版本卡头部行高：52dp 钉死（对齐 SheetCard 白卡「约 52dp 行高」规格），不随系统字号漂移 */
 private val UpdateReleaseHeaderHeight = 52.dp
 
+/** 版本卡日期展示：`yyyy-MM-dd` → `yyyy/M/d`（月/日去前导零）；解析失败回退原文 */
+private fun formatUpdateReleaseDate(raw: String): String {
+    val (year, month, day) = IsoDate.parseOrNull(raw)?.yearMonthDay() ?: return raw
+    return "$year/$month/$day"
+}
+
 /**
  * 单个版本的更新日志卡：头部行（版本号 + 日期 + 箭头）可点收起/展开下方说明，样式对齐
- * [SettingsCard] 行规格（版本号 fieldLabel、日期/箭头 fieldValue·primary、行内距 16），
- * 头部行高钉 [UpdateReleaseHeaderHeight]（52dp，收起态即整卡高）。
+ * [SettingsCard] 行规格（版本号 fieldLabel、日期 fieldValue·secondaryText、箭头 primary、
+ * 行内距 16），头部行高钉 [UpdateReleaseHeaderHeight]（52dp，收起态即整卡高）。
  * [defaultExpanded] 只管首次进场（最新版/目标版展开、其余收起）；浮层每次打开重新计
  * （会话内的收起/展开经 rememberSaveable 随 item 保留，见 [UpdateReleaseCard] 的 expanded）。
  * 「更新日志」历史与「检查更新」的目标版本说明共用本卡，字段由调用方从各自数据类取出。
@@ -721,8 +728,9 @@ private fun UpdateReleaseCard(
                 )
                 if (publishedAt.isNotBlank()) {
                     Text(
-                        text = publishedAt,
+                        text = formatUpdateReleaseDate(publishedAt),
                         style = MaterialTheme.classppTextStyles.fieldValue,
+                        color = MaterialTheme.classppColors.secondaryText,
                     )
                     Spacer(Modifier.width(6.dp))
                 }
