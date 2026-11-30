@@ -24,13 +24,13 @@ import com.fangyi.classpp.data.model.RepeatType
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.occurrencesBetween
 import com.fangyi.classpp.ui.LocalToday
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.DayCalendar
 import com.fangyi.classpp.ui.components.DayCalendarBackAction
 import com.fangyi.classpp.ui.components.DayCalendarDayStatus
 import com.fangyi.classpp.ui.components.OverlaySheet
-import com.fangyi.classpp.ui.components.SheetInfoCard
-import com.fangyi.classpp.ui.components.SheetInfoEntry
+import com.fangyi.classpp.ui.component.SheetInfoCard
+import com.fangyi.classpp.ui.component.SheetInfoEntry
 import com.fangyi.classpp.ui.components.SheetTopAction
 import com.fangyi.classpp.ui.components.rememberDayCalendarFoldState
 import com.fangyi.classpp.ui.theme.ClassppTheme

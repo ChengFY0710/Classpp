@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,10 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.theme.ClassppTextTokens
 import com.fangyi.classpp.ui.theme.classppColors
 import com.fangyi.classpp.ui.theme.tabularNumbers
+import com.fangyi.freshui.R
 import com.kyant.shapes.RoundedRectangle
 
 /** 图标尺寸：18dp，与浮层卡片标题图标同档，小于行卡 24dp 图标槽。 */

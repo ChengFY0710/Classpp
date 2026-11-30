@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import dev.chrisbanes.haze.HazeState
+import com.fangyi.classpp.ui.component.ColorSwatchCard
 
 /**
  * 颜色选择弹卡（BottomSelectSheet 变体）：内容为 [ColorSwatchCard] 色球阵列——逐行均布、

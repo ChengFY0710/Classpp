@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +68,7 @@ fun SheetInfoPillRow(
  * [content] 里逐枚放 [SheetPill]；[modifier] 由调用方按需追加（如纵向边距）。
  */
 @Composable
-internal fun SheetPillRow(
+fun SheetPillRow(
     modifier: Modifier = Modifier,
     content: @Composable FlowRowScope.() -> Unit,
 ) {
@@ -89,7 +89,7 @@ internal fun SheetPillRow(
  * 标签色文字（与 NoteCard 的 [TagChip] 同源配色），两处因此同形不同色。
  */
 @Composable
-internal fun SheetPill(
+fun SheetPill(
     text: String,
     containerColor: Color,
     contentColor: Color,

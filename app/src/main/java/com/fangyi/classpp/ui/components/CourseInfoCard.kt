@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.data.model.CourseColor as DataCourseColor
 import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.classpp.data.model.WeekPattern
+import com.fangyi.classpp.ui.component.SheetCard
 import com.fangyi.classpp.ui.schedule.CourseColor
 import com.fangyi.classpp.ui.schedule.barColor
 import com.fangyi.classpp.ui.theme.CardSectionSpacing

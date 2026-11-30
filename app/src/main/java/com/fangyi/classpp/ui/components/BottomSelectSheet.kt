@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
+import com.fangyi.classpp.ui.component.rememberImeVisible
 import com.fangyi.classpp.ui.effect.hazeCardStyle
 import com.fangyi.classpp.ui.effect.hazeSources
 import com.fangyi.classpp.ui.motion.Motion

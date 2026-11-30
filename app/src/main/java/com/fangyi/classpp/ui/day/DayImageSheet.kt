@@ -34,7 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.components.EmptyState
+import com.fangyi.classpp.ui.component.EmptyState
 import com.fangyi.classpp.ui.components.MenuGravity
 import com.fangyi.classpp.ui.components.MenuPlacement
 import com.fangyi.classpp.ui.components.OverlaySheet

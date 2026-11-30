@@ -15,10 +15,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
-import com.fangyi.classpp.ui.components.BackHandlerHidesKeyboard
+import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
 import com.fangyi.classpp.ui.components.BottomDateSelectCard
 import com.fangyi.classpp.ui.components.BottomNumberSelectCard
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.OverlaySheet
 import com.fangyi.classpp.ui.components.SettingsCardwithIcon
 import com.fangyi.classpp.ui.components.SettingsCardwithIconItem

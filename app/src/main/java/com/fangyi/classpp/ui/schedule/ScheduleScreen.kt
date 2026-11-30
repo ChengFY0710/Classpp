@@ -88,8 +88,8 @@ import com.fangyi.classpp.data.sortedFor
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.LocalTodayState
 import com.fangyi.classpp.ui.components.BottomFadeScrim
-import com.fangyi.classpp.ui.components.EmptyState
-import com.fangyi.classpp.ui.components.EmptyStateActionButton
+import com.fangyi.classpp.ui.component.EmptyState
+import com.fangyi.classpp.ui.component.EmptyStateActionButton
 import com.fangyi.classpp.ui.components.LoadingOverlay
 import com.fangyi.classpp.ui.effect.rememberHazeRetreat
 import com.fangyi.classpp.ui.components.rememberPopupActionGate

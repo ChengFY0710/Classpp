@@ -47,7 +47,7 @@ class ColorUsageRulesTest {
     private val rawColorFileWhitelist = setOf(
         "com/fangyi/classpp/ui/schedule/CourseCard.kt", // 课程 18 色浅/深双表
         "com/fangyi/classpp/ui/note/NewTodoSheet.kt", // 标签 8 色板（深浅同值系有意）
-        "com/fangyi/classpp/ui/components/ClassppSlider.kt", // MarkerPassedColor 滑杆标记
+        "com/fangyi/classpp/ui/component/ClassppSlider.kt", // MarkerPassedColor 滑杆标记
         "com/fangyi/classpp/ui/components/SheetComponentsPreviews.kt", // 纯预览文件
     )
 

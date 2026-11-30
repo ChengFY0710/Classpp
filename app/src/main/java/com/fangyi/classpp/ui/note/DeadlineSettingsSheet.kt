@@ -20,7 +20,7 @@ import com.fangyi.classpp.data.model.TimeText
 import com.fangyi.classpp.ui.components.BottomDateSelectCard
 import com.fangyi.classpp.ui.components.BottomNumberSelectCard
 import com.fangyi.classpp.ui.components.BottomTimeSelectCard
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.OverlaySheet
 import com.fangyi.classpp.ui.components.SettingsCard
 import com.fangyi.classpp.ui.components.SettingsCardItem

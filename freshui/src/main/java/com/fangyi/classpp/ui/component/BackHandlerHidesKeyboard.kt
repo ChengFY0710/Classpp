@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
  * 输入法切换条、状态栏的光标控制条在部分机型上也会计入 `ime`，按高度判断会误判。
  */
 @Composable
-internal fun BackHandlerHidesKeyboard(
+fun BackHandlerHidesKeyboard(
     enabled: Boolean = true,
     onBack: () -> Unit,
 ) {

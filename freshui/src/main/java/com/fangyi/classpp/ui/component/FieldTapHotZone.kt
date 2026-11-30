@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Modifier
@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.SoftwareKeyboardController
  * [focusRequester] 必须已挂在本行输入框上；[keyboard] 为宿主的作用域键盘控制器，
  * null（如 @Preview）时只聚焦不拉键盘。
  */
-internal fun Modifier.fieldTapHotZone(
+fun Modifier.fieldTapHotZone(
     focusRequester: FocusRequester,
     keyboard: SoftwareKeyboardController?,
 ): Modifier = pointerInput(focusRequester) {

@@ -96,14 +96,14 @@ import com.fangyi.classpp.data.sortedFor
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.schools.schoolText
 import com.fangyi.classpp.ui.components.BottomFadeScrim
-import com.fangyi.classpp.ui.components.EmptyState
+import com.fangyi.classpp.ui.component.EmptyState
 import com.fangyi.classpp.ui.components.LoadingOverlay
 import com.fangyi.classpp.ui.components.NoteCard
 import com.fangyi.classpp.ui.components.NoteCardSectionHeader
 import com.fangyi.classpp.ui.components.NoteCardSwipe
 import com.fangyi.classpp.ui.components.PopupMenuItem
 import com.fangyi.classpp.ui.components.PopupMenuSection
-import com.fangyi.classpp.ui.components.SheetInfoBanner
+import com.fangyi.classpp.ui.component.SheetInfoBanner
 import com.fangyi.classpp.ui.components.SwipeAction
 import com.fangyi.classpp.ui.components.SwipeCoordinator
 import com.fangyi.classpp.ui.components.TodoInboxCard

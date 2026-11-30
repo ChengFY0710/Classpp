@@ -46,9 +46,9 @@ import com.fangyi.classpp.data.model.TodoTimeKind
 import com.fangyi.classpp.data.currentOccurrence
 import com.fangyi.classpp.data.withOccurrenceDeadline
 import com.fangyi.classpp.ui.LocalToday
-import com.fangyi.classpp.ui.components.BackHandlerHidesKeyboard
+import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
 import com.fangyi.classpp.ui.components.BottomTextFieldCard
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.MenuGravity
 import com.fangyi.classpp.ui.components.MenuPlacement
 import com.fangyi.classpp.ui.components.NoteCard
@@ -61,10 +61,10 @@ import com.fangyi.classpp.ui.components.SettingsCard
 import com.fangyi.classpp.ui.components.SettingsCardItem
 import com.fangyi.classpp.ui.components.SettingsCardwithIcon
 import com.fangyi.classpp.ui.components.SettingsCardwithIconItem
-import com.fangyi.classpp.ui.components.SheetInfoCard
-import com.fangyi.classpp.ui.components.SheetInfoEntry
-import com.fangyi.classpp.ui.components.SheetPill
-import com.fangyi.classpp.ui.components.SheetPillRow
+import com.fangyi.classpp.ui.component.SheetInfoCard
+import com.fangyi.classpp.ui.component.SheetInfoEntry
+import com.fangyi.classpp.ui.component.SheetPill
+import com.fangyi.classpp.ui.component.SheetPillRow
 import com.fangyi.classpp.ui.components.SheetTextArea
 import com.fangyi.classpp.ui.components.SheetTopAction
 import com.fangyi.classpp.ui.components.SwipeAction

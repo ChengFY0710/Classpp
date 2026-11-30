@@ -70,7 +70,7 @@ import com.fangyi.classpp.ui.ai.AiThinkingAurora
 import com.fangyi.classpp.ui.ai.ModelSwitchChipGap
 import com.fangyi.classpp.ui.ai.ModelSwitchChipHeight
 import com.fangyi.classpp.ui.ai.SwitchChipSpacing
-import com.fangyi.classpp.ui.components.EmptyState
+import com.fangyi.classpp.ui.component.EmptyState
 import com.fangyi.classpp.ui.components.WebAddressBar
 import com.fangyi.classpp.ui.components.WebAddressBarHeight
 import com.fangyi.classpp.ui.motion.CardShrinkMotionState

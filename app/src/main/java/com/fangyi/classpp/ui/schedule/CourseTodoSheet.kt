@@ -28,9 +28,9 @@ import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.WeekPattern
 import com.fangyi.classpp.data.occurrencesOn
 import com.fangyi.classpp.ui.LocalToday
-import com.fangyi.classpp.ui.components.BackHandlerHidesKeyboard
+import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
 import com.fangyi.classpp.ui.components.BottomNumberSelectCard
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.OverlaySheet
 import com.fangyi.classpp.ui.components.PopupMenuItem
 import com.fangyi.classpp.ui.components.PopupMenuPopup

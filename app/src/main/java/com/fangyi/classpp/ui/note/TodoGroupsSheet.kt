@@ -36,10 +36,10 @@ import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoGroup
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.components.BottomTextFieldCard
-import com.fangyi.classpp.ui.components.CardSection
-import com.fangyi.classpp.ui.components.ConfirmDialogCard
-import com.fangyi.classpp.ui.components.DialogPillButton
-import com.fangyi.classpp.ui.components.FadeOverlayDialog
+import com.fangyi.classpp.ui.component.CardSection
+import com.fangyi.classpp.ui.component.ConfirmDialogCard
+import com.fangyi.classpp.ui.component.DialogPillButton
+import com.fangyi.classpp.ui.component.FadeOverlayDialog
 import com.fangyi.classpp.ui.components.GroupCard
 import com.fangyi.classpp.ui.components.GroupCardItem
 import com.fangyi.classpp.ui.components.OverlaySheet

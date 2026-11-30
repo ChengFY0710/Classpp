@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imeAnimationTarget
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,6 +31,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.fangyi.classpp.ui.component.rememberImeVisible
 import com.fangyi.classpp.ui.motion.Motion
 
 /**
@@ -141,15 +141,6 @@ internal fun Modifier.imeFieldTracking(): Modifier {
             },
         )
 }
-
-/**
- * 键盘是否弹起：取 `isImeVisible`（系统给出的「输入法是否在显示」状态，弹起动画一开始即为真），
- * 不用「IME 高度大于导航栏」那类高度比较——导航栏的输入法切换条、状态栏的光标控制条在部分
- * 机型上也会计入 `ime`，按高度判断会误判。
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun rememberImeVisible(): Boolean = WindowInsets.isImeVisible
 
 /**
  * 键盘的**终值**高度（px）：`imeAnimationTarget` 在弹起动画开始那一帧就已经是终态，

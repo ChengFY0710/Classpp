@@ -21,13 +21,13 @@ import com.fangyi.classpp.data.buildDayMovePlan
 import com.fangyi.classpp.data.model.CourseAdjustment
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.ui.components.BottomNumberSelectCard
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.CourseInfoCard
 import com.fangyi.classpp.ui.components.OverlaySheet
-import com.fangyi.classpp.ui.components.SelectionGrid
+import com.fangyi.classpp.ui.component.SelectionGrid
 import com.fangyi.classpp.ui.components.SettingsCard
 import com.fangyi.classpp.ui.components.SettingsCardItem
-import com.fangyi.classpp.ui.components.SheetInfoBanner
+import com.fangyi.classpp.ui.component.SheetInfoBanner
 import com.fangyi.classpp.ui.components.SheetTopAction
 import com.fangyi.classpp.ui.effect.rememberHazeRetreat
 import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween

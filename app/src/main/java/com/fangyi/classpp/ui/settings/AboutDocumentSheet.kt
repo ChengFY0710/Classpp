@@ -17,7 +17,7 @@ import androidx.compose.ui.res.stringResource
 import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.ai.ChatMarkdown
 import com.fangyi.classpp.ui.components.OverlaySheet
-import com.fangyi.classpp.ui.components.SheetCard
+import com.fangyi.classpp.ui.component.SheetCard
 import com.fangyi.classpp.ui.components.SheetImeBehavior
 import com.fangyi.classpp.ui.components.SheetTopAction
 import com.fangyi.classpp.ui.theme.ClassppTextTokens
@@ -41,7 +41,7 @@ internal enum class AboutDocument(
  *
  * 与 AI 回答气泡同源（[ChatMarkdown] 的 Chat 模式）：标题层级、块间距与字距都和
  * AI 对话的 Markdown 渲染一致，正文复用 [ClassppTextTokens.chatBody] 等字号 token；
- * 外层是统一白卡 [SheetCard]（默认 [com.fangyi.classpp.ui.components.SheetCardPadding]，
+ * 外层是统一白卡 [SheetCard]（默认 [com.fangyi.classpp.ui.component.SheetCardPadding]，
  * 左右 16 / 上下 14）。整篇文档放在一张卡内，由 [OverlaySheet] 统一滚动；浮层无输入框，
  * 键盘不必让位。
  */

@@ -67,6 +67,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.fangyi.classpp.ui.component.clearFocusOnTap
+import com.fangyi.classpp.ui.component.rememberImeVisible
 import com.fangyi.classpp.ui.effect.hazeSources
 import com.fangyi.classpp.ui.effect.hazeTopBarStyle
 import com.fangyi.classpp.ui.motion.Motion

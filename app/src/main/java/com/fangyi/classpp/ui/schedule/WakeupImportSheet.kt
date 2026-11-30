@@ -25,11 +25,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.components.BackHandlerHidesKeyboard
-import com.fangyi.classpp.ui.components.CardSection
-import com.fangyi.classpp.ui.components.ConfirmDialogCard
-import com.fangyi.classpp.ui.components.DialogPillButton
-import com.fangyi.classpp.ui.components.FadeOverlayDialog
+import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
+import com.fangyi.classpp.ui.component.CardSection
+import com.fangyi.classpp.ui.component.ConfirmDialogCard
+import com.fangyi.classpp.ui.component.DialogPillButton
+import com.fangyi.classpp.ui.component.FadeOverlayDialog
 import com.fangyi.classpp.ui.components.OverlaySheet
 import com.fangyi.classpp.ui.components.SheetImeBehavior
 import com.fangyi.classpp.ui.components.SheetTextField

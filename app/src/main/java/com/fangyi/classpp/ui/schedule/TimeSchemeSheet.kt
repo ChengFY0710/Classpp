@@ -43,11 +43,11 @@ import com.fangyi.classpp.data.model.previewSlotMerge
 import com.fangyi.classpp.data.model.slotsWithAdjustedStart
 import com.fangyi.classpp.data.model.slotsWithCount
 import com.fangyi.classpp.data.model.slotsWithDuration
-import com.fangyi.classpp.ui.components.ActionRowCard
+import com.fangyi.classpp.ui.component.ActionRowCard
 import com.fangyi.classpp.ui.components.BottomNumberSelectCard
 import com.fangyi.classpp.ui.components.BottomTextFieldCard
 import com.fangyi.classpp.ui.components.BottomTimeSelectCard
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.OverlaySheet
 import com.fangyi.classpp.ui.components.PopupMenuCard
 import com.fangyi.classpp.ui.components.PopupMenuItem

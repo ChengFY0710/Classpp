@@ -36,12 +36,12 @@ import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ScheduleRepository
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.ui.components.BottomColorSelectCard
-import com.fangyi.classpp.ui.components.BottomSelectCard
+import com.fangyi.classpp.ui.component.BottomSelectCard
 import com.fangyi.classpp.ui.components.BottomSelectSheet
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.SettingsCard
 import com.fangyi.classpp.ui.components.SettingsCardItem
-import com.fangyi.classpp.ui.components.SettingsInfoHeaderCard
+import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
 import com.fangyi.classpp.ui.components.SheetBottomSlack
 import com.fangyi.classpp.ui.motion.LocalPageOverlayActive
 import com.fangyi.classpp.ui.motion.LocalPageOverlayPrewarm

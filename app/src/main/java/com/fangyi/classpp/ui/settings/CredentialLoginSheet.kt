@@ -26,11 +26,11 @@ import com.fangyi.classpp.data.sync.LoginError
 import com.fangyi.classpp.data.sync.SchoolSpec
 import com.fangyi.classpp.data.sync.SchoolText
 import com.fangyi.classpp.data.sync.SyncDebugLog
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.OverlaySheet
 import com.fangyi.classpp.ui.components.SettingsCard
 import com.fangyi.classpp.ui.components.SettingsCardItem
-import com.fangyi.classpp.ui.components.SheetInfoBanner
+import com.fangyi.classpp.ui.component.SheetInfoBanner
 import com.fangyi.classpp.ui.components.SheetTextFieldGroup
 import com.fangyi.classpp.ui.components.SheetTextFieldItem
 import com.fangyi.classpp.ui.components.SheetTopAction

@@ -22,7 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.calendar.CalendarAccount
-import com.fangyi.classpp.ui.components.BottomSelectCard
+import com.fangyi.classpp.ui.component.BottomSelectCard
 import com.fangyi.classpp.ui.components.BottomSelectSheet
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.PressShade
@@ -39,7 +39,7 @@ import dev.chrisbanes.haze.HazeState
  * 多个日历账户时弹出，列出账户供单选，确认后由宿主把待办写入所选日历；单账户时宿主
  * 直接写入、不挂载本卡。
  *
- * 内容是一张 [com.fangyi.classpp.ui.components.BottomSelectCard] 白卡内纵向无缝堆叠的
+ * 内容是一张 [com.fangyi.classpp.ui.component.BottomSelectCard] 白卡内纵向无缝堆叠的
  * 账户行（视觉与 [com.fangyi.classpp.ui.components.SelectCard] 的选项行同源）：
  * 主文本为日历显示名（fieldLabel）、副文本为账户名（noteProperty，
  * 与显示名相同时省去不重复展示）；选中行文字 primary 色 + 行尾 ic_checkmark（20dp），

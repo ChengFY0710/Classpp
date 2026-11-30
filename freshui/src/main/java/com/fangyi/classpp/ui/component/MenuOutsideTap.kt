@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -22,21 +22,26 @@ import androidx.compose.ui.input.pointer.pointerInput
  *
  * 只给 `focusable = false` 的菜单接线：focusable 菜单由系统自己消费外部触摸并收起，
  * 两边都接会让同一次点击被收起两次。
+ *
+ * [attach] / [detach] / [dispatchOutsideTap] 是宿主契约（菜单侧登记、窗口根部观察层派发），
+ * 三个都在库外被调用，故为 public。
  */
 @Stable
 class MenuOutsideTapRegistry {
     private val handlers = mutableMapOf<Any, () -> Unit>()
 
-    internal fun attach(owner: Any, onDismiss: () -> Unit) {
+    /** 菜单展开时登记：窗口内任意按下都会回调 [onDismiss] */
+    fun attach(owner: Any, onDismiss: () -> Unit) {
         handlers[owner] = onDismiss
     }
 
-    internal fun detach(owner: Any) {
+    /** 菜单收起时注销 */
+    fun detach(owner: Any) {
         handlers.remove(owner)
     }
 
     /** 窗口内一次按下：通知所有在场菜单收起（通常只有一个，多菜单同屏属防御路径） */
-    internal fun dispatchOutsideTap() {
+    fun dispatchOutsideTap() {
         if (handlers.isEmpty()) return
         handlers.values.toList().forEach { it() }
     }

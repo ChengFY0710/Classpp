@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.DecayAnimation
@@ -89,7 +89,7 @@ private val UnitGap: Dp = 10.dp
  * 滚动数学与轴向无关：竖向轮用默认格距 [WheelItemHeight]，横向轮（SelectWheelHorizontal）
  * 传格宽 [itemSize] 即可复用同一套拖拽/惯性/吸附/橡皮筋。
  */
-internal class WheelState(
+class WheelState(
     count: Int,
     initialIndex: Int,
     density: Density,
@@ -281,7 +281,7 @@ internal class WheelState(
  * 单位横向位置稳定不抖），null = 无单位。
  */
 @Composable
-internal fun NumberWheel(
+fun NumberWheel(
     state: WheelState,
     format: (Int) -> String,
     modifier: Modifier = Modifier,

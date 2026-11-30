@@ -49,12 +49,12 @@ import com.fangyi.classpp.data.ai.AiProfile
 import com.fangyi.classpp.data.ai.AiProfileKeySource
 import com.fangyi.classpp.data.ai.AiToolTrace
 import com.fangyi.classpp.data.ai.AiTurnTrace
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.SettingsCard
 import com.fangyi.classpp.ui.components.SettingsCardItem
-import com.fangyi.classpp.ui.components.SettingsInfoHeaderCard
+import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
 import com.fangyi.classpp.ui.components.SheetBottomSlack
-import com.fangyi.classpp.ui.components.SheetInfoBanner
+import com.fangyi.classpp.ui.component.SheetInfoBanner
 import com.fangyi.classpp.ui.motion.LocalPageOverlayActive
 import com.fangyi.classpp.ui.motion.LocalPageOverlayPrewarm
 import com.fangyi.classpp.ui.motion.rememberOffsetOverscrollEffect

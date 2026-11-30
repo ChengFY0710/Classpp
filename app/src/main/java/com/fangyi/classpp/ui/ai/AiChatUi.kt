@@ -70,11 +70,11 @@ import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.RepeatType
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoUrgency
-import com.fangyi.classpp.ui.components.EmptyState
-import com.fangyi.classpp.ui.components.EmptyStateActionButton
+import com.fangyi.classpp.ui.component.EmptyState
+import com.fangyi.classpp.ui.component.EmptyStateActionButton
 import com.fangyi.classpp.ui.components.NoteCard
 import com.fangyi.classpp.ui.components.NoteCardSwipe
-import com.fangyi.classpp.ui.components.SheetInfoBanner
+import com.fangyi.classpp.ui.component.SheetInfoBanner
 import com.fangyi.classpp.ui.components.SwipeAction
 import com.fangyi.classpp.ui.components.SwipeCoordinator
 import com.fangyi.classpp.ui.components.labelText

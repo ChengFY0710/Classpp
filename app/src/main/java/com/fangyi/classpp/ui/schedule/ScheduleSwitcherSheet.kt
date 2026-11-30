@@ -31,12 +31,12 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.Schedule
-import com.fangyi.classpp.ui.components.CardSection
-import com.fangyi.classpp.ui.components.ConfirmDialogCard
-import com.fangyi.classpp.ui.components.DialogPillButton
-import com.fangyi.classpp.ui.components.FadeOverlayDialog
+import com.fangyi.classpp.ui.component.CardSection
+import com.fangyi.classpp.ui.component.ConfirmDialogCard
+import com.fangyi.classpp.ui.component.DialogPillButton
+import com.fangyi.classpp.ui.component.FadeOverlayDialog
 import com.fangyi.classpp.ui.components.OverlaySheet
-import com.fangyi.classpp.ui.components.SheetCard
+import com.fangyi.classpp.ui.component.SheetCard
 import com.fangyi.classpp.ui.components.SheetImeBehavior
 import com.fangyi.classpp.ui.components.SheetTopAction
 import com.fangyi.classpp.ui.motion.pressClickable

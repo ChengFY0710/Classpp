@@ -85,7 +85,7 @@ import com.fangyi.classpp.ui.components.SheetImeBehavior
 import com.fangyi.classpp.ui.components.SheetTopAction
 import com.fangyi.classpp.ui.components.SwipeCoordinator
 import com.fangyi.classpp.ui.effect.rememberHazeRetreat
-import com.fangyi.classpp.ui.components.rememberImeVisible
+import com.fangyi.classpp.ui.component.rememberImeVisible
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.PressShade
 import com.fangyi.classpp.ui.motion.pressClickable

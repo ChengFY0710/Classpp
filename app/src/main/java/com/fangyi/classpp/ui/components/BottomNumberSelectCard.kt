@@ -12,6 +12,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import com.fangyi.classpp.ui.component.HorizontalNumberWheel
+import com.fangyi.classpp.ui.component.WheelItemWidth
+import com.fangyi.classpp.ui.component.WheelState
 
 /**
  * 内容（横向滚轮）相对默认位置的上抬量：滚轮画布 128dp 高、数字画在画布正中，

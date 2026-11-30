@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fangyi.classpp.ui.component.fieldTapHotZone
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.theme.RowCardPaddingHorizontal
 import com.fangyi.classpp.ui.theme.RowCardPaddingVertical

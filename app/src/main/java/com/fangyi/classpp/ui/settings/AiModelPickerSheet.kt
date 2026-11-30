@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ai.AiFetchedModel
 import com.fangyi.classpp.ui.components.OverlaySheet
-import com.fangyi.classpp.ui.components.SheetCard
+import com.fangyi.classpp.ui.component.SheetCard
 import com.fangyi.classpp.ui.components.SheetTopAction
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.theme.CardSectionSpacing

@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.Canvas
@@ -30,7 +30,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** 横向滚轮单格宽度 = 相邻两个数值的中心间距 */
-internal val WheelItemWidth: Dp = 64.dp
+val WheelItemWidth: Dp = 64.dp
 
 /** 横向滚轮可见格数：中间选中 + 左右各两格（对齐设计稿一行 5 个数字） */
 private const val HorizontalVisibleItems = 5
@@ -55,7 +55,7 @@ private val UnitGapBelow: Dp = 8.dp
  * [unit] 为可选单位标签：钉在中线数字下方静态绘制，不随滚动位移/缩放，null = 无单位。
  */
 @Composable
-internal fun HorizontalNumberWheel(
+fun HorizontalNumberWheel(
     state: WheelState,
     format: (Int) -> String,
     modifier: Modifier = Modifier,

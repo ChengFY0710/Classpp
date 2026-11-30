@@ -11,6 +11,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.fangyi.classpp.R
 import dev.chrisbanes.haze.HazeState
+import com.fangyi.classpp.ui.component.NumberWheel
+import com.fangyi.classpp.ui.component.WheelState
 
 /** 时/分两位补零显示（08 时 40 分） */
 private fun pad2(value: Int): String = value.toString().padStart(2, '0')

@@ -39,6 +39,8 @@ dependencies {
     implementation(libs.kyant.shapes)
     implementation(libs.kyant.backdrop)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    // BackHandlerHidesKeyboard 的 BackHandler：只在实现体里调用，不进公开签名
+    implementation(libs.androidx.activity.compose)
 
     testImplementation(libs.junit)
 }

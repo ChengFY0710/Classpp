@@ -62,10 +62,10 @@ import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.ai.AiChatDraft
 import com.fangyi.classpp.ui.ai.AiChatOverlay
 import com.fangyi.classpp.ui.ai.MaxImagesPerMessage
-import com.fangyi.classpp.ui.components.LocalMenuOutsideTap
+import com.fangyi.classpp.ui.component.LocalMenuOutsideTap
 import com.fangyi.classpp.ui.components.LocalOverlayTopBarBlur
-import com.fangyi.classpp.ui.components.MenuOutsideTapRegistry
-import com.fangyi.classpp.ui.components.menuOutsideTapDismiss
+import com.fangyi.classpp.ui.component.MenuOutsideTapRegistry
+import com.fangyi.classpp.ui.component.menuOutsideTapDismiss
 import com.fangyi.classpp.ui.day.DayInitialData
 import com.fangyi.classpp.ui.day.DayScreen
 import com.fangyi.classpp.ui.motion.LocalPageOverlayTransform

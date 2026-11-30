@@ -33,11 +33,11 @@ import com.fangyi.classpp.appVersionCode
 import com.fangyi.classpp.appVersionName
 import com.fangyi.classpp.data.update.AppUpdatePreferences
 import com.fangyi.classpp.ui.components.AccountAvatarSize
-import com.fangyi.classpp.ui.components.CardSection
+import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.Chevron
 import com.fangyi.classpp.ui.components.SettingsCard
 import com.fangyi.classpp.ui.components.SettingsCardItem
-import com.fangyi.classpp.ui.components.SettingsInfoHeaderCard
+import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
 import com.fangyi.classpp.ui.components.SheetBottomSlack
 import com.fangyi.classpp.ui.motion.LocalPageOverlayActive
 import com.fangyi.classpp.ui.motion.LocalPageOverlayPrewarm
