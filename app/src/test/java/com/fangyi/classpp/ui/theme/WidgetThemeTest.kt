@@ -57,6 +57,14 @@ class WidgetThemeTest {
     }
 
     @Test
+    fun headerTitleUsesSecondaryText() {
+        // 顶部标题与「今日 N 节」同为次级灰；日历图标 tint 在 Content 里取同一份 secondaryText
+        val styles = widgetTextStyles(colors)
+        assertEquals(fixedColorProvider(Color.Gray), styles.headerTitle.color)
+        assertEquals(fixedColorProvider(Color.Gray), styles.headerMeta.color)
+    }
+
+    @Test
     fun simpleStyleKeepsSurfaceCardAndDefaultTextColors() {
         // 简约高级：白卡 + onSurface 标题 + secondaryText 描述
         assertEquals(colors.surface, colors.courseCard(CourseColor.Purple))

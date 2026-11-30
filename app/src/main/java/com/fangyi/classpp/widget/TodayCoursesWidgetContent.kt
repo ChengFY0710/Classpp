@@ -48,18 +48,14 @@ import com.fangyi.classpp.ui.theme.widgetTextStyles
  * - 「明快清新」：组件底 `surface`，课程行卡 = 当前板课程色 15% 预混到 `surface`（同课表页
  *   课程卡），标题 = 反板课程色同比压暗一档、时间 / 地点 = 当前板课程色，补白卡取页面灰
  *   `background`；
- * - 两种样式下当前节都在卡片**外侧**画 2dp 课程色外描边、竖条用课程色，行尾追加课程色的
- *   「XX 分钟后」倒计时。
+ * - 两种样式下当前节只用课程色竖条 + 行尾课程色「XX 分钟后」倒计时区分（不画描边）；
+ *   顶部标题、日历图标与「今日 N 节」恒次级灰。
  * 行卡底 / 课程名 / 时间·地点三色由快照逐行解析好（[WidgetCourseRow]），本文件只透传。
  *
- * 外描边画法：Glance 1.2 没有 border 修饰符、也没有负边距，环只能占真实布局空间——每行在
- * 卡片外预留 [RowRingWidth] 的环位（从行距里让出来），当前节把环位涂成课程色。卡片本身
- * 与普通行同尺寸，圆角 / 内距也完全一致，不做任何补偿。
- *
- * 版式：行卡按权重弹性铺满（不留底部空条）、色条通高胶囊、视觉行距 6dp（行距 2 + 两侧环位
- * 各 2），不画 1dp 描边壳。上完的课立即隐藏，窗口从当前节 / 下一节开始（[selectWindow]）；
+ * 版式：行卡按权重弹性铺满（不留底部空条）、色条通高胶囊、卡片间距 [RowGap] = 8dp，
+ * 不画 1dp 描边壳。上完的课立即隐藏，窗口从当前节 / 下一节开始（[selectWindow]）；
  * 剩余课程少于可见行时用补白卡补满，行高始终均分。
- * 标题行首是 17dp 日历图标（`ic_calendar_regular`，按标题色 tint，含无课表态），居 20dp
+ * 标题行首是 17dp 日历图标（`ic_calendar_regular`，按次级文字色 tint，含无课表态），居 20dp
  * 行高内、与标题留 5dp——不改变标题行高度和标题↔首卡间距。
  * 支持「适应布局」档位（[WidgetLayoutMode]）：按档位在卡片上下各内缩一段，换桌面网格后
  * 卡片视觉高度与标准档一致，多余高度透明留白。
@@ -113,12 +109,12 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 图标 17dp 居 20dp 行高内：不改变标题行高度与标题↔首卡间距；
-                    // 描边图标按标题色 tint（vector 自带 #212121 实色，必须覆盖）
+                    // 描边图标按次级文字色 tint（vector 自带 #212121 实色，必须覆盖）
                     Image(
                         provider = ImageProvider(R.drawable.ic_calendar_regular),
                         contentDescription = null,
                         modifier = GlanceModifier.size(HeaderIconSize),
-                        colorFilter = ColorFilter.tint(fixedColorProvider(colors.onSurface)),
+                        colorFilter = ColorFilter.tint(fixedColorProvider(colors.secondaryText)),
                     )
                     Spacer(modifier = GlanceModifier.width(HeaderIconGap))
                     Text(
@@ -201,45 +197,17 @@ private fun headerTitle(state: TodayCoursesWidgetState): String {
     )
 }
 
+/**
+ * 课程行：底色取快照解析的 [WidgetCourseRow.cardColor]（简约高级 surface、明快清新课程色
+ * 15% 预混底），当前节不换底、不画描边，只在行尾多一段课程色倒计时。课程名 / 时间·地点
+ * 颜色同样逐行取自快照（[WidgetCourseRow.titleColor] / [WidgetCourseRow.metaColor]），
+ * 本函数不做颜色计算。
+ */
 @Composable
 private fun CourseRow(
     entry: WidgetCourseRow,
     nowMinute: Int,
     modifier: GlanceModifier = GlanceModifier,
-) {
-    // 外描边：每行在卡片外预留 [RowRingWidth] 的环位（普通行透明），当前节把环位涂成课程色。
-    // Glance 1.2 没有 border / 负边距，环必须占真实布局空间——环位从行距里让出来，
-    // 所以卡片本身与普通行同尺寸（不像「内描边」那样把卡片缩掉一圈）
-    val ring = if (entry.current) {
-        GlanceModifier.background(Color(entry.barColor)).cornerRadius(RowRingCornerRadius)
-    } else {
-        GlanceModifier
-    }
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(ring)
-            .padding(RowRingWidth),
-    ) {
-        CourseRowBody(
-            entry = entry,
-            nowMinute = nowMinute,
-            modifier = GlanceModifier.fillMaxSize(),
-        )
-    }
-}
-
-/**
- * 行内容：底色取快照解析的 [WidgetCourseRow.cardColor]（简约高级 surface、明快清新课程色
- * 15% 预混底），当前节只在行尾多一段倒计时。外描边由外层环位提供，这里的圆角 / 内距在所有
- * 行上完全一致，当前节不再缩内距。课程名 / 时间·地点颜色同样逐行取自快照
- * （[WidgetCourseRow.titleColor] / [WidgetCourseRow.metaColor]），本函数不做颜色计算。
- */
-@Composable
-private fun CourseRowBody(
-    entry: WidgetCourseRow,
-    nowMinute: Int,
-    modifier: GlanceModifier,
 ) {
     val context = LocalContext.current
     val timeRange = context.getString(
@@ -256,6 +224,7 @@ private fun CourseRowBody(
     // 底色 + 圆角必须先于 padding：背景要盖住整行（含行内缩进）
     Row(
         modifier = modifier
+            .fillMaxWidth()
             .background(Color(entry.cardColor))
             .cornerRadius(RowCornerRadius)
             .padding(
@@ -264,7 +233,7 @@ private fun CourseRowBody(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 色条通高：外盒上下内缩 10dp，内盒把颜色铺满剩余高度（圆角 2dp = 半宽，端头全圆）
+        // 色条通高：外盒上下内缩 [BarVerticalInset]，内盒把颜色铺满剩余高度
         Box(
             modifier = GlanceModifier
                 .width(BarWidth)
@@ -319,22 +288,16 @@ private fun CoursePlaceholder(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(RowRingWidth),
-    ) {
-        Box(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .background(colors.placeholder)
-                .cornerRadius(RowCornerRadius),
-        ) {}
-    }
+            .background(colors.placeholder)
+            .cornerRadius(RowCornerRadius),
+    ) {}
 }
 
 /** 3 行档的最小组件高度（扣掉适应布局内缩后）：低于它最多 2 行。 */
 private val ThreeRowMinHeight = 200.dp
 
 /**
- * 按组件实际高度算能放几行：卡内边距 + 标题行 + 标题下间距之后，按「最小行高 + 环位 + 行距」
+ * 按组件实际高度算能放几行：卡内边距 + 标题行 + 标题下间距之后，按「最小行高 + 行距」
  * 步进（[RowStride]）；3 行档单独设 200dp 门槛，低于门槛最多 2 行。
  */
 internal fun maxRowsForHeight(height: Dp): Int {
@@ -348,46 +311,41 @@ internal fun maxRowsForHeight(height: Dp): Int {
     return (3 + extraRows).coerceAtMost(MaxRows)
 }
 
-// ---- 几何（卡面左右 10 + 行卡外 2dp 环位 = 视觉 12 / 上 10 / 下 12、标题↔首卡 6；
+// ---- 几何（卡面左右 12 / 上 10 / 下 12、标题↔首卡 6、卡片间距 8；
 // 14sp+12sp 两行约 31.5dp：4×2 基准 157dp（真机实测 2 格高度）内容区 109dp 放 2 行；
 // 200dp 起启用 3 行） ----
 // 行卡弹性满高：[MinRowHeight] 只用于按高度数行数，实际行高由 weight 均分。
-// 外描边（当前节）：每行预留 [RowRingWidth] 环位，行距因此收到 [RowGap]（视觉行距
-// = 行距 + 两行各 2dp 环位 = 6dp），卡片尺寸与普通行完全一致。
 // 适应布局档位（WidgetLayoutMode）的上下内缩在内容里扣除后再算行数。
 // HyperOS（小米系）桌面组件按系统规范用 24dp 外框圆角，其余 20dp。
 // 注：Glance 的 cornerRadius 只在 Android 12+ 生效，更低版本回退直角；这是平台限制，
 // 不影响卡面颜色与行布局。
 private val CardCornerRadius: Dp
     get() = if (WidgetLayoutMode.isXiaomiDevice) 24.dp else 20.dp
-// 卡内距 10 + 环位 2 = 行卡距组件边缘仍是 12dp（含底部）；标题行自带 8dp，绝对位置仍是 18dp
-private val CardPaddingHorizontal = 10.dp
+// 行卡距组件边缘 12dp（含底部）；标题行自带 6dp，绝对位置 18dp
+private val CardPaddingHorizontal = 12.dp
 private val CardPaddingTop = 10.dp
-private val CardPaddingBottom = 10.dp
+private val CardPaddingBottom = 12.dp
 private val HeaderHeight = 20.dp
-// 标题↔首卡视觉 6dp = HeaderGap 4 + 首行环位 2
-private val HeaderGap = 4.dp
-private val HeaderPaddingHorizontal = 8.dp
+// 标题↔首卡 6dp
+private val HeaderGap = 6.dp
+private val HeaderPaddingHorizontal = 6.dp
 private val HeaderIconSize = 17.dp
 private val HeaderIconGap = 5.dp
 private val HeaderCountGap = 8.dp
 private val MinRowHeight = 32.dp
-// 视觉行距 6dp = 环位 2 + RowGap 2 + 环位 2
-private val RowGap = 2.dp
+// 卡片间距 8dp
+private val RowGap = 8.dp
 private val RowCornerRadius = 12.dp
-// 外描边：环宽 2dp，环位从行距里让出来；外圆角比卡片大一档，环厚度才均匀
-private val RowRingWidth = 2.dp
-private val RowRingCornerRadius = RowCornerRadius + RowRingWidth
-// 数行步进：最小卡片高 + 上下环位 + 行距（32 + 4 + 2 = 38dp，与旧版 32 + 6 同值）
-private val RowStride = MinRowHeight + RowRingWidth * 2 + RowGap
-// 行卡内距：色条距行卡左边 8dp、右侧文字/倒计时距右边 10dp（环位在行卡外，不再补偿）
+// 数行步进：最小行高 + 行距（32 + 8 = 40dp）
+private val RowStride = MinRowHeight + RowGap
+// 行卡内距：色条距行卡左边 8dp、右侧文字/倒计时距右边 10dp
 private val BarLeadingInset = 8.dp
 private val RowPaddingEnd = 10.dp
 private val CountdownGap = 8.dp
 private val BarWidth = 4.dp
 private val BarVerticalInset = 10.dp
 private val BarCornerRadius = 2.dp
-// 色条↔文字 10dp：色条距左 8dp 时，文字列仍落在 22dp（8 + 4 + 10）
+// 色条↔文字 10dp：色条距左 8dp 时，文字列落在 22dp（8 + 4 + 10）
 private val BarTextGap = 10.dp
 private val TitleMetaGap = 1.dp
 private val EmptyTextBottomBias = 12.dp

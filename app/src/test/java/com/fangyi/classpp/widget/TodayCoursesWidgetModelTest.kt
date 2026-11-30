@@ -141,8 +141,9 @@ class TodayCoursesWidgetModelTest {
         assertEquals(2, maxRowsForHeight(157.dp))
         assertEquals(2, maxRowsForHeight(199.dp))
         assertEquals(3, maxRowsForHeight(200.dp))
-        assertEquals(3, maxRowsForHeight(237.dp))
-        assertEquals(4, maxRowsForHeight(238.dp))
+        assertEquals(3, maxRowsForHeight(239.dp))
+        // 行步进 = 最小行高 32 + 卡片间距 8 = 40dp：240dp 起第 4 行
+        assertEquals(4, maxRowsForHeight(240.dp))
     }
 
     @Test
