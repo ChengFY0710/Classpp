@@ -34,6 +34,8 @@ import com.fangyi.classpp.ui.theme.isDarkTheme
 import com.fangyi.classpp.ui.theme.themeAccent
 import com.fangyi.classpp.widget.WidgetLayoutMode
 import com.fangyi.classpp.widget.WidgetLayoutPreferences
+import com.fangyi.classpp.widget.WidgetStyle
+import com.fangyi.classpp.widget.WidgetStylePreferences
 import com.fangyi.classpp.widget.refreshTodayCoursesWidget
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
@@ -43,11 +45,15 @@ import kotlinx.coroutines.launch
  * （与通知子页同源，ui.motion 的 PageOverlayTransition），返回按钮/返回键经 [onBack]
  * 回到设置根页。
  *
- * 正文为一组「桌面小部件」信息头卡 + 适应布局选型卡：首页 4×2「今日课程」组件在不同
- * 桌面网格（HyperOS 的 4×6 / 4×7、图标无字模式）下会被分到不同实际高度，选型后组件
- * 按档位在卡片上下内缩（[WidgetLayoutMode] 的 insets 表），
- * 换网格时卡片视觉高度保持一致；小米系未手动选择时默认 4×6，其余机型标准档。
- * 选中即落盘（[WidgetLayoutPreferences]）并刷新组件快照，桌面无需重加组件。
+ * 正文为一组「桌面小部件」信息头卡 + 两张选型卡：
+ * - 样式（[WidgetStyle]）三选一：「跟随课表」默认，按课表页当前样式（含「明快清新」）绘制；
+ *   另可固定为「简约高级」或「明快清新」；
+ * - 适应布局（[WidgetLayoutMode]）：首页 4×2「今日课程」组件在不同桌面网格（HyperOS 的
+ *   4×6 / 4×7、图标无字模式）下会被分到不同实际高度，选型后组件按档位在卡片上下内缩
+ *   （[WidgetLayoutMode] 的 insets 表），换网格时卡片视觉高度保持一致；小米系未手动选择时
+ *   默认 4×6，其余机型标准档。
+ * 选中即落盘（[WidgetStylePreferences] / [WidgetLayoutPreferences]）并刷新组件快照，
+ * 桌面无需重加组件。
  */
 @Composable
 fun WidgetSettingsScreen(
@@ -59,6 +65,7 @@ fun WidgetSettingsScreen(
     val context = LocalContext.current
     // 偏好真源：进页 load 一次，此后每次变更即时落盘并刷新组件（apply 异步，同 themeMode 模式）
     var layoutMode by remember { mutableStateOf(WidgetLayoutPreferences.load(context)) }
+    var widgetStyle by remember { mutableStateOf(WidgetStylePreferences.load(context)) }
     val scope = rememberCoroutineScope()
     val setLayoutMode: (WidgetLayoutMode) -> Unit = { mode ->
         layoutMode = mode
@@ -66,8 +73,15 @@ fun WidgetSettingsScreen(
         // 快照里带 insets：刷新即重绘，已存在的组件实例不需要重加
         scope.launch { refreshTodayCoursesWidget(context) }
     }
+    val setWidgetStyle: (WidgetStyle) -> Unit = { style ->
+        widgetStyle = style
+        WidgetStylePreferences.save(context, style)
+        // 快照里带行卡取色：刷新即重绘，已存在的组件实例不需要重加
+        scope.launch { refreshTodayCoursesWidget(context) }
+    }
     // 选项表建一次：行值文字与弹菜单条目同源（labelRes 各占一个字符串资源，天然互异）
     val layoutItems = WidgetLayoutMode.entries.map { it.labelRes to stringResource(it.labelRes) }
+    val styleItems = WidgetStyle.entries.map { it.labelRes to stringResource(it.labelRes) }
 
     // 采样源状态提到 Scaffold 之外：选择行菜单（Popup 窗口）也要用它做卡片磨砂
     val hazeState = rememberHazeState()
@@ -99,8 +113,15 @@ fun WidgetSettingsScreen(
             var topBarHeight by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
             val freezeEpoch = LocalSettingsFreezeEpoch.current
-            // 冻结键：主题/顶栏高度/滚动位置/布局档位任一变化都回退实时绘制
-            val freezeKey: () -> Any = remember(darkTheme, themeAccent, scrollState, layoutMode, freezeEpoch) {
+            // 冻结键：主题/顶栏高度/滚动位置/布局档位/样式任一变化都回退实时绘制
+            val freezeKey: () -> Any = remember(
+                darkTheme,
+                themeAccent,
+                scrollState,
+                layoutMode,
+                widgetStyle,
+                freezeEpoch,
+            ) {
                 {
                     SettingsTopBarFreezeKey(
                         page = SettingsPage.Widget,
@@ -108,7 +129,7 @@ fun WidgetSettingsScreen(
                         topBarHeight = topBarHeight,
                         scroll = scrollState.value,
                         epoch = freezeEpoch,
-                        inputs = listOf(themeAccent, layoutMode),
+                        inputs = listOf(themeAccent, layoutMode, widgetStyle),
                     )
                 }
             }
@@ -134,8 +155,26 @@ fun WidgetSettingsScreen(
                     )
                 }
                 CardSection(title = stringResource(R.string.settings_widgets)) {
+                    // 样式三选一（默认跟随课表）：选项 id 用 labelRes，天然互异且随语言切换
                     SettingsCard(
                         // 选择行菜单的磨砂采样源：页面自己的 hazeState（正文列即其采样源）
+                        hazeState = hazeState,
+                        items = listOf(
+                            SettingsCardItem.Select(
+                                label = stringResource(R.string.widget_style_title),
+                                description = stringResource(R.string.widget_style_description),
+                                value = stringResource(widgetStyle.labelRes),
+                                items = styleItems,
+                                selectedId = widgetStyle.labelRes,
+                                onPick = { labelRes ->
+                                    WidgetStyle.entries
+                                        .firstOrNull { it.labelRes == labelRes }
+                                        ?.let(setWidgetStyle)
+                                },
+                            ),
+                        ),
+                    )
+                    SettingsCard(
                         hazeState = hazeState,
                         items = listOf(
                             SettingsCardItem.Select(

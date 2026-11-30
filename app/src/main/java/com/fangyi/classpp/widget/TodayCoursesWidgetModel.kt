@@ -35,25 +35,41 @@ internal val WidgetSnapshotKey = stringPreferencesKey("today_courses_widget_snap
 
 private val SnapshotJson = Json { ignoreUnknownKeys = true }
 
-/** 组件取色快照（ARGB int）：与 `ui/theme/WidgetTheme.kt` 的 [WidgetColors] 一一对应。 */
+/**
+ * 组件取色快照（ARGB int）：与 `ui/theme/WidgetTheme.kt` 的 [WidgetColors] 一一对应。
+ * [brightFresh] 决定组件底与行卡取色口径，[placeholder] 为补白卡底。
+ */
 @Serializable
 internal data class WidgetPalette(
     val dark: Boolean,
+    val brightFresh: Boolean = false,
     /** 组件整体底；不给默认值：旧快照缺此键走解码失败回退 initialState（默认 0 会渲染成透明黑）。 */
     val background: Int,
     val surface: Int,
+    /** 补白卡底（明快清新取页面灰 background）；同样不给默认值，旧快照回退 initialState。 */
+    val placeholder: Int,
     val onSurface: Int,
     val secondaryText: Int,
     val primary: Int,
 )
 
-/** 渲染一行课程：竖条颜色即课程色（浅深映射已解析），当前节的外描边与倒计时同取此色。 */
+/**
+ * 渲染一行课程：竖条颜色即课程色（浅深映射已解析），当前节的外描边与倒计时同取此色。
+ * 行卡底 / 课程名 / 时间·地点三色随样式在快照里解析好（明快清新同课表页课程卡），
+ * 组合期只透传，不再做颜色计算。
+ */
 @Serializable
 internal data class WidgetCourseRow(
     val courseId: String,
     val name: String,
     val location: String,
     val barColor: Int,
+    /** 行卡底：简约高级 = surface，明快清新 = 课程色 15% 预混到页面底 surface。 */
+    val cardColor: Int,
+    /** 课程名：简约高级 = onSurface，明快清新 = 反板课程色同比压暗一档。 */
+    val titleColor: Int,
+    /** 时间 · 地点：简约高级 = secondaryText，明快清新 = 当前板课程色。 */
+    val metaColor: Int,
     val startMinute: Int,
     val endMinute: Int,
     val current: Boolean,
@@ -80,8 +96,10 @@ internal data class TodayCoursesWidgetState(
 
 internal fun WidgetColors.toPalette(): WidgetPalette = WidgetPalette(
     dark = dark,
+    brightFresh = brightFresh,
     background = background.toArgb(),
     surface = surface.toArgb(),
+    placeholder = placeholder.toArgb(),
     onSurface = onSurface.toArgb(),
     secondaryText = secondaryText.toArgb(),
     primary = primary.toArgb(),
@@ -89,8 +107,10 @@ internal fun WidgetColors.toPalette(): WidgetPalette = WidgetPalette(
 
 internal fun WidgetPalette.toColors(): WidgetColors = WidgetColors(
     dark = dark,
+    brightFresh = brightFresh,
     background = Color(background),
     surface = Color(surface),
+    placeholder = Color(placeholder),
     onSurface = Color(onSurface),
     secondaryText = Color(secondaryText),
     primary = Color(primary),
@@ -107,17 +127,18 @@ internal fun loadActiveSchedule(context: Context): Schedule? =
     AppContainer.peek()?.scheduleRepository?.activeSchedule?.value
         ?: FileScheduleStore(context.filesDir).peek()?.activeSchedule
 
-/** 读一次现场数据 + 主题 + 适应布局档位，生成可写入 Glance 状态的快照。 */
+/** 读一次现场数据 + 主题 + 样式 + 适应布局档位，生成可写入 Glance 状态的快照。 */
 internal fun loadTodayCoursesWidgetState(
     context: Context,
     nowMillis: Long = System.currentTimeMillis(),
 ): TodayCoursesWidgetState {
     val layout = WidgetLayoutPreferences.load(context)
+    val scheduleStyle = WidgetStylePreferences.load(context).resolveScheduleStyle(context)
     return buildTodayCoursesWidgetState(
         schedule = loadActiveSchedule(context),
         today = IsoDate.today(nowMillis),
         nowMinute = minuteOfDay(nowMillis),
-        colors = resolveWidgetColors(context),
+        colors = resolveWidgetColors(context, scheduleStyle),
         insetTopDp = layout.insetTopDp,
         insetBottomDp = layout.insetBottomDp,
     )
@@ -157,6 +178,9 @@ internal fun buildTodayCoursesWidgetState(
             name = entry.name,
             location = entry.location,
             barColor = colors.courseBar(entry.color).toArgb(),
+            cardColor = colors.courseCard(entry.color).toArgb(),
+            titleColor = colors.courseTitle(entry.color).toArgb(),
+            metaColor = colors.courseMeta(entry.color).toArgb(),
             startMinute = entry.startMinute,
             endMinute = entry.endMinute,
             current = current,

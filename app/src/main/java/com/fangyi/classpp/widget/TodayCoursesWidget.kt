@@ -2,6 +2,7 @@ package com.fangyi.classpp.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
@@ -18,6 +19,7 @@ import androidx.glance.appwidget.updateAll
 import androidx.glance.currentState
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.CourseColor
+import com.fangyi.classpp.ui.theme.WidgetColors
 import com.fangyi.classpp.ui.theme.resolveWidgetColors
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -69,32 +71,36 @@ class TodayCoursesWidget : GlanceAppWidget() {
     }
 
     private fun previewState(context: Context): TodayCoursesWidgetState {
-        val colors = resolveWidgetColors(context)
+        val scheduleStyle = WidgetStylePreferences.load(context).resolveScheduleStyle(context)
+        val colors = resolveWidgetColors(context, scheduleStyle)
         val layout = WidgetLayoutPreferences.load(context)
         val rows = listOf(
-            WidgetCourseRow(
-                courseId = "preview-1",
-                name = context.getString(R.string.widget_preview_course_1),
-                location = context.getString(R.string.widget_preview_location_1),
-                barColor = colors.courseBar(CourseColor.Blue).toArgb(),
+            previewRow(
+                context = context,
+                colors = colors,
+                nameRes = R.string.widget_preview_course_1,
+                locationRes = R.string.widget_preview_location_1,
+                color = CourseColor.Blue,
                 startMinute = 10 * 60 + 10,
                 endMinute = 11 * 60 + 50,
                 current = false,
             ),
-            WidgetCourseRow(
-                courseId = "preview-2",
-                name = context.getString(R.string.widget_preview_course_2),
-                location = context.getString(R.string.widget_preview_location_2),
-                barColor = colors.courseBar(CourseColor.Orange).toArgb(),
+            previewRow(
+                context = context,
+                colors = colors,
+                nameRes = R.string.widget_preview_course_2,
+                locationRes = R.string.widget_preview_location_2,
+                color = CourseColor.Orange,
                 startMinute = 14 * 60 + 30,
                 endMinute = 16 * 60 + 10,
                 current = true,
             ),
-            WidgetCourseRow(
-                courseId = "preview-3",
-                name = context.getString(R.string.widget_preview_course_3),
-                location = context.getString(R.string.widget_preview_location_3),
-                barColor = colors.courseBar(CourseColor.Green).toArgb(),
+            previewRow(
+                context = context,
+                colors = colors,
+                nameRes = R.string.widget_preview_course_3,
+                locationRes = R.string.widget_preview_location_3,
+                color = CourseColor.Green,
                 startMinute = 19 * 60 + 10,
                 endMinute = 20 * 60 + 50,
                 current = false,
@@ -111,6 +117,29 @@ class TodayCoursesWidget : GlanceAppWidget() {
             entries = rows,
         )
     }
+
+    /** 预览示意行：与真实快照同口径解析四种课程色（竖条 / 行卡底 / 课程名 / 时间·地点）。 */
+    private fun previewRow(
+        context: Context,
+        colors: WidgetColors,
+        @StringRes nameRes: Int,
+        @StringRes locationRes: Int,
+        color: CourseColor,
+        startMinute: Int,
+        endMinute: Int,
+        current: Boolean,
+    ): WidgetCourseRow = WidgetCourseRow(
+        courseId = "preview-$nameRes",
+        name = context.getString(nameRes),
+        location = context.getString(locationRes),
+        barColor = colors.courseBar(color).toArgb(),
+        cardColor = colors.courseCard(color).toArgb(),
+        titleColor = colors.courseTitle(color).toArgb(),
+        metaColor = colors.courseMeta(color).toArgb(),
+        startMinute = startMinute,
+        endMinute = endMinute,
+        current = current,
+    )
 }
 
 class TodayCoursesWidgetReceiver : GlanceAppWidgetReceiver() {

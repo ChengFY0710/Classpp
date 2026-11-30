@@ -32,28 +32,33 @@ import com.fangyi.classpp.MainActivity
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TimeText
 import com.fangyi.classpp.ui.theme.WidgetColors
-import com.fangyi.classpp.ui.theme.WidgetTextStyles
 import com.fangyi.classpp.ui.theme.fixedColorProvider
 import com.fangyi.classpp.ui.theme.widgetCountdownStyle
+import com.fangyi.classpp.ui.theme.widgetCourseMetaStyle
+import com.fangyi.classpp.ui.theme.widgetCourseTitleStyle
 import com.fangyi.classpp.ui.theme.widgetTextStyles
 
 /**
  * 「今日课程」组件（4×2）的 Glance 布局。
  *
  * 视觉与 `ui/components/CourseInfoCard.kt` 同一套：左侧课程色竖条 4dp（距行卡左 8dp）+ 10dp
- * 间距 + 文字列（课程名 / 时间 · 地点）。取色语义：
- * - 组件底是 `colorScheme.background` 单层圆角卡面（小米系 24dp、其余 20dp）；课程行恒为
- *   `surface` 行卡（正在上课也不换底），当前节在卡片**外侧**画 2dp 课程色外描边、竖条用
- *   课程色，行尾追加课程色的「XX 分钟后」倒计时；
- * - 文字仍按规范取色：标题 `onSurface`、时间/地点 `secondaryText`。
+ * 间距 + 文字列（课程名 / 时间 · 地点）。取色随小组件样式（设置 → 小部件「样式」）：
+ * - 「简约高级」：组件底 `background` 单层圆角卡面（小米系 24dp、其余 20dp），课程行恒为
+ *   `surface` 行卡（正在上课也不换底），标题 `onSurface`、时间 / 地点 `secondaryText`；
+ * - 「明快清新」：组件底 `surface`，课程行卡 = 当前板课程色 15% 预混到 `surface`（同课表页
+ *   课程卡），标题 = 反板课程色同比压暗一档、时间 / 地点 = 当前板课程色，补白卡取页面灰
+ *   `background`；
+ * - 两种样式下当前节都在卡片**外侧**画 2dp 课程色外描边、竖条用课程色，行尾追加课程色的
+ *   「XX 分钟后」倒计时。
+ * 行卡底 / 课程名 / 时间·地点三色由快照逐行解析好（[WidgetCourseRow]），本文件只透传。
  *
  * 外描边画法：Glance 1.2 没有 border 修饰符、也没有负边距，环只能占真实布局空间——每行在
- * 卡片外预留 [RowRingWidth] 的环位（从行距里让出来），当前节把环位涂成 primary。卡片本身
+ * 卡片外预留 [RowRingWidth] 的环位（从行距里让出来），当前节把环位涂成课程色。卡片本身
  * 与普通行同尺寸，圆角 / 内距也完全一致，不做任何补偿。
  *
  * 版式：行卡按权重弹性铺满（不留底部空条）、色条通高胶囊、视觉行距 6dp（行距 2 + 两侧环位
  * 各 2），不画 1dp 描边壳。上完的课立即隐藏，窗口从当前节 / 下一节开始（[selectWindow]）；
- * 剩余课程少于可见行时用 surface 白卡补满，行高始终均分。
+ * 剩余课程少于可见行时用补白卡补满，行高始终均分。
  * 标题行首是 17dp 日历图标（`ic_calendar_regular`，按标题色 tint，含无课表态），居 20dp
  * 行高内、与标题留 5dp——不改变标题行高度和标题↔首卡间距。
  * 支持「适应布局」档位（[WidgetLayoutMode]）：按档位在卡片上下各内缩一段，换桌面网格后
@@ -72,7 +77,7 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
     // 行数按「扣掉适应布局内缩后的可用高度」计算（200dp 起启用 3 行，低于 200dp 最多 2 行）
     val maxRows = maxRowsForHeight(LocalSize.current.height - insetTop - insetBottom)
     val rows = selectWindow(state.entries, state.nowMinute, maxRows)
-    // 今天的课全部上完：走「已结束」空态（白卡只在还有课可显示时补位）
+    // 今天的课全部上完：走「已结束」空态（补白卡只在还有课可显示时补位）
     val allFinished = state.entries.isNotEmpty() &&
         state.entries.none { it.endMinute > state.nowMinute }
     val openApp = actionStartActivity(
@@ -157,7 +162,7 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                         )
                     }
                 } else {
-                    // 剩余课程先渲染，不足的可见行用白卡补满：行高始终均分，单行不拉伸
+                    // 剩余课程先渲染，不足的可见行用补白卡补满：行高始终均分，单行不拉伸
                     val placeholderCount = (maxRows - rows.size).coerceAtLeast(0)
                     var slot = 0
                     rows.forEach { entry ->
@@ -165,8 +170,6 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                         CourseRow(
                             entry = entry,
                             nowMinute = state.nowMinute,
-                            colors = colors,
-                            styles = styles,
                             modifier = GlanceModifier.defaultWeight(),
                         )
                         slot++
@@ -202,8 +205,6 @@ private fun headerTitle(state: TodayCoursesWidgetState): String {
 private fun CourseRow(
     entry: WidgetCourseRow,
     nowMinute: Int,
-    colors: WidgetColors,
-    styles: WidgetTextStyles,
     modifier: GlanceModifier = GlanceModifier,
 ) {
     // 外描边：每行在卡片外预留 [RowRingWidth] 的环位（普通行透明），当前节把环位涂成课程色。
@@ -223,23 +224,21 @@ private fun CourseRow(
         CourseRowBody(
             entry = entry,
             nowMinute = nowMinute,
-            colors = colors,
-            styles = styles,
             modifier = GlanceModifier.fillMaxSize(),
         )
     }
 }
 
 /**
- * 行内容：底色恒 `surface`（正在上课也不换底），当前节只在行尾多一段倒计时。
- * 外描边由外层环位提供，这里的圆角 / 内距在所有行上完全一致，当前节不再缩内距。
+ * 行内容：底色取快照解析的 [WidgetCourseRow.cardColor]（简约高级 surface、明快清新课程色
+ * 15% 预混底），当前节只在行尾多一段倒计时。外描边由外层环位提供，这里的圆角 / 内距在所有
+ * 行上完全一致，当前节不再缩内距。课程名 / 时间·地点颜色同样逐行取自快照
+ * （[WidgetCourseRow.titleColor] / [WidgetCourseRow.metaColor]），本函数不做颜色计算。
  */
 @Composable
 private fun CourseRowBody(
     entry: WidgetCourseRow,
     nowMinute: Int,
-    colors: WidgetColors,
-    styles: WidgetTextStyles,
     modifier: GlanceModifier,
 ) {
     val context = LocalContext.current
@@ -257,7 +256,7 @@ private fun CourseRowBody(
     // 底色 + 圆角必须先于 padding：背景要盖住整行（含行内缩进）
     Row(
         modifier = modifier
-            .background(colors.surface)
+            .background(Color(entry.cardColor))
             .cornerRadius(RowCornerRadius)
             .padding(
                 start = BarLeadingInset,
@@ -282,9 +281,17 @@ private fun CourseRowBody(
         }
         Spacer(modifier = GlanceModifier.width(BarTextGap))
         Column(modifier = GlanceModifier.defaultWeight()) {
-            Text(text = entry.name, style = styles.courseTitle, maxLines = 1)
+            Text(
+                text = entry.name,
+                style = widgetCourseTitleStyle(Color(entry.titleColor)),
+                maxLines = 1,
+            )
             Spacer(modifier = GlanceModifier.height(TitleMetaGap))
-            Text(text = detail, style = styles.courseMeta, maxLines = 1)
+            Text(
+                text = detail,
+                style = widgetCourseMetaStyle(Color(entry.metaColor)),
+                maxLines = 1,
+            )
         }
         if (entry.current) {
             Spacer(modifier = GlanceModifier.width(CountdownGap))
@@ -300,7 +307,10 @@ private fun CourseRowBody(
     }
 }
 
-/** 占位白卡：与课程行同尺寸的 surface 空卡，把不足的可见行补满，保证行高均分。 */
+/**
+ * 补白卡：与课程行同尺寸的空卡，把不足的可见行补满，保证行高均分。
+ * 卡底取快照解析的 [WidgetColors.placeholder]（简约高级 surface 白卡、明快清新页面灰）。
+ */
 @Composable
 private fun CoursePlaceholder(
     colors: WidgetColors,
@@ -314,7 +324,7 @@ private fun CoursePlaceholder(
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(colors.surface)
+                .background(colors.placeholder)
                 .cornerRadius(RowCornerRadius),
         ) {}
     }

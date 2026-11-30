@@ -589,10 +589,15 @@ class MainActivity : ComponentActivity() {
                             GridLinePreferences.save(this@MainActivity, show)
                         }
                     }
-                    val onSettingsScheduleCardStyleChange = remember {
+                    val onSettingsScheduleCardStyleChange: (ScheduleCardStyle) -> Unit = remember {
                         { style: ScheduleCardStyle ->
                             scheduleCardStyleState.value = style
                             ScheduleCardStylePreferences.save(this@MainActivity, style)
+                            // 小组件样式默认「跟随课表」：课表换样式后立即重绘快照，
+                            // 固定样式的组件也会被安全地重绘一次（快照内容不变）
+                            lifecycleScope.launch {
+                                refreshTodayCoursesWidget(this@MainActivity.applicationContext)
+                            }
                         }
                     }
                     val onSettingsGlassStyleChange = remember {

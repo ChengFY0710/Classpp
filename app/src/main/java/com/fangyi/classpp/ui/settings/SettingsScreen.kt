@@ -201,7 +201,7 @@ private fun rememberSettingsAboutItem(
  *   个性化 / 通知与提醒 / 小部件 / AI 设置 / 账号与同步 / 数据管理 / 关于；
  * - 「个性化」子页（[PersonalizationScreen]）承载 app 级外观设置，已实装；
  *   「通知与提醒」子页（[NotificationScreen]）承载通知设置项 UI，已实装；
- *   「小部件」子页（[WidgetSettingsScreen]）承载桌面组件适应布局选型，已实装；
+ *   「小部件」子页（[WidgetSettingsScreen]）承载桌面组件样式与适应布局选型，已实装；
  *   「AI 设置」子页（[AISettingsScreen]）承载 AI 服务商/连接/Key 配置，已实装；
  *   「账号与同步」子页（[AccountSyncScreen]）承载学校账号与待办同步，已实装；
  *   「数据管理」子页（[DataManagementScreen]）承载存储用量与全量备份导出/导入，已实装；

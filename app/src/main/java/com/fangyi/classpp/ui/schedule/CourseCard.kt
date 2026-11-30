@@ -58,10 +58,10 @@ private val CardShape = RoundedCornerShape(6.dp)
 private val BarWidth = 3.dp
 
 /** 「明快清新」卡底混色比例：课程色 15% 预混到页面底色，预混结果为不透明色（网格线不透出） */
-private const val ScheduleCardTintAlpha = 0.15f
+internal const val ScheduleCardTintAlpha = 0.15f
 
 /** 「明快清新」课程名的压暗系数：反板课程色再同比压暗一档（两种主题同系数） */
-private const val ScheduleCardTitleDim = 0.85f
+internal const val ScheduleCardTitleDim = 0.85f
 
 /** 内容区内边距：行预算的固定开销与实测文本宽度都由这里推导，改 padding 不必再同步改预算 */
 private val CardPaddingStart = 4.dp

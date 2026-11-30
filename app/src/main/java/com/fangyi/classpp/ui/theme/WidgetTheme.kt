@@ -3,6 +3,7 @@ package com.fangyi.classpp.ui.theme
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.TextStyle as ComposeTextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
@@ -12,7 +13,11 @@ import androidx.glance.text.FontWeight as GlanceFontWeight
 import androidx.glance.text.TextStyle as GlanceTextStyle
 import androidx.glance.unit.ColorProvider
 import com.fangyi.classpp.data.model.CourseColor
+import com.fangyi.classpp.ui.components.darkened
 import com.fangyi.classpp.ui.schedule.CourseColor as UiCourseColor
+import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
+import com.fangyi.classpp.ui.schedule.ScheduleCardTintAlpha
+import com.fangyi.classpp.ui.schedule.ScheduleCardTitleDim
 import com.fangyi.classpp.ui.schedule.barColor
 
 /**
@@ -20,6 +25,9 @@ import com.fangyi.classpp.ui.schedule.barColor
  *
  * - 颜色：深浅与主题色经 [ThemePreferences] 解析后走 [buildClassppColorScheme] /
  *   [buildClassppColors]，与 App 内完全同源（主题色八档、深色 surface、次级文字灰都跟随）。
+ * - 样式：[ScheduleCardStyle] 由小部件设置页的样式偏好解析后传入（跟随课表 = 课表页当前
+ *   样式）。「简约高级」= 组件底 background、课程行白卡；「明快清新」= 组件底 surface、
+ *   行卡与文字配色同课表页明快清新课程卡（[courseCard] / [courseTitle] / [courseMeta]）。
  * - 文字：组件专用字号与字重——顶部标题与「今日 X 节」计数 14sp Medium（计数用次级
  *   灰）、课程名 14sp Medium、时间·地点 12sp Medium、当前节倒计时「XX 分钟后」14sp
  *   Medium（课程色）、空态提示 14sp Medium（字号取 [ClassppTextTokens.emptyHint]）；
@@ -40,10 +48,14 @@ import com.fangyi.classpp.ui.schedule.barColor
  */
 internal data class WidgetColors(
     val dark: Boolean,
-    /** 组件整体底：与课表页页面底同源（background），课程行在其上作 surface 行卡。 */
+    /** 是否「明快清新」：决定组件底、行卡混色与逐行文字取色（见 [courseCard] 等）。 */
+    val brightFresh: Boolean,
+    /** 组件整体底：简约高级 = 页面底 background；明快清新 = 页面底 surface。 */
     val background: Color,
-    /** 课程行底：正在上课也不换底，当前节只靠 2dp 课程色描边 + 行尾倒计时区分。 */
+    /** 简约高级课程行底：正在上课也不换底；明快清新行卡取 [courseCard] 的课程色混色。 */
     val surface: Color,
+    /** 课程不足时补齐行位的空白卡底：简约高级 = surface（白卡），明快清新 = background（页面灰）。 */
+    val placeholder: Color,
     val onSurface: Color,
     val secondaryText: Color,
     /** 主题强调色：随快照保留（当前节的描边 / 竖条 / 倒计时已改用课程色）。 */
@@ -52,32 +64,68 @@ internal data class WidgetColors(
     /** 课程竖条：课程 18 色与课表 / 日程同源（浅深映射由 barColor 统一给出）。 */
     fun courseBar(color: CourseColor): Color =
         UiCourseColor.valueOf(color.name).barColor(dark)
+
+    /**
+     * 课程行卡底：明快清新 = 当前板课程色 [ScheduleCardTintAlpha] 预混到页面底 surface
+     * （同课表页课程卡，不透明）；简约高级 = surface 白卡。
+     */
+    fun courseCard(color: CourseColor): Color =
+        if (brightFresh) {
+            courseBar(color).copy(alpha = ScheduleCardTintAlpha).compositeOver(surface)
+        } else {
+            surface
+        }
+
+    /**
+     * 课程名：明快清新 = 反板课程色（浅色主题用深色板、深色主题用浅色板）再同比压暗一档
+     * （同课表页课程卡标题）；简约高级 = onSurface。
+     */
+    fun courseTitle(color: CourseColor): Color =
+        if (brightFresh) {
+            UiCourseColor.valueOf(color.name).barColor(dark = !dark)
+                .darkened(ScheduleCardTitleDim)
+        } else {
+            onSurface
+        }
+
+    /**
+     * 时间 · 地点：明快清新 = 当前板课程色（同课表页教师 / 地点 / 起止时间）；简约高级 =
+     * secondaryText。
+     */
+    fun courseMeta(color: CourseColor): Color =
+        if (brightFresh) courseBar(color) else secondaryText
 }
 
-/** widget 用到的静态文字样式：标题 / 课程名 / 时间·地点为组件专用字号，空态沿用 App token。 */
+/** widget 用到的静态文字样式：标题 / 空态沿用 App token，课程行文字逐行按课程色构造。 */
 internal data class WidgetTextStyles(
     /** 顶部「第 N 周 · 周X」：14sp Medium（sans-serif-medium），主文字色。 */
     val headerTitle: GlanceTextStyle,
     /** 顶部「今日 N 节」：14sp Medium（与标题同字号字重），次级灰。 */
     val headerMeta: GlanceTextStyle,
-    /** 课程名：14sp Medium（与标题同档），主文字色。 */
-    val courseTitle: GlanceTextStyle,
-    /** 时间 · 地点：12sp Medium（sans-serif-medium 真 500），次级灰。 */
-    val courseMeta: GlanceTextStyle,
     /** 空态提示：emptyHint 字号 14sp + Medium（sans-serif-medium 真 500），次级灰。 */
     val empty: GlanceTextStyle,
 )
 
-/** 按当前 App 外观（手动深浅 / 主题色）解析 widget 取色。 */
-internal fun resolveWidgetColors(context: Context): WidgetColors {
+/**
+ * 按当前 App 外观（手动深浅 / 主题色）与小组件样式解析 widget 取色。
+ * [scheduleStyle] 由调用方经 `WidgetStyle.resolveScheduleStyle` 解析后传入。
+ */
+internal fun resolveWidgetColors(
+    context: Context,
+    scheduleStyle: ScheduleCardStyle,
+): WidgetColors {
     val dark = resolveWidgetDarkTheme(context)
     val accent = ThemePreferences.loadAccent(context)
     val scheme = buildClassppColorScheme(dark, accent)
     val colors = buildClassppColors(dark, accent)
+    val brightFresh = scheduleStyle == ScheduleCardStyle.BrightFresh
     return WidgetColors(
         dark = dark,
-        background = scheme.background,
+        brightFresh = brightFresh,
+        // 明快清新页面底转 surface、补白卡转页面灰 background（白卡在 surface 上会隐形）
+        background = if (brightFresh) scheme.surface else scheme.background,
         surface = scheme.surface,
+        placeholder = if (brightFresh) scheme.background else scheme.surface,
         onSurface = scheme.onSurface,
         secondaryText = colors.secondaryText,
         primary = scheme.primary,
@@ -115,23 +163,27 @@ internal fun widgetTextStyles(colors: WidgetColors): WidgetTextStyles = WidgetTe
         colors.secondaryText,
         fontFamily = WidgetMediumFamily,
     ),
-    courseTitle = widgetStyle(
-        WidgetCourseTitleFontSize,
-        GlanceFontWeight.Normal,
-        colors.onSurface,
-        fontFamily = WidgetMediumFamily,
-    ),
-    courseMeta = widgetStyle(
-        WidgetCourseMetaFontSize,
-        GlanceFontWeight.Normal,
-        colors.secondaryText,
-        fontFamily = WidgetMediumFamily,
-    ),
     empty = ClassppTextTokens.emptyHint.toWidgetStyle(
         colors.secondaryText,
         GlanceFontWeight.Normal,
         fontFamily = WidgetMediumFamily,
     ),
+)
+
+/** 课程名样式：14sp Medium（与标题同档），颜色逐行传入（简约高级 onSurface、明快清新反板压暗课程色）。 */
+internal fun widgetCourseTitleStyle(color: Color): GlanceTextStyle = widgetStyle(
+    WidgetCourseTitleFontSize,
+    GlanceFontWeight.Normal,
+    color,
+    fontFamily = WidgetMediumFamily,
+)
+
+/** 时间 · 地点样式：12sp Medium（sans-serif-medium 真 500），颜色逐行传入（明快清新取当前板课程色）。 */
+internal fun widgetCourseMetaStyle(color: Color): GlanceTextStyle = widgetStyle(
+    WidgetCourseMetaFontSize,
+    GlanceFontWeight.Normal,
+    color,
+    fontFamily = WidgetMediumFamily,
 )
 
 /**

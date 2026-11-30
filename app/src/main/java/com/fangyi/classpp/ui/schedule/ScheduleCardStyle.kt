@@ -14,8 +14,9 @@ import com.fangyi.classpp.ui.theme.isDarkTheme
  * 课表页配色样式（个性化页「课表」分组切换）：[SimplePremium] 为原样式（灰页 + 白卡、
  * surface 顶栏带、胶囊灰底）；[BrightFresh] 为明快清新——页面底取 surface、展开态顶栏带取
  * background（两者互换），周数胶囊取 surface；卡底 = 当前模式课程色 15% 预混到页面底、
- * 标题取反板课程色、教师/地点/起止时间取当前板课程色。仅影响课表页课程卡、页面底与浏览态
- * 顶栏：编辑态添加卡、编辑栏、日程页与桌面小组件不变。
+ * 标题取反板课程色、教师/地点/起止时间取当前板课程色。影响课表页课程卡、页面底与浏览态
+ * 顶栏：编辑态添加卡、编辑栏与日程页不变；桌面小组件在「跟随课表」样式下同样跟随
+ * （见 `widget/WidgetStyle.kt`）。
  */
 enum class ScheduleCardStyle(
     @StringRes val labelRes: Int,

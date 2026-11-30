@@ -23,7 +23,8 @@ import com.fangyi.classpp.ui.theme.buildClassppColors
  * （maxRowsForHeight）在预览里同样生效。
  *
  * 取色固定为默认主题色（ThemeAccent.Blue），不读 ThemePreferences，保证预览稳定可复现。
- * 注解只支持 widthDp / heightDp 两个参数（无 uiMode / name），深浅色各写一个预览函数。
+ * 注解只支持 widthDp / heightDp 两个参数（无 uiMode / name），两种样式 × 深浅色各写一个
+ * 预览函数（明快清新见 `previewState(brightFresh = true)`）。
  * 示例数据风格与组件选择器预览（providePreview）一致：中间一节为当前节高亮。
  */
 
@@ -53,13 +54,16 @@ private fun previewRow(
     name = name,
     location = location,
     barColor = colors.courseBar(color).toArgb(),
+    cardColor = colors.courseCard(color).toArgb(),
+    titleColor = colors.courseTitle(color).toArgb(),
+    metaColor = colors.courseMeta(color).toArgb(),
     startMinute = startMinute,
     endMinute = endMinute,
     current = current,
 )
 
-private fun previewState(dark: Boolean): TodayCoursesWidgetState {
-    val colors = previewWidgetColors(dark)
+private fun previewState(dark: Boolean, brightFresh: Boolean = false): TodayCoursesWidgetState {
+    val colors = previewWidgetColors(dark, brightFresh)
     return TodayCoursesWidgetState(
         hasSchedule = true,
         weekNumber = 12,
@@ -71,13 +75,15 @@ private fun previewState(dark: Boolean): TodayCoursesWidgetState {
 }
 
 /** 与 resolveWidgetColors 同源（同一套 build 函数），但深浅固定、主题色固定为默认蓝。 */
-private fun previewWidgetColors(dark: Boolean): WidgetColors {
+private fun previewWidgetColors(dark: Boolean, brightFresh: Boolean): WidgetColors {
     val scheme = buildClassppColorScheme(dark, ThemeAccent.Blue)
     val colors = buildClassppColors(dark, ThemeAccent.Blue)
     return WidgetColors(
         dark = dark,
-        background = scheme.background,
+        brightFresh = brightFresh,
+        background = if (brightFresh) scheme.surface else scheme.background,
         surface = scheme.surface,
+        placeholder = if (brightFresh) scheme.background else scheme.surface,
         onSurface = scheme.onSurface,
         secondaryText = colors.secondaryText,
         primary = scheme.primary,
@@ -98,6 +104,20 @@ private fun TodayCoursesWidgetPreviewLight() {
 @Composable
 private fun TodayCoursesWidgetPreviewDark() {
     TodayCoursesWidgetContent(previewState(dark = true))
+}
+
+/** 明快清新（浅色）：4×2 基准 157dp，课程行取课程色浅底。 */
+@Preview(widthDp = 320, heightDp = 157)
+@Composable
+private fun TodayCoursesWidgetPreviewBrightFreshLight() {
+    TodayCoursesWidgetContent(previewState(dark = false, brightFresh = true))
+}
+
+/** 明快清新（深色）：4×2 基准 157dp。 */
+@Preview(widthDp = 320, heightDp = 157)
+@Composable
+private fun TodayCoursesWidgetPreviewBrightFreshDark() {
+    TodayCoursesWidgetContent(previewState(dark = true, brightFresh = true))
 }
 
 /** 浅色无课：当天没有课的空态。 */

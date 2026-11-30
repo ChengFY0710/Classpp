@@ -24,8 +24,10 @@ class TodayCoursesWidgetModelTest {
 
     private val paletteColors = WidgetColors(
         dark = false,
+        brightFresh = false,
         background = Color.LightGray,
         surface = Color.White,
+        placeholder = Color.White,
         onSurface = Color.Black,
         secondaryText = Color.Gray,
         primary = Color.Blue,
@@ -230,6 +232,64 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
+    fun widgetStyleFallsBackToFollowSchedule() {
+        // 无记录 / 无法识别：默认跟随课表；已知存储名往返一致
+        assertEquals(WidgetStyle.FollowSchedule, widgetStyleFromStorage(null))
+        assertEquals(WidgetStyle.FollowSchedule, widgetStyleFromStorage("Vintage"))
+        assertEquals(WidgetStyle.FollowSchedule, widgetStyleFromStorage(""))
+        WidgetStyle.entries.forEach { style ->
+            assertEquals(style, widgetStyleFromStorage(style.name))
+        }
+    }
+
+    @Test
+    fun simpleStyleSnapshotCarriesSurfaceRowColors() {
+        val state = buildTodayCoursesWidgetState(
+            schedule = schedule(),
+            today = IsoDate.of(2026, 9, 10),
+            nowMinute = 10 * 60 + 30,
+            colors = paletteColors,
+        )
+        val row = state.entries.single()
+        // 简约高级：行卡底 surface、标题 onSurface、描述 secondaryText
+        assertEquals(paletteColors.surface.toArgb(), row.cardColor)
+        assertEquals(paletteColors.onSurface.toArgb(), row.titleColor)
+        assertEquals(paletteColors.secondaryText.toArgb(), row.metaColor)
+    }
+
+    @Test
+    fun brightFreshSnapshotCarriesCourseColoredRows() {
+        // 明快清新：组件底 surface、补白卡页面灰 background，行卡 / 标题 / 描述取课程色系
+        val fresh = paletteColors.copy(
+            brightFresh = true,
+            background = Color.White,
+            placeholder = Color.LightGray,
+        )
+        val state = buildTodayCoursesWidgetState(
+            schedule = schedule(),
+            today = IsoDate.of(2026, 9, 10),
+            nowMinute = 10 * 60 + 30,
+            colors = fresh,
+        )
+        val row = state.entries.single()
+        assertEquals(fresh.courseBar(CourseColor.Purple).toArgb(), row.barColor)
+        assertEquals(fresh.courseCard(CourseColor.Purple).toArgb(), row.cardColor)
+        assertEquals(fresh.courseTitle(CourseColor.Purple).toArgb(), row.titleColor)
+        assertEquals(fresh.courseMeta(CourseColor.Purple).toArgb(), row.metaColor)
+        // 快照可完整往返（含样式与逐行取色）
+        assertEquals(state, decodeWidgetState(encodeWidgetState(state)))
+        assertTrue(state.palette.brightFresh)
+        assertEquals(Color.LightGray.toArgb(), state.palette.placeholder)
+    }
+
+    @Test
+    fun widgetStyleHasThreeOptionsWithDistinctLabels() {
+        assertEquals(3, WidgetStyle.entries.size)
+        val labelResIds = WidgetStyle.entries.map { it.labelRes }
+        assertEquals(labelResIds.size, labelResIds.distinct().size)
+    }
+
+    @Test
     fun nextRefreshPicksNearestBoundary() {
         val schedule = schedule()
         val now = localMillis(2026, 9, 10, 9, 0)
@@ -284,6 +344,9 @@ class TodayCoursesWidgetModelTest {
         name = id,
         location = "",
         barColor = 0,
+        cardColor = 0,
+        titleColor = 0,
+        metaColor = 0,
         startMinute = start,
         endMinute = end,
         current = false,

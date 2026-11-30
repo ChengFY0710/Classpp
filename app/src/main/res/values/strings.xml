@@ -1328,10 +1328,13 @@
 
     <!-- 首页「今日课程」小组件（4×2）：组件名 / 选择器描述 / 头部与行文案 -->
     <string name="widget_today_label">今日课程</string>
-    <!-- 设置 → 小部件：适应布局档位（补偿桌面网格差异） -->
+    <!-- 设置 → 小部件：样式（跟随课表 / 简约高级 / 明快清新）与适应布局档位（补偿桌面网格差异） -->
     <string name="settings_widgets">小部件</string>
     <string name="widget_header_title">桌面小部件</string>
     <string name="widget_header_description">4×2「今日课程」组件，显示当天课程并高亮当前节</string>
+    <string name="widget_style_title">样式</string>
+    <string name="widget_style_description">跟随课表，或固定为简约高级、明快清新</string>
+    <string name="widget_style_follow_schedule">跟随课表</string>
     <string name="widget_layout_title">适应布局</string>
     <string name="widget_layout_description">按桌面网格选择，换网格后卡片高度保持一致，小米系默认 4×6</string>
     <string name="widget_layout_standard">标准</string>
