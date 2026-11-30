@@ -55,7 +55,7 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
     val styles = widgetTextStyles(colors)
     val insetTop = state.insetTopDp.dp
     val insetBottom = state.insetBottomDp.dp
-    // 行数按「扣掉适应布局内缩后的可用高度」计算（4×2 基准 157dp 起放 3 行，更矮时降为 2 / 1 行）
+    // 行数按「扣掉适应布局内缩后的可用高度」计算（200dp 起启用 3 行，低于 200dp 最多 2 行）
     val maxRows = maxRowsForHeight(LocalSize.current.height - insetTop - insetBottom)
     val rows = selectWindow(state.entries, state.nowMinute, maxRows)
     val openApp = actionStartActivity(
@@ -213,16 +213,26 @@ private fun CourseRow(
     }
 }
 
-/** 按组件实际高度算能放几行：卡内边距 + 标题行 + 标题下间距之后，按「最小行高 + 行距」步进。 */
+/** 3 行档的最小组件高度（扣掉适应布局内缩后）：低于它最多 2 行。 */
+private val ThreeRowMinHeight = 200.dp
+
+/**
+ * 按组件实际高度算能放几行：卡内边距 + 标题行 + 标题下间距之后，按「最小行高 + 行距」步进；
+ * 3 行档单独设 200dp 门槛，低于门槛最多 2 行。
+ */
 internal fun maxRowsForHeight(height: Dp): Int {
     val usable = height - CardPaddingTop - CardPaddingBottom - HeaderHeight - HeaderGap
     if (usable <= 0.dp) return 0
-    val rows = ((usable + RowGap) / (MinRowHeight + RowGap)).toInt()
-    return rows.coerceIn(0, MaxRows)
+    if (height < ThreeRowMinHeight) {
+        val rows = ((usable + RowGap) / (MinRowHeight + RowGap)).toInt()
+        return rows.coerceIn(0, 2)
+    }
+    val extraRows = ((height - ThreeRowMinHeight) / (MinRowHeight + RowGap)).toInt()
+    return (3 + extraRows).coerceAtMost(MaxRows)
 }
 
 // ---- 几何（卡面左右 12 / 上 10 / 下 12、标题↔首卡 6；14sp+12sp 两行约 31.5dp：
-// 4×2 基准 157dp（真机实测 2 格高度）内容区 109dp，157dp 起放 3 行 ≈ 32.3dp/行） ----
+// 4×2 基准 157dp（真机实测 2 格高度）内容区 109dp 放 2 行；200dp 起启用 3 行） ----
 // 行卡弹性满高：[MinRowHeight] 只用于按高度数行数，实际行高由 weight 均分。
 // 适应布局档位（WidgetLayoutMode）的上下内缩在内容里扣除后再算行数。
 // HyperOS（小米系）桌面组件按系统规范用 24dp 外框圆角，其余 20dp。

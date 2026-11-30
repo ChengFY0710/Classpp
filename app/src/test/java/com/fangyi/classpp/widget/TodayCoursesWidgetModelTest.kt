@@ -119,10 +119,14 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
-    fun fourByTwoHeightFitsThreeRows() {
-        // 4×2 基准 157dp（真机实测 2 格高度）下 14sp/12sp 行高 32dp 即可放 3 行；150dp 目标为 2 行
+    fun threeRowsStartAtTwoHundredHeight() {
+        // 3 行档从 200dp 起启用：4×2 基准 157dp（真机实测 2 格高度）只放 2 行
         assertEquals(2, maxRowsForHeight(150.dp))
-        assertEquals(3, maxRowsForHeight(157.dp))
+        assertEquals(2, maxRowsForHeight(157.dp))
+        assertEquals(2, maxRowsForHeight(199.dp))
+        assertEquals(3, maxRowsForHeight(200.dp))
+        assertEquals(3, maxRowsForHeight(237.dp))
+        assertEquals(4, maxRowsForHeight(238.dp))
     }
 
     @Test
@@ -135,10 +139,12 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
-    fun fourByTwoShowsThreeCoursesOutOfFive() {
-        // 回归：当天有 5 节时，真机 4×2（157dp）小组件应渲染 3 节而不是只有 2 节
+    fun fourByTwoShowsTwoCoursesAndTallerShowsThree() {
+        // 回归：当天有 5 节时，4×2（157dp）只渲染 2 节；200dp 起渲染 3 节
         val rows = selectWindow(fiveRows, nowMinute = 15 * 60, maxRowsForHeight(157.dp))
-        assertEquals(listOf("b", "c", "d"), rows.map { it.courseId })
+        assertEquals(listOf("b", "c"), rows.map { it.courseId })
+        val taller = selectWindow(fiveRows, nowMinute = 15 * 60, maxRowsForHeight(200.dp))
+        assertEquals(listOf("b", "c", "d"), taller.map { it.courseId })
     }
 
     @Test
