@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle as ComposeTextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight as GlanceFontWeight
 import androidx.glance.text.TextStyle as GlanceTextStyle
 import androidx.glance.unit.ColorProvider
@@ -18,16 +19,21 @@ import com.fangyi.classpp.ui.schedule.barColor
  *
  * - 颜色：深浅与主题色经 [ThemePreferences] 解析后走 [buildClassppColorScheme] /
  *   [buildClassppColors]，与 App 内完全同源（主题色八档、深色 surface、次级文字灰都跟随）。
- * - 文字：组件专用字号与字重——顶部标题与「今日 X 节」计数同为 14sp Bold（设计字重
- *   DemiBold，计数用次级灰）、课程名 14sp Bold、时间·地点 12sp Medium、空态提示
- *   14sp Medium（字号取 [ClassppTextTokens.emptyHint]）。
+ * - 文字：组件专用字号与字重——顶部标题与「今日 X 节」计数 14sp Medium（计数用次级
+ *   灰）、课程名 14sp Medium、时间·地点 12sp Medium、空态提示 14sp Medium（字号取
+ *   [ClassppTextTokens.emptyHint]）；层级只靠字号与颜色区分。
  *
- * 平台限制（Glance 1.2.0，已登记到 docs/字体使用规范.md 第 14 节）：
- * 1. `androidx.glance.text.FontWeight` 只有 Normal / Medium / Bold，**没有 DemiBold /
- *    SemiBold(600)**，600 原值会落到 Normal。且 Glance 的 Medium 与 Bold 底层
- *    TextAppearance 都是 `textStyle=bold`、视觉等同粗体：小组件标题、计数与课程名
- *    直接用 Bold 呈现（Compose Bold 全局禁用的例外）。
- * 2. `TextStyle` 没有 lineHeight / fontFeatureSettings：单行短文本按系统行高渲染，
+ * 平台限制（Glance 1.2.0 + 小米字体映射，已登记到 docs/字体使用规范.md 第 14 节）：
+ * 1. `androidx.glance.text.FontWeight` 只有 Normal / Medium / Bold，**没有 SemiBold(600)**，
+ *    且其 Medium 底层 TextAppearance 实为 `textStyle=bold`：字重一律经系统字体族
+ *    （FontFamily → TypefaceSpan）表达。
+ * 2. 组件全部文字用 Medium(500) 档：`sans-serif-medium` 族 + Normal，小米映射到
+ *    MiSansVF `wght=380`，其他设备取族内真 500。族名由系统字体解析，OEM / 主题字体
+ *    缺少对应族时会回退。
+ * 3. 小米的 sans-serif 族把 weight 600 / 700 映射到 `wght=450`（DemiBold），MIUI 别名
+ *    `mipro-semibold`（weight 800）映射到 `wght=520`（SemiBold）；两档分别偏细 / 偏重，
+ *    组件未采用 SemiBold。
+ * 4. `TextStyle` 没有 lineHeight / fontFeatureSettings：单行短文本按系统行高渲染，
  *    时间数字不做 tnum——组件内文字不会原地换值，没有抖动问题。
  */
 internal data class WidgetColors(
@@ -48,15 +54,15 @@ internal data class WidgetColors(
 
 /** widget 用到的全部文字样式：前四档为组件专用字号，空态沿用 App token。 */
 internal data class WidgetTextStyles(
-    /** 顶部「第 N 周 · 周X」：14sp Bold（设计字重 DemiBold），主文字色。 */
+    /** 顶部「第 N 周 · 周X」：14sp Medium（sans-serif-medium），主文字色。 */
     val headerTitle: GlanceTextStyle,
-    /** 顶部「今日 N 节」：14sp Bold（与标题同字号字重），次级灰。 */
+    /** 顶部「今日 N 节」：14sp Medium（与标题同字号字重），次级灰。 */
     val headerMeta: GlanceTextStyle,
-    /** 课程名：14sp Bold，主文字色。 */
+    /** 课程名：14sp Medium（与标题同档），主文字色。 */
     val courseTitle: GlanceTextStyle,
-    /** 时间 · 地点：12sp Medium，次级灰。 */
+    /** 时间 · 地点：12sp Medium（sans-serif-medium 真 500），次级灰。 */
     val courseMeta: GlanceTextStyle,
-    /** 空态提示：emptyHint 字号 14sp + Medium，次级灰。 */
+    /** 空态提示：emptyHint 字号 14sp + Medium（sans-serif-medium 真 500），次级灰。 */
     val empty: GlanceTextStyle,
 )
 
@@ -91,32 +97,60 @@ internal fun resolveWidgetDarkTheme(context: Context): Boolean =
 private val WidgetHeaderFontSize = 14.sp
 private val WidgetCourseTitleFontSize = 14.sp
 private val WidgetCourseMetaFontSize = 12.sp
-// 顶部标题设计字重 DemiBold(600)：Glance 无 600，按 Bold 呈现（Glance 的 Medium 底层同为 bold）
-private val WidgetHeaderWeight = GlanceFontWeight.Bold
+// 组件全部文字 Medium(500)：FontWeight.Medium 底层实为 bold，改走系统字体族 sans-serif-medium
+private val WidgetMediumFamily = FontFamily("sans-serif-medium")
 
 internal fun widgetTextStyles(colors: WidgetColors): WidgetTextStyles = WidgetTextStyles(
-    headerTitle = widgetStyle(WidgetHeaderFontSize, WidgetHeaderWeight, colors.onSurface),
-    headerMeta = widgetStyle(WidgetHeaderFontSize, WidgetHeaderWeight, colors.secondaryText),
-    courseTitle = widgetStyle(WidgetCourseTitleFontSize, GlanceFontWeight.Bold, colors.onSurface),
-    courseMeta = widgetStyle(WidgetCourseMetaFontSize, GlanceFontWeight.Medium, colors.secondaryText),
-    empty = ClassppTextTokens.emptyHint.toWidgetStyle(colors.secondaryText, GlanceFontWeight.Medium),
+    headerTitle = widgetStyle(
+        WidgetHeaderFontSize,
+        GlanceFontWeight.Normal,
+        colors.onSurface,
+        fontFamily = WidgetMediumFamily,
+    ),
+    headerMeta = widgetStyle(
+        WidgetHeaderFontSize,
+        GlanceFontWeight.Normal,
+        colors.secondaryText,
+        fontFamily = WidgetMediumFamily,
+    ),
+    courseTitle = widgetStyle(
+        WidgetCourseTitleFontSize,
+        GlanceFontWeight.Normal,
+        colors.onSurface,
+        fontFamily = WidgetMediumFamily,
+    ),
+    courseMeta = widgetStyle(
+        WidgetCourseMetaFontSize,
+        GlanceFontWeight.Normal,
+        colors.secondaryText,
+        fontFamily = WidgetMediumFamily,
+    ),
+    empty = ClassppTextTokens.emptyHint.toWidgetStyle(
+        colors.secondaryText,
+        GlanceFontWeight.Normal,
+        fontFamily = WidgetMediumFamily,
+    ),
 )
 
 private fun widgetStyle(
     fontSize: TextUnit,
     fontWeight: GlanceFontWeight,
     color: Color,
+    fontFamily: FontFamily? = null,
 ): GlanceTextStyle = GlanceTextStyle(
     color = ColorProvider(color),
     fontSize = fontSize,
     fontWeight = fontWeight,
+    fontFamily = fontFamily,
 )
 
 private fun ComposeTextStyle.toWidgetStyle(
     color: Color,
     fontWeight: GlanceFontWeight,
+    fontFamily: FontFamily? = null,
 ): GlanceTextStyle = GlanceTextStyle(
     color = ColorProvider(color),
     fontSize = fontSize,
     fontWeight = fontWeight,
+    fontFamily = fontFamily,
 )

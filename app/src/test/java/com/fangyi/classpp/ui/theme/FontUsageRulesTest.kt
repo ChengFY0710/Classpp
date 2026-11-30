@@ -11,9 +11,9 @@ import java.io.File
  * 规则：
  * 1. 业务代码（`ui/theme` 外）不得出现数字 `.sp` 字面量、内联 `TextStyle(`、
  *    `lineHeight` / `letterSpacing` / `fontFamily` 赋值，也不得 import `sp`。
- * 2. 全项目不得使用 Compose `FontWeight.Bold`；小组件 Glance 的 `GlanceFontWeight.Bold`
- *    为例外（标题/计数/课程名按《字体使用规范》第 14 节用 Bold）。`FontWeight.Black`
- *    只允许出现在 `ui/theme`。
+ * 2. 全项目不得使用 Compose `FontWeight.Bold`；Glance 的 `GlanceFontWeight.Bold` 不在
+ *    该规则内（小组件字体走 `FontFamily` 系统字体族，当前统一 Medium，未使用 Bold）。
+ *    `FontWeight.Black` 只允许出现在 `ui/theme`。
  * 3. `fontFeatureSettings` 只允许作为等宽数字 token 的实现出现在 `TextTokens.kt`。
  *
  * 新增文字请使用 [ClassppTextTokens]、`MaterialTheme.classppTextStyles` 或
