@@ -1340,7 +1340,8 @@
     <string name="widget_layout_4x6_no_text">4×6 无字</string>
     <string name="widget_layout_4x7_no_text">4×7 无字</string>
     <string name="widget_today_description">4×2 · 今日课程，当前节高亮</string>
-    <string name="widget_week_weekday">%1$s · %2$s</string>
+    <!-- 组件头部标题：第 X 周 / 周X -->
+    <string name="widget_week_weekday">%1$s / %2$s</string>
     <string name="widget_today_count">今日 %1$d 节</string>
     <string name="widget_no_course_today">今天没有课</string>
     <string name="widget_course_time">%1$s–%2$s</string>

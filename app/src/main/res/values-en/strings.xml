@@ -1342,7 +1342,7 @@
     <string name="widget_layout_4x6_no_text">4×6 No Text</string>
     <string name="widget_layout_4x7_no_text">4×7 No Text</string>
     <string name="widget_today_description">4×2 · today\'s classes, current class highlighted</string>
-    <string name="widget_week_weekday">%1$s · %2$s</string>
+    <string name="widget_week_weekday">%1$s / %2$s</string>
     <string name="widget_today_count">%1$d classes today</string>
     <string name="widget_no_course_today">No classes today</string>
     <string name="widget_course_time">%1$s–%2$s</string>

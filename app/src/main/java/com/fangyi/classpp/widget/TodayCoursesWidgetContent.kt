@@ -5,7 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
@@ -22,8 +25,10 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.Text
+import androidx.glance.unit.ColorProvider
 import com.fangyi.classpp.MainActivity
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TimeText
@@ -42,6 +47,8 @@ import com.fangyi.classpp.ui.theme.widgetTextStyles
  * - 文字仍按规范取色：标题 `onSurface`、时间/地点 `secondaryText`。
  *
  * 版式：行卡按权重弹性铺满（不留底部空条）、色条通高胶囊、行距 6dp，不画 1dp 描边壳。
+ * 标题行首是 17dp 日历图标（`ic_calendar_regular`，按标题色 tint，含无课表态），居 20dp
+ * 行高内、与标题留 5dp——不改变标题行高度和标题↔首卡间距。
  * 支持「适应布局」档位（[WidgetLayoutMode]）：按档位在卡片上下各内缩一段，换桌面网格后
  * 卡片视觉高度与标准档一致，多余高度透明留白。
  *
@@ -90,6 +97,15 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                         .padding(horizontal = HeaderPaddingHorizontal),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // 图标 17dp 居 20dp 行高内：不改变标题行高度与标题↔首卡间距；
+                    // 描边图标按标题色 tint（vector 自带 #212121 实色，必须覆盖）
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_calendar_regular),
+                        contentDescription = null,
+                        modifier = GlanceModifier.size(HeaderIconSize),
+                        colorFilter = ColorFilter.tint(ColorProvider(colors.onSurface)),
+                    )
+                    Spacer(modifier = GlanceModifier.width(HeaderIconGap))
                     Text(
                         text = headerTitle(state),
                         modifier = GlanceModifier.defaultWeight(),
@@ -246,6 +262,8 @@ private val CardPaddingBottom = 12.dp
 private val HeaderHeight = 20.dp
 private val HeaderGap = 6.dp
 private val HeaderPaddingHorizontal = 6.dp
+private val HeaderIconSize = 17.dp
+private val HeaderIconGap = 5.dp
 private val HeaderCountGap = 8.dp
 private val MinRowHeight = 32.dp
 private val RowGap = 6.dp
