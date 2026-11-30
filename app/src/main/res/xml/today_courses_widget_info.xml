@@ -6,6 +6,11 @@
     到 minWidth / minHeight（4 格宽 = 4*70-30 = 250dp，2 格高 = 2*70-30 = 110dp）。
   - updatePeriodMillis 仅作兜底：当前节高亮由 WidgetRefresh 的节次边界精确闹钟驱动。
   - initialLayout 用 Glance 自带的加载布局，真实内容由 TodayCoursesWidget 提供。
+  - previewImage 是组件选择器里的缩略图（真机截图抠图，透明背景，已出 xhdpi / xxhdpi /
+    xxxhdpi 三档）：不写它，launcher 只能显示应用图标。截图过时用
+    `python tools/gen_widget_preview.py <新截图>` 重新生成。
+  - Android 15+ 之上，系统会改用 setWidgetPreviews 推送的生成式预览（真实渲染），
+    见 TodayCoursesWidget.publishTodayCoursesWidgetPreview。
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -15,6 +20,7 @@
     android:minResizeHeight="110dp"
     android:minResizeWidth="180dp"
     android:minWidth="250dp"
+    android:previewImage="@drawable/widget_preview_image"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
     android:targetCellWidth="4"

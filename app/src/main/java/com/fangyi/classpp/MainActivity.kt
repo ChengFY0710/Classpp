@@ -101,6 +101,7 @@ import com.fangyi.classpp.ui.theme.ThemeMode
 import com.fangyi.classpp.ui.theme.ThemePreferences
 import com.fangyi.classpp.ui.theme.rememberGlassBackdrop
 import com.fangyi.classpp.widget.WidgetRefresh
+import com.fangyi.classpp.widget.publishTodayCoursesWidgetPreview
 import com.fangyi.classpp.widget.refreshTodayCoursesWidget
 import com.kyant.backdrop.backdrops.layerBackdrop
 import java.io.File
@@ -335,6 +336,11 @@ class MainActivity : ComponentActivity() {
         // 真冷启动标记：除了通知落页/分享，启动时自动检查更新也以此为准入——
         // 旋转等重建不重查，也不把用户已关掉的更新弹窗复活
         val coldStart = savedInstanceState == null
+        // 组件选择器的生成式预览（Android 15+）：系统不回调，由 app 在冷启动推一次；
+        // 有频率限制（约每小时两次），限流与失败都静默，不影响启动
+        if (coldStart) {
+            lifecycleScope.launch { publishTodayCoursesWidgetPreview(this@MainActivity) }
+        }
         // 「已知新版本」徽标（设置根页「关于」入口卡 / 关于页检查更新行）磁盘播种：
         // 之后冷启动/手动检查经 saveKnownAvailableVersionCode 读写，UI collect 即时跟上
         AppUpdatePreferences.loadKnownAvailableVersionCode(this)

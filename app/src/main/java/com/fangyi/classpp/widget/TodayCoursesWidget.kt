@@ -169,3 +169,20 @@ internal fun refreshTodayCoursesWidgetInBackground(context: Context) {
         WidgetRefresh.scheduleNext(appContext)
     }
 }
+
+/**
+ * 把 [TodayCoursesWidget.providePreview] 渲染的生成式预览推给系统组件选择器（Android 15+）。
+ *
+ * **为什么必须显式推**：`providePreview` 只是内容提供者，系统不会主动回调；Android 15 起由
+ * app 自己调 `setWidgetPreviews` 发布（[PreviewSizeMode] 决定渲染尺寸）。Android 14 及以下
+ * 用 `appwidget-provider` 的静态 `previewImage` 缩略图，本函数无副作用。
+ *
+ * 系统对该 API 有频率限制（约每小时两次），超限返回 `SET_WIDGET_PREVIEWS_RESULT_RATE_LIMITED`；
+ * 预览内容只是示意数据，不追求实时，所以调用方在冷启动时调一次即可，失败（含限流）静默。
+ */
+internal suspend fun publishTodayCoursesWidgetPreview(context: Context) {
+    runCatching {
+        GlanceAppWidgetManager(context.applicationContext)
+            .setWidgetPreviews(TodayCoursesWidgetReceiver::class)
+    }
+}
