@@ -28,10 +28,10 @@ import com.fangyi.classpp.data.model.RepeatUnit
 import com.fangyi.classpp.data.model.markRange
 import com.fangyi.classpp.data.model.occurrencesBetween
 import com.fangyi.classpp.ui.components.BottomDateSelectCard
-import com.fangyi.classpp.ui.components.BottomNumberSelectCard
+import com.fangyi.classpp.ui.component.BottomNumberSelectCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.components.SelectCard
+import com.fangyi.classpp.ui.component.SelectCard
 import com.fangyi.classpp.ui.component.SelectionGrid
 import com.fangyi.classpp.ui.component.SettingsCard
 import com.fangyi.classpp.ui.component.SettingsCardItem
@@ -323,6 +323,8 @@ internal fun RepeatSettingsSheet(
     // 返回只请求关闭，播完退场才卸载（两段式，同宿主的滚轮弹窗）
     if (intervalMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = intervalVisible,
             onDismiss = { intervalVisible = false },
             onDismissed = { intervalMounted = false },
@@ -357,6 +359,8 @@ internal fun RepeatSettingsSheet(
     // 重复次数滚轮弹卡：系列总期数（1..999），确认回写草稿的重复次数
     if (endCountMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = endCountVisible,
             onDismiss = { endCountVisible = false },
             onDismissed = { endCountMounted = false },

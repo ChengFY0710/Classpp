@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import com.fangyi.classpp.ui.component.FadeOverlayDialog
 import com.fangyi.classpp.ui.theme.ClassppTextTokens
 import com.fangyi.classpp.ui.theme.classppColors
@@ -28,12 +28,13 @@ import com.fangyi.classpp.ui.theme.classppColors
  *
  * 挂载/可见分离由本组件内部处理：`visible` 置 false 后仍保留在场播淡出，播完才卸载。
  * 在途不可关闭（遮罩点击与返回键都不放行），网络/文件操作自带超时兜底。
+ * [message] 由宿主传入（库内不持有站内文案）。
  * 需要压在当前页面/浮层之上时，把它组合在目标之后即可（组合顺序即绘制顺序）。
  */
 @Composable
 fun LoadingOverlay(
     visible: Boolean,
-    message: String = stringResource(R.string.sync_syncing),
+    message: String,
 ) {
     var mounted by remember { mutableStateOf(false) }
     if (visible) mounted = true

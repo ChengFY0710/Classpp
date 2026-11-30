@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.components.WebAddressBar
+import com.fangyi.classpp.ui.component.WebAddressBar
 import com.fangyi.classpp.ui.settings.SettingsTopBar
 import com.fangyi.classpp.ui.settings.SettingsTopBarAction
 import com.fangyi.classpp.ui.theme.ClassppTheme

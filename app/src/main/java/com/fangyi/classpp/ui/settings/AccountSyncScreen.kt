@@ -63,7 +63,7 @@ import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.ConfirmDialogCard
 import com.fangyi.classpp.ui.component.DialogPillButton
 import com.fangyi.classpp.ui.component.FadeOverlayDialog
-import com.fangyi.classpp.ui.components.LoadingCard
+import com.fangyi.classpp.ui.component.LoadingCard
 import com.fangyi.classpp.ui.components.NoteCard
 import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.SettingsCard

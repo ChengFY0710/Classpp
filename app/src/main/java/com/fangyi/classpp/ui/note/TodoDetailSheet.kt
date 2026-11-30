@@ -47,7 +47,7 @@ import com.fangyi.classpp.data.currentOccurrence
 import com.fangyi.classpp.data.withOccurrenceDeadline
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
-import com.fangyi.classpp.ui.components.BottomTextFieldCard
+import com.fangyi.classpp.ui.component.BottomTextFieldCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.MenuGravity
 import com.fangyi.classpp.ui.component.MenuPlacement
@@ -548,6 +548,8 @@ internal fun TodoDetailSheet(
     // 键盘让位由弹卡框架接管；确认即关并交宿主落库，空名时确认钮置灰
     if (stepMounted) {
         BottomTextFieldCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = stepRequested,
             onDismiss = { stepRequested = false },
             onDismissed = { stepMounted = false },

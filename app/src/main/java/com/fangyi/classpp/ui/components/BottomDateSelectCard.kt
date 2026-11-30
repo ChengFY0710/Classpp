@@ -34,6 +34,7 @@ import com.fangyi.classpp.ui.theme.PillShape
 import com.fangyi.classpp.ui.theme.classppTextStyles
 import dev.chrisbanes.haze.HazeState
 import java.util.GregorianCalendar
+import com.fangyi.classpp.ui.component.BottomSelectSheet
 
 /** 「清除」宽胶囊的内距 8/13、图标 30dp、图文间距 6dp：同顶栏 [SheetPillButton] 的规格 */
 private val ClearPillVerticalPadding = 8.dp
@@ -123,6 +124,8 @@ fun BottomDateSelectCard(
     LaunchedEffect(daysInMonth) { dayState.updateCount(daysInMonth) }
 
     BottomSelectSheet(
+        cancelLabel = stringResource(R.string.settings_cancel),
+        confirmLabel = stringResource(R.string.edit_confirm),
         title = title,
         visible = visible,
         onDismiss = onDismiss,

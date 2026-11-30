@@ -13,4 +13,26 @@
     <string name="appearance_accent_pink">Pink</string>
     <string name="appearance_accent_sdu_red">SDU Red</string>
     <string name="cd_popup_menu">Menu</string>
+    <!-- 组件内固定文案（同 values） -->
+    <string name="ai_add_image">Add image</string>
+    <string name="ai_take_photo">Take photo</string>
+    <string name="cd_ai_add_attachment">Add attachment</string>
+    <string name="cd_ai_remove_pending_image">Remove this image</string>
+    <string name="cd_ai_send">Send</string>
+    <string name="cd_ai_stop">Stop generating</string>
+    <string name="tag_choosing_course_title">Course tags</string>
+    <string name="tag_choosing_input_hint">Tap to add a tag</string>
+    <string name="cd_web_address_loading">Loading</string>
+    <string name="cd_web_address_more">Switch between mobile and desktop</string>
+    <string name="cd_web_address_open">Open URL</string>
+    <string name="web_address_ua_desktop">Desktop</string>
+    <string name="web_address_ua_mobile">Mobile</string>
+    <string name="cd_section_collapse">Collapse</string>
+    <string name="cd_section_expand">Expand</string>
+    <string name="todo_edit_deselect_all">Deselect all</string>
+    <string name="todo_edit_select_all">Select all</string>
+    <string name="time_select_title">Select Time</string>
+    <string name="time_unit_hour">Hour</string>
+    <string name="time_unit_minute">Minute</string>
+    <string name="color_select_title">Choose Color</string>
 </resources>

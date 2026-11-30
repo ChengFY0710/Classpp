@@ -35,13 +35,13 @@ import com.fangyi.classpp.data.model.TagEntry
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoGroup
 import com.fangyi.classpp.ui.LocalToday
-import com.fangyi.classpp.ui.components.BottomTextFieldCard
+import com.fangyi.classpp.ui.component.BottomTextFieldCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.ConfirmDialogCard
 import com.fangyi.classpp.ui.component.DialogPillButton
 import com.fangyi.classpp.ui.component.FadeOverlayDialog
-import com.fangyi.classpp.ui.components.GroupCard
-import com.fangyi.classpp.ui.components.GroupCardItem
+import com.fangyi.classpp.ui.component.GroupCard
+import com.fangyi.classpp.ui.component.GroupCardItem
 import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.SettingsCardwithIcon
 import com.fangyi.classpp.ui.component.SettingsCardwithIconItem
@@ -487,6 +487,9 @@ internal fun TodoGroupsSheet(
                                 pinned = group.pinned,
                             )
                         },
+                        modifier = Modifier,
+                        // 置顶标记的读屏文案（库内不持有站内文案）
+                        pinnedContentDescription = stringResource(R.string.cd_pinned),
                         editing = editing,
                         selectedIds = selectedIds,
                         // 标签编辑态在场时分组行不可再进编辑、点击不跳转（避免静默丢弃标签草稿）
@@ -686,6 +689,8 @@ internal fun TodoGroupsSheet(
     if (createMounted) {
         val createName = createDraft.trim()
         BottomTextFieldCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = createRequested,
             onDismiss = { createRequested = false },
             onDismissed = { createMounted = false },
@@ -713,6 +718,8 @@ internal fun TodoGroupsSheet(
     if (renameMounted) {
         val renameName = renameDraft.trim()
         BottomTextFieldCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = renameVisible,
             onDismiss = { renameVisible = false },
             onDismissed = { renameMounted = false },
@@ -748,6 +755,8 @@ internal fun TodoGroupsSheet(
     if (tagRenameMounted) {
         val tagRenameName = tagRenameDraft.trim()
         BottomTextFieldCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = tagRenameVisible,
             onDismiss = { tagRenameVisible = false },
             onDismissed = { tagRenameMounted = false },

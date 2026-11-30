@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

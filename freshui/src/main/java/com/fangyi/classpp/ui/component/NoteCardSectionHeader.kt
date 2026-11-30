@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -29,7 +29,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.pressClickable
 import com.fangyi.classpp.ui.theme.CardSectionTitleSpacing
@@ -184,8 +184,7 @@ private fun NoteCardSectionHeaderShowcase() {
             expanded = expanded,
             onToggleClick = { expanded = !expanded },
         )
-        NoteCard(title = "户口乔迁材料报送", time = "12:30", onCheckedChange = {})
-        NoteCard(title = "外联部开会", time = "20:30", onCheckedChange = {})
+        // 卡片本体是 app 侧业务组件（NoteCard），库内预览只演示分组标题两种形态
         // 默认收起：预览同样不渲染卡片项（列表里折叠 = 卡片项被宿主移除，animateItem 收合）
         var doneExpanded by rememberSaveable { mutableStateOf(false) }
         NoteCardSectionHeader(
@@ -193,9 +192,7 @@ private fun NoteCardSectionHeaderShowcase() {
             expanded = doneExpanded,
             onToggleClick = { doneExpanded = !doneExpanded },
         )
-        if (doneExpanded) {
-            NoteCard(title = "英语六级扫码", completed = true, onCheckedChange = {})
-        }
+
         // 编辑态对照：箭头换「全选/取消全选」文字按钮（编辑态强制展开，预览直出展开形态）
         NoteCardSectionHeader(
             title = "未完成",
@@ -205,7 +202,6 @@ private fun NoteCardSectionHeaderShowcase() {
             allSelected = false,
             onSelectAllToggle = {},
         )
-        NoteCard(title = "户口乔迁材料报送", time = "12:30", onCheckedChange = {}, selected = true)
-        NoteCard(title = "外联部开会", time = "20:30", onCheckedChange = {}, selected = false)
+
     }
 }

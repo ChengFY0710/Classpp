@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,7 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import dev.chrisbanes.haze.HazeState
 import com.fangyi.classpp.ui.component.NumberWheel
 import com.fangyi.classpp.ui.component.WheelState
@@ -28,12 +28,14 @@ private fun pad2(value: Int): String = value.toString().padStart(2, '0')
  * [onConfirm]（确认胶囊）回调当前吸附最近的两格值；滚轮在弹窗保持组合期间记住上次
  * 选择，移出组合（[onDismissed] 之后）重建时回到 [initialHour] / [initialMinute]。
  * 其余行为（两段式关闭、遮罩、卡片磨砂 [hazeState]、阴影参数 [shadowAlpha]）同
- * [BottomSelectSheet]。
+ * [BottomSelectSheet]；[cancelLabel] / [confirmLabel] 同样由宿主给文案。
  */
 @Composable
 fun BottomTimeSelectCard(
     visible: Boolean,
     onDismiss: () -> Unit,
+    cancelLabel: String,
+    confirmLabel: String,
     modifier: Modifier = Modifier,
     title: String = stringResource(R.string.time_select_title),
     initialHour: Int = 8,
@@ -54,6 +56,8 @@ fun BottomTimeSelectCard(
 
     BottomSelectSheet(
         title = title,
+        cancelLabel = cancelLabel,
+        confirmLabel = confirmLabel,
         visible = visible,
         onDismiss = onDismiss,
         onDismissed = onDismissed,

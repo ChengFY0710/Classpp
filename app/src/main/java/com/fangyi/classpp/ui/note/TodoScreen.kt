@@ -97,9 +97,9 @@ import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.schools.schoolText
 import com.fangyi.classpp.ui.components.BottomFadeScrim
 import com.fangyi.classpp.ui.component.EmptyState
-import com.fangyi.classpp.ui.components.LoadingOverlay
+import com.fangyi.classpp.ui.component.LoadingOverlay
 import com.fangyi.classpp.ui.components.NoteCard
-import com.fangyi.classpp.ui.components.NoteCardSectionHeader
+import com.fangyi.classpp.ui.component.NoteCardSectionHeader
 import com.fangyi.classpp.ui.component.NoteCardSwipe
 import com.fangyi.classpp.ui.component.PopupMenuItem
 import com.fangyi.classpp.ui.component.PopupMenuSection

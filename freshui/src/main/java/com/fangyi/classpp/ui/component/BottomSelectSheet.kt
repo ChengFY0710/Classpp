@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -38,7 +38,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import com.fangyi.classpp.ui.component.rememberImeVisible
 import com.fangyi.classpp.ui.effect.hazeCardStyle
 import com.fangyi.classpp.ui.effect.hazeSources
@@ -114,7 +114,7 @@ private val CardBlurRadius: Dp = 20.dp
  * （[SheetPillButton] 内置，采样层由本组件自建：卡片底色 + 卡内内容，按钮在采样节点
  * 之外的顶栏 overlay 层，玻璃不会照见自己）；开关关闭维持原实心底。
  *
- * [cancelLabel] / [confirmLabel] 默认取全局「取消/确认」文案；确认按钮的点击回调
+ * [cancelLabel] / [confirmLabel] 由宿主传入（库内不持有站内文案，便于换语言/换措辞）；确认按钮的点击回调
  * [onConfirm] 只在非收场状态下放行（防双击重复提交），[confirmEnabled] = false 时点击与
  * 按压反馈一并失效、胶囊按项目置灰语义着色（输入类弹卡的实时校验用）。
  * 卡片投影是一层大柔影：模糊半径由 CardShadowElevation 撑开、浓度由 [shadowAlpha] 调
@@ -132,12 +132,12 @@ private val CardBlurRadius: Dp = 20.dp
 @Composable
 fun BottomSelectSheet(
     title: String,
+    cancelLabel: String,
+    confirmLabel: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     visible: Boolean = true,
     onDismissed: () -> Unit = {},
-    cancelLabel: String = stringResource(R.string.settings_cancel),
-    confirmLabel: String = stringResource(R.string.edit_confirm),
     onConfirm: () -> Unit = {},
     // 确认胶囊可用态：false 时点击与按压反馈一并失效，胶囊按项目置灰语义着色
     // （白色底 + negative 内容色，同 EditActionRow 禁用钮先例）

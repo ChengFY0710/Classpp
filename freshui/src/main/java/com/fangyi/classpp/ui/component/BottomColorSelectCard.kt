@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import dev.chrisbanes.haze.HazeState
 import com.fangyi.classpp.ui.component.ColorSwatchCard
 
@@ -27,12 +27,15 @@ import com.fangyi.classpp.ui.component.ColorSwatchCard
  * 保证 [onConfirm] 交回的索引恒有效（宿主按索引取色，越界会闪退）。点色球只改草稿，
  * **确认胶囊才经 [onConfirm] 交回选中的索引**——草稿在弹卡挂载期记忆，移出组合
  * （[onDismissed] 之后）重建时回到收进范围后的 [selectedIndex]。其余行为（两段式关闭、
- * 遮罩、返回键、卡片磨砂 [hazeState]、阴影参数 [shadowAlpha]）同 [BottomSelectSheet]。
+ * 遮罩、返回键、卡片磨砂 [hazeState]、阴影参数 [shadowAlpha]）同 [BottomSelectSheet]，
+ * [cancelLabel] / [confirmLabel] 由宿主给文案。
  */
 @Composable
 fun BottomColorSelectCard(
     visible: Boolean,
     onDismiss: () -> Unit,
+    cancelLabel: String,
+    confirmLabel: String,
     modifier: Modifier = Modifier,
     // 色板：默认单 Primary（跟随主题深浅取值）；宿主可传任意色集（如课程 18 色）
     colors: List<Color> = listOf(MaterialTheme.colorScheme.primary),
@@ -53,6 +56,8 @@ fun BottomColorSelectCard(
     }
     BottomSelectSheet(
         title = title,
+        cancelLabel = cancelLabel,
+        confirmLabel = confirmLabel,
         visible = visible,
         onDismiss = onDismiss,
         onDismissed = onDismissed,

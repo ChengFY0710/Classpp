@@ -31,15 +31,15 @@ import com.fangyi.classpp.data.ai.AiProviderPresets
 import com.fangyi.classpp.data.ai.isValidAiBaseUrl
 import com.fangyi.classpp.ui.component.ActionRowCard
 import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
-import com.fangyi.classpp.ui.components.BottomTextFieldCard
+import com.fangyi.classpp.ui.component.BottomTextFieldCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.ConfirmDialogCard
 import com.fangyi.classpp.ui.component.DialogPillButton
 import com.fangyi.classpp.ui.component.FadeOverlayDialog
-import com.fangyi.classpp.ui.components.LoadingOverlay
+import com.fangyi.classpp.ui.component.LoadingOverlay
 import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.PopupMenuItem
-import com.fangyi.classpp.ui.components.SelectCard
+import com.fangyi.classpp.ui.component.SelectCard
 import com.fangyi.classpp.ui.component.SettingsCard
 import com.fangyi.classpp.ui.component.SettingsCardItem
 import com.fangyi.classpp.ui.component.SheetTextFieldGroup
@@ -780,6 +780,8 @@ internal fun AiProfileSheet(
     if (nameMounted) {
         val renameTargetId = nameTargetId
         BottomTextFieldCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = nameVisible,
             onDismiss = { nameVisible = false },
             onDismissed = { nameMounted = false },

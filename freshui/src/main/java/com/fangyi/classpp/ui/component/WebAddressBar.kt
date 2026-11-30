@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -45,7 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import com.fangyi.classpp.ui.component.fieldTapHotZone
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.theme.LiquidGlassStyle
@@ -67,7 +67,7 @@ import com.fangyi.classpp.ui.component.imeFieldTracking
 import com.fangyi.classpp.ui.component.rememberPopupActionGate
 
 /** 地址栏自然高度：上下 14dp 内距 + 24dp 图标（与 [SheetSearchField] 同规格） */
-internal val WebAddressBarHeight = 52.dp
+val WebAddressBarHeight = 52.dp
 
 /** 地址栏右侧按钮的语义：空输入不显示 / 前往 / 更多 */
 internal enum class WebAddressBarAction { None, Open, More }

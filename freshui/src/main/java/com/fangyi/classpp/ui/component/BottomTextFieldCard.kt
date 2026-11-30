@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -66,6 +66,8 @@ fun BottomTextFieldCard(
     value: String,
     onValueChange: (String) -> Unit,
     onConfirm: () -> Unit,
+    cancelLabel: String,
+    confirmLabel: String,
     modifier: Modifier = Modifier,
     placeholder: String = "",
     // 确认胶囊可用态：false 时点击/按压失效、胶囊置灰（如空名或重名时）
@@ -92,6 +94,8 @@ fun BottomTextFieldCard(
     }
     BottomSelectSheet(
         title = title,
+        cancelLabel = cancelLabel,
+        confirmLabel = confirmLabel,
         onDismiss = onDismiss,
         modifier = modifier,
         visible = visible,

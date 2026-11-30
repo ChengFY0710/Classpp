@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -75,7 +75,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.PressShade
 import com.fangyi.classpp.ui.motion.pressFeedback
@@ -215,6 +215,7 @@ data class GroupCardItem(
  * @param onToggleSelect 编辑态点击条目（多选切换）
  * @param onMove 拖拽落位回调（from / to 为 [items] 下标）；null = 不启用拖拽
  * @param rowSpacing 行间距，默认 0 = 无缝堆叠（同 [SettingsCard]）
+ * @param pinnedContentDescription 置顶标记（pin 图标）的无障碍文案；null = 装饰性图标
  * @param rowMinHeight 行高下限，默认 60dp 判在整卡（同 [SettingsCard]）
  * @param contentVerticalPadding 卡内首行之前 / 末行之后的额外留白（同 [SettingsCard]）
  */
@@ -222,6 +223,8 @@ data class GroupCardItem(
 fun GroupCard(
     items: List<GroupCardItem>,
     modifier: Modifier = Modifier,
+    // 置顶标记的无障碍文案：null = 视为装饰性图标（纯视觉提示，不读屏）
+    pinnedContentDescription: String? = null,
     editing: Boolean = false,
     selectedIds: Set<String> = emptySet(),
     onEnterEdit: (String) -> Unit = {},
@@ -267,6 +270,7 @@ fun GroupCard(
                         GroupCardRow(
                             item = item,
                             index = index,
+                            pinnedContentDescription = pinnedContentDescription,
                             editing = editing,
                             selected = item.id in selectedIds,
                             dragState = dragState,
@@ -350,6 +354,7 @@ fun GroupCard(
                 GroupCardDragFloat(
                     session = session,
                     item = draggedItem,
+                    pinnedContentDescription = pinnedContentDescription,
                     selected = draggedItem.id in selectedIds,
                     densityValue = densityValue,
                 )
@@ -372,6 +377,7 @@ fun GroupCard(
 private fun GroupCardRow(
     item: GroupCardItem,
     index: Int,
+    pinnedContentDescription: String?,
     editing: Boolean,
     selected: Boolean,
     dragState: GroupCardDragState,
@@ -414,6 +420,7 @@ private fun GroupCardRow(
     }
     GroupCardRowContent(
         item = item,
+        pinnedContentDescription = pinnedContentDescription,
         editing = editing,
         selected = selected,
         modifier = Modifier
@@ -435,6 +442,7 @@ private fun GroupCardRow(
 @Composable
 private fun GroupCardRowContent(
     item: GroupCardItem,
+    pinnedContentDescription: String?,
     editing: Boolean,
     selected: Boolean,
     modifier: Modifier = Modifier,
@@ -457,7 +465,7 @@ private fun GroupCardRowContent(
         if (item.pinned) {
             Icon(
                 painter = painterResource(R.drawable.ic_pin),
-                contentDescription = stringResource(R.string.cd_pinned),
+                contentDescription = pinnedContentDescription,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(PinMarkSize),
             )
@@ -520,6 +528,7 @@ private fun GroupCardRowTrailing(
 private fun GroupCardDragFloat(
     session: GroupCardDragSession,
     item: GroupCardItem,
+    pinnedContentDescription: String?,
     selected: Boolean,
     densityValue: Float,
 ) {
@@ -544,6 +553,7 @@ private fun GroupCardDragFloat(
     ) {
         GroupCardRowContent(
             item = item,
+            pinnedContentDescription = pinnedContentDescription,
             editing = true,
             selected = selected,
             modifier = Modifier.align(Alignment.CenterStart),

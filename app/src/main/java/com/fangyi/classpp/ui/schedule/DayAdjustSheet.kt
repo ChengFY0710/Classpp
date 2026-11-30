@@ -20,7 +20,7 @@ import com.fangyi.classpp.data.ScheduleError
 import com.fangyi.classpp.data.buildDayMovePlan
 import com.fangyi.classpp.data.model.CourseAdjustment
 import com.fangyi.classpp.data.model.Schedule
-import com.fangyi.classpp.ui.components.BottomNumberSelectCard
+import com.fangyi.classpp.ui.component.BottomNumberSelectCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.CourseInfoCard
 import com.fangyi.classpp.ui.component.OverlaySheet
@@ -271,6 +271,8 @@ internal fun DayAdjustSheet(
     // hazeState 与顶栏同源（sheetHazeState）：卡片磨砂采样缩退中的浮层内容
     if (sourceWeekPickerMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = sourceWeekPickerVisible,
             onDismiss = { sourceWeekPickerVisible = false },
             onDismissed = { sourceWeekPickerMounted = false },
@@ -296,6 +298,8 @@ internal fun DayAdjustSheet(
     // 目标周滚轮（同原周滚轮：卡片磨砂与顶栏同源）
     if (targetWeekPickerMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = targetWeekPickerVisible,
             onDismiss = { targetWeekPickerVisible = false },
             onDismissed = { targetWeekPickerMounted = false },

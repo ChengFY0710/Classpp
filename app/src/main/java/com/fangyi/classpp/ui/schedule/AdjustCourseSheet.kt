@@ -20,7 +20,7 @@ import com.fangyi.classpp.data.ScheduleValidator
 import com.fangyi.classpp.data.model.CourseAdjustment
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.newUuid
-import com.fangyi.classpp.ui.components.BottomNumberSelectCard
+import com.fangyi.classpp.ui.component.BottomNumberSelectCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.CourseInfoCard
 import com.fangyi.classpp.ui.component.OverlaySheet
@@ -277,6 +277,8 @@ internal fun AdjustCourseSheet(
     // 目标周滚轮：画在浮层之后（组合顺序即绘制顺序），covered 让本浮层缩小后退
     if (weekPickerMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = weekPickerVisible,
             onDismiss = { weekPickerVisible = false },
             onDismissed = { weekPickerMounted = false },
@@ -296,6 +298,8 @@ internal fun AdjustCourseSheet(
     // 目标起始节滚轮：范围只到「放得下整段跨度」的最后一节
     if (slotPickerMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = slotPickerVisible,
             onDismiss = { slotPickerVisible = false },
             onDismissed = { slotPickerMounted = false },

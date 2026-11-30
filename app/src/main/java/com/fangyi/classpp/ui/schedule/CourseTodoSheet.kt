@@ -29,7 +29,7 @@ import com.fangyi.classpp.data.model.WeekPattern
 import com.fangyi.classpp.data.occurrencesOn
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
-import com.fangyi.classpp.ui.components.BottomNumberSelectCard
+import com.fangyi.classpp.ui.component.BottomNumberSelectCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.PopupMenuItem
@@ -327,6 +327,8 @@ internal fun CourseTodoSheet(
     // 截止设置浮层的「开始前」天数轮）
     if (weekWheelMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = weekWheelVisible,
             onDismiss = { weekWheelVisible = false },
             onDismissed = { weekWheelMounted = false },

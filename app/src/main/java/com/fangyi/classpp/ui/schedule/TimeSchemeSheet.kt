@@ -44,14 +44,14 @@ import com.fangyi.classpp.data.model.slotsWithAdjustedStart
 import com.fangyi.classpp.data.model.slotsWithCount
 import com.fangyi.classpp.data.model.slotsWithDuration
 import com.fangyi.classpp.ui.component.ActionRowCard
-import com.fangyi.classpp.ui.components.BottomNumberSelectCard
-import com.fangyi.classpp.ui.components.BottomTextFieldCard
-import com.fangyi.classpp.ui.components.BottomTimeSelectCard
+import com.fangyi.classpp.ui.component.BottomNumberSelectCard
+import com.fangyi.classpp.ui.component.BottomTextFieldCard
+import com.fangyi.classpp.ui.component.BottomTimeSelectCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.PopupMenuCard
 import com.fangyi.classpp.ui.component.PopupMenuItem
-import com.fangyi.classpp.ui.components.SelectCard
+import com.fangyi.classpp.ui.component.SelectCard
 import com.fangyi.classpp.ui.component.SettingsCard
 import com.fangyi.classpp.ui.component.SettingsCardItem
 import com.fangyi.classpp.ui.component.SheetImeBehavior
@@ -488,6 +488,8 @@ internal fun TimeSchemeSheet(
     // 只有全天都排不下（返回 null）才 toast 并保持原草稿
     if (slotCountMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = slotCountVisible,
             onDismiss = { slotCountVisible = false },
             onDismissed = { slotCountMounted = false },
@@ -516,6 +518,8 @@ internal fun TimeSchemeSheet(
     // 推算，变长压到下一节时级联顺延），用户无需再逐节改一遍
     if (durationMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = durationVisible,
             onDismiss = { durationVisible = false },
             onDismissed = { durationMounted = false },
@@ -545,6 +549,8 @@ internal fun TimeSchemeSheet(
     // 节次起止时刻滚轮：确认的分钟数经 onPicked 交回对应行
     if (timeMounted) {
         BottomTimeSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = timeVisible,
             onDismiss = { timeVisible = false },
             onDismissed = {
@@ -568,6 +574,8 @@ internal fun TimeSchemeSheet(
     if (nameMounted) {
         val renameTargetId = nameTargetId
         BottomTextFieldCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = nameVisible,
             onDismiss = { nameVisible = false },
             onDismissed = { nameMounted = false },

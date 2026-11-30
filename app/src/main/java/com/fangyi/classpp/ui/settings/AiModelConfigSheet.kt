@@ -36,7 +36,7 @@ import com.fangyi.classpp.data.ai.AiModelConfig
 import com.fangyi.classpp.data.ai.AiProviderPresets
 import com.fangyi.classpp.ui.component.ActionRowCard
 import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
-import com.fangyi.classpp.ui.components.BottomTextFieldCard
+import com.fangyi.classpp.ui.component.BottomTextFieldCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.SettingsCard
@@ -354,6 +354,8 @@ internal fun AiModelConfigSheet(
     // 推理等级输入：空值禁用确认；重复项留在输入卡上提示
     if (levelInputMounted) {
         BottomTextFieldCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = levelInputVisible,
             onDismiss = { levelInputVisible = false },
             onDismissed = { levelInputMounted = false },

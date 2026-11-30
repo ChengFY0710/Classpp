@@ -130,7 +130,7 @@ data class ClassppColors(
      * 红粉 / 橙黄，思考/回答期间整片交叉轮换（冷色相邻、暖色相邻，减少整片换色时
      * 的灰调过渡）；浅色为柔和光斑，深色为同色相压暗的深极光。全 app 唯一的多色
      * 装饰性渐变，只允许
-     * [com.fangyi.classpp.ui.ai.AiThinkingAurora] 消费，不得挪作其它背景或强调色。
+     * 供 AI 思考光场（宿主业务层）消费，不得挪作其它背景或强调色。
      */
     val aiAuroraPalettes: List<AiAuroraPalette>,
 )

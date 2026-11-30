@@ -39,7 +39,7 @@ import com.fangyi.classpp.data.model.TimeScheme
 import com.fangyi.classpp.data.model.TimeSlotDef
 import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
 import com.fangyi.classpp.ui.components.BottomDateSelectCard
-import com.fangyi.classpp.ui.components.BottomNumberSelectCard
+import com.fangyi.classpp.ui.component.BottomNumberSelectCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.RowChoiceCard
@@ -374,6 +374,8 @@ internal fun ScheduleSettingsSheet(
     // 再整表提交仓库。取消/遮罩/返回只请求关闭，播完退场才卸载（两段式，同日期轮）
     if (weeksMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = weeksVisible,
             onDismiss = { weeksVisible = false },
             onDismissed = { weeksMounted = false },

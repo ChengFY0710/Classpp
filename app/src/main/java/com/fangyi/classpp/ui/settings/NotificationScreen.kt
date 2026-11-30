@@ -35,7 +35,7 @@ import androidx.core.content.ContextCompat
 import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.notification.NotificationScheduler
-import com.fangyi.classpp.ui.components.BottomNumberSelectCard
+import com.fangyi.classpp.ui.component.BottomNumberSelectCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.SettingsCard
 import com.fangyi.classpp.ui.component.SettingsCardItem
@@ -351,6 +351,8 @@ fun NotificationScreen(
     // 同约定挂内容之后）；确认把分钟数写回请求行的目标项
     if (leadPickerMounted) {
         BottomNumberSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = leadPickerVisible,
             onDismiss = { leadPickerVisible = false },
             onDismissed = { leadPickerMounted = false },

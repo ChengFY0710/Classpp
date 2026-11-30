@@ -76,8 +76,8 @@ import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.TagEntry
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoGroup
-import com.fangyi.classpp.ui.components.AiChatInputBar
-import com.fangyi.classpp.ui.components.LoadingOverlay
+import com.fangyi.classpp.ui.component.AiChatInputBar
+import com.fangyi.classpp.ui.component.LoadingOverlay
 import com.fangyi.classpp.ui.component.LocalOverlayBottomGlassBackdrop
 import com.fangyi.classpp.ui.component.LocalOverlayBottomHazeState
 import com.fangyi.classpp.ui.component.OverlaySheet

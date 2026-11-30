@@ -23,7 +23,7 @@ import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.theme.DialogShape
 
 /**
- * 页内居中弹窗基座（[com.fangyi.classpp.ui.schedule.AlternatePickerDialog] 等共用）：
+ * 页内居中弹窗基座（选择器类弹窗等共用）：
  * 全屏遮罩压暗 + 居中白卡（[DialogShape] 平滑圆角、scrim 染色的 8dp 柔影、左右 [cardHorizontalPadding] 边距）。
  *
  * 与 [OverlaySheet] 同一约定：页内覆盖层而非窗口类对话框；**挂载与可见性分离**——

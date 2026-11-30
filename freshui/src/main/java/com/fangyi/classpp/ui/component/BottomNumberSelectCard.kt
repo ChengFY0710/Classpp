@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +32,8 @@ private val ContentLift: Dp = 8.dp
  * [valueRange] 为可选的闭区间数值范围（滚轮格数 = 区间长度，范围越界初值收进界内）；
  * [onConfirm]（确认胶囊）回调当前吸附的数值。滚轮在弹窗保持组合期间记住上次选择，
  * 移出组合（[onDismissed] 之后）重建时回到 [initialValue]。其余行为（两段式关闭、
- * 遮罩、卡片磨砂 [hazeState]、阴影参数 [shadowAlpha]）同 [BottomSelectSheet]。
+ * 遮罩、卡片磨砂 [hazeState]、阴影参数 [shadowAlpha]）同 [BottomSelectSheet]，
+ * [cancelLabel] / [confirmLabel] 由宿主给文案。
  */
 @Composable
 fun BottomNumberSelectCard(
@@ -40,6 +41,8 @@ fun BottomNumberSelectCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     title: String,
+    cancelLabel: String,
+    confirmLabel: String,
     valueRange: IntRange,
     initialValue: Int = valueRange.first,
     shadowAlpha: Float = 0.3f,
@@ -63,6 +66,8 @@ fun BottomNumberSelectCard(
 
     BottomSelectSheet(
         title = title,
+        cancelLabel = cancelLabel,
+        confirmLabel = confirmLabel,
         visible = visible,
         onDismiss = onDismiss,
         onDismissed = onDismissed,

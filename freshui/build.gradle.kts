@@ -39,6 +39,8 @@ dependencies {
     implementation(libs.kyant.shapes)
     implementation(libs.kyant.backdrop)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    // AiChatInputBar 的待发送图片缩略图：AsyncImage 只在实现体里用，不进公开签名
+    implementation(libs.coil.compose)
     // BackHandlerHidesKeyboard 的 BackHandler：只在实现体里调用，不进公开签名
     implementation(libs.androidx.activity.compose)
 

@@ -56,6 +56,14 @@ import com.fangyi.classpp.ui.component.SheetTextArea
 import com.fangyi.classpp.ui.component.SheetTextField
 import com.fangyi.classpp.ui.component.SheetTextFieldGroup
 import com.fangyi.classpp.ui.component.SheetTextFieldItem
+import com.fangyi.classpp.ui.component.BottomColorSelectCard
+import com.fangyi.classpp.ui.component.BottomNumberSelectCard
+import com.fangyi.classpp.ui.component.BottomSelectSheet
+import com.fangyi.classpp.ui.component.BottomTimeSelectCard
+import com.fangyi.classpp.ui.component.TagChoosingCard
+import com.fangyi.classpp.ui.component.TagItem
+import com.fangyi.classpp.ui.component.WebAddressBar
+import androidx.compose.ui.res.stringResource
 
 /** 设计稿四态与各卡片的快速预览（Android Studio 中直接查看）。 */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390)
@@ -811,6 +819,7 @@ private fun TagChoosingCardPreview() = ClassppTheme {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TagChoosingCard(
+            deleteLabel = stringResource(R.string.edit_delete),
             userTags = userTags,
             courseTags = courseTags,
             selectedNames = selected,
@@ -820,6 +829,7 @@ private fun TagChoosingCardPreview() = ClassppTheme {
         )
         // 展开态：课程标签 FlowRow 换行显示
         TagChoosingCard(
+            deleteLabel = stringResource(R.string.edit_delete),
             userTags = userTags,
             courseTags = courseTags,
             selectedNames = selected,
@@ -998,6 +1008,8 @@ private fun DateSelectionCardPreview() = ClassppTheme {
 private fun BottomSelectSheetPreview() = ClassppTheme {
     // 骨架预览：内容槽放一个占位块，看顶栏双胶囊、居中标题、圆角与上下间距
     BottomSelectSheet(
+        cancelLabel = stringResource(R.string.settings_cancel),
+        confirmLabel = stringResource(R.string.edit_confirm),
         title = "标题",
         onDismiss = {},
         content = {
@@ -1015,6 +1027,8 @@ private fun BottomSelectSheetPreview() = ClassppTheme {
 private fun BottomTimeSelectCardPreview() = ClassppTheme {
     // 时间选择弹窗：拖动滚轮可看渐隐缩放与橡皮筋，确认/取消走 BottomSelectSheet 顶栏
     BottomTimeSelectCard(
+        cancelLabel = stringResource(R.string.settings_cancel),
+        confirmLabel = stringResource(R.string.edit_confirm),
         visible = true,
         onDismiss = {},
         onConfirm = { _, _ -> },
@@ -1038,6 +1052,8 @@ private fun BottomDateSelectCardPreview() = ClassppTheme {
 private fun BottomNumberSelectCardPreview() = ClassppTheme {
     // 数值选择弹窗（横向滚轮）：左右拖动看渐隐缩放与橡皮筋，范围可调（此处 1..30 周）
     BottomNumberSelectCard(
+        cancelLabel = stringResource(R.string.settings_cancel),
+        confirmLabel = stringResource(R.string.edit_confirm),
         visible = true,
         onDismiss = {},
         title = "选择周数",
@@ -1053,6 +1069,8 @@ private fun BottomColorSelectCardPreview() = ClassppTheme {
     // 颜色选择弹窗：色球逐行均布（色板越宽每行越多），点色球换高亮、确认交回索引；
     // 色板为 ColorSwatchCardPreview 同款 8 色示例（生产默认单 Primary）
     BottomColorSelectCard(
+        cancelLabel = stringResource(R.string.settings_cancel),
+        confirmLabel = stringResource(R.string.edit_confirm),
         visible = true,
         onDismiss = {},
         colors = listOf(

@@ -35,9 +35,9 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ScheduleRepository
 import com.fangyi.classpp.data.model.Schedule
-import com.fangyi.classpp.ui.components.BottomColorSelectCard
+import com.fangyi.classpp.ui.component.BottomColorSelectCard
 import com.fangyi.classpp.ui.component.BottomSelectCard
-import com.fangyi.classpp.ui.components.BottomSelectSheet
+import com.fangyi.classpp.ui.component.BottomSelectSheet
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.SettingsCard
 import com.fangyi.classpp.ui.component.SettingsCardItem
@@ -309,6 +309,8 @@ fun PersonalizationScreen(
     }
     if (accentPickerMounted) {
         BottomColorSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = accentPickerVisible,
             onDismiss = { accentPickerVisible = false },
             onDismissed = { accentPickerMounted = false },
@@ -643,6 +645,8 @@ private fun ThemeModeSelectCard(
 ) {
     var draft by remember { mutableStateOf(mode) }
     BottomSelectSheet(
+        cancelLabel = stringResource(R.string.settings_cancel),
+        confirmLabel = stringResource(R.string.edit_confirm),
         title = stringResource(R.string.appearance_theme_mode),
         visible = visible,
         onDismiss = onDismiss,

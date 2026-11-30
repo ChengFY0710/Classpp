@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,7 +57,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import com.fangyi.classpp.ui.component.fieldTapHotZone
 import com.fangyi.classpp.ui.motion.Expandable
 import com.fangyi.classpp.ui.motion.Motion
@@ -131,6 +131,7 @@ private const val TagBackgroundAlpha = 0.1f
  * @param onAddTag 提交新标签（已 trim 非空）与其颜色（[newTagColorArgb]，null = 跟随主题
  *   Primary）；宿主落库 `TagRepository.addTag(name, colorArgb)`
  * @param onDeleteTag 长按删除确认后回调（仅用户标签）
+ * @param deleteLabel 长按菜单里「删除」动作的文案（库内不持有站内文案）
  * @param initialCourseExpanded 课程标签区初始展开态（预览/特殊宿主用，交互中仍可切换）
  * @param newTagColorArgb 输入行颜色球的显示色 = 新标签的颜色草稿（null = 跟随主题
  *   Primary，TagEntry.colorArgb 同语义）；由宿主经选色弹卡回写
@@ -147,6 +148,7 @@ fun TagChoosingCard(
     onSelectionChange: (Set<String>) -> Unit,
     onAddTag: (name: String, colorArgb: Long?) -> Unit,
     onDeleteTag: (String) -> Unit,
+    deleteLabel: String,
     modifier: Modifier = Modifier,
     inputPlaceholder: String = stringResource(R.string.tag_choosing_input_hint),
     courseSectionTitle: String = stringResource(R.string.tag_choosing_course_title),
@@ -418,6 +420,7 @@ fun TagChoosingCard(
         deleteTarget?.let { target ->
             TagDeleteMenu(
                 anchor = target.anchor,
+                deleteLabel = deleteLabel,
                 expanded = deleteVisible,
                 onDismiss = { deleteVisible = false },
                 onDelete = {
@@ -505,6 +508,7 @@ private fun TagCapsule(
 @Composable
 private fun TagDeleteMenu(
     anchor: Rect,
+    deleteLabel: String,
     expanded: Boolean,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
@@ -518,7 +522,7 @@ private fun TagDeleteMenu(
             PopupMenuSection(
                 items = listOf(
                     PopupMenuItem(
-                        label = stringResource(R.string.edit_delete),
+                        label = deleteLabel,
                         icon = R.drawable.ic_delete,
                         destructive = true,
                         onClick = onDelete,

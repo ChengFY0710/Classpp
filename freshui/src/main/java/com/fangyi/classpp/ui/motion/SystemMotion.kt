@@ -19,8 +19,7 @@ import androidx.compose.ui.platform.LocalContext
  * - 关闭时调用点应只做瞬时的出现 / 收起，并保证落点就是终态（alpha 1、位移 0），
  *   不能出现「动画被跳过、内容停在透明或偏移位置」。
  *
- * 当前调用点：AI 思考光场（[com.fangyi.classpp.ui.ai.AiThinkingAurora] 的进出场与
- * 帧循环）、AI 对话新气泡落位与滚动接住（[com.fangyi.classpp.ui.ai] 的 ChatEntrance）。
+ * 当前调用点：AI 思考光场的进出场与帧循环、对话新气泡落位与滚动接住（均为宿主业务层）。
  */
 @Composable
 fun rememberSystemAnimationsEnabled(): Boolean {

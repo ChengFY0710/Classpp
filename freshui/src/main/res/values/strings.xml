@@ -18,4 +18,26 @@
     <string name="appearance_accent_pink">粉色</string>
     <string name="appearance_accent_sdu_red">山大红</string>
     <string name="cd_popup_menu">菜单</string>
+    <!-- 组件内固定文案（AI 输入栏 / 地址栏 / 分组标题 / 时间与颜色选择卡） -->
+    <string name="ai_add_image">添加图片</string>
+    <string name="ai_take_photo">拍照</string>
+    <string name="cd_ai_add_attachment">添加附件</string>
+    <string name="cd_ai_remove_pending_image">移除这张图片</string>
+    <string name="cd_ai_send">发送</string>
+    <string name="cd_ai_stop">停止生成</string>
+    <string name="tag_choosing_course_title">课程标签</string>
+    <string name="tag_choosing_input_hint">点击输入添加标签</string>
+    <string name="cd_web_address_loading">正在加载</string>
+    <string name="cd_web_address_more">切换手机或电脑版</string>
+    <string name="cd_web_address_open">打开网址</string>
+    <string name="web_address_ua_desktop">电脑版</string>
+    <string name="web_address_ua_mobile">手机版</string>
+    <string name="cd_section_collapse">收起</string>
+    <string name="cd_section_expand">展开</string>
+    <string name="todo_edit_deselect_all">取消全选</string>
+    <string name="todo_edit_select_all">全选</string>
+    <string name="time_select_title">选择时间</string>
+    <string name="time_unit_hour">时</string>
+    <string name="time_unit_minute">分</string>
+    <string name="color_select_title">选择颜色</string>
 </resources>

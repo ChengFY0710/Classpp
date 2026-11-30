@@ -164,8 +164,7 @@
     <string name="todo_edit_pin">置顶</string>
     <string name="todo_edit_unpin">取消</string>
     <string name="todo_edit_confirm">确认</string>
-    <string name="todo_edit_select_all">全选</string>
-    <string name="todo_edit_deselect_all">取消全选</string>
+
     <!-- 新建待办浮层：分组标题与表单字段 -->
     <string name="todo_section_reminder">提醒与优先级</string>
     <string name="todo_section_date_time">日期与时间</string>
@@ -188,8 +187,7 @@
     <string name="back_to_today">回到今天</string>
     <string name="back_to_month">回到本月</string>
     <string name="back_to_current_week">返回本周</string>
-    <string name="cd_section_collapse">收起</string>
-    <string name="cd_section_expand">展开</string>
+
     <string name="cd_switch_to_5_days">切换到 5 天视图</string>
     <string name="cd_switch_to_7_days">切换到 7 天视图</string>
     <string name="cd_pinned">已置顶</string>
@@ -894,11 +892,8 @@
     <string name="error_wakeup_no_courses">未解析到课程</string>
 
     <!-- Tag choosing card -->
-    <string name="tag_choosing_input_hint">点击输入添加标签</string>
-    <string name="tag_choosing_course_title">课程标签</string>
 
     <!-- Color select card -->
-    <string name="color_select_title">选择颜色</string>
 
     <!-- Todo urgency -->
     <string name="urgency_critical">非常紧急</string>
@@ -984,9 +979,6 @@
     <string name="repeat_summary_check_in">%1$s · 打卡</string>
 
     <!-- 时间选择弹窗（BottomTimeSelectCard）：滚轮选时/分 -->
-    <string name="time_select_title">选择时间</string>
-    <string name="time_unit_hour">时</string>
-    <string name="time_unit_minute">分</string>
 
     <!-- 日期选择弹窗（BottomDateSelectCard）：滚轮选年/月/日 -->
     <string name="date_select_title">选择日期</string>
@@ -1040,12 +1032,7 @@
     <string name="ai_conversation_default_name">新对话</string>
     <string name="ai_input_hint">点击输入和AI对话</string>
     <string name="ai_input_sending_hint">AI正在回答</string>
-    <string name="cd_ai_send">发送</string>
-    <string name="cd_ai_stop">停止生成</string>
-    <string name="cd_ai_add_attachment">添加附件</string>
-    <string name="ai_take_photo">拍照</string>
-    <string name="ai_add_image">添加图片</string>
-    <string name="cd_ai_remove_pending_image">移除这张图片</string>
+
     <string name="cd_ai_message_image">消息图片</string>
     <string name="cd_ai_image_preview">图片预览，点击关闭</string>
     <string name="cd_ai_thinking_toggle">展开或收起思考过程</string>
@@ -1350,9 +1337,5 @@
     <string name="widget_preview_location_3">学武楼 B101</string>
 
     <!-- 网页地址栏：UA 切换菜单与无障碍文案 -->
-    <string name="web_address_ua_desktop">电脑版</string>
-    <string name="web_address_ua_mobile">手机版</string>
-    <string name="cd_web_address_open">打开网址</string>
-    <string name="cd_web_address_more">切换手机或电脑版</string>
-    <string name="cd_web_address_loading">正在加载</string>
+
 </resources>

@@ -30,7 +30,7 @@ import com.fangyi.classpp.data.shiguang.ShiguangScheduleMapper
 import com.fangyi.classpp.data.shiguang.ShiguangScriptShim
 import com.fangyi.classpp.data.shiguang.ShiguangWarehouseConfig
 import com.fangyi.classpp.data.shiguang.parseShiguangScriptResult
-import com.fangyi.classpp.ui.components.LoadingOverlay
+import com.fangyi.classpp.ui.component.LoadingOverlay
 import com.fangyi.classpp.ui.motion.PageSlideOverlay
 import com.fangyi.classpp.ui.motion.pageOverlayParallax
 import com.fangyi.classpp.ui.motion.rememberPageOverlayTransitionState

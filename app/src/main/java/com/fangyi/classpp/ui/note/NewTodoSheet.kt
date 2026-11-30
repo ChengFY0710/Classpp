@@ -42,18 +42,18 @@ import com.fangyi.classpp.data.model.TimeText
 import com.fangyi.classpp.data.model.cycleDays
 import com.fangyi.classpp.data.model.occurrencesBetween
 import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
-import com.fangyi.classpp.ui.components.BottomColorSelectCard
+import com.fangyi.classpp.ui.component.BottomColorSelectCard
 import com.fangyi.classpp.ui.components.BottomDateSelectCard
-import com.fangyi.classpp.ui.components.BottomTextFieldCard
-import com.fangyi.classpp.ui.components.BottomTimeSelectCard
+import com.fangyi.classpp.ui.component.BottomTextFieldCard
+import com.fangyi.classpp.ui.component.BottomTimeSelectCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.ConfirmDialogCard
 import com.fangyi.classpp.ui.components.DateSelection
 import com.fangyi.classpp.ui.components.DateSelectionCard
 import com.fangyi.classpp.ui.component.DialogPillButton
 import com.fangyi.classpp.ui.component.FadeOverlayDialog
-import com.fangyi.classpp.ui.components.GroupCard
-import com.fangyi.classpp.ui.components.GroupCardItem
+import com.fangyi.classpp.ui.component.GroupCard
+import com.fangyi.classpp.ui.component.GroupCardItem
 import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.RowChoiceCard
 import com.fangyi.classpp.ui.component.SettingsCardwithIcon
@@ -62,8 +62,8 @@ import com.fangyi.classpp.ui.component.SheetImeBehavior
 import com.fangyi.classpp.ui.component.SheetTextArea
 import com.fangyi.classpp.ui.component.SheetTextField
 import com.fangyi.classpp.ui.component.SheetTopAction
-import com.fangyi.classpp.ui.components.TagChoosingCard
-import com.fangyi.classpp.ui.components.TagItem
+import com.fangyi.classpp.ui.component.TagChoosingCard
+import com.fangyi.classpp.ui.component.TagItem
 import com.fangyi.classpp.ui.components.TimeRangeSlider
 import com.fangyi.classpp.ui.components.UrgentFlagCard
 import com.fangyi.classpp.ui.schedule.courseTagColors
@@ -485,6 +485,7 @@ internal fun NewTodoSheet(
 
             CardSection(title = stringResource(R.string.todo_section_tags)) {
                 TagChoosingCard(
+                    deleteLabel = stringResource(R.string.edit_delete),
                     userTags = userTags,
                     courseTags = courseTags,
                     selectedNames = selectedTagNames,
@@ -629,6 +630,8 @@ internal fun NewTodoSheet(
     if (colorPickMounted) {
         val tagColorPalette = listOf(primaryColor) + NewTagColorPalette
         BottomColorSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = colorPickVisible,
             onDismiss = { colorPickVisible = false },
             onDismissed = { colorPickMounted = false },
@@ -648,6 +651,8 @@ internal fun NewTodoSheet(
     // 取消/遮罩/返回只请求关闭，播完退场才卸载（两段式，同删除确认框）
     if (rangeTimeMounted) {
         BottomTimeSelectCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = rangeTimeVisible,
             onDismiss = { rangeTimeVisible = false },
             onDismissed = {
@@ -882,6 +887,8 @@ internal fun GroupPickSheet(
     if (createMounted) {
         val createName = createDraft.trim()
         BottomTextFieldCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             visible = createRequested,
             onDismiss = { createRequested = false },
             onDismissed = { createMounted = false },

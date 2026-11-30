@@ -28,7 +28,7 @@ import com.fangyi.classpp.ui.components.AccountStatusUi
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.DialogPillButton
 import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.components.SelectCard
+import com.fangyi.classpp.ui.component.SelectCard
 import com.fangyi.classpp.ui.component.SettingsCardwithIcon
 import com.fangyi.classpp.ui.component.SettingsCardwithIconItem
 import com.fangyi.classpp.ui.component.SheetImeBehavior

@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.calendar.CalendarAccount
 import com.fangyi.classpp.ui.component.BottomSelectCard
-import com.fangyi.classpp.ui.components.BottomSelectSheet
+import com.fangyi.classpp.ui.component.BottomSelectSheet
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.PressShade
 import com.fangyi.classpp.ui.motion.pressClickable
@@ -68,6 +68,7 @@ internal fun CalendarAccountPickerSheet(
     val selectionValid = accounts.any { it.id == selectedId }
 
     BottomSelectSheet(
+        cancelLabel = stringResource(R.string.settings_cancel),
         title = stringResource(R.string.calendar_picker_title),
         confirmLabel = confirmLabel,
         visible = visible,
