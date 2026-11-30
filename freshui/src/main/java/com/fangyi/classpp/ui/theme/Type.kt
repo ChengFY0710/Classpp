@@ -162,4 +162,4 @@ fun classppTextStyles(colorScheme: ColorScheme, colors: ClassppColors) = Classpp
  * 分组标题的行高与字距：方案 B 的 20sp 行高 + 中文 0 字距。
  * 通用分组组件 CardSection 与待办分组头使用，改这里同步生效。
  */
-internal fun TextStyle.settingsRowMetrics() = copy(lineHeight = 20.sp, letterSpacing = 0.sp)
+fun TextStyle.settingsRowMetrics() = copy(lineHeight = 20.sp, letterSpacing = 0.sp)

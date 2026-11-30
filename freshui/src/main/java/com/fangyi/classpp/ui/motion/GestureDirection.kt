@@ -31,10 +31,10 @@ internal const val DirectionSlopFactor = 0.8f
  * 1.25 对应约 38.7° 锥角——横滑判定期问轨迹倾斜不超过它才算横滑；
  * 调大对竖向更宽容（横滑更难认定），调小对横滑更宽容。
  */
-internal const val DirectionRatio = 1.25f
+const val DirectionRatio = 1.25f
 
 /** 单段手势的方向：未定轴 / 横向 / 竖向 */
-internal enum class DragDirection {
+enum class DragDirection {
     Undecided,
     Horizontal,
     Vertical,
@@ -51,7 +51,7 @@ internal enum class DragDirection {
  *
  * 实例与单段手势一对一（每次 down 新建），无跨手势状态。
  */
-internal class DragDirectionLock(touchSlop: Float) {
+class DragDirectionLock(touchSlop: Float) {
 
     private val threshold = touchSlop * DirectionSlopFactor
     private val fallbackPathLength = touchSlop * 2f

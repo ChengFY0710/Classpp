@@ -8,8 +8,12 @@ import java.io.File
  * 颜色规范守卫：把《颜色使用规范》（docs/颜色使用规范.md）的静态检查固化为单元测试，
  * 随 `./gradlew :app:testDebugUnitTest` 执行。
  *
+ * 扫描范围是**双根**：令牌在 `:freshui`（`freshui/src/main/java/.../ui/theme`），业务代码在
+ * `:app`。规则只对「theme 目录之外」的代码生效，与模块归属无关。
+ *
  * 规则：
- * 1. 业务代码（`ui/theme` 外）不得出现 `Color(0x…)` 裸色值；功能调色板与预览数据按白名单放行。
+ * 1. 业务代码（`ui/theme` 外，含库内 effect / motion / component）不得出现 `Color(0x…)` 裸色值；
+ *    功能调色板与预览数据按白名单放行。
  * 2. 不得直接 import `ui/theme/Color.kt` 的顶层色值 val（`Error` / `Correct` / `Primary` 等），
  *    取色必须经 `MaterialTheme.colorScheme` / `MaterialTheme.classppColors`。
  * 3. `MaterialTheme.isDarkTheme` 只允许既定的深浅分档场景（课程调色板参数、按压反馈方向、
@@ -21,12 +25,22 @@ import java.io.File
  */
 class ColorUsageRulesTest {
 
-    private val sourceRoot = locateSourceRoot()
-    private val themeRoot = File(sourceRoot, "com/fangyi/classpp/ui/theme")
-    private val allFiles = sourceRoot.walkTopDown()
-        .filter { it.isFile && it.extension == "kt" }
-        .sortedBy { it.path }
-        .toList()
+    /**
+     * 双根扫描：令牌住在 `:freshui`，业务代码仍在 `:app`。
+     *
+     * 迁移期两边包名都还是 `com.fangyi.classpp.*`（见实施指导 7.2 方案 A），所以判定
+     * 只靠「物理目录」——theme 目录在库侧，其余一律视为业务代码（无论哪个模块）。
+     */
+    private val freshuiRoot = locateFreshuiRoot()
+    private val appRoot = locateAppRoot()
+    private val themeRoot = File(freshuiRoot, "com/fangyi/classpp/ui/theme")
+    private val allFiles = sourceRoots()
+        .flatMap { root ->
+            root.walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .sortedBy { it.path }
+                .toList()
+        }
     private val businessFiles = allFiles.filterNot { it.isUnder(themeRoot) }
 
     /** 调色板与组件私有色的文件级白名单（规范第 11 节 2–4 条） */
@@ -45,7 +59,7 @@ class ColorUsageRulesTest {
 
     @Test
     fun sourceTreeIsDiscoverable() {
-        assertTrue("未找到源码文件，工作目录可能不是 app/：${sourceRoot.absolutePath}", allFiles.size > 100)
+        assertTrue("未找到库源码，工作目录可能不对：${freshuiRoot.absolutePath}", allFiles.size > 100)
         assertTrue("未找到 Color.kt", File(themeRoot, "Color.kt").isFile)
         assertTrue("未找到 Theme.kt", File(themeRoot, "Theme.kt").isFile)
     }
@@ -178,7 +192,12 @@ class ColorUsageRulesTest {
     private fun File.violations(rules: List<Rule>): List<String> =
         readLines(Charsets.UTF_8).flatMapIndexed { index, line -> violations(line, index, rules) }
 
-    private fun File.relativePath(): String = relativeTo(sourceRoot).invariantSeparatorsPath
+    private fun File.relativePath(): String = relativeTo(owningRoot()).invariantSeparatorsPath
+
+    /** 文件属于哪个模块根：白名单与违规行号都按「模块内相对路径」输出，两模块不冲突 */
+    private fun File.owningRoot(): File =
+        sourceRoots().firstOrNull { isUnder(it) }
+            ?: error("${absolutePath} 不在任何已知源码根下：${sourceRoots().map { it.absolutePath }}")
 
     private fun File.isUnder(dir: File): Boolean {
         val path = canonicalPath
@@ -186,10 +205,25 @@ class ColorUsageRulesTest {
         return path == dirPath || path.startsWith(dirPath + File.separator)
     }
 
-    private fun locateSourceRoot(): File {
-        val candidates = listOf(File("src/main/java"), File("app/src/main/java"))
-        return candidates.firstOrNull { it.isDirectory }
-            ?: error("Cannot locate app source root from ${File(".").absolutePath}")
+    private fun sourceRoots(): List<File> = listOf(appRoot, freshuiRoot)
+
+    /**
+     * `:freshui` 源码根：从 `:app` 目录跑测试时是 `../freshui/src/main/java`，
+     * 从 `:freshui` 目录跑时是 `src/main/java`（守卫后续迁库后仍可用）。
+     */
+    private fun locateFreshuiRoot(): File {
+        val candidates = listOf("../freshui/src/main/java", "freshui/src/main/java", "src/main/java")
+        return candidates.map(::File)
+            .firstOrNull { File(it, "com/fangyi/classpp/ui/theme/Color.kt").isFile }
+            ?: error("Cannot locate :freshui source root from ${File(".").absolutePath}")
+    }
+
+    /** `:app` 源码根：以 `MainActivity.kt` 为锚点，避免把库侧同包目录误认成 app。 */
+    private fun locateAppRoot(): File {
+        val candidates = listOf("src/main/java", "../app/src/main/java", "app/src/main/java")
+        return candidates.map(::File)
+            .firstOrNull { File(it, "com/fangyi/classpp/MainActivity.kt").isFile }
+            ?: error("Cannot locate :app source root from ${File(".").absolutePath}")
     }
 
     private data class Rule(val label: String, val regex: Regex)

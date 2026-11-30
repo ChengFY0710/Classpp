@@ -94,7 +94,7 @@ private const val OverscanScale = 1.12f
  * 若不对，翻这两处符号即可。
  */
 @Stable
-internal class TiltParallaxState {
+class TiltParallaxState {
     var shiftX by mutableFloatStateOf(0f)
         private set
     var shiftY by mutableFloatStateOf(0f)
@@ -233,7 +233,7 @@ internal class TiltParallaxState {
  * 渲染帧率，又比 GAME（50Hz）省下持续唤醒；真机若嫌目标响应迟钝可上调采样率。
  */
 @Composable
-internal fun rememberTiltParallax(active: Boolean, enabled: Boolean): TiltParallaxState {
+fun rememberTiltParallax(active: Boolean, enabled: Boolean): TiltParallaxState {
     val state = remember { TiltParallaxState() }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -312,7 +312,7 @@ internal fun rememberTiltParallax(active: Boolean, enabled: Boolean): TiltParall
  * 时把视差量收敛到 0，落定态像素精确回到几何落位，不与转场几何打架；闸门归零后
  * 图层静止，但兜边放大保留（取景一致性）。全部在绘制阶段读，逐帧不触发重组。
  */
-internal fun Modifier.tiltParallax(
+fun Modifier.tiltParallax(
     state: TiltParallaxState,
     gate: () -> Float,
 ): Modifier = graphicsLayer {

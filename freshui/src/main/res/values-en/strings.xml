@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FreshUI 库内独占文案（英文）；与 values/strings.xml 的键一一对应。 -->
+<resources>
+    <string name="appearance_theme_system">Follow system</string>
+    <string name="appearance_theme_light">Light</string>
+    <string name="appearance_theme_dark">Dark</string>
+    <string name="appearance_accent_blue">Blue</string>
+    <string name="appearance_accent_xmu_blue">XMU Blue</string>
+    <string name="appearance_accent_teal">Teal</string>
+    <string name="appearance_accent_green">Green</string>
+    <string name="appearance_accent_purple">Purple</string>
+    <string name="appearance_accent_orange">Orange</string>
+    <string name="appearance_accent_pink">Pink</string>
+    <string name="appearance_accent_sdu_red">SDU Red</string>
+</resources>

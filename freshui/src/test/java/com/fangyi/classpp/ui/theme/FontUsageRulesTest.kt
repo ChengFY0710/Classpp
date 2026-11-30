@@ -8,8 +8,12 @@ import java.io.File
  * 字体规范守卫：把《字体使用规范》的静态检查固化为单元测试，随
  * `./gradlew :app:testDebugUnitTest` 执行。
  *
+ * 扫描范围是**双根**：令牌在 `:freshui`（`freshui/src/main/java/.../ui/theme`），业务代码在
+ * `:app`。规则只对「theme 目录之外」的代码生效，与模块归属无关。
+ *
  * 规则：
- * 1. 业务代码（`ui/theme` 外，Glance 文本样式除外——见 [tokenEquivalentFileWhitelist]）不得出现
+ * 1. 业务代码（`ui/theme` 外，含库内 effect / motion / component；Glance 文本样式等
+ *    「令牌等价物」除外——见 [tokenEquivalentFileWhitelist]）不得出现
  *    数字 `.sp` 字面量、内联 `TextStyle(`、
  *    `lineHeight` / `letterSpacing` / `fontFamily` 赋值，也不得 import `sp`。
  * 2. 全项目不得使用 Compose `FontWeight.Bold`；Glance 的 `GlanceFontWeight.Bold` 不在
@@ -22,12 +26,17 @@ import java.io.File
  */
 class FontUsageRulesTest {
 
-    private val sourceRoot = locateSourceRoot()
-    private val themeRoot = File(sourceRoot, "com/fangyi/classpp/ui/theme")
-    private val allFiles = sourceRoot.walkTopDown()
-        .filter { it.isFile && it.extension == "kt" }
-        .sortedBy { it.path }
-        .toList()
+    /** 双根扫描：令牌在 `:freshui`，业务代码在 `:app`（判定只看目录，不看模块） */
+    private val freshuiRoot = locateFreshuiRoot()
+    private val appRoot = locateAppRoot()
+    private val themeRoot = File(freshuiRoot, "com/fangyi/classpp/ui/theme")
+    private val allFiles = sourceRoots()
+        .flatMap { root ->
+            root.walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .sortedBy { it.path }
+                .toList()
+        }
 
     /**
      * 与 theme 同级的「令牌等价物」：桌面小组件（Glance）的文本样式。
@@ -42,6 +51,10 @@ class FontUsageRulesTest {
      */
     private val tokenEquivalentFileWhitelist = setOf(
         "com/fangyi/classpp/widget/WidgetTheme.kt",
+        // Markdown 行内代码/高亮的 span 圆角（4/3/1sp）：只服务 ExtendedSpans 的背景绘制、
+        // 不进字号阶梯，也不作为 token 复用。它的依赖（mikepenz markdown）是纯业务向的，
+        // 故按实施指导 4.2 暂留 app 的 ui/theme，等库稳定后再决定是否拆 freshui-markdown。
+        "com/fangyi/classpp/ui/theme/ChatMarkdownSpans.kt",
     )
 
     private val businessFiles = allFiles
@@ -50,7 +63,7 @@ class FontUsageRulesTest {
 
     @Test
     fun sourceTreeIsDiscoverable() {
-        assertTrue("未找到源码文件，工作目录可能不是 app/：${sourceRoot.absolutePath}", allFiles.size > 100)
+        assertTrue("未找到库源码，工作目录可能不对：${freshuiRoot.absolutePath}", allFiles.size > 100)
         assertTrue("未找到 TextTokens.kt", File(themeRoot, "TextTokens.kt").isFile)
     }
 
@@ -121,7 +134,12 @@ class FontUsageRulesTest {
             }
         }
 
-    private fun File.relativePath(): String = relativeTo(sourceRoot).invariantSeparatorsPath
+    private fun File.relativePath(): String = relativeTo(owningRoot()).invariantSeparatorsPath
+
+    /** 文件属于哪个模块根：白名单与违规行号都按「模块内相对路径」输出，两模块不冲突 */
+    private fun File.owningRoot(): File =
+        sourceRoots().firstOrNull { isUnder(it) }
+            ?: error("${absolutePath} 不在任何已知源码根下：${sourceRoots().map { it.absolutePath }}")
 
     private fun File.isUnder(dir: File): Boolean {
         val path = canonicalPath
@@ -129,10 +147,20 @@ class FontUsageRulesTest {
         return path == dirPath || path.startsWith(dirPath + File.separator)
     }
 
-    private fun locateSourceRoot(): File {
-        val candidates = listOf(File("src/main/java"), File("app/src/main/java"))
-        return candidates.firstOrNull { it.isDirectory }
-            ?: error("Cannot locate app source root from ${File(".").absolutePath}")
+    private fun sourceRoots(): List<File> = listOf(appRoot, freshuiRoot)
+
+    private fun locateFreshuiRoot(): File {
+        val candidates = listOf("../freshui/src/main/java", "freshui/src/main/java", "src/main/java")
+        return candidates.map(::File)
+            .firstOrNull { File(it, "com/fangyi/classpp/ui/theme/TextTokens.kt").isFile }
+            ?: error("Cannot locate :freshui source root from ${File(".").absolutePath}")
+    }
+
+    private fun locateAppRoot(): File {
+        val candidates = listOf("src/main/java", "../app/src/main/java", "app/src/main/java")
+        return candidates.map(::File)
+            .firstOrNull { File(it, "com/fangyi/classpp/MainActivity.kt").isFile }
+            ?: error("Cannot locate :app source root from ${File(".").absolutePath}")
     }
 
     private data class Rule(val label: String, val regex: Regex)

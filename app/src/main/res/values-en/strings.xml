@@ -400,20 +400,10 @@
     <string name="unit_week">weeks</string>
     <string name="unit_slot">periods</string>
     <string name="unit_min">min</string>
-    <!-- Appearance -->
+    <!-- Appearance: the theme's own option labels (system/light/dark + 8 accent names)
+         live in :freshui; only the settings group titles stay here -->
     <string name="appearance_theme_mode">Color mode</string>
-    <string name="appearance_theme_system">Follow system</string>
-    <string name="appearance_theme_light">Light</string>
-    <string name="appearance_theme_dark">Dark</string>
     <string name="appearance_theme_accent">Accent color</string>
-    <string name="appearance_accent_blue">Blue</string>
-    <string name="appearance_accent_xmu_blue">XMU Blue</string>
-    <string name="appearance_accent_teal">Teal</string>
-    <string name="appearance_accent_green">Green</string>
-    <string name="appearance_accent_purple">Purple</string>
-    <string name="appearance_accent_orange">Orange</string>
-    <string name="appearance_accent_pink">Pink</string>
-    <string name="appearance_accent_sdu_red">SDU Red</string>
     <string name="glass_material">Advanced glass material</string>
     <string name="glass_material_desc">Liquid glass blur and refraction. Requires Android 13+. Per-frame sampling costs performance — consider off on low-end devices</string>
     <string name="overlay_topbar_blur">Overlay top bar blur</string>

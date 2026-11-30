@@ -2,7 +2,7 @@ package com.fangyi.classpp.ui.theme
 
 import android.content.Context
 import androidx.annotation.StringRes
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 
 /**
  * 外观模式：设置页「深色模式」三选一。

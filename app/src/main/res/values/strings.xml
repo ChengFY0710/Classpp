@@ -530,20 +530,10 @@
     <string name="term_weeks_value">%1$d 周</string>
     <string name="term_weeks_range">1–30 周</string>
     <string name="section_term">学期</string>
-    <!-- 外观 -->
+    <!-- 外观：主题自身的选项文案（跟随系统/浅色/深色、八档主题色名）随 :freshui 走，
+         见 freshui/src/main/res/values/strings.xml；此处只留设置页的分组标题 -->
     <string name="appearance_theme_mode">颜色模式</string>
-    <string name="appearance_theme_system">跟随系统</string>
-    <string name="appearance_theme_light">浅色</string>
-    <string name="appearance_theme_dark">深色</string>
     <string name="appearance_theme_accent">主题色</string>
-    <string name="appearance_accent_blue">蓝色</string>
-    <string name="appearance_accent_xmu_blue">厦大蓝</string>
-    <string name="appearance_accent_teal">青色</string>
-    <string name="appearance_accent_green">绿色</string>
-    <string name="appearance_accent_purple">紫色</string>
-    <string name="appearance_accent_orange">橙色</string>
-    <string name="appearance_accent_pink">粉色</string>
-    <string name="appearance_accent_sdu_red">山大红</string>
     <string name="glass_material">更高级的玻璃材质</string>
     <string name="glass_material_desc">液态玻璃模糊与折射，需 Android 13 起，逐帧采样有性能开销，低端设备建议关闭</string>
     <string name="overlay_topbar_blur">浮层顶栏模糊</string>

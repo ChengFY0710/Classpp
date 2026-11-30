@@ -219,7 +219,7 @@ val MaterialTheme.isDarkTheme: Boolean
  * 从 [ClassppTheme] 抽出：桌面小组件（Glance）在组合之外也要拿到同一套色，
  * 不允许在 widget 侧另抄一份色值（见 `widget/WidgetTheme.kt`）。
  */
-internal fun buildClassppColorScheme(darkTheme: Boolean, accent: ThemeAccent): ColorScheme {
+fun buildClassppColorScheme(darkTheme: Boolean, accent: ThemeAccent): ColorScheme {
     val base = if (darkTheme) DarkColorScheme else LightColorScheme
     val primary = accent.primary(darkTheme)
     return base.copy(
@@ -239,7 +239,7 @@ internal fun buildClassppColorScheme(darkTheme: Boolean, accent: ThemeAccent): C
 }
 
 /** 按深浅 + 主题色装配 [ClassppColors]；与 [buildClassppColorScheme] 同源。 */
-internal fun buildClassppColors(darkTheme: Boolean, accent: ThemeAccent): ClassppColors =
+fun buildClassppColors(darkTheme: Boolean, accent: ThemeAccent): ClassppColors =
     (if (darkTheme) DarkClassppColors else LightClassppColors).copy(
         secondaryText = accent.secondaryText(darkTheme),
         secondaryGrey = accent.secondaryGrey(darkTheme),

@@ -3,7 +3,7 @@ package com.fangyi.classpp.ui.theme
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 
 // ===== 主题色八档（文件私有）=====
 // 每档手工调校浅/深两套主色、前景色、选中实色与压暗遮罩；默认蓝直接复用 Color.kt 既有

@@ -3,7 +3,7 @@ package com.fangyi.classpp.ui.theme
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 
 /**
  * 展示用衬线：思源宋体（Source Han Serif CN）Heavy 子集，SIL OFL 授权随包分发。
