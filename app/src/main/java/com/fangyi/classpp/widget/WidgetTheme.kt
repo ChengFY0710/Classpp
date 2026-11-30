@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.theme
+package com.fangyi.classpp.widget
 
 import android.content.Context
 import android.content.res.Configuration
@@ -13,12 +13,17 @@ import androidx.glance.text.FontWeight as GlanceFontWeight
 import androidx.glance.text.TextStyle as GlanceTextStyle
 import androidx.glance.unit.ColorProvider
 import com.fangyi.classpp.data.model.CourseColor
-import com.fangyi.classpp.ui.components.darkened
 import com.fangyi.classpp.ui.schedule.CourseColor as UiCourseColor
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.ScheduleCardTintAlpha
 import com.fangyi.classpp.ui.schedule.ScheduleCardTitleDim
 import com.fangyi.classpp.ui.schedule.barColor
+import com.fangyi.classpp.ui.theme.ClassppTextTokens
+import com.fangyi.classpp.ui.theme.ThemeMode
+import com.fangyi.classpp.ui.theme.ThemePreferences
+import com.fangyi.classpp.ui.theme.buildClassppColorScheme
+import com.fangyi.classpp.ui.theme.buildClassppColors
+import com.fangyi.classpp.ui.theme.darkened
 
 /**
  * 桌面小组件（Glance）的取色与文字样式：widget 侧不写色值。

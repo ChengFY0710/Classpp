@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.effect
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.material3.MaterialTheme
@@ -26,8 +26,11 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
  * （2026-11-07）。
  * [HazeSourceRetention.KeepLastFrame] 与 Haze 2 默认一致：源短暂不可用时保留上一帧，
  * 避免切换 / 重组瞬间闪空。
+ *
+ * 归属 `ui.effect` 层（effect ← theme，motion / component → effect）：磨砂样式是纯表现层能力，
+ * 顶栏与弹层共用，不能挂在某一个组件包里，否则 motion 要反向依赖 components。
  */
-internal fun hazeSources(state: HazeState): HazeInput.Sources =
+fun hazeSources(state: HazeState): HazeInput.Sources =
     HazeInput.Sources(
         state = state,
         selection = HazeSourceSelection.Behind,
@@ -52,7 +55,7 @@ private const val HazeTopBarTintAlpha = 0.30f
  * 调用方不得传入每次重组都新建的 State——那等于退回逐帧重建。
  */
 @Composable
-internal fun hazeTopBarStyle(
+fun hazeTopBarStyle(
     radius: Dp = 18.dp,
     opacity: State<Float>? = null,
 ): HazeBlurStyle {
@@ -84,7 +87,7 @@ internal fun hazeTopBarStyle(
  * （含 [PopupGlassCard] 默认参数求值）都会新建实例并让效果失效一次。
  */
 @Composable
-internal fun hazeCardStyle(
+fun hazeCardStyle(
     radius: Dp = 12.dp,
     tintAlpha: Float = 0.6f,
 ): HazeBlurStyle {

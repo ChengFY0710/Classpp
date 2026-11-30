@@ -11,8 +11,6 @@ import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.activeSchedule
 import com.fangyi.classpp.data.store.FileScheduleStore
 import com.fangyi.classpp.data.weekOf
-import com.fangyi.classpp.ui.theme.WidgetColors
-import com.fangyi.classpp.ui.theme.resolveWidgetColors
 import java.util.Calendar
 import java.util.GregorianCalendar
 import kotlinx.serialization.Serializable
@@ -36,7 +34,7 @@ internal val WidgetSnapshotKey = stringPreferencesKey("today_courses_widget_snap
 private val SnapshotJson = Json { ignoreUnknownKeys = true }
 
 /**
- * 组件取色快照（ARGB int）：与 `ui/theme/WidgetTheme.kt` 的 [WidgetColors] 一一对应。
+ * 组件取色快照（ARGB int）：与 `widget/WidgetTheme.kt` 的 [WidgetColors] 一一对应。
  * [brightFresh] 决定组件底与行卡取色口径，[placeholder] 为补白卡底。
  */
 @Serializable

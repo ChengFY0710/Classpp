@@ -34,6 +34,7 @@ import com.fangyi.classpp.ui.theme.ClassppTheme
 import com.fangyi.classpp.ui.theme.DayCardShape
 import com.fangyi.classpp.ui.theme.DayCourseAlertTagShape
 import com.fangyi.classpp.ui.theme.classppColors
+import com.fangyi.classpp.ui.theme.darkened
 import com.fangyi.classpp.ui.theme.isDarkTheme
 import com.kyant.shapes.Capsule
 
@@ -377,10 +378,6 @@ private fun TagText(text: String, color: Color) {
         color = color,
     )
 }
-
-/** 课程色降明度：RGB 同比乘 [factor]（色相与透明度不变），比时间文字深一档（时间轴任务卡标签同用） */
-internal fun Color.darkened(factor: Float): Color =
-    Color(red = red * factor, green = green * factor, blue = blue * factor, alpha = alpha)
 
 /** 倒计时标题：不足 1 小时「X分钟后」，达到 1 小时「X小时Y分钟后」，整小时「X小时后」 */
 private fun countdownTitle(minutes: Int): String {

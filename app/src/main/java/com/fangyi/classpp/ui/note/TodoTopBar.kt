@@ -69,8 +69,8 @@ import com.fangyi.classpp.ui.components.MenuPlacement
 import com.fangyi.classpp.ui.components.PopupMenuCard
 import com.fangyi.classpp.ui.components.PopupMenuPopup
 import com.fangyi.classpp.ui.components.PopupMenuSection
-import com.fangyi.classpp.ui.components.hazeSources
-import com.fangyi.classpp.ui.components.hazeTopBarStyle
+import com.fangyi.classpp.ui.effect.hazeSources
+import com.fangyi.classpp.ui.effect.hazeTopBarStyle
 import com.fangyi.classpp.ui.motion.LocalPageOverlayTransform
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.pressClickable

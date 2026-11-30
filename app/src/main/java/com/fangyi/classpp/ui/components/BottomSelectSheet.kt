@@ -39,6 +39,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
+import com.fangyi.classpp.ui.effect.hazeCardStyle
+import com.fangyi.classpp.ui.effect.hazeSources
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.theme.BottomSelectSheetShape
 import com.fangyi.classpp.ui.theme.LocalNavigationBarHeight

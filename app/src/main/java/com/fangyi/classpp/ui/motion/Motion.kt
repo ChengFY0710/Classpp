@@ -186,7 +186,7 @@ object Motion {
      * 淡入只作用于内容行——毛玻璃卡壳在本组件内不淡入（整卡只在进出场首尾一个
      * [PopupCardFadeMillis] 短窗内由宿主缩放层统一淡入淡出，中段恒满强度）：
      * 整卡长时间半透明会把锐利背景混进毛玻璃，模糊看起来「由弱变强」（6f7cae7 存档的
-     * 已知问题，分层方案见 [com.fangyi.classpp.ui.components.PopupMenuCard]）。
+     * 已知问题，分层方案由弹层卡壳的自绘实现（PopupMenuCard）承担）。
      */
     const val PopupFadeMillis = 120
 

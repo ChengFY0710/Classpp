@@ -110,3 +110,17 @@ val EditActionBarHeight: Dp = 64.dp
 
 /** 动作行上方的留白：编辑栏在状态栏 inset 之外再加，待办展开动作行与上方胶囊行之间 */
 val EditBarTopPadding: Dp = 6.dp
+
+/**
+ * 弹层卡壳（弹出菜单、周数选择卡等）**四周的投影留白**：Popup 窗口内卡片四周留出的透明
+ * 区域，供柔影向外扩散而不被窗口边缘裁切。左右与顶部取本值。
+ *
+ * 只描述几何、不含业务语义，故随间距令牌放在 theme 层；实际值由窗口可用空间钳制。
+ */
+val CardShadowPadding: Dp = 16.dp
+
+/**
+ * 弹层卡壳**底部的投影留白**：投影向下延伸最多，底部单独加大透明留白，防止被 Popup
+ * 窗口下缘裁切（菜单族与 [CardShadowPadding] 成对使用）。
+ */
+val CardShadowBottomPadding: Dp = 48.dp

@@ -35,8 +35,8 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
-import com.fangyi.classpp.ui.components.hazeCardStyle
-import com.fangyi.classpp.ui.components.hazeSources
+import com.fangyi.classpp.ui.effect.hazeCardStyle
+import com.fangyi.classpp.ui.effect.hazeSources
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle

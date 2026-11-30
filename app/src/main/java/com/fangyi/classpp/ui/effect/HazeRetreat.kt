@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.effect
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -34,12 +34,15 @@ private const val HazeCommitFallbackFrames = 30
  * 同步改写包 [forRewrite]，落库确认包 [forCommit]。
  *
  * 退让只覆盖「重写窗口」——稳态磨砂、弹卡外观与在场期间的弹窗磨砂均不受影响。
- * 例外：菜单弹层（[com.fangyi.classpp.ui.components.PopupMenuPopup]）退场全程活采样
+ * 例外：菜单弹层（`PopupMenuPopup`）退场全程活采样
  * （不读退让下发的 null）；退让窗口内的重写帧采样源已卸载，活采样效果节点零源可引，
  * 效果节点以保留帧或短暂白闪度过窗口。「打开中的」弹卡仍按本约定退白卡。
+ *
+ * 归属 `ui.effect` 层（effect ← theme，motion / component → effect）：退让是被磨砂组件
+ * 共用的时序状态机，与具体卡片无关。
  */
 @Stable
-internal class HazeRetreatState internal constructor(private val scope: CoroutineScope) {
+class HazeRetreatState internal constructor(private val scope: CoroutineScope) {
     /** 退让中（组合期读取）：驱动 `hazeEnabled` 与叠层弹卡的采样源下发 */
     var suspended by mutableStateOf(false)
         private set
@@ -94,7 +97,7 @@ internal class HazeRetreatState internal constructor(private val scope: Coroutin
 }
 
 @Composable
-internal fun rememberHazeRetreat(): HazeRetreatState {
+fun rememberHazeRetreat(): HazeRetreatState {
     val scope = rememberCoroutineScope()
     return remember(scope) { HazeRetreatState(scope) }
 }

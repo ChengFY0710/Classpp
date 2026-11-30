@@ -57,6 +57,7 @@ import com.fangyi.classpp.data.update.AppUpdateChecker
 import com.fangyi.classpp.data.update.AppUpdatePreferences
 import com.fangyi.classpp.data.update.AvailableUpdate
 import com.fangyi.classpp.data.update.UpdateCheckResult
+import com.fangyi.classpp.ui.AppTheme
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.ai.AiChatDraft
 import com.fangyi.classpp.ui.ai.AiChatOverlay
@@ -94,7 +95,6 @@ import com.fangyi.classpp.ui.settings.GlassPreferences
 import com.fangyi.classpp.ui.settings.LocalSettingsFreezeEpoch
 import com.fangyi.classpp.ui.settings.OverlayTopBarPreferences
 import com.fangyi.classpp.ui.settings.SettingsScreen
-import com.fangyi.classpp.ui.theme.ClassppTheme
 import com.fangyi.classpp.ui.theme.LocalGlassStyle
 import com.fangyi.classpp.ui.theme.ThemeAccent
 import com.fangyi.classpp.ui.theme.ThemeMode
@@ -407,7 +407,7 @@ class MainActivity : ComponentActivity() {
                 LocalOverlayTopBarBlur provides overlayTopBarBlurState.value,
                 LocalMenuOutsideTap provides menuOutsideTap,
             ) {
-                ClassppTheme(darkTheme = darkTheme, accent = themeAccent) {
+                AppTheme(darkTheme = darkTheme, accent = themeAccent) {
                     // 主题切换（含设置页即时改选）后重设系统栏外观；enableEdgeToEdge 幂等
                     SideEffect {
                         this@MainActivity.enableEdgeToEdge(

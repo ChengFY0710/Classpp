@@ -43,8 +43,8 @@ import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.ui.components.CardSection
 import com.fangyi.classpp.ui.components.SettingsCard
 import com.fangyi.classpp.ui.components.SettingsCardItem
-import com.fangyi.classpp.ui.components.hazeSources
-import com.fangyi.classpp.ui.components.hazeTopBarStyle
+import com.fangyi.classpp.ui.effect.hazeSources
+import com.fangyi.classpp.ui.effect.hazeTopBarStyle
 import com.fangyi.classpp.ui.motion.FreezeFrame
 import com.fangyi.classpp.ui.motion.OffsetOverscrollEffect
 import com.fangyi.classpp.ui.motion.transitionFreeze

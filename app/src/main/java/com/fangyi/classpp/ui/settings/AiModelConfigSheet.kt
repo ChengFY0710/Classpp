@@ -47,7 +47,7 @@ import com.fangyi.classpp.ui.components.SheetTextField
 import com.fangyi.classpp.ui.components.SheetTextFieldGroup
 import com.fangyi.classpp.ui.components.SheetTextFieldItem
 import com.fangyi.classpp.ui.components.SheetTopAction
-import com.fangyi.classpp.ui.components.rememberHazeRetreat
+import com.fangyi.classpp.ui.effect.rememberHazeRetreat
 import com.fangyi.classpp.ui.motion.pressClickable
 import com.fangyi.classpp.ui.motion.pressFeedback
 import com.fangyi.classpp.ui.theme.ClassppTextTokens

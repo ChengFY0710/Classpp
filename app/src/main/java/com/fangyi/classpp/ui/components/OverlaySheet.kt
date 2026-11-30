@@ -67,6 +67,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.fangyi.classpp.ui.effect.hazeSources
+import com.fangyi.classpp.ui.effect.hazeTopBarStyle
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.ProvideOverscroll
 import com.fangyi.classpp.ui.motion.RubberBandLazyColumn
@@ -288,7 +290,7 @@ val LocalOverlayTopBarBlur = staticCompositionLocalOf { false }
  * [hazeEnabled] = false 时本浮层整条链不挂 Haze：内容列不做采样源、钉底槽不下发状态，
  * 顶栏磨砂随之退化为渐变遮罩（即使「浮层顶栏模糊」开关开启）。这是给「内容结构会随操作
  * 频繁重写采样源」的浮层留的退让开关（DayAdjustSheet 曾因此整体退让，采样输入统一改
- * Behind 后恢复，重写窗口现由 [com.fangyi.classpp.ui.components.HazeRetreatState] 动态
+ * Behind 后恢复，重写窗口现由 [com.fangyi.classpp.ui.effect.HazeRetreatState] 动态
  * 驱动；AiChatOverlay / AiConversationsSheet / ScheduleSwitcherSheet 的落库回流窗口同理）；
  * 调用方传 true/false 时必须与叠层弹卡/菜单的 hazeState 下发保持一致。
  *

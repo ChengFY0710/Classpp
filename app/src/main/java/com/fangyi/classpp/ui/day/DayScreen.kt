@@ -135,8 +135,8 @@ import com.fangyi.classpp.ui.components.DayTaskAlldayAlert
 import com.fangyi.classpp.ui.components.DayTimeline
 import com.fangyi.classpp.ui.components.DayTodoAlert
 import com.fangyi.classpp.ui.components.LoadingOverlay
-import com.fangyi.classpp.ui.components.hazeSources
-import com.fangyi.classpp.ui.components.hazeTopBarStyle
+import com.fangyi.classpp.ui.effect.hazeSources
+import com.fangyi.classpp.ui.effect.hazeTopBarStyle
 import com.fangyi.classpp.ui.motion.DragDirection
 import com.fangyi.classpp.ui.motion.DragDirectionLock
 import com.fangyi.classpp.ui.motion.FreezeFrame

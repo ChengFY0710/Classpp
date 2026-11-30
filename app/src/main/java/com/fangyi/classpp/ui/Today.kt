@@ -21,14 +21,15 @@ import kotlinx.coroutines.delay
 private const val TodayResyncMillis = 60_000L
 
 /**
- * UI 层的「今天」状态源：由 [com.fangyi.classpp.ui.theme.ClassppTheme] 在组合顶层 provide
- * 一份 [rememberTodayState]（主题之外裸组合时退化为静态当天值，供 @Preview 等场景兜底）。
+ * UI 层的「今天」状态源：由 app 侧的主题入口 [com.fangyi.classpp.ui.AppTheme] 在组合顶层
+ * provide 一份 [rememberTodayState]（主题层本身不注入——`ClassppTheme` 只负责设计令牌，
+ * 主题之外裸组合时退化为静态当天值，供 @Preview 等场景兜底）。
  *
  * 携带 [State] 而非散值：需要「长期持有、读时现取」的闭包（如 Pager 的 pageCount）可以拿到
  * 稳定实例、在里面 `.value` 现读，不会冻结在创建那一刻。
  */
 val LocalTodayState: ProvidableCompositionLocal<State<IsoDate>> = compositionLocalOf {
-    // 无 provider 时的兜底：静态当天值（不自动跳天；真实页面都经 ClassppTheme 注入）
+    // 无 provider 时的兜底：静态当天值（不自动跳天；真实页面都经 AppTheme 注入）
     mutableStateOf(IsoDate.today())
 }
 

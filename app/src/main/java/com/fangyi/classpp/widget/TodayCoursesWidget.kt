@@ -19,8 +19,6 @@ import androidx.glance.appwidget.updateAll
 import androidx.glance.currentState
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.CourseColor
-import com.fangyi.classpp.ui.theme.WidgetColors
-import com.fangyi.classpp.ui.theme.resolveWidgetColors
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

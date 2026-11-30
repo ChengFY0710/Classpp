@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.calendar.CalendarEventPlanner
 import com.fangyi.classpp.data.model.Todo
-import com.fangyi.classpp.ui.components.hazeSources
-import com.fangyi.classpp.ui.components.hazeTopBarStyle
+import com.fangyi.classpp.ui.effect.hazeSources
+import com.fangyi.classpp.ui.effect.hazeTopBarStyle
 import com.fangyi.classpp.ui.motion.pressClickable
 import com.fangyi.classpp.ui.theme.ClassppTextTokens
 import com.fangyi.classpp.ui.theme.ClassppTheme

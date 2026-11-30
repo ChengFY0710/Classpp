@@ -31,12 +31,6 @@ import androidx.glance.text.Text
 import com.fangyi.classpp.MainActivity
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TimeText
-import com.fangyi.classpp.ui.theme.WidgetColors
-import com.fangyi.classpp.ui.theme.fixedColorProvider
-import com.fangyi.classpp.ui.theme.widgetCountdownStyle
-import com.fangyi.classpp.ui.theme.widgetCourseMetaStyle
-import com.fangyi.classpp.ui.theme.widgetCourseTitleStyle
-import com.fangyi.classpp.ui.theme.widgetTextStyles
 
 /**
  * 「今日课程」组件（4×2）的 Glance 布局。

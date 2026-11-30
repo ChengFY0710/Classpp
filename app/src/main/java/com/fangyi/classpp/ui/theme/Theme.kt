@@ -13,9 +13,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import com.fangyi.classpp.ui.LocalTodayState
 import com.fangyi.classpp.ui.motion.NoOpIndication
-import com.fangyi.classpp.ui.rememberTodayState
 
 // 显式装配的槽位之外，secondary / tertiary / outlineVariant 等停留 M3 紫色基线：
 // 当前业务零消费属有意留白，任何槽位使用前必须先在此显式装配（见《颜色使用规范》第 12 节）。
@@ -220,7 +218,7 @@ val MaterialTheme.isDarkTheme: Boolean
  * 按深浅 + 主题色装配 colorScheme。
  *
  * 从 [ClassppTheme] 抽出：桌面小组件（Glance）在组合之外也要拿到同一套色，
- * 不允许在 widget 侧另抄一份色值（见 `ui/theme/WidgetTheme.kt`）。
+ * 不允许在 widget 侧另抄一份色值（见 `widget/WidgetTheme.kt`）。
  */
 internal fun buildClassppColorScheme(darkTheme: Boolean, accent: ThemeAccent): ColorScheme {
     val base = if (darkTheme) DarkColorScheme else LightColorScheme
@@ -269,10 +267,6 @@ fun ClassppTheme(
         LocalClassppTextStyles provides textStyles,
         LocalClassppDarkTheme provides darkTheme,
         LocalThemeAccent provides accent,
-        // 「今天」注入（见 [rememberTodayState]）：跨零点自动跳天、回前台对表。页面里所有
-        // 按天派生的显示（倒计时、截止配色、今天/明天相对词、逾期分组）读 [LocalToday]
-        // 而非系统时钟——后者挂过夜只会停在打开那天的日期
-        LocalTodayState provides rememberTodayState(),
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

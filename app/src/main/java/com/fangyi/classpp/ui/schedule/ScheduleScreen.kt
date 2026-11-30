@@ -91,7 +91,7 @@ import com.fangyi.classpp.ui.components.BottomFadeScrim
 import com.fangyi.classpp.ui.components.EmptyState
 import com.fangyi.classpp.ui.components.EmptyStateActionButton
 import com.fangyi.classpp.ui.components.LoadingOverlay
-import com.fangyi.classpp.ui.components.rememberHazeRetreat
+import com.fangyi.classpp.ui.effect.rememberHazeRetreat
 import com.fangyi.classpp.ui.components.rememberPopupActionGate
 import com.fangyi.classpp.ui.motion.LocalPageOverlayTransform
 import com.fangyi.classpp.ui.motion.Motion
@@ -208,7 +208,7 @@ fun ScheduleScreen(
     var selectedWeek by rememberSaveable { mutableIntStateOf(WEEK_UNSET) }
 
     // 「今天」动态跟随：跨天自动前进（前台挂过夜、后台存活数日）——共享源见
-    // [rememberTodayState]（ClassppTheme 注入，待办页同源）。读 State 而非裸值：
+    // [rememberTodayState]（AppTheme 注入，待办页同源）。读 State 而非裸值：
     // Date 语义取本地正午——日期比较与日号显示不受时刻影响
     val todayIsoState = LocalTodayState.current
     val todayIso = todayIsoState.value

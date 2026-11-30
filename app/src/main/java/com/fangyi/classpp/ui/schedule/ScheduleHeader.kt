@@ -75,8 +75,8 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.components.hazeSources
-import com.fangyi.classpp.ui.components.hazeTopBarStyle
+import com.fangyi.classpp.ui.effect.hazeSources
+import com.fangyi.classpp.ui.effect.hazeTopBarStyle
 import com.fangyi.classpp.ui.motion.LocalPageOverlayTransform
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.PageOverlayTransitionState
@@ -133,13 +133,9 @@ internal val WeekPickerGap = 16.dp
  */
 private val WeekPickerPillBottomReserve = (TopBarHeight + WeekPillHeight) / 2
 
-internal val CardShadowPadding = 16.dp
-
-/** 投影向下延伸最多，底部单独加大透明留白，防止被 Popup 窗口下缘裁切 */
-internal val CardShadowBottomPadding = 48.dp
-
 /**
- * 周数选择弹窗的投影留白上限（菜单族仍用 [CardShadowPadding] / [CardShadowBottomPadding]）：
+ * 周数选择弹窗的投影留白上限（菜单族仍用 `CardShadowPadding` / `CardShadowBottomPadding`，
+ * 已上移 [com.fangyi.classpp.ui.theme] 的 Spacing 令牌）：
  * 52dp 柔影比菜单族更重，左右/顶部最多留 50dp，底部坠得最远、单独用
  * [WeekPickerShadowBottomPadding]。顶部留白向上压进头部区域，**不占**高度预算；左右/底部
  * 只做上下限钳制，实际值由剩余空间决定，不再反过来挤压卡片。

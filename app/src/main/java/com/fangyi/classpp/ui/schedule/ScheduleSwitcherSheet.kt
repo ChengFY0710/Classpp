@@ -71,7 +71,7 @@ import com.fangyi.classpp.ui.theme.classppTextStyles
  * 课表卡列表就是本浮层顶栏磨砂的采样源：删除 / 新建的落库回流会让整列行数变化（行消失 /
  * 行追加），与效果节点在场同帧即可能构建自引用 RenderNode。宿主在落库窗口内经
  * [hazeEnabled] 让整条链退让，回流落定两帧后挂回（机制见
- * [com.fangyi.classpp.ui.components.HazeRetreatState]）。
+ * [com.fangyi.classpp.ui.effect.HazeRetreatState]）。
  */
 @Composable
 internal fun ScheduleSwitcherSheet(

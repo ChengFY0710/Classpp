@@ -53,8 +53,8 @@ import androidx.compose.ui.window.PopupProperties
 import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.motion.popupMotionScale
 import com.fangyi.classpp.ui.motion.rememberPopupMotion
-import com.fangyi.classpp.ui.schedule.CardShadowBottomPadding
-import com.fangyi.classpp.ui.schedule.CardShadowPadding
+import com.fangyi.classpp.ui.theme.CardShadowBottomPadding
+import com.fangyi.classpp.ui.theme.CardShadowPadding
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.first
 
@@ -416,7 +416,7 @@ fun Modifier.menuScrollDismiss(signal: MenuScrollSignal): Modifier {
  * - 收起类重写动作（排序 / 调课 / 删除等，点选即收菜单）：经 [PopupActionGate] 延后到
  *   退场播完执行（[rememberPopupMotion] 的 onExitFinished）——重写帧弹层已卸载，零效果
  *   节点可撞（3e4d4dc 崩溃史的原始强不变量）；
- * - 开关类重写动作（菜单点选不收起，如待办分组显隐）：包 [com.fangyi.classpp.ui.components.HazeRetreatState.forRewrite]
+ * - 开关类重写动作（菜单点选不收起，如待办分组显隐）：包 [com.fangyi.classpp.ui.effect.HazeRetreatState.forRewrite]
  *   源侧退让——重写帧内 hazeSource 卸载两帧，活采样效果节点零源可引（防护方向同
  *   8038c0a 的设备验证），效果节点以保留帧或短暂白闪度过该窗口；
  * - 浮层内部非菜单触发的重写沿用既有 HazeRetreat 接线，不在本组件职责内。

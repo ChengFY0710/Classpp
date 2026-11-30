@@ -8,7 +8,6 @@ import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.WeekPattern
-import com.fangyi.classpp.ui.theme.WidgetColors
 import java.util.Calendar
 import java.util.GregorianCalendar
 import org.junit.Assert.assertEquals

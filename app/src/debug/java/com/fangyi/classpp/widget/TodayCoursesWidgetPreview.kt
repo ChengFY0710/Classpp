@@ -8,7 +8,6 @@ import androidx.glance.preview.ExperimentalGlancePreviewApi
 import androidx.glance.preview.Preview
 import com.fangyi.classpp.data.model.CourseColor
 import com.fangyi.classpp.ui.theme.ThemeAccent
-import com.fangyi.classpp.ui.theme.WidgetColors
 import com.fangyi.classpp.ui.theme.buildClassppColorScheme
 import com.fangyi.classpp.ui.theme.buildClassppColors
 

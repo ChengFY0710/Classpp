@@ -9,7 +9,8 @@ import java.io.File
  * `./gradlew :app:testDebugUnitTest` 执行。
  *
  * 规则：
- * 1. 业务代码（`ui/theme` 外）不得出现数字 `.sp` 字面量、内联 `TextStyle(`、
+ * 1. 业务代码（`ui/theme` 外，Glance 文本样式除外——见 [tokenEquivalentFileWhitelist]）不得出现
+ *    数字 `.sp` 字面量、内联 `TextStyle(`、
  *    `lineHeight` / `letterSpacing` / `fontFamily` 赋值，也不得 import `sp`。
  * 2. 全项目不得使用 Compose `FontWeight.Bold`；Glance 的 `GlanceFontWeight.Bold` 不在
  *    该规则内（小组件字体走 `FontFamily` 系统字体族，当前统一 Medium，未使用 Bold）。
@@ -27,7 +28,25 @@ class FontUsageRulesTest {
         .filter { it.isFile && it.extension == "kt" }
         .sortedBy { it.path }
         .toList()
-    private val businessFiles = allFiles.filterNot { it.isUnder(themeRoot) }
+
+    /**
+     * 与 theme 同级的「令牌等价物」：桌面小组件（Glance）的文本样式。
+     *
+     * Glance 的 [androidx.glance.text.TextStyle] 与 Compose 的类型不通用（无 CompositionLocal、
+     * 无 Typography），只能就地构造 fontSize / fontWeight / fontFamily，因此本文件天然带裸
+     * `N.sp` 与 `fontFamily =` 赋值。它的性质与 `ui/theme/Type.kt` 相同——是令牌到平台类型的
+     * 最后一跳，不是业务侧写死字号，故与本规则同等放行。
+     *
+     * 该文件原在 `ui/theme/`（随 theme 目录自动豁免），Phase 0 破环时随 Glance 依赖一起
+     * 迁到 `widget/`，此处登记以免误判。
+     */
+    private val tokenEquivalentFileWhitelist = setOf(
+        "com/fangyi/classpp/widget/WidgetTheme.kt",
+    )
+
+    private val businessFiles = allFiles
+        .filterNot { it.isUnder(themeRoot) }
+        .filterNot { it.relativePath() in tokenEquivalentFileWhitelist }
 
     @Test
     fun sourceTreeIsDiscoverable() {

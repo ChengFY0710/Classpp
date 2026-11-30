@@ -46,6 +46,7 @@ import com.fangyi.classpp.ui.theme.ClassppTextTokens
 import com.fangyi.classpp.ui.theme.ClassppTheme
 import com.fangyi.classpp.ui.theme.DayCourseAlertTagShape
 import com.fangyi.classpp.ui.theme.classppColors
+import com.fangyi.classpp.ui.theme.darkened
 import com.fangyi.classpp.ui.theme.dayTaskCardShape
 import com.fangyi.classpp.ui.theme.isDarkTheme
 import com.kyant.shapes.RoundedRectangle
