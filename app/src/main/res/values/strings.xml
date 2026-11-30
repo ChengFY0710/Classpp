@@ -1344,8 +1344,9 @@
     <string name="widget_week_weekday">%1$s / %2$s</string>
     <string name="widget_today_count">今日 %1$d 节</string>
     <string name="widget_no_course_today">今天没有课</string>
+    <string name="widget_no_course_finished">今日课程已结束</string>
     <string name="widget_course_time">%1$s–%2$s</string>
-    <string name="widget_course_detail">%1$s · %2$s</string>
+    <string name="widget_course_detail">%1$s | %2$s</string>
     <string name="widget_course_countdown">%1$d 分钟后</string>
     <!-- 组件选择器预览示意数据（不读用户课表） -->
     <string name="widget_preview_course_1">微积分 I-2</string>

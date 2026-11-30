@@ -47,7 +47,7 @@ internal data class WidgetPalette(
     val primary: Int,
 )
 
-/** 渲染一行课程：竖条颜色在当前节判定后已解析（当前节 = primary，其余 = 课程色）。 */
+/** 渲染一行课程：竖条颜色即课程色（浅深映射已解析），当前节的外描边与倒计时同取此色。 */
 @Serializable
 internal data class WidgetCourseRow(
     val courseId: String,
@@ -74,7 +74,7 @@ internal data class TodayCoursesWidgetState(
      */
     val insetTopDp: Int = 0,
     val insetBottomDp: Int = 0,
-    /** 当天全部课程（升序）；显示几行在组合期按组件高度裁（[selectWindow]）。 */
+    /** 当天全部课程（升序）；显示几行在组合期按组件高度裁、上完的课隐藏（[selectWindow]）。 */
     val entries: List<WidgetCourseRow> = emptyList(),
 )
 
@@ -156,7 +156,7 @@ internal fun buildTodayCoursesWidgetState(
             courseId = entry.courseId,
             name = entry.name,
             location = entry.location,
-            barColor = (if (current) colors.primary else colors.courseBar(entry.color)).toArgb(),
+            barColor = colors.courseBar(entry.color).toArgb(),
             startMinute = entry.startMinute,
             endMinute = entry.endMinute,
             current = current,
@@ -186,11 +186,11 @@ internal fun remainingMinutesOf(endMinute: Int, nowMinute: Int): Int =
     (endMinute - nowMinute).coerceAtLeast(0)
 
 /**
- * 取一段可显示的连续课程：
- * - 当天总节数不超过 [limit]：全显示；
- * - 有当前节：以当前节为锚、先带前一节（贴边时向后补足），保证高亮行永远在窗口里；
- * - 无当前节、后面还有课：从下一节开始取；
- * - 当天已结束：取最后 [limit] 节。
+ * 取一段可显示的课程：
+ * - 上完的课立即消失（下课分钟即视为已结束，与 [isOngoing] 的结束不含同口径）；
+ * - 有当前节：当前节恒在第一位，后面接即将上的课；
+ * - 无当前节：从下一节开始取；
+ * - 最多 [limit] 节，不足的可见行由组件层补白卡占位。
  */
 internal fun selectWindow(
     rows: List<WidgetCourseRow>,
@@ -198,16 +198,7 @@ internal fun selectWindow(
     limit: Int,
 ): List<WidgetCourseRow> {
     if (limit <= 0) return emptyList()
-    if (rows.size <= limit) return rows
-    val ongoing = rows.indexOfFirst { isOngoing(it.startMinute, it.endMinute, nowMinute) }
-    val anchor = if (ongoing >= 0) {
-        ongoing - 1
-    } else {
-        val next = rows.indexOfFirst { it.startMinute > nowMinute }
-        if (next >= 0) next else rows.lastIndex
-    }
-    val start = anchor.coerceIn(0, rows.size - limit)
-    return rows.subList(start, start + limit)
+    return rows.filter { it.endMinute > nowMinute }.take(limit)
 }
 
 /**

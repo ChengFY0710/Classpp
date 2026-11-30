@@ -29,7 +29,7 @@ class WidgetThemeTest {
             styles.headerMeta,
             styles.courseTitle,
             styles.courseMeta,
-            styles.courseCountdown,
+            widgetCountdownStyle(Color.Black),
             styles.empty,
         ).forEach { style ->
             assertEquals("sans-serif-medium", style.fontFamily?.family)
@@ -39,9 +39,10 @@ class WidgetThemeTest {
     }
 
     @Test
-    fun countdownIsFourteenSpPrimary() {
-        val styles = widgetTextStyles(colors)
-        assertEquals(14.sp, styles.courseCountdown.fontSize)
-        assertEquals(fixedColorProvider(Color.Blue), styles.courseCountdown.color)
+    fun countdownIsFourteenSpCourseColor() {
+        // 倒计时样式逐行按课程色构造：字号 14sp，颜色原样透传
+        val style = widgetCountdownStyle(Color.Blue)
+        assertEquals(14.sp, style.fontSize)
+        assertEquals(fixedColorProvider(Color.Blue), style.color)
     }
 }

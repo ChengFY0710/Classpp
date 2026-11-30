@@ -22,7 +22,7 @@ import com.fangyi.classpp.ui.schedule.barColor
  *   [buildClassppColors]，与 App 内完全同源（主题色八档、深色 surface、次级文字灰都跟随）。
  * - 文字：组件专用字号与字重——顶部标题与「今日 X 节」计数 14sp Medium（计数用次级
  *   灰）、课程名 14sp Medium、时间·地点 12sp Medium、当前节倒计时「XX 分钟后」14sp
- *   Medium（primary）、空态提示 14sp Medium（字号取 [ClassppTextTokens.emptyHint]）；
+ *   Medium（课程色）、空态提示 14sp Medium（字号取 [ClassppTextTokens.emptyHint]）；
  *   层级只靠字号与颜色区分。
  *
  * 平台限制（Glance 1.2.0 + 小米字体映射，已登记到 docs/字体使用规范.md 第 14 节）：
@@ -42,19 +42,19 @@ internal data class WidgetColors(
     val dark: Boolean,
     /** 组件整体底：与课表页页面底同源（background），课程行在其上作 surface 行卡。 */
     val background: Color,
-    /** 课程行底：正在上课也不换底，当前节只靠 2dp primary 描边 + 行尾倒计时区分。 */
+    /** 课程行底：正在上课也不换底，当前节只靠 2dp 课程色描边 + 行尾倒计时区分。 */
     val surface: Color,
     val onSurface: Color,
     val secondaryText: Color,
-    /** 强调色：当前节描边、竖条、倒计时文字。 */
+    /** 主题强调色：随快照保留（当前节的描边 / 竖条 / 倒计时已改用课程色）。 */
     val primary: Color,
 ) {
-    /** 非当前课程的竖条：课程 18 色与课表 / 日程同源（浅深映射由 barColor 统一给出）。 */
+    /** 课程竖条：课程 18 色与课表 / 日程同源（浅深映射由 barColor 统一给出）。 */
     fun courseBar(color: CourseColor): Color =
         UiCourseColor.valueOf(color.name).barColor(dark)
 }
 
-/** widget 用到的全部文字样式：标题 / 课程名 / 时间·地点 / 倒计时为组件专用字号，空态沿用 App token。 */
+/** widget 用到的静态文字样式：标题 / 课程名 / 时间·地点为组件专用字号，空态沿用 App token。 */
 internal data class WidgetTextStyles(
     /** 顶部「第 N 周 · 周X」：14sp Medium（sans-serif-medium），主文字色。 */
     val headerTitle: GlanceTextStyle,
@@ -64,8 +64,6 @@ internal data class WidgetTextStyles(
     val courseTitle: GlanceTextStyle,
     /** 时间 · 地点：12sp Medium（sans-serif-medium 真 500），次级灰。 */
     val courseMeta: GlanceTextStyle,
-    /** 当前节行尾倒计时「XX 分钟后」：14sp Medium，primary 与描边同色。 */
-    val courseCountdown: GlanceTextStyle,
     /** 空态提示：emptyHint 字号 14sp + Medium（sans-serif-medium 真 500），次级灰。 */
     val empty: GlanceTextStyle,
 )
@@ -129,12 +127,6 @@ internal fun widgetTextStyles(colors: WidgetColors): WidgetTextStyles = WidgetTe
         colors.secondaryText,
         fontFamily = WidgetMediumFamily,
     ),
-    courseCountdown = widgetStyle(
-        WidgetCourseCountdownFontSize,
-        GlanceFontWeight.Normal,
-        colors.primary,
-        fontFamily = WidgetMediumFamily,
-    ),
     empty = ClassppTextTokens.emptyHint.toWidgetStyle(
         colors.secondaryText,
         GlanceFontWeight.Normal,
@@ -162,6 +154,14 @@ private fun widgetStyle(
     fontSize = fontSize,
     fontWeight = fontWeight,
     fontFamily = fontFamily,
+)
+
+/** 当前节行尾倒计时：字号 / 字重与课程行同档，颜色取当前课程的课程色（逐行构造）。 */
+internal fun widgetCountdownStyle(color: Color): GlanceTextStyle = widgetStyle(
+    WidgetCourseCountdownFontSize,
+    GlanceFontWeight.Normal,
+    color,
+    fontFamily = WidgetMediumFamily,
 )
 
 private fun ComposeTextStyle.toWidgetStyle(

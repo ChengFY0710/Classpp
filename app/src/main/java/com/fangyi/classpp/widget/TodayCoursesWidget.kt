@@ -61,7 +61,7 @@ class TodayCoursesWidget : GlanceAppWidget() {
 
     /**
      * 组件选择器预览：用示意数据渲染（不读用户课表，避免在 picker 里泄露真实课程名）。
-     * 版式与设计稿一致——中间那节即当前节。
+     * 版式与设计稿一致——当前节在第一位，已上完的课不显示。
      */
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         val state = previewState(context)
@@ -85,7 +85,7 @@ class TodayCoursesWidget : GlanceAppWidget() {
                 courseId = "preview-2",
                 name = context.getString(R.string.widget_preview_course_2),
                 location = context.getString(R.string.widget_preview_location_2),
-                barColor = colors.primary.toArgb(),
+                barColor = colors.courseBar(CourseColor.Orange).toArgb(),
                 startMinute = 14 * 60 + 30,
                 endMinute = 16 * 60 + 10,
                 current = true,

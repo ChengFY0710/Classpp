@@ -40,16 +40,16 @@ class TodayCoursesWidgetModelTest {
     )
 
     @Test
-    fun ongoingClassIsCenteredInWindow() {
-        // 当前节是 c（索引 2）：显示 b + c + d
+    fun ongoingClassIsFirstThenUpcoming() {
+        // 当前节是 c（索引 2），已上完的 a、b 不显示：窗口从当前节开始
         assertEquals(
-            listOf("b", "c", "d"),
+            listOf("c", "d", "e"),
             selectWindow(fiveRows, nowMinute = 15 * 60, limit = 3).map { it.courseId },
         )
     }
 
     @Test
-    fun firstClassHasNoPreviousOne() {
+    fun ongoingFirstClassIsFirst() {
         assertEquals(
             listOf("a", "b", "c"),
             selectWindow(fiveRows, nowMinute = 8 * 60 + 30, limit = 3).map { it.courseId },
@@ -57,10 +57,11 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
-    fun lastClassBackfillsWindow() {
+    fun betweenClassesNextClassIsFirst() {
+        // 10:00（b 10:10 开始前）：窗口从下一节开始
         assertEquals(
-            listOf("c", "d", "e"),
-            selectWindow(fiveRows, nowMinute = 20 * 60, limit = 3).map { it.courseId },
+            listOf("b", "c", "d"),
+            selectWindow(fiveRows, nowMinute = 10 * 60, limit = 3).map { it.courseId },
         )
     }
 
@@ -73,20 +74,34 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
-    fun afterDayShowsLastWindow() {
+    fun finishedClassDisappearsAtEndMinute() {
+        // a 在 9:40 结束：结束前一分钟仍在窗口，下课那一刻立即隐藏
         assertEquals(
-            listOf("c", "d", "e"),
-            selectWindow(fiveRows, nowMinute = 23 * 60, limit = 3).map { it.courseId },
+            listOf("a", "b", "c"),
+            selectWindow(fiveRows, nowMinute = 9 * 60 + 39, limit = 3).map { it.courseId },
         )
+        assertEquals(
+            listOf("b", "c", "d"),
+            selectWindow(fiveRows, nowMinute = 9 * 60 + 40, limit = 3).map { it.courseId },
+        )
+    }
+
+    @Test
+    fun afterDayShowsNothing() {
+        assertTrue(selectWindow(fiveRows, nowMinute = 23 * 60, limit = 3).isEmpty())
     }
 
     @Test
     fun smallerAndLargerLimits() {
         assertEquals(
-            listOf("b", "c"),
+            listOf("c", "d"),
             selectWindow(fiveRows, nowMinute = 15 * 60, limit = 2).map { it.courseId },
         )
-        assertEquals(fiveRows, selectWindow(fiveRows, nowMinute = 15 * 60, limit = 6))
+        // 上限大于剩余课程数：只返回未上完的 3 节，不再回补已结束的课
+        assertEquals(
+            listOf("c", "d", "e"),
+            selectWindow(fiveRows, nowMinute = 15 * 60, limit = 6).map { it.courseId },
+        )
         assertTrue(selectWindow(fiveRows, nowMinute = 15 * 60, limit = 0).isEmpty())
     }
 
@@ -139,11 +154,11 @@ class TodayCoursesWidgetModelTest {
 
     @Test
     fun fourByTwoShowsTwoCoursesAndTallerShowsThree() {
-        // 回归：当天有 5 节时，4×2（157dp）只渲染 2 节；200dp 起渲染 3 节
+        // 回归：15:00 时已上完的 a、b 隐藏，4×2（157dp）显示 c、d；200dp 起显示 c、d、e
         val rows = selectWindow(fiveRows, nowMinute = 15 * 60, maxRowsForHeight(157.dp))
-        assertEquals(listOf("b", "c"), rows.map { it.courseId })
+        assertEquals(listOf("c", "d"), rows.map { it.courseId })
         val taller = selectWindow(fiveRows, nowMinute = 15 * 60, maxRowsForHeight(200.dp))
-        assertEquals(listOf("b", "c", "d"), taller.map { it.courseId })
+        assertEquals(listOf("c", "d", "e"), taller.map { it.courseId })
     }
 
     @Test
@@ -198,7 +213,7 @@ class TodayCoursesWidgetModelTest {
         assertEquals(1, inTerm.weekNumber)
         assertEquals(listOf("c"), inTerm.entries.map { it.courseId })
         assertTrue(inTerm.entries.single().current)
-        assertEquals(paletteColors.primary.toArgb(), inTerm.entries.single().barColor)
+        assertEquals(paletteColors.courseBar(CourseColor.Purple).toArgb(), inTerm.entries.single().barColor)
     }
 
     @Test

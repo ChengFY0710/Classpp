@@ -52,7 +52,7 @@ private fun previewRow(
     courseId = id,
     name = name,
     location = location,
-    barColor = (if (current) colors.primary else colors.courseBar(color)).toArgb(),
+    barColor = colors.courseBar(color).toArgb(),
     startMinute = startMinute,
     endMinute = endMinute,
     current = current,
@@ -105,4 +105,12 @@ private fun TodayCoursesWidgetPreviewDark() {
 @Composable
 private fun TodayCoursesWidgetPreviewEmpty() {
     TodayCoursesWidgetContent(previewState(dark = false).copy(entries = emptyList()))
+}
+
+/** 浅色只剩一节：另一行用白卡占位。 */
+@Preview(widthDp = 320, heightDp = 157)
+@Composable
+private fun TodayCoursesWidgetPreviewSingleCourse() {
+    val state = previewState(dark = false)
+    TodayCoursesWidgetContent(state.copy(entries = state.entries.filter { it.current }))
 }

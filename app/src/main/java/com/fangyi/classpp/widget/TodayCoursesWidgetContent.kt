@@ -34,6 +34,7 @@ import com.fangyi.classpp.data.model.TimeText
 import com.fangyi.classpp.ui.theme.WidgetColors
 import com.fangyi.classpp.ui.theme.WidgetTextStyles
 import com.fangyi.classpp.ui.theme.fixedColorProvider
+import com.fangyi.classpp.ui.theme.widgetCountdownStyle
 import com.fangyi.classpp.ui.theme.widgetTextStyles
 
 /**
@@ -42,8 +43,8 @@ import com.fangyi.classpp.ui.theme.widgetTextStyles
  * 视觉与 `ui/components/CourseInfoCard.kt` 同一套：左侧课程色竖条 4dp（距行卡左 8dp）+ 10dp
  * 间距 + 文字列（课程名 / 时间 · 地点）。取色语义：
  * - 组件底是 `colorScheme.background` 单层圆角卡面（小米系 24dp、其余 20dp）；课程行恒为
- *   `surface` 行卡（正在上课也不换底），当前节在卡片**外侧**画 2dp `colorScheme.primary`
- *   外描边、竖条改 `colorScheme.primary`，行尾追加 primary 的「XX 分钟后」倒计时；
+ *   `surface` 行卡（正在上课也不换底），当前节在卡片**外侧**画 2dp 课程色外描边、竖条用
+ *   课程色，行尾追加课程色的「XX 分钟后」倒计时；
  * - 文字仍按规范取色：标题 `onSurface`、时间/地点 `secondaryText`。
  *
  * 外描边画法：Glance 1.2 没有 border 修饰符、也没有负边距，环只能占真实布局空间——每行在
@@ -51,13 +52,14 @@ import com.fangyi.classpp.ui.theme.widgetTextStyles
  * 与普通行同尺寸，圆角 / 内距也完全一致，不做任何补偿。
  *
  * 版式：行卡按权重弹性铺满（不留底部空条）、色条通高胶囊、视觉行距 6dp（行距 2 + 两侧环位
- * 各 2），不画 1dp 描边壳。
+ * 各 2），不画 1dp 描边壳。上完的课立即隐藏，窗口从当前节 / 下一节开始（[selectWindow]）；
+ * 剩余课程少于可见行时用 surface 白卡补满，行高始终均分。
  * 标题行首是 17dp 日历图标（`ic_calendar_regular`，按标题色 tint，含无课表态），居 20dp
  * 行高内、与标题留 5dp——不改变标题行高度和标题↔首卡间距。
  * 支持「适应布局」档位（[WidgetLayoutMode]）：按档位在卡片上下各内缩一段，换桌面网格后
  * 卡片视觉高度与标准档一致，多余高度透明留白。
  *
- * 取色 / 字号全部来自 [WidgetColors] / [WidgetTextStyles]（ui/theme 按组件设计给定），
+ * 取色 / 字号全部来自 [WidgetColors] / WidgetTheme 的样式构造，
  * 本文件只做布局与尺寸。
  */
 @Composable
@@ -70,6 +72,9 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
     // 行数按「扣掉适应布局内缩后的可用高度」计算（200dp 起启用 3 行，低于 200dp 最多 2 行）
     val maxRows = maxRowsForHeight(LocalSize.current.height - insetTop - insetBottom)
     val rows = selectWindow(state.entries, state.nowMinute, maxRows)
+    // 今天的课全部上完：走「已结束」空态（白卡只在还有课可显示时补位）
+    val allFinished = state.entries.isNotEmpty() &&
+        state.entries.none { it.endMinute > state.nowMinute }
     val openApp = actionStartActivity(
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
@@ -130,7 +135,7 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                     }
                 }
                 Spacer(modifier = GlanceModifier.height(HeaderGap))
-                if (state.entries.isEmpty()) {
+                if (state.entries.isEmpty() || allFinished) {
                     // 底部留白把文案重心略上提，桌面里看起来才居中
                     Box(
                         modifier = GlanceModifier
@@ -141,10 +146,10 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                     ) {
                         Text(
                             text = context.getString(
-                                if (state.hasSchedule) {
-                                    R.string.widget_no_course_today
-                                } else {
-                                    R.string.empty_title
+                                when {
+                                    !state.hasSchedule -> R.string.empty_title
+                                    state.entries.isEmpty() -> R.string.widget_no_course_today
+                                    else -> R.string.widget_no_course_finished
                                 },
                             ),
                             style = styles.empty,
@@ -152,8 +157,11 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                         )
                     }
                 } else {
-                    rows.forEachIndexed { index, entry ->
-                        if (index > 0) Spacer(modifier = GlanceModifier.height(RowGap))
+                    // 剩余课程先渲染，不足的可见行用白卡补满：行高始终均分，单行不拉伸
+                    val placeholderCount = (maxRows - rows.size).coerceAtLeast(0)
+                    var slot = 0
+                    rows.forEach { entry ->
+                        if (slot > 0) Spacer(modifier = GlanceModifier.height(RowGap))
                         CourseRow(
                             entry = entry,
                             nowMinute = state.nowMinute,
@@ -161,6 +169,15 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                             styles = styles,
                             modifier = GlanceModifier.defaultWeight(),
                         )
+                        slot++
+                    }
+                    repeat(placeholderCount) {
+                        if (slot > 0) Spacer(modifier = GlanceModifier.height(RowGap))
+                        CoursePlaceholder(
+                            colors = colors,
+                            modifier = GlanceModifier.defaultWeight(),
+                        )
+                        slot++
                     }
                 }
             }
@@ -189,11 +206,11 @@ private fun CourseRow(
     styles: WidgetTextStyles,
     modifier: GlanceModifier = GlanceModifier,
 ) {
-    // 外描边：每行在卡片外预留 [RowRingWidth] 的环位（普通行透明），当前节把环位涂成 primary。
+    // 外描边：每行在卡片外预留 [RowRingWidth] 的环位（普通行透明），当前节把环位涂成课程色。
     // Glance 1.2 没有 border / 负边距，环必须占真实布局空间——环位从行距里让出来，
     // 所以卡片本身与普通行同尺寸（不像「内描边」那样把卡片缩掉一圈）
     val ring = if (entry.current) {
-        GlanceModifier.background(colors.primary).cornerRadius(RowRingCornerRadius)
+        GlanceModifier.background(Color(entry.barColor)).cornerRadius(RowRingCornerRadius)
     } else {
         GlanceModifier
     }
@@ -276,10 +293,30 @@ private fun CourseRowBody(
                     R.string.widget_course_countdown,
                     remainingMinutesOf(entry.endMinute, nowMinute),
                 ),
-                style = styles.courseCountdown,
+                style = widgetCountdownStyle(Color(entry.barColor)),
                 maxLines = 1,
             )
         }
+    }
+}
+
+/** 占位白卡：与课程行同尺寸的 surface 空卡，把不足的可见行补满，保证行高均分。 */
+@Composable
+private fun CoursePlaceholder(
+    colors: WidgetColors,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(RowRingWidth),
+    ) {
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .background(colors.surface)
+                .cornerRadius(RowCornerRadius),
+        ) {}
     }
 }
 
