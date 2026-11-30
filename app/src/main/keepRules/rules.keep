@@ -20,3 +20,7 @@
 # 只需保住构造器：建库用的 createOpenHelper/createInvalidationTracker 是
 # RoomDatabase.init 里的虚调用，R8 自己会保留（实测启动、建库正常）
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# WorkManager 2.7.1 的 InputMerger 由类名反射实例化，AGP 9 strict full mode 下
+# 仅保留类名会裁掉无参构造器，Glance SessionWorker 将直接失败并停在加载占位
+-keep class * extends androidx.work.InputMerger { <init>(); }
