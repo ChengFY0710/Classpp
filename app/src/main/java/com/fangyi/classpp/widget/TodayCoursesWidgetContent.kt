@@ -313,12 +313,13 @@ internal fun maxRowsForHeight(height: Dp): Int {
 // 不影响卡面颜色与行布局。
 private val CardCornerRadius: Dp
     get() = if (WidgetLayoutMode.isXiaomiDevice) 24.dp else 20.dp
-// 卡内距 10 + 环位 2 = 行卡距组件边缘仍是 12dp；标题行自带 8dp，绝对位置仍是 18dp
+// 卡内距 10 + 环位 2 = 行卡距组件边缘仍是 12dp（含底部）；标题行自带 8dp，绝对位置仍是 18dp
 private val CardPaddingHorizontal = 10.dp
 private val CardPaddingTop = 10.dp
-private val CardPaddingBottom = 12.dp
+private val CardPaddingBottom = 10.dp
 private val HeaderHeight = 20.dp
-private val HeaderGap = 6.dp
+// 标题↔首卡视觉 6dp = HeaderGap 4 + 首行环位 2
+private val HeaderGap = 4.dp
 private val HeaderPaddingHorizontal = 8.dp
 private val HeaderIconSize = 17.dp
 private val HeaderIconGap = 5.dp
