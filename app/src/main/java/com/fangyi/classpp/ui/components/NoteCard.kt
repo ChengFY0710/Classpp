@@ -63,27 +63,27 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TodoUrgency
-import com.fangyi.classpp.ui.motion.Motion
-import com.fangyi.classpp.ui.motion.pressClickable
-import com.fangyi.classpp.ui.motion.pressFeedback
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.NoteCardShape
-import com.fangyi.classpp.ui.theme.PillShape
-import com.fangyi.classpp.ui.theme.RowCardPaddingHorizontal
-import com.fangyi.classpp.ui.theme.RowCardPaddingVertical
-import com.fangyi.classpp.ui.theme.SheetFieldHeight
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.classppTextStyles
-import com.fangyi.classpp.ui.theme.tabularNumbers
-import com.fangyi.classpp.ui.component.TimeProperty
+import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.NoteCardShape
+import com.fangyi.freshui.theme.PillShape
+import com.fangyi.freshui.theme.RowCardPaddingHorizontal
+import com.fangyi.freshui.theme.RowCardPaddingVertical
+import com.fangyi.freshui.theme.SheetFieldHeight
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.tabularNumbers
+import com.fangyi.freshui.component.TimeProperty
 import com.kyant.shapes.RoundedRectangle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.fangyi.classpp.ui.component.NoteCardSwipe
-import com.fangyi.classpp.ui.component.NoteCardSwipeLayer
+import com.fangyi.freshui.component.NoteCardSwipe
+import com.fangyi.freshui.component.NoteCardSwipeLayer
 
 /**
  * 属性行横向间距：时间项之间、时间项与首个标签之间取 [PropertySpacing]（12dp）；

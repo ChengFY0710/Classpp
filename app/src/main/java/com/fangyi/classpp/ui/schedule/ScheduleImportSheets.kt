@@ -46,9 +46,9 @@ import com.fangyi.classpp.data.wakeup.WakeupScheduleMapper
 import com.fangyi.classpp.data.wakeup.WakeupScriptStore
 import com.fangyi.classpp.data.wakeup.WakeupShareText
 import com.fangyi.classpp.ui.components.AccountStatusUi
-import com.fangyi.classpp.ui.motion.PageOverlayTransitionState
-import com.fangyi.classpp.ui.motion.PageSlideOverlay
-import com.fangyi.classpp.ui.motion.pageOverlayParallax
+import com.fangyi.freshui.motion.PageOverlayTransitionState
+import com.fangyi.freshui.motion.PageSlideOverlay
+import com.fangyi.freshui.motion.pageOverlayParallax
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

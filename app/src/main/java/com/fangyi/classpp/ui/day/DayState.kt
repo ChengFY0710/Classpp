@@ -1,7 +1,7 @@
 package com.fangyi.classpp.ui.day
 
 import com.fangyi.classpp.data.model.IsoDate
-import com.fangyi.classpp.ui.motion.DirectionRatio
+import com.fangyi.freshui.motion.DirectionRatio
 import kotlin.math.abs
 
 /**

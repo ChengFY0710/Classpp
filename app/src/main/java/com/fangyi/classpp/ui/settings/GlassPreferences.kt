@@ -9,7 +9,7 @@ import android.content.Context
  * 课表页顶栏周数胶囊与 OverlaySheet / BottomSelectSheet 顶栏按钮（Backdrop
  * 液态玻璃渲染 + Q弹按压）；关闭即各自的原实现。默认开启——新装即用玻璃观感，
  * 已手动关闭过的用户仍读到自己存的 false。
- * 样式参数与组合本地（[com.fangyi.classpp.ui.theme.LocalGlassStyle]）收在 ui.theme
+ * 样式参数与组合本地（[com.fangyi.freshui.theme.LocalGlassStyle]）收在 ui.theme
  * 的 LiquidGlass.kt，此处只管持久化。
  *
  * 低版本降级由各调用侧门控：lens 折射需 API 33+、blur 需 API 31+，

@@ -20,7 +20,7 @@ import com.fangyi.classpp.ui.note.cardTimeText
 import com.fangyi.classpp.ui.note.deadlineCardText
 import com.fangyi.classpp.ui.note.deadlineColor
 import com.fangyi.classpp.ui.note.repeatCardText
-import com.fangyi.classpp.ui.theme.ClassppTheme
+import com.fangyi.freshui.theme.ClassppTheme
 
 /**
  * 日程页的待办提醒卡：未完成待办合并一张白卡（DayCardShape），

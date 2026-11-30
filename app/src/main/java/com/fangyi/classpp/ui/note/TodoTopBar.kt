@@ -64,35 +64,35 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.component.MenuGravity
-import com.fangyi.classpp.ui.component.MenuPlacement
-import com.fangyi.classpp.ui.component.PopupMenuCard
-import com.fangyi.classpp.ui.component.PopupMenuPopup
-import com.fangyi.classpp.ui.component.PopupMenuSection
-import com.fangyi.classpp.ui.effect.hazeSources
-import com.fangyi.classpp.ui.effect.hazeTopBarStyle
-import com.fangyi.classpp.ui.motion.LocalPageOverlayTransform
-import com.fangyi.classpp.ui.motion.Motion
-import com.fangyi.classpp.ui.motion.pressClickable
-import com.fangyi.classpp.ui.motion.TabTransitionState
-import com.fangyi.classpp.ui.motion.rememberOffsetOverscrollFactory
-import com.fangyi.classpp.ui.motion.rubberBandHorizontalScroll
-import com.fangyi.classpp.ui.motion.transitionFreeze
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.EditActionBarHeight
-import com.fangyi.classpp.ui.theme.EditActionIconSize
-import com.fangyi.classpp.ui.theme.EditActionInnerPadding
-import com.fangyi.classpp.ui.theme.EditActionLabelGap
-import com.fangyi.classpp.ui.theme.EditActionShape
-import com.fangyi.classpp.ui.theme.EditBarTopPadding
-import com.fangyi.classpp.ui.theme.LocalStatusBarInsets
-import com.fangyi.classpp.ui.theme.PageHorizontalSpacing
-import com.fangyi.classpp.ui.theme.PillShape
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.classppTextStyles
-import com.fangyi.classpp.ui.motion.glassPressFeedback
-import com.fangyi.classpp.ui.theme.glassSurface
+import com.fangyi.freshui.component.MenuGravity
+import com.fangyi.freshui.component.MenuPlacement
+import com.fangyi.freshui.component.PopupMenuCard
+import com.fangyi.freshui.component.PopupMenuPopup
+import com.fangyi.freshui.component.PopupMenuSection
+import com.fangyi.freshui.effect.hazeSources
+import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.motion.LocalPageOverlayTransform
+import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.motion.TabTransitionState
+import com.fangyi.freshui.motion.rememberOffsetOverscrollFactory
+import com.fangyi.freshui.motion.rubberBandHorizontalScroll
+import com.fangyi.freshui.motion.transitionFreeze
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.EditActionBarHeight
+import com.fangyi.freshui.theme.EditActionIconSize
+import com.fangyi.freshui.theme.EditActionInnerPadding
+import com.fangyi.freshui.theme.EditActionLabelGap
+import com.fangyi.freshui.theme.EditActionShape
+import com.fangyi.freshui.theme.EditBarTopPadding
+import com.fangyi.freshui.theme.LocalStatusBarInsets
+import com.fangyi.freshui.theme.PageHorizontalSpacing
+import com.fangyi.freshui.theme.PillShape
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
@@ -816,7 +816,7 @@ private fun GroupPill(
 }
 
 /**
- * 特殊分组页强调色：已完成 = 绿（[com.fangyi.classpp.ui.theme.ClassppColors.urgentGreen]）、
+ * 特殊分组页强调色：已完成 = 绿（[com.fangyi.freshui.theme.ClassppColors.urgentGreen]）、
  * 已逾期/最近删除 = 红（colorScheme.error），未完成/已置顶/已归档 = primary 蓝（设计图六色）。
  */
 @Composable

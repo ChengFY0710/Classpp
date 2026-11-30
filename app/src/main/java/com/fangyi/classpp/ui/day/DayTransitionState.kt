@@ -7,7 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.fangyi.classpp.ui.motion.Motion
+import com.fangyi.freshui.motion.Motion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -37,7 +37,7 @@ internal fun isDayAtRest(
  * 壁纸视差是否应保持注册：本页活跃、图片浮层未开、停在 01，且当前没有整页
  * transform（tab 转场或设置页覆盖层视差）在移动本页。
  *
- * 页面 transform 期间必须暂停：tilt 位移 [com.fangyi.classpp.ui.motion.TiltParallaxState]
+ * 页面 transform 期间必须暂停：tilt 位移 [com.fangyi.freshui.motion.TiltParallaxState]
  * 的 shiftX/shiftY 是日程页冻结层录制键的一部分，继续随重力变化会让键逐帧失配，
  * 转场期回退实时 Haze（逐帧重采样）。暂停后「键稳定 → 整帧重放」才成立。
  */

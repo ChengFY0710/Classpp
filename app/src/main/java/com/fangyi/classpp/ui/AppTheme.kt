@@ -3,8 +3,8 @@ package com.fangyi.classpp.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.ThemeAccent
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.ThemeAccent
 
 /**
  * 应用级主题入口：在 [ClassppTheme]（纯配色 / 字号 / 形状）之上再注入宿主状态。

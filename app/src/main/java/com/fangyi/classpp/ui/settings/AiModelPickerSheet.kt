@@ -27,12 +27,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ai.AiFetchedModel
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SheetCard
-import com.fangyi.classpp.ui.component.SheetTopAction
-import com.fangyi.classpp.ui.motion.Motion
-import com.fangyi.classpp.ui.theme.CardSectionSpacing
-import com.fangyi.classpp.ui.theme.classppTextStyles
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SheetCard
+import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.theme.CardSectionSpacing
+import com.fangyi.freshui.theme.classppTextStyles
 import dev.chrisbanes.haze.rememberHazeState
 
 /**

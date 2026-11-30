@@ -22,11 +22,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.CourseEntry
-import com.fangyi.classpp.ui.component.FadeOverlayDialog
-import com.fangyi.classpp.ui.motion.pressClickable
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.RowShape
-import com.fangyi.classpp.ui.theme.classppColors
+import com.fangyi.freshui.component.FadeOverlayDialog
+import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.RowShape
+import com.fangyi.freshui.theme.classppColors
 
 /**
  * 「请选择要编辑的交替课程」选择弹窗（设计稿三）：同一格上的多门课先让用户点名，

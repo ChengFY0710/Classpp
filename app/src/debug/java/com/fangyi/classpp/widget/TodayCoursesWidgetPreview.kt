@@ -7,9 +7,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.glance.preview.ExperimentalGlancePreviewApi
 import androidx.glance.preview.Preview
 import com.fangyi.classpp.data.model.CourseColor
-import com.fangyi.classpp.ui.theme.ThemeAccent
-import com.fangyi.classpp.ui.theme.buildClassppColorScheme
-import com.fangyi.classpp.ui.theme.buildClassppColors
+import com.fangyi.freshui.theme.ThemeAccent
+import com.fangyi.freshui.theme.buildClassppColorScheme
+import com.fangyi.freshui.theme.buildClassppColors
 
 /**
  * 「今日课程」小组件的 IDE 预览（仅 debug 构建，release 源集不含本文件）。

@@ -38,19 +38,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TimeText
-import com.fangyi.classpp.ui.motion.pressClickable
-import com.fangyi.classpp.ui.motion.pressFeedback
+import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.classpp.ui.schedule.CourseColor
 import com.fangyi.classpp.ui.schedule.barColor
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.DayCourseAlertTagShape
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.darkened
-import com.fangyi.classpp.ui.theme.dayTaskCardShape
-import com.fangyi.classpp.ui.theme.isDarkTheme
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.DayCourseAlertTagShape
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.darkened
+import com.fangyi.freshui.theme.dayTaskCardShape
+import com.fangyi.freshui.theme.isDarkTheme
 import com.kyant.shapes.RoundedRectangle
-import com.fangyi.classpp.ui.component.TimeProperty
+import com.fangyi.freshui.component.TimeProperty
 
 /**
  * 日程页时间轴右侧的任务卡：课程（上课）或待办（待办），按任务时长比例排布在时间轴
@@ -79,7 +79,7 @@ import com.fangyi.classpp.ui.component.TimeProperty
  *   备注最多 [DayTaskNoteBaseLines] 行的基线，紧凑卡恒单行，教师与待办属性行固定 1 行；
  * - 相邻任务贴近（渲染间距 < 6dp，含贴背）时接触角收敛为 6dp，时间重叠的任务均分
  *   卡片区域宽度（列间 2dp），贴邻方向接触角同样收敛——圆角一律走
- *   [com.fangyi.classpp.ui.theme.dayTaskCardShape]。
+ *   [com.fangyi.freshui.theme.dayTaskCardShape]。
  *
  * **维护约定（实测高度缓存）**：[DayTimeline] 会把 [DayTaskCardContent] 的实测高度按
  * [DayTaskMeasureKey]（内容含起止时间 + 形态 + 卡宽 + 行数计划；字体度量由缓存生命周期

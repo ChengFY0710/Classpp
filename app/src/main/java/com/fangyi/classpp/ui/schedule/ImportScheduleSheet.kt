@@ -7,14 +7,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SettingsCard
-import com.fangyi.classpp.ui.component.SettingsCardItem
-import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
-import com.fangyi.classpp.ui.component.SheetImeBehavior
-import com.fangyi.classpp.ui.component.SheetTopAction
-import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SettingsCard
+import com.fangyi.freshui.component.SettingsCardItem
+import com.fangyi.freshui.component.SettingsInfoHeaderCard
+import com.fangyi.freshui.component.SheetImeBehavior
+import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 
 /**
  * 「导入课表」浮层：两个入口打开——有课表时由课表编辑栏的「导入」按钮（编辑态），

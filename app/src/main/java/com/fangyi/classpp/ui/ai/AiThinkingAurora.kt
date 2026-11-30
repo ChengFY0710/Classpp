@@ -31,11 +31,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.ui.motion.Motion
-import com.fangyi.classpp.ui.motion.rememberSystemAnimationsEnabled
-import com.fangyi.classpp.ui.theme.AiAuroraPalette
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.classppColors
+import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.rememberSystemAnimationsEnabled
+import com.fangyi.freshui.theme.AiAuroraPalette
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.classppColors
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay

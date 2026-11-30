@@ -29,24 +29,24 @@ import com.fangyi.classpp.data.ai.AiProfile
 import com.fangyi.classpp.data.ai.AiProtocol
 import com.fangyi.classpp.data.ai.AiProviderPresets
 import com.fangyi.classpp.data.ai.isValidAiBaseUrl
-import com.fangyi.classpp.ui.component.ActionRowCard
-import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
-import com.fangyi.classpp.ui.component.BottomTextFieldCard
-import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.component.ConfirmDialogCard
-import com.fangyi.classpp.ui.component.DialogPillButton
-import com.fangyi.classpp.ui.component.FadeOverlayDialog
-import com.fangyi.classpp.ui.component.LoadingOverlay
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.PopupMenuItem
-import com.fangyi.classpp.ui.component.SelectCard
-import com.fangyi.classpp.ui.component.SettingsCard
-import com.fangyi.classpp.ui.component.SettingsCardItem
-import com.fangyi.classpp.ui.component.SheetTextFieldGroup
-import com.fangyi.classpp.ui.component.SheetTextFieldItem
-import com.fangyi.classpp.ui.component.SheetTopAction
-import com.fangyi.classpp.ui.effect.rememberHazeRetreat
-import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
+import com.fangyi.freshui.component.ActionRowCard
+import com.fangyi.freshui.component.BackHandlerHidesKeyboard
+import com.fangyi.freshui.component.BottomTextFieldCard
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.ConfirmDialogCard
+import com.fangyi.freshui.component.DialogPillButton
+import com.fangyi.freshui.component.FadeOverlayDialog
+import com.fangyi.freshui.component.LoadingOverlay
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.PopupMenuItem
+import com.fangyi.freshui.component.SelectCard
+import com.fangyi.freshui.component.SettingsCard
+import com.fangyi.freshui.component.SettingsCardItem
+import com.fangyi.freshui.component.SheetTextFieldGroup
+import com.fangyi.freshui.component.SheetTextFieldItem
+import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.effect.rememberHazeRetreat
+import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -92,7 +92,7 @@ private data class PendingProfileSave(
  *
  * Haze 退让：切换服务商预设与确认类落库（改名 / 存为新方案 / 删除）会在 Haze 效果节点
  * 在场时同帧或随仓库回流重写采样源结构，重写窗口内整条链退让为静态底材、落定两帧后
- * 挂回（崩溃史与机制见下方 [com.fangyi.classpp.ui.effect.HazeRetreatState] 注释）。
+ * 挂回（崩溃史与机制见下方 [com.fangyi.freshui.effect.HazeRetreatState] 注释）。
  */
 @Composable
 internal fun AiProfileSheet(
@@ -348,7 +348,7 @@ internal fun AiProfileSheet(
     // 无限递归直到栈溢出（SIGSEGV code 2）。对策沿用项目内两处已验证修复（XmuSyncScreen
     // 对话框 gate / AiChatOverlay 整链退让）：重写与 Haze 卸载落同帧重组，该帧所有窗口零
     // 效果节点，源重写无效果可撞；内容落定两帧后挂回（状态机与时序见
-    // [com.fangyi.classpp.ui.effect.HazeRetreatState]）。
+    // [com.fangyi.freshui.effect.HazeRetreatState]）。
     // 覆盖范围：① 服务商预设 / 接口格式点选：点选帧的重写已由 SelectMenu 内建的
     // PopupActionGate 延后到菜单退场播完（重写帧弹层已卸载，零效果节点可撞），本退让
     // 窗口随之延后启动——保护对象变为顶栏磨砂（重写帧内容列仍是它的采样源）；② 改名 /

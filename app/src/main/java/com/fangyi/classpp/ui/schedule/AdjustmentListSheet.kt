@@ -27,16 +27,16 @@ import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.weekOf
-import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SheetCard
-import com.fangyi.classpp.ui.component.SheetInfoBanner
-import com.fangyi.classpp.ui.component.SheetTopAction
-import com.fangyi.classpp.ui.motion.pressFeedback
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.classppTextStyles
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SheetCard
+import com.fangyi.freshui.component.SheetInfoBanner
+import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.SheetSectionSpacingBetween
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.classppTextStyles
 
 /**
  * 「设置调课」列表浮层：展示当前课表的全部单次调课，按原课次周次升序。

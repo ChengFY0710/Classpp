@@ -18,7 +18,7 @@ data class CardHeightScales(
 )
 
 /**
- * 课程卡片高度倍率全局偏好：SharedPreferences 双键存储（同 [com.fangyi.classpp.ui.theme.ThemePreferences]
+ * 课程卡片高度倍率全局偏好：SharedPreferences 双键存储（同 [com.fangyi.freshui.theme.ThemePreferences]
  * 模式，单值不值得引入 DataStore；apply 异步落盘，UI 状态由调用方同步更新）。
  * load 时按范围钳制，脏数据不会把滑条顶出可调区间。
  *

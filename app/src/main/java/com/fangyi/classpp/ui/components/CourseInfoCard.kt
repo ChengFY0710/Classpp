@@ -19,15 +19,15 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.data.model.CourseColor as DataCourseColor
 import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.classpp.data.model.WeekPattern
-import com.fangyi.classpp.ui.component.SheetCard
+import com.fangyi.freshui.component.SheetCard
 import com.fangyi.classpp.ui.schedule.CourseColor
 import com.fangyi.classpp.ui.schedule.barColor
-import com.fangyi.classpp.ui.theme.CardSectionSpacing
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.PageHorizontalSpacing
-import com.fangyi.classpp.ui.theme.PillShape
-import com.fangyi.classpp.ui.theme.isDarkTheme
-import com.fangyi.classpp.ui.component.SettingsRowText
+import com.fangyi.freshui.theme.CardSectionSpacing
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.PageHorizontalSpacing
+import com.fangyi.freshui.theme.PillShape
+import com.fangyi.freshui.theme.isDarkTheme
+import com.fangyi.freshui.component.SettingsRowText
 
 /** 课程行色条宽：与上课提醒卡（DayCourseAlert）同档（4dp） */
 private val CourseBarWidth = 4.dp

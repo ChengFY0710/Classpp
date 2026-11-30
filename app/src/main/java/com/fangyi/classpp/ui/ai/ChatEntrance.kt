@@ -9,8 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import com.fangyi.classpp.ui.motion.Motion
-import com.fangyi.classpp.ui.motion.rememberSystemAnimationsEnabled
+import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.rememberSystemAnimationsEnabled
 import kotlinx.coroutines.launch
 
 /**

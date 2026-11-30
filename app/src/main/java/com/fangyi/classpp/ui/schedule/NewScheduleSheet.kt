@@ -15,18 +15,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
-import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
+import com.fangyi.freshui.component.BackHandlerHidesKeyboard
 import com.fangyi.classpp.ui.components.BottomDateSelectCard
-import com.fangyi.classpp.ui.component.BottomNumberSelectCard
-import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SettingsCardwithIcon
-import com.fangyi.classpp.ui.component.SettingsCardwithIconItem
-import com.fangyi.classpp.ui.component.SheetImeBehavior
-import com.fangyi.classpp.ui.component.SheetTextField
-import com.fangyi.classpp.ui.component.SheetTopAction
+import com.fangyi.freshui.component.BottomNumberSelectCard
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SettingsCardwithIcon
+import com.fangyi.freshui.component.SettingsCardwithIconItem
+import com.fangyi.freshui.component.SheetImeBehavior
+import com.fangyi.freshui.component.SheetTextField
+import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.classpp.ui.settings.TermDatesCard
-import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
+import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState
 
 /**

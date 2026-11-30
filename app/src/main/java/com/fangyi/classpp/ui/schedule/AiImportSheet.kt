@@ -36,18 +36,18 @@ import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.ai.AiAuroraAnchor
 import com.fangyi.classpp.ui.ai.AiChatNotConfigured
 import com.fangyi.classpp.ui.ai.AiThinkingAurora
-import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.component.EmptyState
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SettingsCardwithIcon
-import com.fangyi.classpp.ui.component.SettingsCardwithIconItem
-import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
-import com.fangyi.classpp.ui.component.SheetImeBehavior
-import com.fangyi.classpp.ui.component.SheetInfoBanner
-import com.fangyi.classpp.ui.component.SheetTopAction
-import com.fangyi.classpp.ui.component.TopBarHeight
-import com.fangyi.classpp.ui.motion.pressClickable
-import com.fangyi.classpp.ui.theme.SettingsCardShape
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.EmptyState
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SettingsCardwithIcon
+import com.fangyi.freshui.component.SettingsCardwithIconItem
+import com.fangyi.freshui.component.SettingsInfoHeaderCard
+import com.fangyi.freshui.component.SheetImeBehavior
+import com.fangyi.freshui.component.SheetInfoBanner
+import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.component.TopBarHeight
+import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.theme.SettingsCardShape
 
 /** 舞台高度下限：预览图垂直居中的定位基准（设计稿量取），光场中心也与它对齐。 */
 private val AiImportStageHeight = 380.dp

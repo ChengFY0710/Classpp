@@ -26,9 +26,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
-import com.fangyi.classpp.ui.motion.Motion
-import com.fangyi.classpp.ui.motion.TabTransitionState
-import com.fangyi.classpp.ui.motion.rememberDeviceCornerRadius
+import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.TabTransitionState
+import com.fangyi.freshui.motion.rememberDeviceCornerRadius
 import com.kyant.shapes.UnevenRoundedRectangle
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope

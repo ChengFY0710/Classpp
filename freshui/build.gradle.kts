@@ -45,4 +45,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
 
     testImplementation(libs.junit)
+    // FreshShowcase（src/debug）的预览渲染靠它；release AAR 不含 preview 与 tooling
+    debugImplementation(libs.androidx.compose.ui.tooling)
 }

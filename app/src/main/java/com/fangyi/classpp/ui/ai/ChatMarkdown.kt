@@ -19,10 +19,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.chatMarkdownExtendedSpans
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.withChatMarkdownLetterSpacing
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.withChatMarkdownLetterSpacing
 import com.mikepenz.markdown.annotator.AnnotatorSettings
 import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString

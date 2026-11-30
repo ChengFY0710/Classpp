@@ -1,0 +1,155 @@
+# FreshUI 组件库 API 规范
+
+> **状态**：当前生效（首批提供方 `:freshui`，消费方 `:app`）
+> **适用范围**：`freshui/src/main/java/com/fangyi/freshui/{component,effect,motion,theme}/**` 下新增或修改的 `public` API，以及宿主对它们的调用点
+> **自动守卫**：`ColorUsageRulesTest` / `FontUsageRulesTest`（令牌）+ `FreshBoundaryTest`（边界，随 Phase 5 落地）
+> **相关**：`docs/AGENTS.md`、`docs/颜色使用规范.md`、`docs/字体使用规范.md`、`docs/间距使用规范.md`
+
+本规范只约束**库对外暴露的形状**。库内部实现（`internal` 函数、私有常量）按模块内习惯写，不受此限。
+
+---
+
+## 0. 十条规则速查
+
+| # | 规则 | 判定方式 |
+|---|---|---|
+| 1 | `modifier: Modifier = Modifier` 是第一个可选参数 | 必填参数全部排在它之前；尾随 `content` lambda 除外 |
+| 2 | 组件默认无状态 | 业务值不写进 `remember { mutableStateOf }`；状态与回调由调用方持有 |
+| 3 | 不接收 `@DrawableRes Int` | 图标走 `ImageVector` 或 `(@Composable () -> Unit)?` 槽位 |
+| 4 | 不接收数据模型 | 不收 `Todo` / `CourseEntry` / `RepeatRule` / `IsoDate`，只收基本类型与已格式化字符串 |
+| 5 | 字号只走 `ClassppTextTokens` | 不暴露 `fontSize: TextUnit`（滚轮这类特殊展示档位除外，见 §2） |
+| 6 | `public` + KDoc；实现细节 `internal` | 跨模块边界后 `internal` 对宿主不可见，编译器会拦 |
+| 7 | 每个 `public` 组件配预览 | 集中在 `freshui/src/debug/.../showcase/`，深浅各一 |
+| 8 | 命名沿用现有符号 | 门面仍叫 `ClassppTheme` / `classppColors` / `ClassppTextTokens`；不新增 `Fresh*` 组件名 |
+| 9 | 文案：自有文案随库 res，跨层共用一律参数化 | 库里不出现 5 个共享键（见 §3） |
+| 10 | 动画参数走 motion token | 不写 `tween(300)` / `durationMillis = 300` 字面量 |
+
+---
+
+## 1. 形状规则
+
+### 1.1 参数顺序
+
+```kotlin
+@Composable
+fun ExampleCard(
+    title: String,                        // 必填在前
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,        // 第一个可选参数
+    subtitle: String? = null,             // 其余可选
+    content: @Composable ColumnScope.() -> Unit,   // 尾随 lambda 放最后
+)
+```
+
+必填参数**不得**排在 `modifier` 之后：那会逼迫调用方写全命名参数，也让「省略 modifier」的
+默认用法失效。`BottomNumberSelectCard` 在 Phase 4 按此条调整过顺序（13 处调用点均为命名传参，零改）。
+
+### 1.2 无状态
+
+组件只负责「把传入状态画出来 + 把交互回调抛出去」。允许的 `remember`：纯视觉的瞬时状态
+（按压进度、拖拽偏移、滚轮位置、菜单展开计时），**不含**调用方的业务值。判断标准：这个值
+是否需要被持久化、被其他组件读取、或跨重建保持一致——是的话就提到调用方。
+
+### 1.3 图标
+
+- 当前状态：库内仍有 12 处 `@DrawableRes` 参数（`EmptyState.icon`、`GroupCard.GroupCardItem.icon`、
+  `SettingsCardwithIconItem.icon/trailingIcon`、`SettingsInfoHeaderCard.icon`、`NoteCardSwipe.SwipeAction.iconRes`、
+  `OverlaySheet.SheetTopAction.icon`、`SheetPillButton.icon`、`PopupMenuItem.icon`、`TimeProperty.icon`、
+  `ChecklistCard.iconRes`）。这些是迁移期按实施方案 4.3「策略 A」保留的形态。
+- 目标形态：`icon: ImageVector`（库提供 `FreshIcons` 常量集）或 `icon: (@Composable () -> Unit)?` 槽位。
+  转换需要先有图标集、并改约 170 处调用点，因此**单列为一个「1.0 收口」PR**，不与包名重命名混做。
+- 新组件一律不再新增 `@DrawableRes` 参数。
+
+### 1.4 数据模型
+
+库不认识宿主的任何模型。业务卡片（`DayTaskCard`、`NoteCard`、`DateSelectionCard` 等 16 个）留在
+`:app` 正是为了守住这条：它们需要 `Todo` / `RepeatRule`，一旦进库，库就必须依赖宿主的数据层。
+需要传结构化数据时，在库内定义**纯展示**模型（如 `ChecklistItem`、`GroupCardItem`），字段全部是
+`String` / `Color` / `Boolean`。
+
+### 1.5 字号
+
+`fontSize: TextUnit` 不进公开签名。唯一例外是滚轮的数字基准字号：
+
+- `NumberWheel.fontSize`、`HorizontalNumberWheel.fontSize`——默认值分别取
+  `ClassppTextTokens.timeWheelNumber.fontSize` / `horizontalWheelNumber.fontSize`，属「特殊展示档位」，
+  调用方只在缩放场景传比例派生的值。新增例外要先登记在本节。
+
+### 1.6 可见性
+
+- 宿主用到的符号必须 `public`（`internal` 跨模块不可见，编译期即报错）；
+- 只在库内使用的辅助（`SheetScrollHost`、`LazyImeScrollHost`、`ImeScrollTracker`…）保持 `internal`，
+  避免把实现细节固化成 API；
+- 公开即要有 KDoc：说清**契约**（手势、焦点、键盘、动效、采样源），而不只是描述外观。
+
+### 1.7 预览
+
+- 位置：`freshui/src/debug/java/com/fangyi/freshui/showcase/`，不进 release AAR；
+- 入口：`FreshShowcase.kt`（10 个 `@Preview`，五组分页 × 深浅）；
+- 规则：每个 `public` 组件至少在一页中出现一次，浅色 / 深色各渲染一遍；预览可用
+  `remember`、假数据、裸色值（不在守卫扫描面内）；
+- 行为型 API 无视觉，不配预览：`Modifier.clearFocusOnTap`、`Modifier.fieldTapHotZone`、
+  `Modifier.menuOutsideTapDismiss`、`BackHandlerHidesKeyboard`、`groupInAlphabetOrder`；
+- `PopupMenuPopup` 是 `Popup` 窗口，静态预览不渲染窗口内容，视觉由 `PopupMenuContent` 代表。
+
+### 1.8 命名
+
+本轮的改名只发生在产物层（模块 `:freshui`、包 `com.fangyi.freshui.*`、文档里的 FreshUI）。
+代码符号保持 `Classpp*`：690 处调用 + 1,496 行 import 的改动会覆盖整个 UI 层，review 无法逐行核对。
+将来若改名，走「`@Deprecated` 包装函数保留一个版本」的路径，不做双名并存。
+
+组件用语义名（`SettingsCard` / `ChecklistCard`），`Fresh` 前缀只留给门面。
+
+### 1.9 文案
+
+- 组件自有文案随库 `res`（当前 33 键，`freshui/src/main/res/values{,-en}/strings.xml`）；
+- **跨层共用文案一律参数化**，库内不得出现这 5 个键：
+  `R.string.settings_cancel`、`R.string.settings_confirm`、`R.string.edit_confirm`、
+  `R.string.edit_delete`、`R.string.sync_syncing`；
+- 参数命名沿用组件既有语义（`cancelLabel` / `confirmLabel` / `deleteLabel` / `message`），不再引入
+  `confirmText` / `cancelText` 这类同义异名；
+- 必填、无默认值：库内一个站内文案都不持有，宿主漏传就该编译失败。
+
+### 1.10 动效
+
+动画时长与曲线只从 `freshui/motion` 的 `Motion` 取（`Motion.Overlay` / `Motion.Settle` /
+`Motion.PopupExitMillis` …）。库内出现字面量时长时，把新值登记进 `Motion`，而不是就地写死。
+
+---
+
+## 2. 已登记的例外
+
+| 例外 | 位置 | 理由 |
+|---|---|---|
+| `fontSize: TextUnit` 公开参数 | `NumberWheel` / `HorizontalNumberWheel` | 滚轮数字基准字号随窗口等比缩放，属特殊展示档位 |
+| `@DrawableRes` 图标参数（12 处） | 见 §1.3 | 迁移期策略 A 的历史形态，待「1.0 收口」统一转 `ImageVector` |
+| 预览里的裸色值 / 假数据 | `freshui/src/debug/**` | 不在守卫扫描面内，且不进 release AAR |
+| `Color.darkened(factor)` 的 `factor` 语义 | `freshui/theme/ColorExt.kt` | 传的是「保留的亮度比例」（0.85f = 压暗 15%），不是压暗量；KDoc 已写明 |
+
+---
+
+## 3. 提交前自查（PR checklist）
+
+```
+[ ] 新增/修改的 public 参数：modifier 是否在第一个可选位置
+[ ] 是否引入了业务值 remember / 数据模型 / @DrawableRes
+[ ] 是否有 KDoc 说明契约（手势、焦点、键盘、动效、采样源）
+[ ] 新组件是否在 FreshShowcase 里出现，深浅各一
+[ ] 是否引入了 5 个共享文案键（应为 0）
+[ ] 是否写了裸色值 / 裸 N.sp / tween(300)
+[ ] 宿主用到的符号是否 public，库内辅助是否 internal
+```
+
+命令：
+
+```bash
+./gradlew :freshui:compileDebugKotlin      # 库 + src/debug 预览
+./gradlew :freshui:testDebugUnitTest       # 颜色 / 字体守卫
+./gradlew :app:assembleDebug               # 宿主侧调用点
+
+# 库内不得出现宿主包名与 Glance
+rg -n "^import com\.fangyi\.classpp" freshui/src/main
+rg -n "androidx\.glance" freshui/src/main
+# 共享文案键（应为 0）
+rg -n "R\.string\.(settings_cancel|settings_confirm|edit_confirm|edit_delete|sync_syncing)" freshui/src
+```

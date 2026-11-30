@@ -30,10 +30,10 @@ import com.fangyi.classpp.data.shiguang.ShiguangScheduleMapper
 import com.fangyi.classpp.data.shiguang.ShiguangScriptShim
 import com.fangyi.classpp.data.shiguang.ShiguangWarehouseConfig
 import com.fangyi.classpp.data.shiguang.parseShiguangScriptResult
-import com.fangyi.classpp.ui.component.LoadingOverlay
-import com.fangyi.classpp.ui.motion.PageSlideOverlay
-import com.fangyi.classpp.ui.motion.pageOverlayParallax
-import com.fangyi.classpp.ui.motion.rememberPageOverlayTransitionState
+import com.fangyi.freshui.component.LoadingOverlay
+import com.fangyi.freshui.motion.PageSlideOverlay
+import com.fangyi.freshui.motion.pageOverlayParallax
+import com.fangyi.freshui.motion.rememberPageOverlayTransitionState
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch

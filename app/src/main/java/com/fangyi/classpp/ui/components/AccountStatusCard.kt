@@ -19,10 +19,10 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.sync.AvatarImage
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.ClassppTextTokens
 import java.util.GregorianCalendar
-import com.fangyi.classpp.ui.component.SettingsCard
-import com.fangyi.classpp.ui.component.SettingsCardItem
+import com.fangyi.freshui.component.SettingsCard
+import com.fangyi.freshui.component.SettingsCardItem
 
 /**
  * 已连接账户的状态快照：账号状态卡（[AccountStatusCard]）的数据来源。调用方只在已连接

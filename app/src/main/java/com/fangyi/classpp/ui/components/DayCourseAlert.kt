@@ -26,16 +26,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TimeText as TimeFormatter
-import com.fangyi.classpp.ui.motion.pressClickable
+import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.classpp.ui.schedule.CourseColor
 import com.fangyi.classpp.ui.schedule.barColor
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.DayCardShape
-import com.fangyi.classpp.ui.theme.DayCourseAlertTagShape
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.darkened
-import com.fangyi.classpp.ui.theme.isDarkTheme
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.DayCardShape
+import com.fangyi.freshui.theme.DayCourseAlertTagShape
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.darkened
+import com.fangyi.freshui.theme.isDarkTheme
 import com.kyant.shapes.Capsule
 
 /**

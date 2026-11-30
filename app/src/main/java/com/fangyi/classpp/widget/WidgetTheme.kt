@@ -18,12 +18,12 @@ import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.ScheduleCardTintAlpha
 import com.fangyi.classpp.ui.schedule.ScheduleCardTitleDim
 import com.fangyi.classpp.ui.schedule.barColor
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.ThemeMode
-import com.fangyi.classpp.ui.theme.ThemePreferences
-import com.fangyi.classpp.ui.theme.buildClassppColorScheme
-import com.fangyi.classpp.ui.theme.buildClassppColors
-import com.fangyi.classpp.ui.theme.darkened
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.ThemeMode
+import com.fangyi.freshui.theme.ThemePreferences
+import com.fangyi.freshui.theme.buildClassppColorScheme
+import com.fangyi.freshui.theme.buildClassppColors
+import com.fangyi.freshui.theme.darkened
 
 /**
  * 桌面小组件（Glance）的取色与文字样式：widget 侧不写色值。

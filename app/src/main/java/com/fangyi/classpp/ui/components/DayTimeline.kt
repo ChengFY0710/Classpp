@@ -31,11 +31,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.data.model.TimeText
 import com.fangyi.classpp.ui.schedule.CourseColor
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.DayTimelineNowChipShape
-import com.fangyi.classpp.ui.theme.PageHorizontalSpacing
-import com.fangyi.classpp.ui.theme.classppColors
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.DayTimelineNowChipShape
+import com.fangyi.freshui.theme.PageHorizontalSpacing
+import com.fangyi.freshui.theme.classppColors
 import kotlin.math.abs
 
 /** 一天的整点数：刻度从 0:00 到次日 0:00 共 [HoursPerDay] + 1 个 */

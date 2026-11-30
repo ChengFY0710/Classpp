@@ -20,7 +20,7 @@ import com.fangyi.classpp.data.model.TodoTimeKind
 import com.fangyi.classpp.data.model.TodoUrgency
 import com.fangyi.classpp.ui.note.repeatCardText
 import com.fangyi.classpp.ui.note.toCardDateLabel
-import com.fangyi.classpp.ui.theme.ClassppTheme
+import com.fangyi.freshui.theme.ClassppTheme
 
 /** 全天卡行序：紧急度高在前，同档按截止近的在前（截止不上行，仅作稳定排序） */
 internal val DayAlertAllDayRowOrder: Comparator<Todo> = TodoSort.Urgency.comparator()

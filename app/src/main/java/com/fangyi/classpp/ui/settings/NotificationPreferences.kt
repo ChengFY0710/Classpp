@@ -48,7 +48,7 @@ data class NotificationSettings(
 
 /**
  * 通知与提醒全局偏好：SharedPreferences 单文件多键存储
- * （同 [com.fangyi.classpp.ui.theme.ThemePreferences] 模式，单值不值得引入 DataStore；
+ * （同 [com.fangyi.freshui.theme.ThemePreferences] 模式，单值不值得引入 DataStore；
  * apply 异步落盘，UI 状态由调用方同步更新）。只在通知设置页读写，进页 load 一次。
  */
 object NotificationPreferences {

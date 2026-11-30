@@ -7,8 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.isDarkTheme
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.isDarkTheme
 
 /**
  * 课表页配色样式（个性化页「课表」分组切换）：[SimplePremium] 为原样式（灰页 + 白卡、

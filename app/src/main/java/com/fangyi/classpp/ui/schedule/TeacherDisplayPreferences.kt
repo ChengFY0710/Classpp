@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * 课程卡片「显示教师」全局开关：SharedPreferences 单键存储（同 [CardHeightPreferences] /
- * [com.fangyi.classpp.ui.theme.ThemePreferences] 模式，单值不值得引入 DataStore；apply
+ * [com.fangyi.freshui.theme.ThemePreferences] 模式，单值不值得引入 DataStore；apply
  * 异步落盘，UI 状态由调用方同步更新）。控制课程卡片上教师行的显隐，关闭后地点行上移、
  * 行高预算自动归还（见 CourseCard 的 hasTeacher 联动）。
  */

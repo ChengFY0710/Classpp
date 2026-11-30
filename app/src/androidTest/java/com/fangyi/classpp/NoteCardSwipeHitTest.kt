@@ -16,10 +16,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fangyi.classpp.ui.components.NoteCard
-import com.fangyi.classpp.ui.component.NoteCardSwipe
-import com.fangyi.classpp.ui.component.SwipeAction
-import com.fangyi.classpp.ui.component.SwipeCoordinator
-import com.fangyi.classpp.ui.theme.ClassppTheme
+import com.fangyi.freshui.component.NoteCardSwipe
+import com.fangyi.freshui.component.SwipeAction
+import com.fangyi.freshui.component.SwipeCoordinator
+import com.fangyi.freshui.theme.ClassppTheme
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule

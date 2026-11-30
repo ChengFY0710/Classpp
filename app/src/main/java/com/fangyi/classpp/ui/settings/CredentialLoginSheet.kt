@@ -26,17 +26,17 @@ import com.fangyi.classpp.data.sync.LoginError
 import com.fangyi.classpp.data.sync.SchoolSpec
 import com.fangyi.classpp.data.sync.SchoolText
 import com.fangyi.classpp.data.sync.SyncDebugLog
-import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SettingsCard
-import com.fangyi.classpp.ui.component.SettingsCardItem
-import com.fangyi.classpp.ui.component.SheetInfoBanner
-import com.fangyi.classpp.ui.component.SheetTextFieldGroup
-import com.fangyi.classpp.ui.component.SheetTextFieldItem
-import com.fangyi.classpp.ui.component.SheetTopAction
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SettingsCard
+import com.fangyi.freshui.component.SettingsCardItem
+import com.fangyi.freshui.component.SheetInfoBanner
+import com.fangyi.freshui.component.SheetTextFieldGroup
+import com.fangyi.freshui.component.SheetTextFieldItem
+import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.classpp.ui.schools.schoolText
-import com.fangyi.classpp.ui.theme.SheetCardShape
-import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
+import com.fangyi.freshui.theme.SheetCardShape
+import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 
 /**
  * 原生登录凭据浮层（校无关）：账号 + 密码 → 原生登录一次。默认登录（「去登录」，当学校

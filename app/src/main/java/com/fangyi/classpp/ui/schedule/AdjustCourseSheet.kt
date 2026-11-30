@@ -20,17 +20,17 @@ import com.fangyi.classpp.data.ScheduleValidator
 import com.fangyi.classpp.data.model.CourseAdjustment
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.newUuid
-import com.fangyi.classpp.ui.component.BottomNumberSelectCard
-import com.fangyi.classpp.ui.component.CardSection
+import com.fangyi.freshui.component.BottomNumberSelectCard
+import com.fangyi.freshui.component.CardSection
 import com.fangyi.classpp.ui.components.CourseInfoCard
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SelectionGrid
-import com.fangyi.classpp.ui.component.SettingsCard
-import com.fangyi.classpp.ui.component.SettingsCardItem
-import com.fangyi.classpp.ui.component.SheetInfoBanner
-import com.fangyi.classpp.ui.component.SheetTopAction
-import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
-import com.fangyi.classpp.ui.theme.classppColors
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SelectionGrid
+import com.fangyi.freshui.component.SettingsCard
+import com.fangyi.freshui.component.SettingsCardItem
+import com.fangyi.freshui.component.SheetInfoBanner
+import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.theme.SheetSectionSpacingBetween
+import com.fangyi.freshui.theme.classppColors
 import dev.chrisbanes.haze.rememberHazeState
 
 /**

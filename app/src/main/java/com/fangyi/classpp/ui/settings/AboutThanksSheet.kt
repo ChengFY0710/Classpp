@@ -7,13 +7,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SettingsCard
-import com.fangyi.classpp.ui.component.SettingsCardItem
-import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
-import com.fangyi.classpp.ui.component.SheetImeBehavior
-import com.fangyi.classpp.ui.component.SheetTopAction
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SettingsCard
+import com.fangyi.freshui.component.SettingsCardItem
+import com.fangyi.freshui.component.SettingsInfoHeaderCard
+import com.fangyi.freshui.component.SheetImeBehavior
+import com.fangyi.freshui.component.SheetTopAction
 
 /** 第三方项目致谢条目：项目名 + app 内用途文案 + 仓库链接。 */
 private data class Acknowledgement(

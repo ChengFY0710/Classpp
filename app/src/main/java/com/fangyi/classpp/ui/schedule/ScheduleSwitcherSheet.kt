@@ -31,24 +31,24 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.Schedule
-import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.component.ConfirmDialogCard
-import com.fangyi.classpp.ui.component.DialogPillButton
-import com.fangyi.classpp.ui.component.FadeOverlayDialog
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SheetCard
-import com.fangyi.classpp.ui.component.SheetImeBehavior
-import com.fangyi.classpp.ui.component.SheetTopAction
-import com.fangyi.classpp.ui.motion.pressClickable
-import com.fangyi.classpp.ui.motion.pressFeedback
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.RowCardPaddingHorizontal
-import com.fangyi.classpp.ui.theme.RowCardPaddingVertical
-import com.fangyi.classpp.ui.theme.SettingsCardShape
-import com.fangyi.classpp.ui.theme.SheetFieldHeight
-import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.classppTextStyles
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.ConfirmDialogCard
+import com.fangyi.freshui.component.DialogPillButton
+import com.fangyi.freshui.component.FadeOverlayDialog
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SheetCard
+import com.fangyi.freshui.component.SheetImeBehavior
+import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.RowCardPaddingHorizontal
+import com.fangyi.freshui.theme.RowCardPaddingVertical
+import com.fangyi.freshui.theme.SettingsCardShape
+import com.fangyi.freshui.theme.SheetFieldHeight
+import com.fangyi.freshui.theme.SheetSectionSpacingBetween
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.classppTextStyles
 
 /**
  * 「切换课表」浮层（编辑栏中间按钮打开）——容器为 [OverlaySheet]，进出场动画与
@@ -71,7 +71,7 @@ import com.fangyi.classpp.ui.theme.classppTextStyles
  * 课表卡列表就是本浮层顶栏磨砂的采样源：删除 / 新建的落库回流会让整列行数变化（行消失 /
  * 行追加），与效果节点在场同帧即可能构建自引用 RenderNode。宿主在落库窗口内经
  * [hazeEnabled] 让整条链退让，回流落定两帧后挂回（机制见
- * [com.fangyi.classpp.ui.effect.HazeRetreatState]）。
+ * [com.fangyi.freshui.effect.HazeRetreatState]）。
  */
 @Composable
 internal fun ScheduleSwitcherSheet(

@@ -25,24 +25,24 @@ import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.ui.LocalToday
-import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
-import com.fangyi.classpp.ui.component.CardSection
+import com.fangyi.freshui.component.BackHandlerHidesKeyboard
+import com.fangyi.freshui.component.CardSection
 import com.fangyi.classpp.ui.components.NoteCard
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SheetInfoCard
-import com.fangyi.classpp.ui.component.SheetInfoEntry
-import com.fangyi.classpp.ui.component.SheetInfoPillRow
-import com.fangyi.classpp.ui.component.SheetTextArea
-import com.fangyi.classpp.ui.component.SheetTopAction
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SheetInfoCard
+import com.fangyi.freshui.component.SheetInfoEntry
+import com.fangyi.freshui.component.SheetInfoPillRow
+import com.fangyi.freshui.component.SheetTextArea
+import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.classpp.ui.note.cardTimeText
 import com.fangyi.classpp.ui.note.currentMinuteOfDay
 import com.fangyi.classpp.ui.note.deadlineCardText
 import com.fangyi.classpp.ui.note.deadlineColor
 import com.fangyi.classpp.ui.note.repeatCardText
 import com.fangyi.classpp.ui.note.deadlineDaysLeft
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
-import com.fangyi.classpp.ui.theme.isDarkTheme
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.SheetSectionSpacingBetween
+import com.fangyi.freshui.theme.isDarkTheme
 
 /**
  * 课程详情浮层：浏览态点课程卡弹出，只读展示课程名 / 上课位置（周几、节次、时间）、

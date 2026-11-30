@@ -1,6 +1,6 @@
 package com.fangyi.classpp.ui.schedule
 
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.ClassppTextTokens
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

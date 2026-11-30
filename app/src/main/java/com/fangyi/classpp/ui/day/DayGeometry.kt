@@ -2,7 +2,7 @@ package com.fangyi.classpp.ui.day
 
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.ui.navigation.NavReserve
-import com.fangyi.classpp.ui.theme.PageHorizontalSpacing
+import com.fangyi.freshui.theme.PageHorizontalSpacing
 
 // ---------------------------------------------------------------
 // 日程页台历转场几何：全部 dp token 集中在此，UI 层只读 DayGeometry.frame(...)

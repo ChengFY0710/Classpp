@@ -25,16 +25,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.component.WebAddressBar
+import com.fangyi.freshui.component.WebAddressBar
 import com.fangyi.classpp.ui.settings.SettingsTopBar
 import com.fangyi.classpp.ui.settings.SettingsTopBarAction
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.LocalNavigationBarInsets
-import com.fangyi.classpp.ui.theme.LocalStatusBarHeight
-import com.fangyi.classpp.ui.theme.PageHorizontalSpacing
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.isGlassStyleEnabled
-import com.fangyi.classpp.ui.theme.rememberGlassBackdrop
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.LocalNavigationBarInsets
+import com.fangyi.freshui.theme.LocalStatusBarHeight
+import com.fangyi.freshui.theme.PageHorizontalSpacing
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.isGlassStyleEnabled
+import com.fangyi.freshui.theme.rememberGlassBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 
 /**

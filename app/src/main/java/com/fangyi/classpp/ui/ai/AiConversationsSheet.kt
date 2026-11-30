@@ -24,17 +24,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ai.AiConversation
-import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.component.ConfirmDialogCard
-import com.fangyi.classpp.ui.component.DialogPillButton
-import com.fangyi.classpp.ui.component.FadeOverlayDialog
-import com.fangyi.classpp.ui.component.OverlaySheet
-import com.fangyi.classpp.ui.component.SheetCard
-import com.fangyi.classpp.ui.component.SheetImeBehavior
-import com.fangyi.classpp.ui.component.SheetTopAction
-import com.fangyi.classpp.ui.motion.pressFeedback
-import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
-import com.fangyi.classpp.ui.theme.classppTextStyles
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.ConfirmDialogCard
+import com.fangyi.freshui.component.DialogPillButton
+import com.fangyi.freshui.component.FadeOverlayDialog
+import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.SheetCard
+import com.fangyi.freshui.component.SheetImeBehavior
+import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.theme.SheetSectionSpacingBetween
+import com.fangyi.freshui.theme.classppTextStyles
 
 /**
  * 「所有对话」管理浮层（AI 对话浮层左上「对话」胶囊唤起）——容器为 [OverlaySheet]，

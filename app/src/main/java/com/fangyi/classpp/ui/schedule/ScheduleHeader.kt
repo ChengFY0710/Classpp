@@ -75,27 +75,27 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.effect.hazeSources
-import com.fangyi.classpp.ui.effect.hazeTopBarStyle
-import com.fangyi.classpp.ui.motion.LocalPageOverlayTransform
-import com.fangyi.classpp.ui.motion.Motion
-import com.fangyi.classpp.ui.motion.PageOverlayTransitionState
-import com.fangyi.classpp.ui.motion.PopupGlassCard
-import com.fangyi.classpp.ui.motion.popupMotionScale
-import com.fangyi.classpp.ui.motion.pressFeedback
-import com.fangyi.classpp.ui.motion.rememberPopupMotion
-import com.fangyi.classpp.ui.motion.TabTransitionState
-import com.fangyi.classpp.ui.motion.transitionFreeze
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.Correct
-import com.fangyi.classpp.ui.theme.Error
-import com.fangyi.classpp.ui.theme.LiquidGlassStyle
-import com.fangyi.classpp.ui.theme.LocalNavigationBarHeight
-import com.fangyi.classpp.ui.theme.LocalStatusBarHeight
-import com.fangyi.classpp.ui.theme.LocalStatusBarInsets
-import com.fangyi.classpp.ui.theme.PillShape
-import com.fangyi.classpp.ui.motion.glassPressFeedback
+import com.fangyi.freshui.effect.hazeSources
+import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.motion.LocalPageOverlayTransform
+import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.PageOverlayTransitionState
+import com.fangyi.freshui.motion.PopupGlassCard
+import com.fangyi.freshui.motion.popupMotionScale
+import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.motion.rememberPopupMotion
+import com.fangyi.freshui.motion.TabTransitionState
+import com.fangyi.freshui.motion.transitionFreeze
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.Correct
+import com.fangyi.freshui.theme.Error
+import com.fangyi.freshui.theme.LiquidGlassStyle
+import com.fangyi.freshui.theme.LocalNavigationBarHeight
+import com.fangyi.freshui.theme.LocalStatusBarHeight
+import com.fangyi.freshui.theme.LocalStatusBarInsets
+import com.fangyi.freshui.theme.PillShape
+import com.fangyi.freshui.motion.glassPressFeedback
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -135,7 +135,7 @@ private val WeekPickerPillBottomReserve = (TopBarHeight + WeekPillHeight) / 2
 
 /**
  * 周数选择弹窗的投影留白上限（菜单族仍用 `CardShadowPadding` / `CardShadowBottomPadding`，
- * 已上移 [com.fangyi.classpp.ui.theme] 的 Spacing 令牌）：
+ * 已上移 [com.fangyi.freshui.theme] 的 Spacing 令牌）：
  * 52dp 柔影比菜单族更重，左右/顶部最多留 50dp，底部坠得最远、单独用
  * [WeekPickerShadowBottomPadding]。顶部留白向上压进头部区域，**不占**高度预算；左右/底部
  * 只做上下限钳制，实际值由剩余空间决定，不再反过来挤压卡片。

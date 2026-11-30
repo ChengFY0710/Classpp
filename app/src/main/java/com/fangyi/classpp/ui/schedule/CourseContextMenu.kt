@@ -5,11 +5,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.component.MenuGravity
-import com.fangyi.classpp.ui.component.MenuPlacement
-import com.fangyi.classpp.ui.component.PopupMenuItem
-import com.fangyi.classpp.ui.component.PopupMenuPopup
-import com.fangyi.classpp.ui.component.PopupMenuSection
+import com.fangyi.freshui.component.MenuGravity
+import com.fangyi.freshui.component.MenuPlacement
+import com.fangyi.freshui.component.PopupMenuItem
+import com.fangyi.freshui.component.PopupMenuPopup
+import com.fangyi.freshui.component.PopupMenuSection
 import dev.chrisbanes.haze.HazeState
 
 /** 菜单上缘压进卡片底部的量：菜单贴着卡片长出来，而不是悬空在下方 */
@@ -119,7 +119,7 @@ internal fun SlotContextMenu(
  * 再向右内缩 [MenuLeftInset]），翻转、安全区钳位与生长锚点由 [PopupMenuPopup] 的
  * [MenuPlacement] 统一处理——下方放不下时自动翻到卡片上方，生长锚点按最终落位反推。
  * 生命周期走「锚点 + 可见性」两态：宿主收起只翻 [expanded]，锚点保留到退场播完
- * （[onExitFinished] 后再清）——退场（[com.fangyi.classpp.ui.motion.Motion.PopupExitMillis]，
+ * （[onExitFinished] 后再清）——退场（[com.fangyi.freshui.motion.Motion.PopupExitMillis]，
  * 120ms）里菜单内容稳定、行点击动作仍可命中（复制 / 调课 / 新建与收起同帧执行，视觉移除
  * 交给退场动画；它们只开编辑器 / 写剪贴板、不同帧重写课表采样源。粘贴不同——同帧往网格
  * 加课，经 [com.fangyi.classpp.ui.components.PopupActionGate] 延后到退场播完，见 ScheduleScreen）。

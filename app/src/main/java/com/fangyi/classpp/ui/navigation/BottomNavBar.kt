@@ -37,15 +37,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.components.BottomFadeScrim
-import com.fangyi.classpp.ui.theme.ClassppTextTokens
-import com.fangyi.classpp.ui.theme.ClassppTheme
-import com.fangyi.classpp.ui.theme.LiquidGlassStyle
-import com.fangyi.classpp.ui.theme.LocalNavigationBarHeight
-import com.fangyi.classpp.ui.theme.LocalNavigationBarInsets
-import com.fangyi.classpp.ui.theme.PillShape
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.motion.glassPressFeedback
-import com.fangyi.classpp.ui.theme.glassSurface
+import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.LiquidGlassStyle
+import com.fangyi.freshui.theme.LocalNavigationBarHeight
+import com.fangyi.freshui.theme.LocalNavigationBarInsets
+import com.fangyi.freshui.theme.PillShape
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
 
 enum class AppTab(

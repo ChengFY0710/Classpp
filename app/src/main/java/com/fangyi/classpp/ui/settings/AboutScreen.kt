@@ -33,19 +33,19 @@ import com.fangyi.classpp.appVersionCode
 import com.fangyi.classpp.appVersionName
 import com.fangyi.classpp.data.update.AppUpdatePreferences
 import com.fangyi.classpp.ui.components.AccountAvatarSize
-import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.component.Chevron
-import com.fangyi.classpp.ui.component.SettingsCard
-import com.fangyi.classpp.ui.component.SettingsCardItem
-import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
-import com.fangyi.classpp.ui.component.SheetBottomSlack
-import com.fangyi.classpp.ui.motion.LocalPageOverlayActive
-import com.fangyi.classpp.ui.motion.LocalPageOverlayPrewarm
-import com.fangyi.classpp.ui.motion.rememberOffsetOverscrollEffect
-import com.fangyi.classpp.ui.theme.AppIconShape
-import com.fangyi.classpp.ui.theme.LocalNavigationBarHeight
-import com.fangyi.classpp.ui.theme.isDarkTheme
-import com.fangyi.classpp.ui.theme.themeAccent
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.Chevron
+import com.fangyi.freshui.component.SettingsCard
+import com.fangyi.freshui.component.SettingsCardItem
+import com.fangyi.freshui.component.SettingsInfoHeaderCard
+import com.fangyi.freshui.component.SheetBottomSlack
+import com.fangyi.freshui.motion.LocalPageOverlayActive
+import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
+import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
+import com.fangyi.freshui.theme.AppIconShape
+import com.fangyi.freshui.theme.LocalNavigationBarHeight
+import com.fangyi.freshui.theme.isDarkTheme
+import com.fangyi.freshui.theme.themeAccent
 import dev.chrisbanes.haze.rememberHazeState
 
 /** 关于页头部应用图标边长：比常规信息头部卡图标（40dp）更大，突出品牌 */

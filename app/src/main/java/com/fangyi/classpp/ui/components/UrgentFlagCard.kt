@@ -23,14 +23,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TodoUrgency
-import com.fangyi.classpp.ui.motion.pressClickable
-import com.fangyi.classpp.ui.theme.PillShape
-import com.fangyi.classpp.ui.theme.RowCardPaddingHorizontal
-import com.fangyi.classpp.ui.theme.RowCardPaddingVertical
-import com.fangyi.classpp.ui.theme.SheetCardShape
-import com.fangyi.classpp.ui.theme.SheetFieldHeight
-import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.classppTextStyles
+import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.theme.PillShape
+import com.fangyi.freshui.theme.RowCardPaddingHorizontal
+import com.fangyi.freshui.theme.RowCardPaddingVertical
+import com.fangyi.freshui.theme.SheetCardShape
+import com.fangyi.freshui.theme.SheetFieldHeight
+import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.classppTextStyles
 
 /** 旗标图标尺寸（设计稿左右两处同尺寸） */
 private val FlagIconSize = 25.dp

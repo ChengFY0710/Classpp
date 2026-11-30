@@ -34,11 +34,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import com.fangyi.classpp.data.model.IsoDate
-import com.fangyi.classpp.ui.motion.CrossPage
-import com.fangyi.classpp.ui.motion.CrossPageSpec
-import com.fangyi.classpp.ui.motion.DragDirection
-import com.fangyi.classpp.ui.motion.DragDirectionLock
-import com.fangyi.classpp.ui.motion.Motion
+import com.fangyi.freshui.motion.CrossPage
+import com.fangyi.freshui.motion.CrossPageSpec
+import com.fangyi.freshui.motion.DragDirection
+import com.fangyi.freshui.motion.DragDirectionLock
+import com.fangyi.freshui.motion.Motion
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope

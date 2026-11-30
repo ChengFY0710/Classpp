@@ -17,10 +17,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
-import com.fangyi.classpp.ui.motion.Motion
+import com.fangyi.freshui.motion.Motion
 import com.fangyi.classpp.ui.navigation.GradientOverhang
 import com.fangyi.classpp.ui.navigation.NavReserve
-import com.fangyi.classpp.ui.theme.LocalNavigationBarHeight
+import com.fangyi.freshui.theme.LocalNavigationBarHeight
 
 /** 遮罩总高：系统 inset + 导航胶囊区 + 上沿延伸（几何与 BottomNavBar 同源，见其常量） */
 @Composable

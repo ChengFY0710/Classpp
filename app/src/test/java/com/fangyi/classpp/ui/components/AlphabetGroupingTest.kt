@@ -3,8 +3,8 @@ package com.fangyi.classpp.ui.components
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import com.fangyi.classpp.ui.component.firstLatinLetter
-import com.fangyi.classpp.ui.component.groupInAlphabetOrder
+import com.fangyi.freshui.component.firstLatinLetter
+import com.fangyi.freshui.component.groupInAlphabetOrder
 
 /**
  * 字母分组通用规则：A→Z 排序、`#` 兜底在最后、组内保持入参顺序、首字母归一。
