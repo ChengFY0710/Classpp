@@ -1330,6 +1330,17 @@
 
     <!-- Home screen "Today's classes" widget (4x2) -->
     <string name="widget_today_label">Today\'s classes</string>
+    <!-- Settings → Widgets: adaptive layout modes (launcher grid compensation) -->
+    <string name="settings_widgets">Widgets</string>
+    <string name="widget_header_title">Home screen widget</string>
+    <string name="widget_header_description">4×2 today\'s classes widget, highlights the current class</string>
+    <string name="widget_layout_title">Adaptive layout</string>
+    <string name="widget_layout_description">Match your launcher grid, Xiaomi devices default to 4×6</string>
+    <string name="widget_layout_standard">Standard</string>
+    <string name="widget_layout_4x6">4×6</string>
+    <string name="widget_layout_4x7">4×7</string>
+    <string name="widget_layout_4x6_no_text">4×6 No Text</string>
+    <string name="widget_layout_4x7_no_text">4×7 No Text</string>
     <string name="widget_today_description">4×2 · today\'s classes, current class highlighted</string>
     <string name="widget_week_weekday">%1$s · %2$s</string>
     <string name="widget_today_count">%1$d classes today</string>

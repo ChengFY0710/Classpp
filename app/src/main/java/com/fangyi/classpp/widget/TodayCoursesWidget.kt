@@ -38,10 +38,10 @@ class TodayCoursesWidget : GlanceAppWidget() {
     // Exact：按 launcher 实际给的尺寸渲染，行数由 LocalSize 自适应
     override val sizeMode: SizeMode = SizeMode.Exact
 
-    // 组件选择器预览按 4×2 目标尺寸渲染：默认 Single 会取 minWidth/minHeight
-    // （250×110dp），只够 2 行，预览看不出「三行 + 当前节高亮」的版式
+    // 组件选择器预览按 4×2 设计基准 320×157dp 渲染（真机 2 格实测高度）；
+    // 默认 Single 会取 minWidth/minHeight（250×110dp），预览版式失真
     override val previewSizeMode: PreviewSizeMode =
-        SizeMode.Responsive(setOf(DpSize(320.dp, 150.dp)))
+        SizeMode.Responsive(setOf(DpSize(320.dp, 157.dp)))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val initialState = withContext(Dispatchers.IO) { loadTodayCoursesWidgetState(context) }
@@ -70,6 +70,7 @@ class TodayCoursesWidget : GlanceAppWidget() {
 
     private fun previewState(context: Context): TodayCoursesWidgetState {
         val colors = resolveWidgetColors(context)
+        val layout = WidgetLayoutPreferences.load(context)
         val rows = listOf(
             WidgetCourseRow(
                 courseId = "preview-1",
@@ -105,6 +106,8 @@ class TodayCoursesWidget : GlanceAppWidget() {
             weekday = 4,
             nowMinute = 14 * 60 + 40,
             palette = colors.toPalette(),
+            insetTopDp = layout.insetTopDp,
+            insetBottomDp = layout.insetBottomDp,
             entries = rows,
         )
     }

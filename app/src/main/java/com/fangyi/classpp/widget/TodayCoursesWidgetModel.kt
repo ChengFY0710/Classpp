@@ -42,7 +42,6 @@ internal data class WidgetPalette(
     /** 组件整体底；不给默认值：旧快照缺此键走解码失败回退 initialState（默认 0 会渲染成透明黑）。 */
     val background: Int,
     val surface: Int,
-    val outline: Int,
     val onSurface: Int,
     val secondaryText: Int,
     val primary: Int,
@@ -70,6 +69,12 @@ internal data class TodayCoursesWidgetState(
     val weekday: Int,
     val nowMinute: Int,
     val palette: WidgetPalette,
+    /**
+     * 「适应布局」档位带来的卡片上下内缩（dp）：补偿桌面网格差异，换网格后卡片视觉高度
+     * 与标准档一致。默认 0（旧快照缺省即标准档，下次刷新会被现场快照覆盖）。
+     */
+    val insetTopDp: Int = 0,
+    val insetBottomDp: Int = 0,
     /** 当天全部课程（升序）；显示几行在组合期按组件高度裁（[selectWindow]）。 */
     val entries: List<WidgetCourseRow> = emptyList(),
 )
@@ -78,7 +83,6 @@ internal fun WidgetColors.toPalette(): WidgetPalette = WidgetPalette(
     dark = dark,
     background = background.toArgb(),
     surface = surface.toArgb(),
-    outline = outline.toArgb(),
     onSurface = onSurface.toArgb(),
     secondaryText = secondaryText.toArgb(),
     primary = primary.toArgb(),
@@ -89,7 +93,6 @@ internal fun WidgetPalette.toColors(): WidgetColors = WidgetColors(
     dark = dark,
     background = Color(background),
     surface = Color(surface),
-    outline = Color(outline),
     onSurface = Color(onSurface),
     secondaryText = Color(secondaryText),
     primary = Color(primary),
@@ -107,16 +110,21 @@ internal fun loadActiveSchedule(context: Context): Schedule? =
     AppContainer.peek()?.scheduleRepository?.activeSchedule?.value
         ?: FileScheduleStore(context.filesDir).peek()?.activeSchedule
 
-/** 读一次现场数据 + 主题，生成可写入 Glance 状态的快照。 */
+/** 读一次现场数据 + 主题 + 适应布局档位，生成可写入 Glance 状态的快照。 */
 internal fun loadTodayCoursesWidgetState(
     context: Context,
     nowMillis: Long = System.currentTimeMillis(),
-): TodayCoursesWidgetState = buildTodayCoursesWidgetState(
-    schedule = loadActiveSchedule(context),
-    today = IsoDate.today(nowMillis),
-    nowMinute = minuteOfDay(nowMillis),
-    colors = resolveWidgetColors(context),
-)
+): TodayCoursesWidgetState {
+    val layout = WidgetLayoutPreferences.load(context)
+    return buildTodayCoursesWidgetState(
+        schedule = loadActiveSchedule(context),
+        today = IsoDate.today(nowMillis),
+        nowMinute = minuteOfDay(nowMillis),
+        colors = resolveWidgetColors(context),
+        insetTopDp = layout.insetTopDp,
+        insetBottomDp = layout.insetBottomDp,
+    )
+}
 
 /** 当天第几分钟（0..1439）。minSdk 24 未开脱糖，用 Calendar 而非 java.time。 */
 internal fun minuteOfDay(millis: Long = System.currentTimeMillis()): Int {
@@ -129,6 +137,8 @@ internal fun buildTodayCoursesWidgetState(
     today: IsoDate,
     nowMinute: Int,
     colors: WidgetColors,
+    insetTopDp: Int = 0,
+    insetBottomDp: Int = 0,
 ): TodayCoursesWidgetState {
     val weekday = today.isoDayOfWeek()
     val palette = colors.toPalette()
@@ -139,6 +149,8 @@ internal fun buildTodayCoursesWidgetState(
             weekday = weekday,
             nowMinute = nowMinute,
             palette = palette,
+            insetTopDp = insetTopDp,
+            insetBottomDp = insetBottomDp,
         )
     }
     val rows = schedule.agendaOn(today).map { entry ->
@@ -159,6 +171,8 @@ internal fun buildTodayCoursesWidgetState(
         weekday = weekday,
         nowMinute = nowMinute,
         palette = palette,
+        insetTopDp = insetTopDp,
+        insetBottomDp = insetBottomDp,
         entries = rows,
     )
 }

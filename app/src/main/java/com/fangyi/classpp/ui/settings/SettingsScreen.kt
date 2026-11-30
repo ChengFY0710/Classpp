@@ -82,6 +82,7 @@ private enum class SettingsSubPage {
     AccountSync,
     DataManagement,
     About,
+    Widgets,
 }
 
 /**
@@ -196,20 +197,21 @@ private fun rememberSettingsAboutItem(
  * 设置页：全屏覆盖层（由 MainActivity 组合在底部导航之后），返回键/关闭按钮经 [onClose] 退出。
  *
  * 结构 = 设置根页 + 子页覆盖层（完整转场与设置页覆盖层同源，ui.motion 的 [PageOverlayTransition]）：
- * - 根页（[SettingsHomePage]）标题「设置」，正文六张独立入口卡：
- *   个性化 / 通知与提醒 / AI 设置 / 账号与同步 / 数据管理 / 关于；
+ * - 根页（[SettingsHomePage]）标题「设置」，正文七张独立入口卡：
+ *   个性化 / 通知与提醒 / 小部件 / AI 设置 / 账号与同步 / 数据管理 / 关于；
  * - 「个性化」子页（[PersonalizationScreen]）承载 app 级外观设置，已实装；
  *   「通知与提醒」子页（[NotificationScreen]）承载通知设置项 UI，已实装；
+ *   「小部件」子页（[WidgetSettingsScreen]）承载桌面组件适应布局选型，已实装；
  *   「AI 设置」子页（[AISettingsScreen]）承载 AI 服务商/连接/Key 配置，已实装；
  *   「账号与同步」子页（[AccountSyncScreen]）承载学校账号与待办同步，已实装；
  *   「数据管理」子页（[DataManagementScreen]）承载存储用量与全量备份导出/导入，已实装；
  *   「关于」子页（[AboutScreen]）承载应用信息、版本、更新日志与用前须知，本轮先做 UI；
  * - 各子页互斥（各自从根页打开、经根页返回，永不同屏）：「账号与同步」覆盖层嵌在最外层，
- *   「AI 设置」次之，通知页与「个性化页 + 数据管理页 + 关于页 + 根页」整体作为它们的
- *   behind——根页仍只组合一次，嵌套层的让位视差与压暗遮罩把下层内容当一个整体对待；
- * - 返回键优先关子页（账号与同步 → AI 设置 → 通知页 → 个性化页 → 数据管理页 → 关于页）；
- *   无子页时经 [onClose] 退出设置。子页退场动画期间标志已复位，此时再按返回会直接退出
- *   设置——与设置页覆盖层「退场中幂等关闭」同语义。
+ *   「AI 设置」次之，通知页与「个性化页 + 数据管理页 + 关于页 + 小部件页 + 根页」整体作为
+ *   它们的 behind——根页仍只组合一次，嵌套层的让位视差与压暗遮罩把下层内容当一个整体对待；
+ * - 返回键优先关子页（账号与同步 → AI 设置 → 通知页 → 个性化页 → 数据管理页 → 关于页 →
+ *   小部件页）；无子页时经 [onClose] 退出设置。子页退场动画期间标志已复位，此时再按返回
+ *   会直接退出设置——与设置页覆盖层「退场中幂等关闭」同语义。
  */
 @Composable
 fun SettingsScreen(
@@ -274,6 +276,7 @@ fun SettingsScreen(
     var showAccountSync by rememberSaveable { mutableStateOf(false) }
     var showDataManagement by rememberSaveable { mutableStateOf(false) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showWidgets by rememberSaveable { mutableStateOf(false) }
     // 子页懒挂载（P0）：从未打开过的页面不参与组合，冷启动只组合设置根页。
     // 首次打开后保持挂载（退出动画、滚动位置、冻结帧复用），关闭设置只复位 visible。
     //
@@ -291,6 +294,7 @@ fun SettingsScreen(
     var everAccountSync by rememberSaveable { mutableStateOf(false) }
     var everDataManagement by rememberSaveable { mutableStateOf(false) }
     var everAbout by rememberSaveable { mutableStateOf(false) }
+    var everWidgets by rememberSaveable { mutableStateOf(false) }
     // 首次打开前的三帧预热：先以 prewarm 态把页面画在 x=0（Haze 初始化 + 冻结帧录制），
     // 再置 visible 启动正式转场；否则页面首次从屏外滑入时 Haze 效果落在屏外，
     // 与既有「子页屏外预热会触发 RenderThread 递归」的约束冲突
@@ -307,6 +311,7 @@ fun SettingsScreen(
     val accountSyncTransition = rememberPageOverlayTransitionState()
     val dataManagementTransition = rememberPageOverlayTransitionState()
     val aboutTransition = rememberPageOverlayTransitionState()
+    val widgetsTransition = rememberPageOverlayTransitionState()
     // 活跃会话：账号与同步子页的唯一数据源。
     // fallback flow 保证 collectAsState 无条件调用（registry 首帧未装配时按 Loading 展示）
     val fallbackSlot = remember { MutableStateFlow<SessionSlot>(SessionSlot.Loading) }
@@ -322,6 +327,7 @@ fun SettingsScreen(
         accountSyncTransition,
         dataManagementTransition,
         aboutTransition,
+        widgetsTransition,
     ) {
         {
             overlayTransitionState?.isTransforming == true ||
@@ -330,7 +336,8 @@ fun SettingsScreen(
                 aiSettingsTransition.isTransforming ||
                 accountSyncTransition.isTransforming ||
                 dataManagementTransition.isTransforming ||
-                aboutTransition.isTransforming
+                aboutTransition.isTransforming ||
+                widgetsTransition.isTransforming
         }
     }
     // 导航回调记忆化（同 MainActivity 的范式）：闭包捕获同一 MutableState 实例，
@@ -343,6 +350,7 @@ fun SettingsScreen(
         SettingsSubPage.AccountSync -> everAccountSync
         SettingsSubPage.DataManagement -> everDataManagement
         SettingsSubPage.About -> everAbout
+        SettingsSubPage.Widgets -> everWidgets
     }
 
     fun markOpened(page: SettingsSubPage) {
@@ -371,6 +379,10 @@ fun SettingsScreen(
                 showAbout = true
                 everAbout = true
             }
+            SettingsSubPage.Widgets -> {
+                showWidgets = true
+                everWidgets = true
+            }
         }
     }
 
@@ -384,12 +396,14 @@ fun SettingsScreen(
     val openAccountSync = remember { { requestOpen(SettingsSubPage.AccountSync) } }
     val openDataManagement = remember { { requestOpen(SettingsSubPage.DataManagement) } }
     val openAbout = remember { { requestOpen(SettingsSubPage.About) } }
+    val openWidgets = remember { { requestOpen(SettingsSubPage.Widgets) } }
     val closePersonalization = remember { { showPersonalization = false } }
     val closeNotifications = remember { { showNotifications = false } }
     val closeAiSettings = remember { { showAiSettings = false } }
     val closeAccountSync = remember { { showAccountSync = false } }
     val closeDataManagement = remember { { showDataManagement = false } }
     val closeAbout = remember { { showAbout = false } }
+    val closeWidgets = remember { { showWidgets = false } }
     val fullSizeModifier = remember { Modifier.fillMaxSize() }
     BackHandler(enabled = overlayActive) {
         when {
@@ -400,6 +414,7 @@ fun SettingsScreen(
             showPersonalization -> showPersonalization = false
             showDataManagement -> showDataManagement = false
             showAbout -> showAbout = false
+            showWidgets -> showWidgets = false
             else -> onClose()
         }
     }
@@ -411,6 +426,7 @@ fun SettingsScreen(
             showAccountSync = false
             showDataManagement = false
             showAbout = false
+            showWidgets = false
             prewarmPage = null
         }
     }
@@ -459,6 +475,8 @@ fun SettingsScreen(
         (overlayActive && prewarmPage == SettingsSubPage.DataManagement)
     val aboutMounted = showAbout || everAbout ||
         (overlayActive && prewarmPage == SettingsSubPage.About)
+    val widgetsMounted = showWidgets || everWidgets ||
+        (overlayActive && prewarmPage == SettingsSubPage.Widgets)
 
     Box(modifier.fillMaxSize()) {
         // 整页（根页 + 各子页）滚动内容启用 iOS 式橡皮筋 overscroll（ui.motion 的
@@ -512,24 +530,44 @@ fun SettingsScreen(
                                                         prewarm = prewarm ||
                                                             prewarmPage == SettingsSubPage.About,
                                                         behind = {
-                                                            SettingsHomePage(
-                                                                onClose = onClose,
-                                                                onOpenPersonalization = openPersonalization,
-                                                                onOpenNotifications = openNotifications,
-                                                                onOpenAiSettings = openAiSettings,
-                                                                onOpenAccountSync = openAccountSync,
-                                                                onOpenDataManagement = openDataManagement,
-                                                                onOpenAbout = openAbout,
-                                                                schools = schools,
-                                                                aiChatRepository = aiChatRepository,
-                                                                repository = repository,
-                                                                // 设置覆盖层隐藏时整页停在屏外仍是常驻组合：Haze 效果只在
-                                                                // 覆盖层活跃期挂载，避免对屏外页面做源捕获/模糊（Haze 2 下
-                                                                // 屏外页面上的效果会触发 RenderThread 递归崩溃）
-                                                                overlayActive = overlayActive,
-                                                                settingsTransforming = settingsTransforming,
+                                                            // 「小部件」与「关于」同为根级子页，互斥；
+                                                            // 小部件页紧贴根页，打开时其余子页停在屏外
+                                                            PageOverlayTransition(
+                                                                visible = showWidgets,
                                                                 modifier = fullSizeModifier,
-                                                            )
+                                                                state = widgetsTransition,
+                                                                prewarm = prewarm ||
+                                                                    prewarmPage == SettingsSubPage.Widgets,
+                                                                behind = {
+                                                                    SettingsHomePage(
+                                                                        onClose = onClose,
+                                                                        onOpenPersonalization = openPersonalization,
+                                                                        onOpenNotifications = openNotifications,
+                                                                        onOpenWidgets = openWidgets,
+                                                                        onOpenAiSettings = openAiSettings,
+                                                                        onOpenAccountSync = openAccountSync,
+                                                                        onOpenDataManagement = openDataManagement,
+                                                                        onOpenAbout = openAbout,
+                                                                        schools = schools,
+                                                                        aiChatRepository = aiChatRepository,
+                                                                        repository = repository,
+                                                                        // 设置覆盖层隐藏时整页停在屏外仍是常驻组合：Haze 效果只在
+                                                                        // 覆盖层活跃期挂载，避免对屏外页面做源捕获/模糊（Haze 2 下
+                                                                        // 屏外页面上的效果会触发 RenderThread 递归崩溃）
+                                                                        overlayActive = overlayActive,
+                                                                        settingsTransforming = settingsTransforming,
+                                                                        modifier = fullSizeModifier,
+                                                                    )
+                                                                },
+                                                            ) {
+                                                                if (widgetsMounted) {
+                                                                    WidgetSettingsScreen(
+                                                                        onBack = closeWidgets,
+                                                                        settingsTransforming = settingsTransforming,
+                                                                        modifier = fullSizeModifier,
+                                                                    )
+                                                                }
+                                                            }
                                                         },
                                                     ) {
                                                         if (aboutMounted) {
@@ -629,13 +667,14 @@ fun SettingsScreen(
 }
 
 /**
- * 设置根页：顶栏（标题「设置」+ 圆形返回按钮 + 渐变模糊）+ 六张独立入口卡。
+ * 设置根页：顶栏（标题「设置」+ 圆形返回按钮 + 渐变模糊）+ 七张独立入口卡。
  *
  * 课表级设置（课表名/学期/天数/节数时间/显示开关）在编辑态的「课表设置」浮层
  * （见 Schedule ui 的 [com.fangyi.classpp.ui.schedule.ScheduleSettingsSheet]），
- * 外观设置在「个性化」子页、通知设置在「通知与提醒」子页、AI 服务商配置在
- * 「AI 设置」子页、学校账号与待办同步在「账号与同步」子页、数据备份与恢复在
- * 「数据管理」子页、应用信息与用前须知在「关于」子页，本页只承担导航分发。
+ * 外观设置在「个性化」子页、通知设置在「通知与提醒」子页、桌面组件适应布局在
+ * 「小部件」子页、AI 服务商配置在「AI 设置」子页、学校账号与待办同步在
+ * 「账号与同步」子页、数据备份与恢复在「数据管理」子页、应用信息与用前须知在
+ * 「关于」子页，本页只承担导航分发。
  * 账号与 AI 两张入口卡的行内同步展示状态（账号：未连接 / 已连接 姓名 / 登录已过期，
  * 取自活跃 [SessionSlot] 的同步状态流；AI：已配置 / 未配置，取自 [aiChatRepository]）。
  * [repository] = null → 加载指示（仅首帧毫秒级）。
@@ -645,6 +684,7 @@ private fun SettingsHomePage(
     onClose: () -> Unit,
     onOpenPersonalization: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenWidgets: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onOpenAccountSync: () -> Unit,
     onOpenDataManagement: () -> Unit,
@@ -764,7 +804,7 @@ private fun SettingsHomePage(
                             ),
                         verticalArrangement = Arrangement.spacedBy(EntryCardSpacing),
                     ) {
-                        // 六张独立入口卡（设计稿形态）；「关于」子页见 AboutScreen。
+                        // 七张独立入口卡（设计稿形态）；「关于」子页见 AboutScreen。
                         // 入口 item 列表按标签/回调记忆化，账号与 AI 行在各自卡内 collect，
                         // 状态变化只重组对应行
                         SettingsCardwithIcon(
@@ -779,6 +819,13 @@ private fun SettingsHomePage(
                                 icon = R.drawable.ic_alert,
                                 labelRes = R.string.settings_notifications,
                                 onClick = onOpenNotifications,
+                            ),
+                        )
+                        SettingsCardwithIcon(
+                            items = rememberSettingsEntryItem(
+                                icon = R.drawable.ic_app_folder,
+                                labelRes = R.string.settings_widgets,
+                                onClick = onOpenWidgets,
                             ),
                         )
                         SettingsAiEntryCard(

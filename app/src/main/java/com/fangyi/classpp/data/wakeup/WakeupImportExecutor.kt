@@ -19,7 +19,7 @@ import kotlinx.coroutines.withTimeout
 
 /**
  * Wakeup 口令导入执行器：无头 WebView 跑云端适配脚本（wake_up.js），把脚本弹窗交互
- * 「程序化」后收口成 [WakeupSharePayload]。移植自指南（NexioSchedule 的 ScheduleImport），
+ * 「程序化」后收口成 [WakeupSharePayload]。移植自公开导入指南的 ScheduleImport，
  * 结合真实脚本源码有三处关键契约：
  *
  * 1. **baseURL 决定同源**：必须以 `https://api.wakeup.fun/` 为 baseURL 加载空白页，

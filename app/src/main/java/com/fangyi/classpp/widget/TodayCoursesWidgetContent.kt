@@ -17,6 +17,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -35,11 +36,16 @@ import com.fangyi.classpp.ui.theme.widgetTextStyles
  *
  * 视觉与 `ui/components/CourseInfoCard.kt` 同一套：左侧课程色竖条 4dp + 12dp 间距 + 文字列
  * （课程名 / 时间 · 地点）。取色语义：
- * - 组件底 `colorScheme.background`，课程行是 `surface` 行卡，当前节换
- *   `classppColors.primaryContainerSolid` 选中底、竖条改 `colorScheme.primary`；
+ * - 组件底是 `colorScheme.background` 单层圆角卡面（小米系 24dp、其余 20dp）；课程行是
+ *   `surface` 行卡，当前节换 `classppColors.primaryContainerSolid`
+ *   选中底、竖条改 `colorScheme.primary`；
  * - 文字仍按规范取色：标题 `onSurface`、时间/地点 `secondaryText`。
  *
- * 取色 / 字号全部来自 [WidgetColors] / [WidgetTextStyles]（ui/theme 从既有 token 派生），
+ * 版式：行卡按权重弹性铺满（不留底部空条）、色条通高胶囊、行距 6dp，不画 1dp 描边壳。
+ * 支持「适应布局」档位（[WidgetLayoutMode]）：按档位在卡片上下各内缩一段，换桌面网格后
+ * 卡片视觉高度与标准档一致，多余高度透明留白。
+ *
+ * 取色 / 字号全部来自 [WidgetColors] / [WidgetTextStyles]（ui/theme 按组件设计给定），
  * 本文件只做布局与尺寸。
  */
 @Composable
@@ -47,32 +53,41 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
     val context = LocalContext.current
     val colors = state.palette.toColors()
     val styles = widgetTextStyles(colors)
-    // 4×2 目标显示 3 行；launcher 给的单元格更矮时按实际高度降为 2 / 1 行，不裁切文字
-    val maxRows = maxRowsForHeight(LocalSize.current.height)
+    val insetTop = state.insetTopDp.dp
+    val insetBottom = state.insetBottomDp.dp
+    // 行数按「扣掉适应布局内缩后的可用高度」计算（4×2 基准 157dp 起放 3 行，更矮时降为 2 / 1 行）
+    val maxRows = maxRowsForHeight(LocalSize.current.height - insetTop - insetBottom)
     val rows = selectWindow(state.entries, state.nowMinute, maxRows)
     val openApp = actionStartActivity(
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 
-    // 外层是 1dp outline 描边层，内层是卡面：Glance 没有 border 修饰符，用嵌套 Box 画
+    // 适应布局：外层先按档位上下内缩再画卡片，点击区仍覆盖整个格子；
+    // 内缩出来的高度透明留白
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(colors.outline)
-            .cornerRadius(CardCornerRadius)
-            .padding(CardBorderWidth)
+            .padding(top = insetTop, bottom = insetBottom)
             .clickable(openApp),
     ) {
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(colors.background)
-                .cornerRadius(CardCornerRadius - CardBorderWidth)
-                .padding(horizontal = CardPaddingHorizontal, vertical = CardPaddingVertical),
+                .cornerRadius(CardCornerRadius)
+                .padding(
+                    start = CardPaddingHorizontal,
+                    top = CardPaddingTop,
+                    end = CardPaddingHorizontal,
+                    bottom = CardPaddingBottom,
+                ),
         ) {
             Column(modifier = GlanceModifier.fillMaxSize()) {
                 Row(
-                    modifier = GlanceModifier.fillMaxWidth().height(HeaderHeight),
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .height(HeaderHeight)
+                        .padding(horizontal = HeaderPaddingHorizontal),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -95,8 +110,12 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                 }
                 Spacer(modifier = GlanceModifier.height(HeaderGap))
                 if (state.entries.isEmpty()) {
+                    // 底部留白把文案重心略上提，桌面里看起来才居中
                     Box(
-                        modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .defaultWeight()
+                            .padding(bottom = EmptyTextBottomBias),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -118,6 +137,7 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                             entry = entry,
                             colors = colors,
                             styles = styles,
+                            modifier = GlanceModifier.defaultWeight(),
                         )
                     }
                 }
@@ -144,6 +164,7 @@ private fun CourseRow(
     entry: WidgetCourseRow,
     colors: WidgetColors,
     styles: WidgetTextStyles,
+    modifier: GlanceModifier = GlanceModifier,
 ) {
     val context = LocalContext.current
     val timeRange = context.getString(
@@ -158,9 +179,8 @@ private fun CourseRow(
         context.getString(R.string.widget_course_detail, timeRange, location)
     }
     // 底色 + 圆角必须先于 padding：背景要盖住整行（含行内缩进）
-    val rowModifier = GlanceModifier
+    val rowModifier = modifier
         .fillMaxWidth()
-        .height(RowHeight)
         .background(if (entry.current) colors.currentRowBackground else colors.surface)
         .cornerRadius(RowCornerRadius)
         .padding(horizontal = RowPaddingHorizontal)
@@ -169,13 +189,21 @@ private fun CourseRow(
         modifier = rowModifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 色条通高：外盒上下内缩 6dp，内盒把颜色铺满剩余高度（圆角 2dp = 半宽，端头全圆）
         Box(
             modifier = GlanceModifier
                 .width(BarWidth)
-                .height(BarHeight)
-                .background(Color(entry.barColor))
-                .cornerRadius(BarCornerRadius),
-        ) {}
+                .fillMaxHeight()
+                .padding(vertical = BarVerticalInset),
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .width(BarWidth)
+                    .fillMaxHeight()
+                    .background(Color(entry.barColor))
+                    .cornerRadius(BarCornerRadius),
+            ) {}
+        }
         Spacer(modifier = GlanceModifier.width(BarTextGap))
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(text = entry.name, style = styles.courseTitle, maxLines = 1)
@@ -185,33 +213,40 @@ private fun CourseRow(
     }
 }
 
-/** 按组件实际高度算能放几行：卡内边距 + 标题行 + 标题下间距之后，按「行高 + 行距」步进。 */
+/** 按组件实际高度算能放几行：卡内边距 + 标题行 + 标题下间距之后，按「最小行高 + 行距」步进。 */
 internal fun maxRowsForHeight(height: Dp): Int {
-    val usable = height - CardPaddingVertical * 2 - HeaderHeight - HeaderGap
+    val usable = height - CardPaddingTop - CardPaddingBottom - HeaderHeight - HeaderGap
     if (usable <= 0.dp) return 0
-    val rows = ((usable + RowGap) / (RowHeight + RowGap)).toInt()
+    val rows = ((usable + RowGap) / (MinRowHeight + RowGap)).toInt()
     return rows.coerceIn(0, MaxRows)
 }
 
-// ---- 几何（4×2 目标 ≈ 320×150dp：卡内 3 行需要约 143dp，110dp 最小高度放 2 行） ----
+// ---- 几何（卡面左右 12 / 上 10 / 下 12、标题↔首卡 6；14sp+12sp 两行约 31.5dp：
+// 4×2 基准 157dp（真机实测 2 格高度）内容区 109dp，157dp 起放 3 行 ≈ 32.3dp/行） ----
+// 行卡弹性满高：[MinRowHeight] 只用于按高度数行数，实际行高由 weight 均分。
+// 适应布局档位（WidgetLayoutMode）的上下内缩在内容里扣除后再算行数。
+// HyperOS（小米系）桌面组件按系统规范用 24dp 外框圆角，其余 20dp。
 // 注：Glance 的 cornerRadius 只在 Android 12+ 生效，更低版本回退直角；这是平台限制，
 // 不影响卡面颜色与行布局。
-private val CardCornerRadius = 20.dp
-private val CardBorderWidth = 1.dp
-private val CardPaddingHorizontal = 16.dp
-private val CardPaddingVertical = 2.dp
+private val CardCornerRadius: Dp
+    get() = if (WidgetLayoutMode.isXiaomiDevice) 24.dp else 20.dp
+private val CardPaddingHorizontal = 12.dp
+private val CardPaddingTop = 10.dp
+private val CardPaddingBottom = 12.dp
 private val HeaderHeight = 20.dp
-private val HeaderGap = 1.dp
+private val HeaderGap = 6.dp
+private val HeaderPaddingHorizontal = 6.dp
 private val HeaderCountGap = 8.dp
-private val RowHeight = 38.dp
-private val RowGap = 2.dp
+private val MinRowHeight = 32.dp
+private val RowGap = 6.dp
 private val RowCornerRadius = 12.dp
 private val RowPaddingHorizontal = 6.dp
 private val BarWidth = 4.dp
-private val BarHeight = 32.dp
+private val BarVerticalInset = 6.dp
 private val BarCornerRadius = 2.dp
 private val BarTextGap = 12.dp
 private val TitleMetaGap = 1.dp
+private val EmptyTextBottomBias = 12.dp
 
 /** 拉高后最多显示的行数：留出余量给未来 4×4，不无限铺满。 */
 private const val MaxRows = 6

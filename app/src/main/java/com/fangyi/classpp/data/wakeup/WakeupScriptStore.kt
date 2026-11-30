@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
  */
 object WakeupScriptStore {
 
-    /** 拾光课表云端脚本仓库（NexioSchedule 同源） */
+    /** 拾光课表云端脚本仓库 */
     private const val SCRIPT_URL =
         "https://gitee.com/XingHeYuZhuan-gh/shiguang_warehouse/raw/main/resources/GLOBAL_TOOLS/wake_up.js"
 

@@ -5,6 +5,8 @@ import android.content.res.Configuration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle as ComposeTextStyle
 import androidx.compose.ui.text.font.FontWeight as ComposeFontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import androidx.glance.text.FontWeight as GlanceFontWeight
 import androidx.glance.text.TextStyle as GlanceTextStyle
 import androidx.glance.unit.ColorProvider
@@ -13,15 +15,17 @@ import com.fangyi.classpp.ui.schedule.CourseColor as UiCourseColor
 import com.fangyi.classpp.ui.schedule.barColor
 
 /**
- * 桌面小组件（Glance）的取色与文字样式：widget 侧不写色值、不写字号。
+ * 桌面小组件（Glance）的取色与文字样式：widget 侧不写色值。
  *
  * - 颜色：深浅与主题色经 [ThemePreferences] 解析后走 [buildClassppColorScheme] /
  *   [buildClassppColors]，与 App 内完全同源（主题色八档、深色 surface、次级文字灰都跟随）。
- * - 文字：字号 / 字重从 [ClassppTextTokens] 派生，这里只做 Compose → Glance 的类型转换。
+ * - 文字：组件专用字号与字重——顶部标题与「今日 X 节」计数同为 14sp DemiBold（计数用
+ *   次级灰）、课程名 14sp Medium、时间·地点 12sp Normal；空态提示仍取
+ *   [ClassppTextTokens.emptyHint]。
  *
  * 平台限制（Glance 1.2.0，已登记到 docs/字体使用规范.md 第 14 节）：
- * 1. `androidx.glance.text.FontWeight` 只有 Normal / Medium / Bold，**没有 SemiBold**：
- *    规范里的 600 标题落到 Medium(500)。Bold 被规范禁用，不因平台缺档改用它。
+ * 1. `androidx.glance.text.FontWeight` 只有 Normal / Medium / Bold，**没有 DemiBold /
+ *    SemiBold(600)**：组件顶部标题按 DemiBold 设计，落到 Medium(500)；Bold 保持全局禁用。
  * 2. `TextStyle` 没有 lineHeight / fontFeatureSettings：单行短文本按系统行高渲染，
  *    时间数字不做 tnum——组件内文字不会原地换值，没有抖动问题。
  */
@@ -30,7 +34,6 @@ internal data class WidgetColors(
     /** 组件整体底：与课表页页面底同源（background），课程行在其上作 surface 行卡。 */
     val background: Color,
     val surface: Color,
-    val outline: Color,
     val onSurface: Color,
     val secondaryText: Color,
     val primary: Color,
@@ -42,15 +45,15 @@ internal data class WidgetColors(
         UiCourseColor.valueOf(color.name).barColor(dark)
 }
 
-/** widget 用到的全部文字样式，语义与 App 内的 token 一一对应。 */
+/** widget 用到的全部文字样式：前四档为组件专用字号，空态沿用 App token。 */
 internal data class WidgetTextStyles(
-    /** 顶部「第 N 周 · 周X」：cardTitle（16sp SemiBold）。 */
+    /** 顶部「第 N 周 · 周X」：14sp DemiBold（Glance 落到 Medium），主文字色。 */
     val headerTitle: GlanceTextStyle,
-    /** 顶部「今日 N 节」：metaText（14sp Normal），次级灰。 */
+    /** 顶部「今日 N 节」：14sp DemiBold（与标题同字号字重），次级灰。 */
     val headerMeta: GlanceTextStyle,
-    /** 课程名：fieldLabel（16sp SemiBold），主文字色。 */
+    /** 课程名：14sp Medium，主文字色。 */
     val courseTitle: GlanceTextStyle,
-    /** 时间 · 地点：settingsDescription（14sp Normal），次级灰。 */
+    /** 时间 · 地点：12sp Normal，次级灰。 */
     val courseMeta: GlanceTextStyle,
     /** 空态提示：emptyHint（14sp Normal），次级灰。 */
     val empty: GlanceTextStyle,
@@ -66,7 +69,6 @@ internal fun resolveWidgetColors(context: Context): WidgetColors {
         dark = dark,
         background = scheme.background,
         surface = scheme.surface,
-        outline = scheme.outline,
         onSurface = scheme.onSurface,
         secondaryText = colors.secondaryText,
         primary = scheme.primary,
@@ -84,12 +86,29 @@ internal fun resolveWidgetDarkTheme(context: Context): Boolean =
         ThemeMode.Dark -> true
     }
 
+// 组件专用字号（设计指定，均取自 UI 阶梯档位）
+private val WidgetHeaderFontSize = 14.sp
+private val WidgetCourseTitleFontSize = 14.sp
+private val WidgetCourseMetaFontSize = 12.sp
+// 顶部标题设计字重 DemiBold(600)：Glance 只有 Normal / Medium / Bold，600 映射到 Medium(500)
+private val WidgetHeaderWeight = GlanceFontWeight.Medium
+
 internal fun widgetTextStyles(colors: WidgetColors): WidgetTextStyles = WidgetTextStyles(
-    headerTitle = ClassppTextTokens.cardTitle.toWidgetStyle(colors.onSurface),
-    headerMeta = ClassppTextTokens.metaText.toWidgetStyle(colors.secondaryText),
-    courseTitle = ClassppTextTokens.fieldLabel.toWidgetStyle(colors.onSurface),
-    courseMeta = ClassppTextTokens.settingsDescription.toWidgetStyle(colors.secondaryText),
+    headerTitle = widgetStyle(WidgetHeaderFontSize, WidgetHeaderWeight, colors.onSurface),
+    headerMeta = widgetStyle(WidgetHeaderFontSize, WidgetHeaderWeight, colors.secondaryText),
+    courseTitle = widgetStyle(WidgetCourseTitleFontSize, GlanceFontWeight.Medium, colors.onSurface),
+    courseMeta = widgetStyle(WidgetCourseMetaFontSize, GlanceFontWeight.Normal, colors.secondaryText),
     empty = ClassppTextTokens.emptyHint.toWidgetStyle(colors.secondaryText),
+)
+
+private fun widgetStyle(
+    fontSize: TextUnit,
+    fontWeight: GlanceFontWeight,
+    color: Color,
+): GlanceTextStyle = GlanceTextStyle(
+    color = ColorProvider(color),
+    fontSize = fontSize,
+    fontWeight = fontWeight,
 )
 
 private fun ComposeTextStyle.toWidgetStyle(color: Color): GlanceTextStyle = GlanceTextStyle(

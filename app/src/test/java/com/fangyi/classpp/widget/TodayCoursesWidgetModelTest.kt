@@ -26,7 +26,6 @@ class TodayCoursesWidgetModelTest {
         dark = false,
         background = Color.LightGray,
         surface = Color.White,
-        outline = Color.Gray,
         onSurface = Color.Black,
         secondaryText = Color.Gray,
         primary = Color.Blue,
@@ -93,25 +92,52 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
+    fun widgetLayoutModeCarriesInsetTable() {
+        // 适应布局档位的 insets 口径（top / bottom dp）
+        assertEquals(0 to 0, WidgetLayoutMode.Standard.run { insetTopDp to insetBottomDp })
+        assertEquals(12 to 14, WidgetLayoutMode.Grid4x6.run { insetTopDp to insetBottomDp })
+        assertEquals(8 to 10, WidgetLayoutMode.Grid4x7.run { insetTopDp to insetBottomDp })
+        assertEquals(21 to 5, WidgetLayoutMode.Grid4x6NoText.run { insetTopDp to insetBottomDp })
+        assertEquals(17 to 2, WidgetLayoutMode.Grid4x7NoText.run { insetTopDp to insetBottomDp })
+    }
+
+    @Test
+    fun snapshotRoundTripsAdaptiveInset() {
+        val state = buildTodayCoursesWidgetState(
+            schedule = schedule(),
+            today = IsoDate.of(2026, 9, 10),
+            nowMinute = 10 * 60 + 30,
+            colors = paletteColors,
+            insetTopDp = 12,
+            insetBottomDp = 14,
+        )
+
+        val decoded = decodeWidgetState(encodeWidgetState(state))
+        assertEquals(state, decoded)
+        assertEquals(12, decoded?.insetTopDp)
+        assertEquals(14, decoded?.insetBottomDp)
+    }
+
+    @Test
     fun fourByTwoHeightFitsThreeRows() {
-        // 4×2 目标高度约 150dp：紧凑布局后 3 行只需 143dp，不再因为高度算成 2 行
-        assertEquals(3, maxRowsForHeight(150.dp))
-        assertEquals(3, maxRowsForHeight(170.dp))
+        // 4×2 基准 157dp（真机实测 2 格高度）下 14sp/12sp 行高 32dp 即可放 3 行；150dp 目标为 2 行
+        assertEquals(2, maxRowsForHeight(150.dp))
+        assertEquals(3, maxRowsForHeight(157.dp))
     }
 
     @Test
     fun shorterWidgetDegradesGracefully() {
-        assertEquals(2, maxRowsForHeight(110.dp))
+        assertEquals(1, maxRowsForHeight(110.dp))
         assertEquals(2, maxRowsForHeight(140.dp))
-        assertEquals(1, maxRowsForHeight(75.dp))
+        assertEquals(0, maxRowsForHeight(75.dp))
         assertEquals(0, maxRowsForHeight(20.dp))
         assertEquals(6, maxRowsForHeight(400.dp))
     }
 
     @Test
     fun fourByTwoShowsThreeCoursesOutOfFive() {
-        // 回归：当天有 5 节时，4×2 小组件应渲染 3 节而不是只有 2 节
-        val rows = selectWindow(fiveRows, nowMinute = 15 * 60, maxRowsForHeight(150.dp))
+        // 回归：当天有 5 节时，真机 4×2（157dp）小组件应渲染 3 节而不是只有 2 节
+        val rows = selectWindow(fiveRows, nowMinute = 15 * 60, maxRowsForHeight(157.dp))
         assertEquals(listOf("b", "c", "d"), rows.map { it.courseId })
     }
 

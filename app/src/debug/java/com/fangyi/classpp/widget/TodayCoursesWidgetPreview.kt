@@ -78,7 +78,6 @@ private fun previewWidgetColors(dark: Boolean): WidgetColors {
         dark = dark,
         background = scheme.background,
         surface = scheme.surface,
-        outline = scheme.outline,
         onSurface = scheme.onSurface,
         secondaryText = colors.secondaryText,
         primary = scheme.primary,
@@ -86,8 +85,8 @@ private fun previewWidgetColors(dark: Boolean): WidgetColors {
     )
 }
 
-/** 浅色：4×2 三行（当前节在窗口中间）、最小尺寸两行、拉高五行全显。 */
-@Preview(widthDp = 320, heightDp = 150)
+/** 浅色：4×2 基准 157dp（真机实测 2 格高度）、最小尺寸一档、拉高全显。 */
+@Preview(widthDp = 320, heightDp = 157)
 @Preview(widthDp = 250, heightDp = 110)
 @Preview(widthDp = 320, heightDp = 300)
 @Composable
@@ -95,15 +94,15 @@ private fun TodayCoursesWidgetPreviewLight() {
     TodayCoursesWidgetContent(previewState(dark = false))
 }
 
-/** 深色：4×2 三行。 */
-@Preview(widthDp = 320, heightDp = 150)
+/** 深色：4×2 基准 157dp。 */
+@Preview(widthDp = 320, heightDp = 157)
 @Composable
 private fun TodayCoursesWidgetPreviewDark() {
     TodayCoursesWidgetContent(previewState(dark = true))
 }
 
 /** 浅色无课：当天没有课的空态。 */
-@Preview(widthDp = 320, heightDp = 150)
+@Preview(widthDp = 320, heightDp = 157)
 @Composable
 private fun TodayCoursesWidgetPreviewEmpty() {
     TodayCoursesWidgetContent(previewState(dark = false).copy(entries = emptyList()))
