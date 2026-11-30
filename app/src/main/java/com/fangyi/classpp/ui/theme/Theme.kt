@@ -13,7 +13,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import com.fangyi.classpp.ui.motion.NoOpIndication
 
 // 显式装配的槽位之外，secondary / tertiary / outlineVariant 等停留 M3 紫色基线：
 // 当前业务零消费属有意留白，任何槽位使用前必须先在此显式装配（见《颜色使用规范》第 12 节）。

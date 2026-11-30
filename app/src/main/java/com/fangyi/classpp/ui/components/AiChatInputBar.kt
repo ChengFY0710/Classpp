@@ -74,7 +74,7 @@ import com.fangyi.classpp.ui.theme.SheetFieldHeight
 import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
 import com.fangyi.classpp.ui.theme.classppColors
 import com.fangyi.classpp.ui.theme.classppTextStyles
-import com.fangyi.classpp.ui.theme.glassPressFeedback
+import com.fangyi.classpp.ui.motion.glassPressFeedback
 import com.fangyi.classpp.ui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.shadow.Shadow

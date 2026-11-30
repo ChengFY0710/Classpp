@@ -82,7 +82,7 @@ import com.fangyi.classpp.ui.theme.SheetShape
 import com.fangyi.classpp.ui.theme.TopBarRowHorizontalPadding
 import com.fangyi.classpp.ui.theme.classppColors
 import com.fangyi.classpp.ui.theme.classppTextStyles
-import com.fangyi.classpp.ui.theme.glassPressFeedback
+import com.fangyi.classpp.ui.motion.glassPressFeedback
 import com.fangyi.classpp.ui.theme.glassSurface
 import com.fangyi.classpp.ui.theme.isGlassStyleEnabled
 import com.fangyi.classpp.ui.theme.rememberGlassBackdrop

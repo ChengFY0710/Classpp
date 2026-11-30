@@ -2,7 +2,6 @@ package com.fangyi.classpp.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -11,8 +10,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.ui.motion.pressFeedback
-import com.fangyi.classpp.ui.motion.pressScale
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -30,7 +27,8 @@ import com.kyant.backdrop.shadow.Shadow
  * 折射裁进组件形状，表面再叠原底色 × [tintAlpha] 染色——色相不变、透出玻璃感；
  * lens 折射仅 API 33+，31-32 只留模糊+染色（玻璃整体启用需 API 31+，见
  * [isGlassStyleEnabled]）。配套接线：[rememberGlassBackdrop]（采样层）、
- * [glassPressFeedback] / [glassSurface]（按压与底材的非玻璃回退）。
+ * [glassSurface]（底材与非玻璃回退）、`ui.motion.glassPressFeedback`（按压动效，
+ * 属动效层不在本文件）。
  */
 data class LiquidGlassStyle(
     val blurRadius: Dp,
@@ -97,43 +95,18 @@ fun rememberGlassBackdrop(backgroundColor: Color): LayerBackdrop {
 }
 
 /**
- * 玻璃按钮的按压反馈（玻璃/非玻璃二选一）：[backdrop] 非空且 API 31+ 走 Q弹按压
- * 放大（pressScale：官方软弹簧果冻过冲 + 沿轮廓加色提亮）；否则维持 pressFeedback
- * （硬节奏缩放提亮）。接在带 clip 的图层（柔影等）之前——投影随组件一起放大。
- * [pressedScale] 属动效由调用点自定（顶栏胶囊 1.10、导航胶囊 1.15），不进样式。
- */
-@Composable
-fun Modifier.glassPressFeedback(
-    interactionSource: InteractionSource,
-    shape: Shape,
-    backdrop: Backdrop?,
-    pressedScale: Float = 1.10f,
-): Modifier = then(
-    if (backdrop != null && Build.VERSION.SDK_INT >= 31) {
-        Modifier.pressScale(
-            interactionSource = interactionSource,
-            shape = shape,
-            pressedScale = pressedScale,
-        )
-    } else {
-        Modifier.pressFeedback(
-            interactionSource = interactionSource,
-            shape = shape,
-            scale = pressedScale,
-        )
-    },
-)
-
-/**
- * 玻璃按钮的底材（玻璃/非玻璃二选一，[glassPressFeedback] 的配套）：[backdrop] 非空
- * 且 API 31+ 由 drawBackdrop 出底——采样内容经 [style] 的模糊/折射裁进 [shape]，
- * 表面叠染色（[tint] 非空用原值，如导航胶囊选中蓝；null = [containerColor] ×
+ * 玻璃按钮的底材（玻璃/非玻璃二选一，按压反馈的配套，见 `ui.motion.glassPressFeedback`）：
+ * [backdrop] 非空且 API 31+ 由 drawBackdrop 出底——采样内容经 [style] 的模糊/折射裁进
+ * [shape]，表面叠染色（[tint] 非空用原值，如导航胶囊选中蓝；null = [containerColor] ×
  * [LiquidGlassStyle.tintAlpha]，色相不变透出玻璃感）；否则维持实心底
  * [Modifier.background]。[shadow] 是 drawBackdrop 的外投影，默认沿用库的
  * [Shadow.Default]（24dp / 黑 10%）；小尺寸玻璃圆钮嫌浓时可传更轻的 [Shadow]，
  * 传 null 完全关闭（仅玻璃路径生效，非玻璃回退不画投影）。缩放会让采样跟着放大
  * （无 layerBlock 补偿），blur + 染色 + 1.1 左右的小倍率下不可感知，全 app 玻璃
  * 按钮同一取舍。
+ *
+ * 按压反馈不在本文件：`Modifier.glassPressFeedback` 需要 motion 的 pressScale /
+ * pressFeedback，属动效层（`ui.motion`），theme 不反向依赖 motion。
  */
 fun Modifier.glassSurface(
     shape: Shape,

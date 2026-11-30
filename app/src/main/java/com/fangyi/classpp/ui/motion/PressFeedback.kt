@@ -2,7 +2,6 @@ package com.fangyi.classpp.ui.motion
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,10 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.node.DelegatableNode
-import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.Job
@@ -232,23 +228,3 @@ fun Modifier.pressSelectable(
     )
 }
 
-/**
- * 空 Indication：在 ClassppTheme 根部替换 LocalIndication，去掉裸 clickable 的涟漪——
- * 点击反馈统一由 pressFeedback/pressClickable 接管后，涟漪退场。
- *
- * foundation 1.10.4 起 Indication 的扩展点是 [IndicationNodeFactory]
- * （旧的 IndicationInstance / rememberUpdatedInstance 已弃用至 ERROR 级，不可实现）；
- * 接口契约要求单例值等价，故覆写 equals/hashCode。
- */
-object NoOpIndication : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode =
-        object : Modifier.Node(), DrawModifierNode {
-            override fun ContentDrawScope.draw() {
-                drawContent()
-            }
-        }
-
-    override fun equals(other: Any?): Boolean = other === this
-
-    override fun hashCode(): Int = 0
-}

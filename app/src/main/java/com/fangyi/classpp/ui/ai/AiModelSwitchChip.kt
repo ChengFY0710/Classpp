@@ -45,7 +45,7 @@ import com.fangyi.classpp.ui.theme.ClassppTextTokens
 import com.fangyi.classpp.ui.theme.LiquidGlassStyle
 import com.fangyi.classpp.ui.theme.PillShape
 import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.theme.glassPressFeedback
+import com.fangyi.classpp.ui.motion.glassPressFeedback
 import com.fangyi.classpp.ui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.shadow.Shadow

@@ -95,7 +95,7 @@ import com.fangyi.classpp.ui.theme.LocalNavigationBarHeight
 import com.fangyi.classpp.ui.theme.LocalStatusBarHeight
 import com.fangyi.classpp.ui.theme.LocalStatusBarInsets
 import com.fangyi.classpp.ui.theme.PillShape
-import com.fangyi.classpp.ui.theme.glassPressFeedback
+import com.fangyi.classpp.ui.motion.glassPressFeedback
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
