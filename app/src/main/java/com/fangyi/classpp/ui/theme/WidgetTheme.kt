@@ -27,6 +27,8 @@ import com.fangyi.classpp.ui.schedule.barColor
  */
 internal data class WidgetColors(
     val dark: Boolean,
+    /** 组件整体底：与课表页页面底同源（background），课程行在其上作 surface 行卡。 */
+    val background: Color,
     val surface: Color,
     val outline: Color,
     val onSurface: Color,
@@ -62,6 +64,7 @@ internal fun resolveWidgetColors(context: Context): WidgetColors {
     val colors = buildClassppColors(dark, accent)
     return WidgetColors(
         dark = dark,
+        background = scheme.background,
         surface = scheme.surface,
         outline = scheme.outline,
         onSurface = scheme.onSurface,

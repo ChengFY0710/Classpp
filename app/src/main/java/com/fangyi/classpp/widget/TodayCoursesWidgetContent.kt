@@ -34,11 +34,12 @@ import com.fangyi.classpp.ui.theme.widgetTextStyles
  * 「今日课程」组件（4×2）的 Glance 布局。
  *
  * 视觉与 `ui/components/CourseInfoCard.kt` 同一套：左侧课程色竖条 4dp + 12dp 间距 + 文字列
- * （课程名 / 时间 · 地点）。差异只有两处，都是「当前节」语义：
- * - 当前节竖条改 `colorScheme.primary`、整行加 `classppColors.primaryContainerSolid` 选中底；
+ * （课程名 / 时间 · 地点）。取色语义：
+ * - 组件底 `colorScheme.background`，课程行是 `surface` 行卡，当前节换
+ *   `classppColors.primaryContainerSolid` 选中底、竖条改 `colorScheme.primary`；
  * - 文字仍按规范取色：标题 `onSurface`、时间/地点 `secondaryText`。
  *
- * 卡面 / 描边 / 字号全部来自 [WidgetColors] / [WidgetTextStyles]（ui/theme 从既有 token 派生），
+ * 取色 / 字号全部来自 [WidgetColors] / [WidgetTextStyles]（ui/theme 从既有 token 派生），
  * 本文件只做布局与尺寸。
  */
 @Composable
@@ -65,7 +66,7 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(colors.surface)
+                .background(colors.background)
                 .cornerRadius(CardCornerRadius - CardBorderWidth)
                 .padding(horizontal = CardPaddingHorizontal, vertical = CardPaddingVertical),
         ) {
@@ -160,15 +161,8 @@ private fun CourseRow(
     val rowModifier = GlanceModifier
         .fillMaxWidth()
         .height(RowHeight)
-        .then(
-            if (entry.current) {
-                GlanceModifier
-                    .background(colors.currentRowBackground)
-                    .cornerRadius(RowCornerRadius)
-            } else {
-                GlanceModifier
-            },
-        )
+        .background(if (entry.current) colors.currentRowBackground else colors.surface)
+        .cornerRadius(RowCornerRadius)
         .padding(horizontal = RowPaddingHorizontal)
 
     Row(

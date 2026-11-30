@@ -24,6 +24,7 @@ class TodayCoursesWidgetModelTest {
 
     private val paletteColors = WidgetColors(
         dark = false,
+        background = Color.LightGray,
         surface = Color.White,
         outline = Color.Gray,
         onSurface = Color.Black,

@@ -76,6 +76,7 @@ private fun previewWidgetColors(dark: Boolean): WidgetColors {
     val colors = buildClassppColors(dark, ThemeAccent.Blue)
     return WidgetColors(
         dark = dark,
+        background = scheme.background,
         surface = scheme.surface,
         outline = scheme.outline,
         onSurface = scheme.onSurface,

@@ -39,6 +39,8 @@ private val SnapshotJson = Json { ignoreUnknownKeys = true }
 @Serializable
 internal data class WidgetPalette(
     val dark: Boolean,
+    /** 组件整体底；不给默认值：旧快照缺此键走解码失败回退 initialState（默认 0 会渲染成透明黑）。 */
+    val background: Int,
     val surface: Int,
     val outline: Int,
     val onSurface: Int,
@@ -74,6 +76,7 @@ internal data class TodayCoursesWidgetState(
 
 internal fun WidgetColors.toPalette(): WidgetPalette = WidgetPalette(
     dark = dark,
+    background = background.toArgb(),
     surface = surface.toArgb(),
     outline = outline.toArgb(),
     onSurface = onSurface.toArgb(),
@@ -84,6 +87,7 @@ internal fun WidgetColors.toPalette(): WidgetPalette = WidgetPalette(
 
 internal fun WidgetPalette.toColors(): WidgetColors = WidgetColors(
     dark = dark,
+    background = Color(background),
     surface = Color(surface),
     outline = Color(outline),
     onSurface = Color(onSurface),
