@@ -385,6 +385,8 @@
     <string name="empty_title">No schedule yet</string>
     <string name="empty_desc">Create a schedule to start recording classes</string>
     <string name="create_schedule">Create Schedule</string>
+    <string name="new_schedule_import_group">Import</string>
+    <string name="new_schedule_import_desc">Import from the academic system, AI scan, Shiguang, or a schedule file</string>
     <string name="schedule_name_label">Schedule Name</string>
     <string name="schedule_name_hint">e.g. Spring 2026</string>
     <string name="term_start">Term Start</string>

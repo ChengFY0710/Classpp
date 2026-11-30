@@ -20,8 +20,8 @@ import com.fangyi.classpp.ui.components.BottomDateSelectCard
 import com.fangyi.classpp.ui.components.BottomNumberSelectCard
 import com.fangyi.classpp.ui.components.CardSection
 import com.fangyi.classpp.ui.components.OverlaySheet
-import com.fangyi.classpp.ui.components.SettingsCard
-import com.fangyi.classpp.ui.components.SettingsCardItem
+import com.fangyi.classpp.ui.components.SettingsCardwithIcon
+import com.fangyi.classpp.ui.components.SettingsCardwithIconItem
 import com.fangyi.classpp.ui.components.SheetImeBehavior
 import com.fangyi.classpp.ui.components.SheetTextField
 import com.fangyi.classpp.ui.components.SheetTopAction
@@ -37,7 +37,8 @@ import dev.chrisbanes.haze.rememberHazeState
  * 「确认」胶囊在右上、「取消」在左上（confirmAtEnd，同课程编辑面板的顶栏排布）；
  * 创建的实际执行由调用方负责（createSchedule 在无激活课表时自动激活新课表），这里纯 UI。
  *
- * 表单末尾另有「导入」入口卡（[SettingsCard]，仅 [onImport] 非空时渲染）：空态新建时
+ * 表单末尾另有「导入」入口卡（[SettingsCardwithIcon]，置于「导入」题 [CardSection] 分组内，
+ * 仅 [onImport] 非空时渲染）：空态新建时
  * 不想手动建空表的用户点击即刻唤起导入课表浮层（[ScheduleImportSheets]，调用方挂载，
  * 叠在本浮层之上）；盖上来时本浮层经 [covered] 缩小后退（分层动效同其他浮层叠层）。
  * 切换课表浮层的「新建」不传（已有课表的场景没有空态导入诉求）。
@@ -152,10 +153,11 @@ internal fun NewScheduleSheet(
             //（教务/AI 识别/拾光/Wakeup/JSON 文件/剪贴板，浮层由调用方挂载）。
             // 仅空态新建渲染（onImport 非空）；切换课表的「新建」没有空态导入诉求
             onImport?.let {
-                CardSection {
-                    SettingsCard(
+                CardSection(title = stringResource(R.string.new_schedule_import_group)) {
+                    SettingsCardwithIcon(
                         items = listOf(
-                            SettingsCardItem.Nav(
+                            SettingsCardwithIconItem(
+                                icon = R.drawable.ic_calendar_arrow_down,
                                 label = stringResource(R.string.import_sheet_title),
                                 description = stringResource(R.string.new_schedule_import_desc),
                                 onClick = it,

@@ -520,6 +520,7 @@
     <string name="empty_title">还没有课表</string>
     <string name="empty_desc">创建一份课表，开始记录课程</string>
     <string name="create_schedule">创建课表</string>
+    <string name="new_schedule_import_group">导入</string>
     <string name="new_schedule_import_desc">从教务系统、AI 识别、拾光或课表文件导入</string>
     <string name="schedule_name_label">课表名称</string>
     <string name="schedule_name_hint">如：2026春</string>
