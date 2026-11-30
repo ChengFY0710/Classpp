@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Classpp"
 include(":app")
+include(":freshui")
