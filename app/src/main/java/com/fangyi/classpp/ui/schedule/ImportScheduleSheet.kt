@@ -17,7 +17,9 @@ import com.fangyi.classpp.ui.components.SheetTopAction
 import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
 
 /**
- * 「导入课表」浮层：课表编辑栏的「导入」按钮打开（导入入口仅在编辑态提供）。
+ * 「导入课表」浮层：两个入口打开——有课表时由课表编辑栏的「导入」按钮（编辑态），
+ * 无课表（空态）时由新建课表浮层的「导入」卡。两个入口共用
+ * [ScheduleImportSheets] 同一宿主实例，本浮层仍纯 UI。
  *
  * 顶部复用设置页信息头部卡（[SettingsInfoHeaderCard]）：图标 + 标题 + 说明（教务未适配时
  * 引导去试拾光或 Wakeup 导入）。其下四张白卡（设计稿即独立卡、卡间露灰底），整列收进

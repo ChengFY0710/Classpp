@@ -20,6 +20,8 @@ import com.fangyi.classpp.ui.components.BottomDateSelectCard
 import com.fangyi.classpp.ui.components.BottomNumberSelectCard
 import com.fangyi.classpp.ui.components.CardSection
 import com.fangyi.classpp.ui.components.OverlaySheet
+import com.fangyi.classpp.ui.components.SettingsCard
+import com.fangyi.classpp.ui.components.SettingsCardItem
 import com.fangyi.classpp.ui.components.SheetImeBehavior
 import com.fangyi.classpp.ui.components.SheetTextField
 import com.fangyi.classpp.ui.components.SheetTopAction
@@ -35,6 +37,11 @@ import dev.chrisbanes.haze.rememberHazeState
  * 「确认」胶囊在右上、「取消」在左上（confirmAtEnd，同课程编辑面板的顶栏排布）；
  * 创建的实际执行由调用方负责（createSchedule 在无激活课表时自动激活新课表），这里纯 UI。
  *
+ * 表单末尾另有「导入」入口卡（[SettingsCard]，仅 [onImport] 非空时渲染）：空态新建时
+ * 不想手动建空表的用户点击即刻唤起导入课表浮层（[ScheduleImportSheets]，调用方挂载，
+ * 叠在本浮层之上）；盖上来时本浮层经 [covered] 缩小后退（分层动效同其他浮层叠层）。
+ * 切换课表浮层的「新建」不传（已有课表的场景没有空态导入诉求）。
+ *
  * 表单字段随浮层卸载而复位（remember，旋转重建回默认值）。
  */
 @Composable
@@ -43,6 +50,11 @@ internal fun NewScheduleSheet(
     onDismissed: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (name: String, start: IsoDate, end: IsoDate) -> Unit,
+    // 「导入」入口卡：非空 = 渲染卡片，点击直接唤起导入课表浮层（调用方挂载，
+    // 叠在本浮层之上）；null = 不渲染（切换课表的「新建」）
+    onImport: (() -> Unit)? = null,
+    // 导入课表浮层盖上来时本浮层缩小后退（上层是浮层的叠层场景，同日期滚轮弹窗）
+    covered: Boolean = false,
 ) {
     var name by remember { mutableStateOf("") }
     val defaultStart = remember { IsoDate.today() }
@@ -86,7 +98,7 @@ internal fun NewScheduleSheet(
         ),
         onDismiss = onDismiss,
         visible = visible,
-        covered = pickerVisible || weeksVisible,
+        covered = pickerVisible || weeksVisible || covered,
         onDismissed = onDismissed,
         imeBehavior = SheetImeBehavior.ContentScroll,
         // 共享采样源：叠在本浮层上的日期滚轮弹窗拿它做卡片磨砂背景模糊（见 sheetHazeState 声明处）
@@ -136,6 +148,22 @@ internal fun NewScheduleSheet(
                 },
                 onSetWeeks = { weeks -> end = endForTotalWeeks(start, end, weeks) },
             )
+            // 导入入口卡：另一条路——不手动建空表，点击即刻唤起导入课表浮层
+            //（教务/AI 识别/拾光/Wakeup/JSON 文件/剪贴板，浮层由调用方挂载）。
+            // 仅空态新建渲染（onImport 非空）；切换课表的「新建」没有空态导入诉求
+            onImport?.let {
+                CardSection {
+                    SettingsCard(
+                        items = listOf(
+                            SettingsCardItem.Nav(
+                                label = stringResource(R.string.import_sheet_title),
+                                description = stringResource(R.string.new_schedule_import_desc),
+                                onClick = it,
+                            ),
+                        ),
+                    )
+                }
+            }
         }
     }
 

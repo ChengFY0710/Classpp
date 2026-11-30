@@ -1,8 +1,6 @@
 package com.fangyi.classpp.ui.schedule
 
-import android.content.ClipboardManager
 import android.content.Context
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,7 +53,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -75,10 +72,7 @@ import com.fangyi.classpp.data.TodoReadResult
 import com.fangyi.classpp.data.TodoRepository
 import com.fangyi.classpp.data.TodoSort
 import com.fangyi.classpp.data.ai.AiChatRepository
-import com.fangyi.classpp.data.ai.AiError
-import com.fangyi.classpp.data.ai.AiScheduleRecognition
 import com.fangyi.classpp.data.expandRepeatOccurrences
-import com.fangyi.classpp.data.export.ShareCodec
 import com.fangyi.classpp.data.filterTodos
 import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.classpp.data.model.IsoDate
@@ -88,24 +82,11 @@ import com.fangyi.classpp.data.model.ScheduleFile
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoGroup
 import com.fangyi.classpp.data.model.overlappingCourses
-import com.fangyi.classpp.data.sync.AvatarImage
-import com.fangyi.classpp.data.sync.ImportBlockReason
-import com.fangyi.classpp.data.sync.ImportError
-import com.fangyi.classpp.data.sync.ImportOutcome
-import com.fangyi.classpp.data.sync.ImportSemester
-import com.fangyi.classpp.data.sync.ScheduleImportService
 import com.fangyi.classpp.data.sync.SchoolRegistry
-import com.fangyi.classpp.data.sync.SemestersOutcome
-import com.fangyi.classpp.data.sync.SessionSlot
 import com.fangyi.classpp.data.withMatchedCourseTag
-import com.fangyi.classpp.data.wakeup.WakeupImportExecutor
-import com.fangyi.classpp.data.wakeup.WakeupScheduleMapper
-import com.fangyi.classpp.data.wakeup.WakeupScriptStore
-import com.fangyi.classpp.data.wakeup.WakeupShareText
 import com.fangyi.classpp.data.sortedFor
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.LocalTodayState
-import com.fangyi.classpp.ui.components.AccountStatusUi
 import com.fangyi.classpp.ui.components.BottomFadeScrim
 import com.fangyi.classpp.ui.components.EmptyState
 import com.fangyi.classpp.ui.components.EmptyStateActionButton
@@ -114,7 +95,6 @@ import com.fangyi.classpp.ui.components.rememberHazeRetreat
 import com.fangyi.classpp.ui.components.rememberPopupActionGate
 import com.fangyi.classpp.ui.motion.LocalPageOverlayTransform
 import com.fangyi.classpp.ui.motion.Motion
-import com.fangyi.classpp.ui.motion.PageSlideOverlay
 import com.fangyi.classpp.ui.motion.TabTransitionState
 import com.fangyi.classpp.ui.motion.pageOverlayParallax
 import com.fangyi.classpp.ui.motion.rememberPageOverlayTransitionState
@@ -140,7 +120,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -182,7 +161,9 @@ private fun weekOfPage(page: Int, firstPageWeek: Int): Int = page + firstPageWee
  * 杜绝快速切 tab 时顶栏毛玻璃闪白/闪黑（详见 ui.motion 的 transitionFreeze）。
  *
  * 数据来自 [repository]（null = 尚未加载完成，显示指示器）；
- * 无激活课表时显示空状态，「创建课表」按钮打开 [NewScheduleSheet] 新建首份课表。
+ * 无激活课表时显示空状态，「创建课表」按钮打开 [NewScheduleSheet] 新建首份课表，
+ * 其「导入」卡与有课表时的编辑栏「导入」按钮共用页面末尾的 [ScheduleImportSheets]
+ * 唤起导入课表浮层（导入落库成功即激活新课表，空态翻转为网格）。
  */
 @Composable
 fun ScheduleScreen(
@@ -263,6 +244,45 @@ fun ScheduleScreen(
     var newScheduleVisible by rememberSaveable { mutableStateOf(false) }
     var newScheduleMounted by remember { mutableStateOf(false) }
 
+    // 导入课表浮层家族（ScheduleImportSheets，挂页面末尾）与切换课表浮层的屏级开关：
+    // 编辑栏「导入」（有课表）与新建浮层「导入」卡（空态）都只翻 importSheetVisible，
+    // 子浮层与导入运行态由宿主自持。开关上提到顶层是因为导入落库成功的激活路径
+    // （onImportedSchedule）要在空态/网格两个分支之外做分支处理
+    var importSheetVisible by rememberSaveable { mutableStateOf(false) }
+    // 切换课表浮层：开关、待切换目标（非空 = 脏草稿确认打开）、新建表单浮层开关
+    //（叠在切换课表上，两段式挂载见浮层处；新建失败走系统 Toast，无表单内联错误）
+    var switcherVisible by rememberSaveable { mutableStateOf(false) }
+    var pendingSwitchId by rememberSaveable { mutableStateOf("") }
+    var switcherCreateVisible by rememberSaveable { mutableStateOf(false) }
+    // 导入流程全屏网页（教务课表页/拾光网页）的导航栏让位上报落点：宿主只写这一状态，
+    // 页面末尾统一与新建浮层的让位合并成一次上报——两个上报源直写会把对方的 false
+    // 提前落场（如空态下网页退场会撤掉仍在前场的新建浮层让位）
+    var importNavOverlayActive by remember { mutableStateOf(false) }
+    // 全屏网页转场进度：设置页同款右滑进出场。进度实例挂在页面顶层：背后的课表页
+    // 按它做视差（与教务课表页共用同一条课表页视差通道），导入宿主内的全屏网页页
+    // 也读同一实例，进/退场才同步
+    val aiWebTransition = rememberPageOverlayTransitionState()
+    val schoolWebTransition = rememberPageOverlayTransitionState()
+
+    // ——— 网格交互的瞬时状态（原网格分支声明上提）：统一切换路径（performSwitch /
+    // requestSwitch）要在顶层定义（导入落库的激活也要走它，见 onImportedSchedule），
+    // 被其复位的状态必须同层可见；网格分支照旧读写，语义不变 ———
+    // 待添加的格子：[dayOfWeek, slotId]；空 = 添加面板未打开
+    var addTarget by rememberSaveable { mutableStateOf(listOf<Int>()) }
+    // 正在编辑的课程 id（点已有课卡进入）；空 = 编辑面板未打开。
+    // 编辑条目从草稿反查，删除后反查落空 → 面板自动关闭
+    var editTargetId by rememberSaveable { mutableStateOf("") }
+    // 长按菜单：被长按卡的 id + 窗口坐标；空 = 菜单未打开。
+    // 刻意不 rememberSaveable——菜单是瞬时 UI，旋转重建就收起（Rect 也不可存）
+    var menuAnchor by remember { mutableStateOf<CardMenuAnchor?>(null) }
+    // 菜单可见性，与锚点拆两态：收起只翻它，锚点保留到退场播完（onExitFinished 清）——
+    // 退场 150ms 里菜单内容稳定、行点击动作仍可命中（动作用得上锚点里的 id/坐标）
+    var menuVisible by remember { mutableStateOf(false) }
+    // 选择要编辑的交替课程：被点卡片的 id；空 = 弹窗未打开
+    var chooserSourceId by rememberSaveable { mutableStateOf("") }
+    // 新建交替课程：源课 id（长按菜单进来）；空 = 面板未打开
+    var alternateSourceId by rememberSaveable { mutableStateOf("") }
+
     // ——— 编辑态事务：保存提交 / 取消整库回滚 ———
     // 进入编辑时整库快照一次（全部课表 + 激活 id；JSON 存 saveable，进程重建后取消仍可回滚）。
     // 编辑期间的切换/设置/新建/删除/导入照旧即时落库，取消时以快照一次性恢复，保存则自然保留；
@@ -311,6 +331,86 @@ fun ScheduleScreen(
     // 删除已同步移出编辑基线（不可撤销），回滚不会使被删课表复活，退出后直接落空态
     LaunchedEffect(schedule) {
         if (schedule == null && editing) cancelEdit()
+    }
+
+    // ——— 编辑态：草稿只活在 UI 层，点保存才写回仓库 ———
+    // 会话随 editing 重开（进来时取当前课表），退出即换成占位会话、草稿丢弃；
+    // Saver 连 active 一起存，故旋转/进程重建不会把恢复出来的草稿清掉。
+    // inputs 含 schedule.id：切换激活课表时 inputs 变化 → 旧会话连同草稿一起
+    // 被丢弃、以新课表的课程快照重建——切换即隐式"丢弃旧草稿、开始编辑新课表"。
+    // 会话处于编辑态事务内（见顶部 editBaselineJson）：其余课表/设置的改动虽即时
+    // 落库，取消时都会随整库快照一并回滚，保存则随课程草稿一起保留。
+    // 声明上提到页面顶层：下方顶层统一切换路径要读 editSession 做脏检查；空态
+    //（schedule == null）键为空串且恒为占位会话（编辑态在空态会被自动取消）
+    val session: ScheduleEditSession = rememberSaveable(
+        editing,
+        schedule?.id ?: "",
+        saver = ScheduleEditSession.Saver,
+    ) {
+        if (editing && schedule != null) {
+            ScheduleEditSession(
+                draft = schedule.courses,
+                draftAdjustments = schedule.adjustments,
+            )
+        } else {
+            ScheduleEditSession.Inactive
+        }
+    }
+    val editSession: ScheduleEditSession? = session.takeIf { it.active }
+
+    // 切换激活课表：关浮层、清脏确认，并把依赖旧草稿的瞬时状态全部复位——
+    // 旧草稿的格子/编辑目标 id 在新课表里没有意义；selectedWeek 复位为未初始化，
+    // 让选周逻辑（week 计算）重新按新课表的学期位置落周。
+    // 声明上提到页面顶层：导入落库成功的激活路径（onImportedSchedule）在空态/网格
+    // 两个分支之外做分支处理，网格态要复用它
+    val performSwitch: (String) -> Unit = { id ->
+        pendingSwitchId = ""
+        switcherVisible = false
+        switcherCreateVisible = false
+        importSheetVisible = false
+        addTarget = emptyList()
+        editTargetId = ""
+        chooserSourceId = ""
+        alternateSourceId = ""
+        menuAnchor = null
+        menuVisible = false
+        selectedWeek = WEEK_UNSET
+        scope.launch {
+            // 先关浮层再落盘：id 取自列表故 NotFound 不可达，落盘失败提示后重开浮层即可重试
+            val r = repository.setActiveSchedule(id)
+            if (r is OpResult.Err) {
+                Toast.makeText(
+                    context,
+                    r.error.toEditMessage(context),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+    // 统一切换入口（行点击 / 导入 / 新建成功）：草稿有改动先弹丢弃确认。
+    // 脏检查同时看课程与调课草稿——只改了调课/调休也算未保存的修改，
+    // 否则切换会静默丢掉它们（重建会话后调课草稿不复存在）。
+    // 空态（schedule == null）没有草稿可丢：直接切换
+    val requestSwitch: (String) -> Unit = { id ->
+        if (schedule == null || id != schedule.id) {
+            if (schedule != null && editSession?.hasChanges(schedule) == true) {
+                pendingSwitchId = id
+            } else {
+                performSwitch(id)
+            }
+        }
+    }
+    // 导入落库成功（ScheduleImportSheets 回调）：收起导入浮层并激活导入的课表。
+    // 有激活课表走统一切换路径（脏草稿先确认）；空态没有草稿与网格态要复位，
+    // 直接落盘激活——空态翻转为网格，新建浮层一并收起
+    val onImportedSchedule: (String) -> Unit = { id ->
+        importSheetVisible = false
+        if (schedule == null) {
+            newScheduleVisible = false
+            scope.launch { repository.setActiveSchedule(id) }
+        } else {
+            requestSwitch(id)
+        }
     }
 
     // 今周原始周号（按日历周对齐，第 1 周 = 开学所在日历周）：开学前 ≤ 0——开学前的每个
@@ -451,29 +551,8 @@ fun ScheduleScreen(
             }
 
             // ——— 编辑态：草稿只活在 UI 层，点保存才写回仓库 ———
-            // 会话随 editing 重开（进来时取当前课表），退出即换成占位会话、草稿丢弃；
-            // Saver 连 active 一起存，故旋转/进程重建不会把恢复出来的草稿清掉。
-            // inputs 含 schedule.id：切换激活课表时 inputs 变化 → 旧会话连同草稿一起
-            // 被丢弃、以新课表的课程快照重建——切换即隐式"丢弃旧草稿、开始编辑新课表"。
-            // 会话处于编辑态事务内（见顶部 editBaselineJson）：其余课表/设置的改动虽即时
-            // 落库，取消时都会随整库快照一并回滚，保存则随课程草稿一起保留
-            val session: ScheduleEditSession = rememberSaveable(
-                editing,
-                schedule.id,
-                saver = ScheduleEditSession.Saver,
-            ) {
-                // 已落库的单次调课同样进草稿：否则编辑态网格看不到调课卡、设置调课列表
-                // 显示为空，点保存还会用空列表整份写回，把已有调课全部清掉
-                if (editing) {
-                    ScheduleEditSession(
-                        draft = schedule.courses,
-                        draftAdjustments = schedule.adjustments,
-                    )
-                } else {
-                    ScheduleEditSession.Inactive
-                }
-            }
-            val editSession: ScheduleEditSession? = session.takeIf { it.active }
+            // 会话（session/editSession）已上提到页面顶层：顶层统一切换路径读
+            // editSession 做脏检查（切换/导入成功共用），此处照旧只读
             // 编辑态内容过渡进度：0 = 浏览、1 = 编辑，驱动网格整体上滑收拢、日期带折叠
             // 与空位加号卡的渐次浮现。与顶栏换场共用 [Motion.EditMillis]（本进度配
             // [Motion.Overlay]，顶栏换场配更缓的 [Motion.Standard]），同一个 editing
@@ -487,6 +566,8 @@ fun ScheduleScreen(
             val editContentState = remember(editContentProgress) {
                 editContentProgress.asState()
             }
+            // 待添加格子 / 编辑目标 / 菜单锚点等瞬时状态上提到页面顶层（统一切换路径
+            // 要复位它们），此处照旧读写
             // 两段式挂载（同 OverlaySheet 的 mounted 手法）：退场期间加号卡保持在场、
             // 随进度淡出，播完才卸载；否则退场第一帧卡片就会凭空消失
             var editContentMounted by remember { mutableStateOf(editSession != null) }
@@ -499,26 +580,13 @@ fun ScheduleScreen(
                 )
                 if (!entering) editContentMounted = false
             }
-            // 待添加的格子：[dayOfWeek, slotId]；空 = 添加面板未打开
-            var addTarget by rememberSaveable { mutableStateOf(listOf<Int>()) }
-            // 正在编辑的课程 id（点已有课卡进入）；空 = 编辑面板未打开。
-            // 编辑条目从草稿反查，删除后反查落空 → 面板自动关闭
-            var editTargetId by rememberSaveable { mutableStateOf("") }
+            // addTarget / editTargetId / menuAnchor / menuVisible / chooserSourceId /
+            // alternateSourceId 已上提到页面顶层（统一切换路径要复位它们），此处照旧读写
             // 课程详情浮层：被点课程 id（浏览态点课卡进入）；空 = 未打开。
             // 编辑态点课卡仍开编辑面板，路由见 onEditClick；条目从当前课表反查。
             // 点的是调课卡时另外记住调课 id：详情展示目标时间并补一行原课次
             var detailTargetId by rememberSaveable { mutableStateOf("") }
             var detailAdjustmentId by rememberSaveable { mutableStateOf("") }
-            // 长按菜单：被长按卡的 id + 窗口坐标；空 = 菜单未打开。
-            // 刻意不 rememberSaveable——菜单是瞬时 UI，旋转重建就收起（Rect 也不可存）
-            var menuAnchor by remember { mutableStateOf<CardMenuAnchor?>(null) }
-            // 菜单可见性，与锚点拆两态：收起只翻它，锚点保留到退场播完（onExitFinished 清）——
-            // 退场 150ms 里菜单内容稳定、行点击动作仍可命中（动作用得上锚点里的 id/坐标）
-            var menuVisible by remember { mutableStateOf(false) }
-            // 选择要编辑的交替课程：被点卡片的 id；空 = 弹窗未打开
-            var chooserSourceId by rememberSaveable { mutableStateOf("") }
-            // 新建交替课程：源课 id（长按菜单进来）；空 = 面板未打开
-            var alternateSourceId by rememberSaveable { mutableStateOf("") }
             // 调课编辑面板：课程 id + 原课次周 + 已有调课 id（空 = 新建）。
             // 与 AddCoursePanel 同款「id 状态 → 请求 → 两段式挂载」，旋转重建后仍能恢复
             var adjustCourseId by rememberSaveable { mutableStateOf("") }
@@ -543,88 +611,11 @@ fun ScheduleScreen(
             // 粘贴 = 同帧往课表网格（被采样源）加课的结构重写，菜单退场活采样期间不可撞：
             // 动作延后到退场播完（PopupActionGate，机制见 PopupMenuPopup KDoc）
             val pasteGate = rememberPopupActionGate()
-            // 切换课表浮层：开关、待切换目标（非空 = 脏草稿确认打开）、新建表单浮层开关
-            //（叠在切换课表上，两段式挂载见浮层处；新建失败走系统 Toast，无表单内联错误）
-            var switcherVisible by rememberSaveable { mutableStateOf(false) }
-            var pendingSwitchId by rememberSaveable { mutableStateOf("") }
-            var switcherCreateVisible by rememberSaveable { mutableStateOf(false) }
-            // 导入课表浮层：编辑栏「导入」打开（不依赖切换浮层是否曾打开过）
-            var importSheetVisible by rememberSaveable { mutableStateOf(false) }
-            // Wakeup 口令导入浮层：导入浮层第三入口打开，叠在导入浮层之上（同分层动效）
-            var wakeupSheetVisible by rememberSaveable { mutableStateOf(false) }
-            // 教务导入浮层：导入浮层第一入口打开，叠在导入浮层之上（同分层动效）
-            var schoolImportVisible by rememberSaveable { mutableStateOf(false) }
-            // AI 识别导入浮层：导入浮层第一张入口卡打开，叠在导入浮层之上（同分层动效）
-            var aiImportVisible by rememberSaveable { mutableStateOf(false) }
-            // 拾光教务导入流程：导入浮层「从拾光教务导入」打开，学校列表/网页/确认框
-            // 由 ShiguangImportFlow 自包含管理（避免本屏继续膨胀）
-            var shiguangImportVisible by rememberSaveable { mutableStateOf(false) }
-            // 拾光服务（索引缓存 + 脚本下载器）由课表页持有、跨浮层打开复用：索引只解析一次。
-            // 导入浮层一打开就预热学校列表（只读磁盘缓存、不联网），用户点到「从拾光教务导入」
-            // 时列表已就绪——学校浮层第一帧就是全量列表，不会在入场动画中途插入 300 行
-            // 列表结构（那一次长帧就是打开时的卡顿来源）
-            val shiguangImportServices = rememberShiguangImportServices()
-            LaunchedEffect(importSheetVisible) {
-                if (importSheetVisible) shiguangImportServices.prewarm()
-            }
-            // 教务课表页（WebView 登录模式）：教务导入浮层第二张卡打开，全屏盖住课表页
-            var schoolTimetableVisible by rememberSaveable { mutableStateOf(false) }
-            // 全屏网页转场进度：设置页同款右滑进出场。AI 网页页的进度上提到这里，
-            // 因为背后的课表页也要按它做视差（与教务课表页共用同一条课表页视差通道）
-            val aiWebTransition = rememberPageOverlayTransitionState()
-            val schoolWebTransition = rememberPageOverlayTransitionState()
-            // 活跃学校会话（fallback flow 保证 collectAsState 无条件调用，同设置页）：
-            // 教务导入是可选能力——`scheduleImport == null` = 该校不实现。入口仍始终显示
-            //（浮层内以「未适配」横幅说明并拦截确认，见 schoolImportBlockedText），
-            // 不实现的学校照旧可以用同卡里的拾光入口
-            val fallbackSchoolSlot = remember { MutableStateFlow<SessionSlot>(SessionSlot.Loading) }
-            val activeSchoolSlot by
-                (schools?.activeSession ?: fallbackSchoolSlot).collectAsState()
-            val schoolSession = (activeSchoolSlot as? SessionSlot.Ready)?.session
-            // 教务账号连接状态文案（与设置页同口径：uid 非空即已连接，统一显示「已连接」）
-            val schoolSyncState = schoolSession?.sync?.state?.collectAsState()?.value
-            // 已连接账户状态卡（设置页同款）：头像随同步下载。fallback flow 保证
-            // collectAsState 无条件调用（同上面的 slot）
-            val fallbackAvatarImage = remember { MutableStateFlow<AvatarImage?>(null) }
-            val schoolAvatarImage by
-                (schoolSession?.sync?.avatarImage ?: fallbackAvatarImage).collectAsState()
-            // 未连接（uid 为空）→ null：浮层不渲染状态卡，只留「账号与同步」行
-            val schoolAccountCard: AccountStatusUi? = schoolSyncState
-                ?.takeIf { it.uid.isNotEmpty() }
-                ?.let { state ->
-                    AccountStatusUi(
-                        accountName = state.accountName,
-                        lastSyncAtMillis = state.lastSyncAtMillis,
-                        avatarImage = schoolAvatarImage,
-                    )
-                }
-            val schoolAccountStatus = when {
-                // 学校会话改为容器发布后后台装配：Loading 期间显示加载中，避免误报未连接
-                activeSchoolSlot is SessionSlot.Loading ->
-                    stringResource(R.string.settings_value_loading)
-                schoolSyncState == null || schoolSyncState.uid.isEmpty() ->
-                    stringResource(R.string.sync_not_connected_label)
-                else -> stringResource(R.string.sync_connected_label)
-            }
-            // 教务导入服务（可选槽位）与阻断原因：不再由 UI 自己拼 hasCredentials
-            val schoolScheduleImport: ScheduleImportService? = schoolSession?.scheduleImport
-            val schoolImportBlockedReason: ImportBlockReason? =
-                schoolScheduleImport?.blockedReason?.collectAsState()?.value
-            // 网页方式导入：学校为教务导入声明了教务课表页，且当前是 WebView 登录模式
-            //（已连接但没有原生凭据）。原生凭据可用（blockedReason == null）时不显示。
-            val schoolWebViewTimetable = schoolScheduleImport?.webViewTimetable
-            val schoolWebViewImportMode = schoolWebViewTimetable != null &&
-                schoolImportBlockedReason == ImportBlockReason.NoCredentials
-            // 全屏教务课表页在场（含退场动画）：转场与导航栏显隐共用同一判定。
-            // derivedStateOf 的结果只在跨端点时翻转，动画帧不触发重组
-            val schoolWebVisible = schoolTimetableVisible && schoolWebViewTimetable != null
-            val schoolWebActive by remember(schoolWebVisible, schoolWebTransition) {
-                derivedStateOf {
-                    schoolWebVisible || schoolWebTransition.progress.value > 0f
-                }
-            }
+            // 切换/导入浮层开关与全屏网页转场已上提到页面顶层（统一切换路径与页面末尾的
+            // 导入宿主共用），此处照旧读写
             // 视差期间顶栏冻结要读最近一层覆盖层状态：AI/教务网页任一在场时用其转场，
-            // 否则沿用外层设置页覆盖层经 LocalPageOverlayTransform 注入的状态
+            // 否则沿用外层设置页覆盖层经 LocalPageOverlayTransform 注入的状态。
+            // 学校会话派生（教务服务/账号卡/阻断文案）随导入家族迁入 ScheduleImportSheets
             val webPageTransition by remember(aiWebTransition, schoolWebTransition) {
                 derivedStateOf {
                     when {
@@ -636,41 +627,6 @@ fun ScheduleScreen(
             }
             val effectiveOverlayTransform =
                 webPageTransition ?: LocalPageOverlayTransform.current
-            // 未连接不额外加横幅：浮层账号行已是「未连接」，与改造前视觉一致；
-            // 网页方式导入可用时不显示「不支持」横幅（改用课表页入口）；其余两类给出
-            // 说明并拦截确认。
-            // 会话已就绪、但该校根本没声明 SCHEDULE_IMPORT（scheduleImport 槽位为 null）时
-            // 同样要说明：入口现在始终显示，缺这条横幅的话浮层里既没有学期列表、也没有任何
-            // 解释，确认胶囊永久禁用，用户只能对着空卡猜。Loading 不判定（会话就绪后
-            // 浮层处的 LaunchedEffect 会重拉学期），Failed 也不判定（账号行已显示未连接，
-            // 会话装配失败不等于学校未适配，不下结论）
-            val schoolImportNotAdapted =
-                activeSchoolSlot is SessionSlot.Ready && schoolScheduleImport == null
-            val schoolImportBlockedText: String? = when {
-                schoolWebViewImportMode -> null
-                schoolImportBlockedReason == ImportBlockReason.NoCredentials ||
-                    schoolImportBlockedReason == ImportBlockReason.Unsupported ->
-                    stringResource(R.string.sync_import_unsupported)
-                schoolImportNotAdapted -> stringResource(R.string.sync_import_unavailable)
-                else -> null
-            }
-            // 教务导入浮层「账号与同步」：收起整串浮层（教务导入 → 导入 → 切换），编辑态取消
-            // 更改（整库回滚，同编辑栏取消），再转到设置页-账号与同步（调用方直达子页）
-            val onSchoolAccountClick: () -> Unit = {
-                schoolImportVisible = false
-                wakeupSheetVisible = false
-                shiguangImportVisible = false
-                importSheetVisible = false
-                switcherVisible = false
-                if (editing) cancelEdit()
-                onOpenAccountSync()
-            }
-            // 教务导入浮层「从教务网页导入」：不收起浮层链，直接打开教务课表页——
-            // 未导入就关页面时回到原浮层（教务导入浮层仍在意）；导入成功后的确认
-            // 流程再按既有逻辑收起整串浮层
-            val onSchoolWebViewImportClick: () -> Unit = {
-                schoolTimetableVisible = true
-            }
 
             // 课表设置浮层：编辑栏按钮打开（内容自原设置页迁入，见 ScheduleSettingsSheet）
             var settingsSheetVisible by rememberSaveable { mutableStateOf(false) }
@@ -944,48 +900,9 @@ fun ScheduleScreen(
                 }
             }
 
-            // 切换激活课表：关浮层、清脏确认，并把依赖旧草稿的瞬时状态全部复位——
-            // 旧草稿的格子/编辑目标 id 在新课表里没有意义；selectedWeek 复位为未初始化，
-            // 让选周逻辑（week 计算）重新按新课表的学期位置落周
-            val performSwitch: (String) -> Unit = { id ->
-                pendingSwitchId = ""
-                switcherVisible = false
-                switcherCreateVisible = false
-                importSheetVisible = false
-                wakeupSheetVisible = false
-                aiImportVisible = false
-                shiguangImportVisible = false
-                addTarget = emptyList()
-                editTargetId = ""
-                chooserSourceId = ""
-                alternateSourceId = ""
-                menuAnchor = null
-                menuVisible = false
-                selectedWeek = WEEK_UNSET
-                scope.launch {
-                    // 先关浮层再落盘：id 取自列表故 NotFound 不可达，落盘失败提示后重开浮层即可重试
-                    val r = repository.setActiveSchedule(id)
-                    if (r is OpResult.Err) {
-                        Toast.makeText(
-                            context,
-                            r.error.toEditMessage(context),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                }
-            }
-            // 统一切换入口（行点击 / 导入 / 新建成功）：草稿有改动先弹丢弃确认。
-            // 脏检查同时看课程与调课草稿——只改了调课/调休也算未保存的修改，
-            // 否则切换会静默丢掉它们（重建会话后调课草稿不复存在）
-            val requestSwitch: (String) -> Unit = { id ->
-                if (id != schedule.id) {
-                    if (editSession?.hasChanges(schedule) == true) {
-                        pendingSwitchId = id
-                    } else {
-                        performSwitch(id)
-                    }
-                }
-            }
+            // 切换激活课表（performSwitch）与统一切换入口（requestSwitch）已上提到
+            // 页面顶层（导入落库的激活路径也要走它），此处照旧调用
+
             // 导出：当前激活课表 → pretty JSON 文件，经系统文件选择器写到用户选定位置
             // （文件名 = 课表名 + 时间戳）。读的是仓库已保存状态，草稿里未保存的改动不包含在内
             // （已接受的限制）
@@ -1091,209 +1008,7 @@ fun ScheduleScreen(
                     }
                 }
             }
-            // 导入：系统文件选择器读 JSON → 仓库导入（新 id、名称去重、不自动激活）→
-            // 走统一切换路径（含脏确认）；取消确认则新课表留在列表里但不激活
-            val importReadFailedToast = stringResource(R.string.import_read_failed)
-            val importLauncher = rememberLauncherForActivityResult(
-                ActivityResultContracts.OpenDocument(),
-            ) { uri ->
-                if (uri != null) {
-                    scope.launch {
-                        val json = try {
-                            context.contentResolver.openInputStream(uri)
-                                ?.bufferedReader()?.use { it.readText() }
-                        } catch (_: Exception) {
-                            null
-                        }
-                        if (json == null) {
-                            Toast.makeText(
-                                context,
-                                importReadFailedToast,
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        } else {
-                            when (val r = repository.importSchedule(json)) {
-                                // 导入成功：先收掉导入浮层，脏草稿确认框随之叠在切换列表上
-                                is ReadResult.Ok -> {
-                                    importSheetVisible = false
-                                    requestSwitch(r.value)
-                                }
-                                is ReadResult.Err -> Toast.makeText(
-                                    context,
-                                    r.error.toEditMessage(context),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                        }
-                    }
-                }
-            }
-            // 剪贴板导入：读系统剪贴板里的 JSON 文本走同一套仓库导入（校验/名称去重/不自动激活）；
-            // 空剪贴板只提示、不关浮层，便于用户复制后重试
-            val clipboardEmptyToast = stringResource(R.string.import_clipboard_empty)
-            val onImportClipboard: () -> Unit = {
-                val text = context.getSystemService(ClipboardManager::class.java)
-                    ?.primaryClip
-                    ?.takeIf { it.itemCount > 0 }
-                    ?.getItemAt(0)
-                    ?.coerceToText(context)
-                    ?.toString()
-                    ?.trim()
-                if (text.isNullOrEmpty()) {
-                    AppToasts.show(context, clipboardEmptyToast)
-                } else {
-                    scope.launch {
-                        when (val r = repository.importSchedule(text)) {
-                            is ReadResult.Ok -> {
-                                importSheetVisible = false
-                                requestSwitch(r.value)
-                            }
-                            is ReadResult.Err ->
-                                AppToasts.show(context, r.error.toEditMessage(context))
-                        }
-                    }
-                }
-            }
-
-            // Wakeup 口令导入：解析口令 → 无头 WebView 跑云端适配脚本 → 纯函数映射成
-            // Classpp 课表 → 确认弹窗（课程数/课表名）→ 走仓库导入（复用 JSON 导入的
-            // 校验/名称去重/新 id 路径）。运行态（importing/进度/解析结果）刻意不
-            // rememberSaveable：旋转/进程重建时 rememberCoroutineScope 一并取消，导入就地
-            // 作废——比起跨重建续跑一个无头 WebView，作废重导更简单也更稳
-            val wakeupKeyInvalidToast = stringResource(R.string.error_wakeup_key_invalid)
-            val wakeupScriptToast = stringResource(R.string.error_wakeup_script)
-            val wakeupTimeoutToast = stringResource(R.string.error_wakeup_timeout)
-            val wakeupNoCoursesToast = stringResource(R.string.error_wakeup_no_courses)
-            val unexpectedToast = stringResource(R.string.error_unexpected)
-            val wakeupDefaultName = stringResource(R.string.import_wakeup_default_name)
-            var wakeupImporting by remember { mutableStateOf(false) }
-            var wakeupProgressText by remember { mutableStateOf("") }
-            var wakeupParsed by remember { mutableStateOf<Schedule?>(null) }
-            var wakeupImportJob by remember { mutableStateOf<Job?>(null) }
-            val onWakeupImport: (String) -> Unit = { shareText ->
-                if (!wakeupImporting) {
-                    val key = WakeupShareText.extractShareKey(shareText)
-                    // 口令非法就地拦截，垃圾输入不进无头 WebView
-                    if (!WakeupShareText.isValidKey(key)) {
-                        AppToasts.show(context, wakeupKeyInvalidToast)
-                    } else {
-                        wakeupImporting = true
-                        wakeupProgressText = ""
-                        wakeupImportJob = scope.launch {
-                            try {
-                                val script = WakeupScriptStore.ensureScript(context)
-                                val payload = WakeupImportExecutor.import(context, key, script) { progress ->
-                                    // 进度文案来自脚本 toast（桥已收敛到主线程），直接进状态
-                                    wakeupProgressText = progress
-                                }
-                                val schedule = WakeupScheduleMapper.toScheduleOrNull(
-                                    payload,
-                                    shareText,
-                                    wakeupDefaultName,
-                                )
-                                if (schedule == null) {
-                                    AppToasts.show(context, wakeupNoCoursesToast)
-                                } else {
-                                    wakeupParsed = schedule
-                                }
-                            } catch (e: WakeupScriptStore.ScriptUnavailableException) {
-                                AppToasts.show(context, wakeupScriptToast)
-                            } catch (e: WakeupImportExecutor.WakeupImportException) {
-                                val message = when (e.reason) {
-                                    WakeupImportExecutor.Reason.Timeout,
-                                    WakeupImportExecutor.Reason.PageLoad,
-                                    -> wakeupTimeoutToast
-                                    WakeupImportExecutor.Reason.NoCourses -> wakeupNoCoursesToast
-                                    // 脚本给出的可读文案原样透传（如「无效的分享口令」）
-                                    WakeupImportExecutor.Reason.Failed ->
-                                        e.message?.takeIf { it.isNotBlank() } ?: unexpectedToast
-                                }
-                                AppToasts.show(context, message)
-                            } finally {
-                                wakeupImporting = false
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 教务导入：学期列表随浮层打开拉取（卸载即弃，重开重拉——连接状态可能变化），
-            // 选中学期确认后拉课表 → 映射 → 确认弹窗 → 复用 JSON 导入路径落库（同 Wakeup）
-            var schoolSemesters by remember { mutableStateOf<List<ImportSemester>?>(null) }
-            var schoolSemestersLoading by remember { mutableStateOf(false) }
-            var schoolSemestersError by remember { mutableStateOf<ImportError?>(null) }
-            var schoolImporting by remember { mutableStateOf(false) }
-            var schoolImportJob by remember { mutableStateOf<Job?>(null) }
-            var schoolParsed by remember { mutableStateOf<Schedule?>(null) }
-            // 教务确认框所在的浮层块挂载标志：网页方式导入时浮层串已收起，靠它把块
-            // 留到确认框退场播完（onDismissed 清），否则取消/确认瞬间会硬切掉动画
-            var schoolConfirmBlockMounted by remember { mutableStateOf(false) }
-            if (schoolParsed != null) schoolConfirmBlockMounted = true
-            // 失败分类 → 文案（组合期解析 stringResource，协程里只查表）。这些键不含校名，
-            // 通用 UI 直接复用旧键（资源名不影响显示）
-            val schoolImportErrorTexts: Map<ImportError, String> = mapOf(
-                ImportError.NeedLogin to stringResource(R.string.sync_import_error_need_login),
-                ImportError.NeedCaptcha to stringResource(R.string.sync_import_error_captcha),
-                ImportError.InvalidCredentials to stringResource(R.string.sync_import_error_credentials),
-                ImportError.SessionExpired to stringResource(R.string.sync_import_error_session),
-                ImportError.ServiceBusy to stringResource(R.string.sync_import_error_busy),
-                ImportError.NetworkError to stringResource(R.string.sync_import_error_network),
-                ImportError.Timeout to stringResource(R.string.sync_import_error_timeout),
-                ImportError.LoginFormatChanged to stringResource(R.string.sync_import_error_login_format),
-                ImportError.FormatChanged to stringResource(R.string.sync_import_error_format),
-            )
-            val schoolNoCoursesToast = stringResource(R.string.sync_import_error_no_courses)
-            // 学期列表只在服务未阻断时拉取（阻断原因来自服务端 blockedReason，不再由 UI 拼
-            // hasCredentials）；其余状态由浮层的账号行与拦截横幅引导，不出请求
-            val schoolCanFetch = schoolScheduleImport != null &&
-                schoolImportBlockedReason == null
-            val loadSchoolSemesters: () -> Unit = {
-                val service = schoolScheduleImport
-                if (service != null && schoolCanFetch && !schoolSemestersLoading && !schoolImporting) {
-                    schoolSemestersLoading = true
-                    schoolSemestersError = null
-                    schoolImportJob = scope.launch {
-                        schoolSemesters = when (val r = service.fetchSemesters()) {
-                            is SemestersOutcome.Ok -> r.semesters
-                            is SemestersOutcome.Failed -> {
-                                schoolSemestersError = r.error
-                                schoolSemesters
-                            }
-                        }
-                        schoolSemestersLoading = false
-                    }
-                }
-            }
-            // 浮层确认 → 按选中学期拉课表（只取数 + 映射，落库仍走本页的 JSON 导入路径）；
-            // 未连接给引导 toast（浮层本身不拦截未连接），网页登录的拦截横幅已在浮层内说明
-            val onSchoolImportConfirm: (Int) -> Unit = { semesterIndex ->
-                val service = schoolScheduleImport
-                val semester = schoolSemesters?.getOrNull(semesterIndex)
-                if (service != null && semester != null && !schoolImporting) {
-                    when {
-                        !schoolCanFetch ->
-                            AppToasts.show(
-                                context,
-                                schoolImportErrorTexts.getValue(ImportError.NeedLogin),
-                            )
-                        else -> {
-                            schoolImporting = true
-                            schoolImportJob = scope.launch {
-                                when (val r = service.fetchSchedule(semester)) {
-                                    is ImportOutcome.Ok -> schoolParsed = r.schedule
-                                    ImportOutcome.NoCourses ->
-                                        AppToasts.show(context, schoolNoCoursesToast)
-                                    is ImportOutcome.Failed -> AppToasts.show(
-                                        context,
-                                        schoolImportErrorTexts[r.error] ?: schoolNoCoursesToast,
-                                    )
-                                }
-                                schoolImporting = false
-                            }
-                        }
-                    }
-                }
-            }
+            // JSON 文件/剪贴板/Wakeup/教务的导入机器已随导入家族迁入 ScheduleImportSheets
 
             // 编辑态的返回键 = 取消：整库恢复进入编辑前的快照（同取消按钮），再退出编辑态
             BackHandler(enabled = editSession != null) { cancelEdit() }
@@ -1922,614 +1637,44 @@ fun ScheduleScreen(
                 )
             }
 
-            // 切换课表浮层与导入课表浮层共用这一块挂载：导入浮层从编辑栏「导入」打开，
-            // 不依赖切换浮层是否曾打开过，故挂载条件是两者任一在场（含收场动画期）。
-            // 组合顺序保证返回键优先级：脏草稿确认 → 新建表单 → 教务/Wakeup 确认框 →
-            // 教务/Wakeup 输入浮层 → AI 识别导入浮层 → 导入浮层 → 切换浮层 → 编辑取消。
-            // 挂载与可见性分离（同课程面板的两段式关闭）：关闭先播浮层出场动画，
-            // 播完（onDismissed）才真正卸载
+            // 切换课表浮层挂载块：编辑栏「切换」打开。挂载与可见性分离（同课程面板的
+            // 两段式关闭）：关闭先播浮层出场动画，播完（onDismissed）才真正卸载。
+            // 导入课表浮层家族（入口浮层 + AI/教务/拾光/Wakeup/JSON/剪贴板子流程与
+            // 确认框 + 教务课表网页页）已抽出为 ScheduleImportSheets，挂在本页末尾
+            //（编辑栏「导入」与空态新建浮层「导入」卡两个入口共用，见彼处注释）
             var switcherMounted by remember { mutableStateOf(false) }
             if (switcherVisible) switcherMounted = true
-            // 导入浮层同样两段式；挂载后独立于切换浮层存活（切换先关时不会被提前卸载）
-            var importSheetMounted by remember { mutableStateOf(false) }
-            if (importSheetVisible) importSheetMounted = true
-            // AI 识别导入浮层同样两段式：叠在导入浮层之上，其存活期可长于导入浮层
-            var aiImportMounted by remember { mutableStateOf(false) }
-            if (aiImportVisible) aiImportMounted = true
-            // 拾光导入流程同样两段式：其内部学校列表/网页/确认框收场后才卸载
-            var shiguangFlowMounted by remember { mutableStateOf(false) }
-            if (shiguangImportVisible) shiguangFlowMounted = true
-            // 教务网页导入完成后浮层串已收起，但确认框仍要能挂载并播完退场：
-            // schoolParsed 非空时置挂载标志，onDismissed 才清。确认后的切课可能因
-            // 脏草稿打开确认框——pendingSwitchId 非空同样保块存活
-            if (switcherMounted || importSheetMounted || aiImportMounted ||
-                shiguangFlowMounted || schoolConfirmBlockMounted || pendingSwitchId.isNotEmpty()
-            ) {
-                // 切换浮层本身只在它自己挂载时组合：从编辑栏直接开导入时下方不应有它
-                if (switcherMounted) {
-                    ScheduleSwitcherSheet(
-                        visible = switcherVisible,
-                        onDismissed = { switcherMounted = false },
-                        // 全部课表流无条件收集于页面顶部（退让回流信号同源）
-                        schedules = schedulesState.value,
-                        activeScheduleId = schedule.id,
-                        // 「新建」= 打开表单浮层（复用 NewScheduleSheet）；盖上来时本浮层经
-                        // covered 缩小后退，清开关（取消/确认）的瞬间同步回位
-                        onCreate = { switcherCreateVisible = true },
-                        // 新建表单盖上来时本浮层缩小后退（分层动效与待办详情→编辑一致）
-                        covered = switcherCreateVisible,
-                        onDismiss = { switcherVisible = false },
-                        onSwitch = requestSwitch,
-                        onDelete = onDeleteSchedule,
-                        onExport = onExport,
-                        // 删除 / 新建落库回流窗口内整条 Haze 链退让（列表行增删即采样源重写）
-                        hazeEnabled = !switcherHazeRetreat.suspended,
-                    )
-                }
-                // 导入课表浮层：编辑栏「导入」打开；与切换浮层共用挂载块，后注册因此先收到返回键。
-                // 挂载与可见性分离（同浮层的两段式关闭）：关闭先播出场动画，播完才卸载
-                if (importSheetMounted) {
-                    ImportScheduleSheet(
-                        visible = importSheetVisible,
-                        onDismissed = { importSheetMounted = false },
-                        onDismiss = { importSheetVisible = false },
-                        // AI 识别导入浮层盖上来时本浮层同样缩小后退（分层动效与新建表单一致）
-                        onImportAi = { aiImportVisible = true },
-                        // 教务导入浮层盖上来时本浮层缩小后退（分层动效与新建表单一致）。
-                        // 入口始终显示：活跃学校未实现教务导入时，浮层内用横幅说明并保留
-                        // 账号与同步入口（不再整行隐藏）
-                        onImportSchedule = { schoolImportVisible = true },
-                        // 拾光学校选择浮层盖上来时本浮层同样缩小后退
-                        onImportShiguang = { shiguangImportVisible = true },
-                        onImportJsonFile = { importLauncher.launch(ScheduleJsonMimeTypes) },
-                        onImportClipboard = onImportClipboard,
-                        // Wakeup 输入浮层盖上来时本浮层缩小后退（分层动效与新建表单一致）
-                        onImportWakeup = { wakeupSheetVisible = true },
-                        covered = wakeupSheetVisible || schoolImportVisible || aiImportVisible ||
-                            shiguangImportVisible,
-                    )
-                }
-                // 拾光教务导入流程：自包含宿主（学校列表 → 适配脚本 → WebView → 确认框
-                // → 仓库落库）。组合顺序在导入浮层之后，因此学校列表/网页先收到返回键；
-                // 成功后只回调新课表 id，关闭浮层链与统一切换仍由本屏处理
-                if (shiguangFlowMounted) {
-                    ShiguangImportFlow(
-                        visible = shiguangImportVisible,
-                        onDismiss = { shiguangImportVisible = false },
-                        onDismissed = { shiguangFlowMounted = false },
-                        onImported = { id ->
-                            shiguangImportVisible = false
-                            importSheetVisible = false
-                            requestSwitch(id)
-                        },
-                        repository = repository,
-                        services = shiguangImportServices,
-                        onOverlayOverNavBarChange = onOverlayOverNavBarChange,
-                    )
-                }
-                // AI 识别导入浮层：叠在导入浮层之上，后注册因此先收到返回键。
-                // 未配置服务商时浮层内走「先配置 AI 服务商」引导态（与 AI 对话浮层一致）；
-                // 设置入口先收起 AI 浮层与导入浮层，再由宿主直达设置页 AI 子页（保留编辑态）
-                if (aiImportMounted) {
-                    val aiConfigured by aiChatRepository?.configured?.collectAsState()
-                        ?: remember { mutableStateOf(false) }
-                    // 识别运行态：浮层纯展示，请求 / 临时图 / 结果都由本屏持有（同 Wakeup 导入）。
-                    // 刻意不 rememberSaveable：旋转/进程重建时 scope 一并取消，识别就地作废
-                    var aiAnalyzing by remember { mutableStateOf(false) }
-                    var aiError by remember { mutableStateOf<String?>(null) }
-                    var aiParsed by remember { mutableStateOf<Schedule?>(null) }
-                    // JSON 块外的模型假设说明：确认框展示，便于核对学期/周次/节次推断
-                    var aiNotes by remember { mutableStateOf("") }
-                    var aiJob by remember { mutableStateOf<Job?>(null) }
-                    var aiImageName by remember { mutableStateOf<String?>(null) }
-                    // 请求代号：取消后立刻重开时，旧协程的 finally / 迟到结果不得改写新请求的状态
-                    var aiRequestId by remember { mutableIntStateOf(0) }
-                    val aiRepo = aiChatRepository
-
-                    // 教务网页识别：全屏 WebView 页自带底部地址栏，用户可直接改网址。
-                    // 运行态与图片识别一样不 rememberSaveable（旋转即取消）；aiWebUrl
-                    // 只记最近一次明确打开的地址，重开页面时预填/直接加载
-                    var aiWebVisible by rememberSaveable { mutableStateOf(false) }
-                    var aiWebUrl by rememberSaveable { mutableStateOf("") }
-                    var aiWebRecognizing by remember { mutableStateOf(false) }
-                    var aiWebError by remember { mutableStateOf<String?>(null) }
-                    var aiWebJob by remember { mutableStateOf<Job?>(null) }
-                    // 请求代号：取消后立刻重开时，旧协程的 finally / 迟到结果不得改写新请求的状态
-                    var aiWebRequestId by remember { mutableIntStateOf(0) }
-
-                    // 外部收起整串浮层（如切换课表）时 aiImportVisible 直接翻转，不会走
-                    // onDismiss：这里兜底取消在途网页识别，避免浮层卸载后请求仍占着 AI 配额
-                    LaunchedEffect(aiImportVisible) {
-                        if (!aiImportVisible) {
-                            aiWebRequestId++
-                            aiWebJob?.cancel()
-                            aiWebJob = null
-                            aiWebRecognizing = false
-                            aiWebError = null
-                            aiWebVisible = false
-                        }
-                    }
-
-                    // 错误文案在组合期解析，协程里只查表（同教务导入的映射方式）
-                    val aiErrorTexts: Map<AiError, String> = mapOf(
-                        AiError.Auth to stringResource(R.string.ai_error_auth),
-                        AiError.Quota to stringResource(R.string.ai_error_quota),
-                        AiError.NotFound to stringResource(R.string.ai_error_not_found),
-                        AiError.RateLimited to stringResource(R.string.ai_error_rate_limited),
-                        AiError.Server to stringResource(R.string.ai_error_server),
-                        AiError.Network to stringResource(R.string.ai_error_network),
-                        AiError.BadResponse to stringResource(R.string.ai_error_bad_response),
-                    )
-                    val aiVisionHint = stringResource(R.string.import_ai_error_vision_hint)
-                    val aiNoJsonText = stringResource(R.string.import_ai_error_no_json)
-                    val aiTruncatedText = stringResource(R.string.import_ai_error_truncated)
-                    val aiNoCoursesText = stringResource(R.string.import_ai_error_no_courses)
-                    val aiFormatText = stringResource(R.string.import_ai_error_invalid)
-                    val aiUnreadableText = stringResource(R.string.import_ai_error_unreadable)
-                    val aiNotConfiguredText = stringResource(R.string.ai_not_configured_hint)
-                    val aiConfirmDetail = stringResource(R.string.import_ai_confirm_detail)
-                    val aiWeekdayLabels = stringArrayResource(R.array.weekdays)
-                    // 确认框明细：学期起止/总周数 + 每天课程数 + 模型假设说明（JSON 块外正文）
-                    val aiConfirmDetailText = aiParsed?.let { parsed ->
-                        buildString {
-                            append(aiConfirmDetail)
-                            append('\n')
-                            append(
-                                stringResource(
-                                    R.string.import_ai_confirm_term,
-                                    parsed.termStart.toString(),
-                                    parsed.termEnd.toString(),
-                                    parsed.totalWeeks,
-                                ),
-                            )
-                            val dayCounts = (1..parsed.daysPerWeek.coerceIn(1, 7)).mapNotNull { day ->
-                                val count = parsed.courses.count { it.dayOfWeek == day }
-                                if (count == 0) {
-                                    null
-                                } else {
-                                    stringResource(
-                                        R.string.import_ai_confirm_day_count,
-                                        aiWeekdayLabels[day - 1],
-                                        count,
-                                    )
-                                }
-                            }
-                            if (dayCounts.isNotEmpty()) {
-                                append('\n')
-                                append(dayCounts.joinToString(" · "))
-                            }
-                            if (aiNotes.isNotBlank()) {
-                                append('\n')
-                                append(stringResource(R.string.import_ai_confirm_notes, aiNotes))
-                            }
-                        }
-                    } ?: aiConfirmDetail
-                    // 网页识别的专属失败文案：网页/登录页里没有课表，与截图版的「换一张图」区分
-                    val aiWebNoCourseText = stringResource(R.string.import_ai_web_error_no_course)
-                    val aiWebReadErrorText = stringResource(R.string.import_ai_web_error_empty)
-
-                    // 临时图片只保留当前这一份：换图 / 重试 / 收场都清掉旧文件
-                    val clearAiImage: () -> Unit = {
-                        val name = aiImageName
-                        aiImageName = null
-                        if (name != null) aiRepo?.imageStore?.delete(name)
-                    }
-                    // 课表格式类错误（模型没按契约输出）给 AI 专属文案；其余校验错误沿用现有映射
-                    val aiInvalidText: (ScheduleError) -> String = { error ->
-                        when (error) {
-                            is ScheduleError.ImportFormatInvalid,
-                            is ScheduleError.ImportVersionUnsupported,
-                            is ScheduleError.ImportKindMismatch,
-                            -> aiFormatText
-                            else -> error.toEditMessage(context)
-                        }
-                    }
-                    val onAiAnalyze: (Uri) -> Unit = { uri ->
-                        if (aiRepo != null && !aiAnalyzing) {
-                            aiAnalyzing = true
-                            aiError = null
-                            aiJob?.cancel()
-                            val requestId = aiRequestId + 1
-                            aiRequestId = requestId
-                            aiJob = scope.launch {
-                                try {
-                                    val name = withContext(Dispatchers.IO) {
-                                        aiRepo.imageStore.import(context, uri)
-                                    }
-                                    if (aiRequestId != requestId) return@launch
-                                    if (name == null) {
-                                        aiError = aiUnreadableText
-                                    } else {
-                                        clearAiImage()
-                                        aiImageName = name
-                                        val recognition = aiRepo.recognizeSchedule(name)
-                                        // 取消后立即重开：旧请求的结果直接丢弃
-                                        if (aiRequestId != requestId) return@launch
-                                        aiError = when (recognition) {
-                                            is AiScheduleRecognition.Ok -> {
-                                                aiParsed = recognition.schedule
-                                                aiNotes = recognition.notes
-                                                null
-                                            }
-                                            is AiScheduleRecognition.AiFailed -> {
-                                                val base = aiErrorTexts.getValue(recognition.error)
-                                                // 纯文本模型收到图片通常落到 BadResponse：补一句换视觉模型
-                                                if (recognition.error == AiError.BadResponse) {
-                                                    base + "\n" + aiVisionHint
-                                                } else {
-                                                    base
-                                                }
-                                            }
-                                            is AiScheduleRecognition.Invalid ->
-                                                aiInvalidText(recognition.error)
-                                            AiScheduleRecognition.NoJson -> aiNoJsonText
-                                            AiScheduleRecognition.Truncated -> aiTruncatedText
-                                            AiScheduleRecognition.NoCourses -> aiNoCoursesText
-                                            AiScheduleRecognition.ImageUnavailable -> aiUnreadableText
-                                            AiScheduleRecognition.NotConfigured -> aiNotConfiguredText
-                                        }
-                                    }
-                                } finally {
-                                    if (aiRequestId == requestId) aiAnalyzing = false
-                                }
-                            }
-                        }
-                    }
-
-                    // 网页识别：WebView 已提取页面文本；结果复用同一个确认弹窗。
-                    // 失败只更新网页页内的错误条，网页保持打开，用户可继续登录/切页后重试
-                    val onAiWebExtract: (String) -> Unit = { pageContent ->
-                        if (aiRepo != null && !aiWebRecognizing) {
-                            aiWebRecognizing = true
-                            aiWebError = null
-                            aiWebJob?.cancel()
-                            val requestId = aiWebRequestId + 1
-                            aiWebRequestId = requestId
-                            aiWebJob = scope.launch {
-                                try {
-                                    val recognition = aiRepo.recognizeScheduleFromWeb(pageContent)
-                                    // 取消后立即重开：旧请求的结果直接丢弃
-                                    if (aiWebRequestId != requestId) return@launch
-                                    aiWebError = when (recognition) {
-                                        is AiScheduleRecognition.Ok -> {
-                                            aiParsed = recognition.schedule
-                                            aiNotes = recognition.notes
-                                            null
-                                        }
-                                        // 网页识别是纯文本，BadResponse 不再补「换视觉模型」提示
-                                        is AiScheduleRecognition.AiFailed ->
-                                            aiErrorTexts.getValue(recognition.error)
-                                        is AiScheduleRecognition.Invalid ->
-                                            aiInvalidText(recognition.error)
-                                        AiScheduleRecognition.NoJson -> aiWebNoCourseText
-                                        AiScheduleRecognition.Truncated -> aiTruncatedText
-                                        AiScheduleRecognition.NoCourses -> aiWebNoCourseText
-                                        AiScheduleRecognition.ImageUnavailable -> aiWebReadErrorText
-                                        AiScheduleRecognition.NotConfigured -> aiNotConfiguredText
-                                    }
-                                } finally {
-                                    if (aiWebRequestId == requestId) aiWebRecognizing = false
-                                }
-                            }
-                        }
-                    }
-
-                    // AI 浮层作为全屏网页的下层页面：网页进/退场时随进度左移 1/3 让位
-                    //（设置页覆盖层同款视差）。浮层自身的两段式显隐与层内动效不受影响
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pageOverlayParallax(aiWebTransition),
-                    ) {
-                        AiImportSheet(
-                            visible = aiImportVisible,
-                            onDismissed = { aiImportMounted = false },
-                            onDismiss = {
-                                aiImportVisible = false
-                                aiRequestId++
-                                aiJob?.cancel()
-                                aiJob = null
-                                aiAnalyzing = false
-                                aiError = null
-                                aiParsed = null
-                                clearAiImage()
-                                // 网页识别同样收场：取消在途请求，关掉网页
-                                aiWebRequestId++
-                                aiWebJob?.cancel()
-                                aiWebJob = null
-                                aiWebRecognizing = false
-                                aiWebError = null
-                                aiWebVisible = false
-                            },
-                            configured = aiConfigured,
-                            onOpenSettings = {
-                                aiImportVisible = false
-                                importSheetVisible = false
-                                onOpenAiSettings()
-                            },
-                            // 直接打开全屏网页页：地址栏在页内，用户可随时改网址
-                            onOpenWebImport = {
-                                aiWebError = null
-                                aiWebVisible = true
-                            },
-                            analyzing = aiAnalyzing,
-                            errorText = aiError,
-                            onAnalyze = onAiAnalyze,
-                            onStopAnalyze = {
-                                aiRequestId++
-                                aiJob?.cancel()
-                                aiJob = null
-                                aiAnalyzing = false
-                                clearAiImage()
-                            },
-                            onImageChanged = { aiError = null },
-                        )
-                    }
-
-                    // 全屏教务网页：叠在 AI 浮层之上（页内自带底部地址栏）；确认弹窗在其后
-                    // 组合，因此识别成功后始终盖在网页上方。网页关闭/取消识别都取消在途请求。
-                    // 进/退场取设置页覆盖层同款整页滑动 + 下方 AI 浮层左移让位：退场播完才
-                    // 卸载，页面 DisposableEffect 到这时才销毁 WebView
-                    PageSlideOverlay(
-                        visible = aiWebVisible,
-                        state = aiWebTransition,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        AiWebImportSheet(
-                            initialUrl = aiWebUrl,
-                            recognizing = aiWebRecognizing,
-                            errorText = aiWebError,
-                            // 底部模型 / 思考强度胶囊与对话浮层同源，切换后网页识别直接使用
-                            aiRepository = aiRepo,
-                            // 记住最近一次明确打开的地址，重开页面时直接加载
-                            onUrlChanged = { aiWebUrl = it },
-                            // 未导入就关闭全屏页：回到下方 AI 识别导入浮层（浮层保持打开）
-                            onDismiss = {
-                                aiWebVisible = false
-                                aiWebRequestId++
-                                aiWebJob?.cancel()
-                                aiWebJob = null
-                                aiWebRecognizing = false
-                                aiWebError = null
-                            },
-                            // 退场动画期间页面仍挂载：迟到的抓取结果不再触发识别
-                            //（旧「卸载即取消」语义，页面卸载推迟到退场播完）
-                            onExtract = { content -> if (aiWebVisible) onAiWebExtract(content) },
-                            onStopRecognize = {
-                                aiWebRequestId++
-                                aiWebJob?.cancel()
-                                aiWebJob = null
-                                aiWebRecognizing = false
-                                aiWebError = null
-                            },
-                        )
-                    }
-
-                    // 识别结果确认：复用 Wakeup / 教务同一个导入确认弹窗（课程数 + 课表名）。
-                    // 取消留在本浮层（图片仍在）可重试；确认 → 统一导入管线新建课表并切换
-                    var aiConfirmMounted by remember { mutableStateOf(false) }
-                    val aiConfirmVisible = aiParsed != null
-                    if (aiConfirmVisible) aiConfirmMounted = true
-                    if (aiConfirmMounted) {
-                        ScheduleImportConfirmDialog(
-                            title = stringResource(R.string.import_ai_confirm_title),
-                            courseCount = aiParsed?.courses?.size ?: 0,
-                            scheduleName = aiParsed?.name.orEmpty(),
-                            detailLine = aiConfirmDetailText,
-                            visible = aiConfirmVisible,
-                            onDismissed = { aiConfirmMounted = false },
-                            onCancel = {
-                                aiParsed = null
-                                aiNotes = ""
-                                clearAiImage()
-                            },
-                            onConfirm = {
-                                val parsed = aiParsed
-                                aiParsed = null
-                                aiNotes = ""
-                                if (parsed != null) {
-                                    scope.launch {
-                                        when (
-                                            val r = repository.importSchedule(
-                                                ShareCodec.encode(parsed, System.currentTimeMillis()),
-                                            )
-                                        ) {
-                                            is ReadResult.Ok -> {
-                                                aiImportVisible = false
-                                                importSheetVisible = false
-                                                // 网页识别成功后确认：连同全屏网页一起收起
-                                                aiWebVisible = false
-                                                clearAiImage()
-                                                requestSwitch(r.value)
-                                            }
-                                            is ReadResult.Err -> AppToasts.show(
-                                                context,
-                                                r.error.toEditMessage(context),
-                                            )
-                                        }
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-                // Wakeup 口令导入浮层：叠在导入浮层之上（粘贴分享文案 → 跑云端适配脚本）。
-                // 关浮层 = 取消导入（onDismissed 取消协程，执行器 finally 销毁 WebView）
-                var wakeupSheetMounted by remember { mutableStateOf(false) }
-                if (wakeupSheetVisible) wakeupSheetMounted = true
-                if (wakeupSheetMounted) {
-                    WakeupImportSheet(
-                        visible = wakeupSheetVisible,
-                        onDismissed = {
-                            wakeupSheetMounted = false
-                            // 浮层收场即取消在途导入：解析态一并复位（确认弹窗未开时无副作用）
-                            wakeupImporting = false
-                            wakeupImportJob?.cancel()
-                        },
-                        onDismiss = { wakeupSheetVisible = false },
-                        onConfirm = onWakeupImport,
-                        importing = wakeupImporting,
-                        progressText = wakeupProgressText,
-                    )
-                }
-                // Wakeup 导入确认框：叠在输入浮层之上（两段式同删除确认框）；
-                // 确认 → 仓库导入（复用 JSON 导入路径）→ 关浮层链 → 走统一切换（脏则弹确认）
-                var wakeupConfirmMounted by remember { mutableStateOf(false) }
-                val wakeupConfirmVisible = wakeupParsed != null
-                if (wakeupConfirmVisible) wakeupConfirmMounted = true
-                // 教务导入浮层：叠在导入浮层之上（账号与同步行 + 可导入学期单选）。学期列表
-                // 随浮层打开拉取、卸载即弃；确认 → 拉课表映射 → 确认弹窗
-                var schoolImportMounted by remember { mutableStateOf(false) }
-                if (schoolImportVisible) schoolImportMounted = true
-                LaunchedEffect(schoolImportVisible, schoolScheduleImport) {
-                    if (schoolImportVisible) {
-                        schoolSemesters = null
-                        schoolSemestersError = null
-                        // 入口始终显示：冷启动会话仍在 Loading 时用户也可能先打开浮层，
-                        // 等 scheduleImport 就绪后这里随 key 变化再拉一次学期
-                        loadSchoolSemesters()
-                    }
-                }
-                if (schoolImportMounted) {
-                    // 教务课表网页进/退场时，教务导入浮层作为下层页面随进度左移 1/3
-                    //让位（与 AI 浮层同款视差）；浮层自身显隐与层内动效不受影响
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pageOverlayParallax(schoolWebTransition),
-                    ) {
-                        SchoolImportSheet(
-                            visible = schoolImportVisible,
-                            onDismissed = {
-                                schoolImportMounted = false
-                                // 浮层收场即取消在途请求与解析态（同 Wakeup 输入浮层）
-                                schoolImportJob?.cancel()
-                                schoolImporting = false
-                                schoolParsed = null
-                                schoolSemesters = null
-                                schoolSemestersError = null
-                            },
-                            onDismiss = { schoolImportVisible = false },
-                            onOpenAccountSync = onSchoolAccountClick,
-                            // 非空 = WebView 登录模式：账号卡下方追加教务课表页入口，
-                            // 同时浮层隐藏「不支持」横幅与确认胶囊
-                            onOpenWebViewTimetable = if (schoolWebViewImportMode) {
-                                onSchoolWebViewImportClick
-                            } else {
-                                null
-                            },
-                            accountStatus = schoolAccountStatus,
-                            // 已连接账户的带头像状态卡（与设置页「账号与同步」同款）
-                            account = schoolAccountCard,
-                            // 非空 = 当前登录方式不支持教务导入：浮层内横幅说明并拦截确认
-                            importBlockedReason = schoolImportBlockedText,
-                            semesters = schoolSemesters?.map { it.name }.orEmpty(),
-                            semestersLoading = schoolSemestersLoading,
-                            semestersError = schoolSemestersError?.let { schoolImportErrorTexts[it] },
-                            onRetrySemesters = loadSchoolSemesters,
-                            importing = schoolImporting,
-                            onConfirm = onSchoolImportConfirm,
-                        )
-                    }
-                }
-                if (wakeupConfirmMounted) {
-                    ScheduleImportConfirmDialog(
-                        title = stringResource(R.string.import_wakeup_confirm_title),
-                        courseCount = wakeupParsed?.courses?.size ?: 0,
-                        scheduleName = wakeupParsed?.name.orEmpty(),
-                        visible = wakeupConfirmVisible,
-                        onDismissed = { wakeupConfirmMounted = false },
-                        onCancel = { wakeupParsed = null },
-                        onConfirm = {
-                            val parsed = wakeupParsed
-                            wakeupParsed = null
-                            if (parsed != null) {
-                                scope.launch {
-                                    when (val r = repository.importSchedule(
-                                        WakeupScheduleMapper.toShareJson(parsed),
-                                    )) {
-                                        is ReadResult.Ok -> {
-                                            wakeupSheetVisible = false
-                                            importSheetVisible = false
-                                            requestSwitch(r.value)
-                                        }
-                                        is ReadResult.Err -> AppToasts.show(
-                                            context,
-                                            r.error.toEditMessage(context),
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                    )
-                }
-                // 教务导入确认框：叠在教务导入浮层之上（同 Wakeup 确认框的两段式）；
-                // 确认 → 仓库导入（ShareCodec 编码走既有 JSON 导入路径）→ 关浮层链 → 统一切换
-                var schoolConfirmMounted by remember { mutableStateOf(false) }
-                val schoolConfirmVisible = schoolParsed != null
-                if (schoolConfirmVisible) schoolConfirmMounted = true
-                if (schoolConfirmMounted) {
-                    ScheduleImportConfirmDialog(
-                        title = stringResource(R.string.sync_import_confirm_title),
-                        courseCount = schoolParsed?.courses?.size ?: 0,
-                        scheduleName = schoolParsed?.name.orEmpty(),
-                        // 开学日为推算默认值：确认时展示，导入后仍可在课表设置里调整
-                        detailLine = schoolParsed?.let {
-                            stringResource(R.string.import_confirm_detail, it.termStart.toString())
-                        },
-                        visible = schoolConfirmVisible,
-                        onDismissed = {
-                            schoolConfirmMounted = false
-                            schoolConfirmBlockMounted = false
-                        },
-                        onCancel = { schoolParsed = null },
-                        onConfirm = {
-                            val parsed = schoolParsed
-                            schoolParsed = null
-                            if (parsed != null) {
-                                scope.launch {
-                                    when (val r = repository.importSchedule(
-                                        ShareCodec.encode(parsed, System.currentTimeMillis()),
-                                    )) {
-                                        is ReadResult.Ok -> {
-                                            schoolImportVisible = false
-                                            importSheetVisible = false
-                                            requestSwitch(r.value)
-                                        }
-                                        is ReadResult.Err -> AppToasts.show(
-                                            context,
-                                            r.error.toEditMessage(context),
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                    )
-                }
-                // 新建表单浮层：叠在切换课表之上（同待办详情→编辑的接线与动效）。
-                // 确认创建 → 关表单回列表再走切换（脏则弹确认）；取消/返回只收表单
-                var switcherCreateMounted by remember { mutableStateOf(false) }
-                if (switcherCreateVisible) switcherCreateMounted = true
-                if (switcherCreateMounted) {
-                    NewScheduleSheet(
-                        visible = switcherCreateVisible,
-                        onDismissed = { switcherCreateMounted = false },
-                        onDismiss = { switcherCreateVisible = false },
-                        onConfirm = onCreateConfirm,
-                    )
-                }
-                // 脏草稿确认叠在最上，同样两段式：取消/确认先播淡出，播完才卸载
-                var discardMounted by remember { mutableStateOf(false) }
-                val discardVisible = pendingSwitchId.isNotEmpty()
-                if (discardVisible) discardMounted = true
-                if (discardMounted) {
-                    DiscardSwitchConfirmDialog(
-                        visible = discardVisible,
-                        onDismissed = { discardMounted = false },
-                        onCancel = { pendingSwitchId = "" },
-                        onConfirm = { performSwitch(pendingSwitchId) },
-                    )
-                }
+            if (switcherMounted) {
+                ScheduleSwitcherSheet(
+                    visible = switcherVisible,
+                    onDismissed = { switcherMounted = false },
+                    // 全部课表流无条件收集于页面顶部（退让回流信号同源）
+                    schedules = schedulesState.value,
+                    activeScheduleId = schedule.id,
+                    // 「新建」= 打开表单浮层（复用 NewScheduleSheet）；盖上来时本浮层经
+                    // covered 缩小后退，清开关（取消/确认）的瞬间同步回位
+                    onCreate = { switcherCreateVisible = true },
+                    // 新建表单盖上来时本浮层缩小后退（分层动效与待办详情→编辑一致）
+                    covered = switcherCreateVisible,
+                    onDismiss = { switcherVisible = false },
+                    onSwitch = requestSwitch,
+                    onDelete = onDeleteSchedule,
+                    onExport = onExport,
+                    // 删除 / 新建落库回流窗口内整条 Haze 链退让（列表行增删即采样源重写）
+                    hazeEnabled = !switcherHazeRetreat.suspended,
+                )
+            }
+            // 新建表单浮层：叠在切换课表之上（同待办详情→编辑的接线与动效）。
+            // 确认创建 → 关表单回列表再走切换（脏则弹确认）；取消/返回只收表单
+            var switcherCreateMounted by remember { mutableStateOf(false) }
+            if (switcherCreateVisible) switcherCreateMounted = true
+            if (switcherCreateMounted) {
+                NewScheduleSheet(
+                    visible = switcherCreateVisible,
+                    onDismissed = { switcherCreateMounted = false },
+                    onDismiss = { switcherCreateVisible = false },
+                    onConfirm = onCreateConfirm,
+                )
             }
 
             // 课表设置浮层：内容自设置页迁入（改即时提交仓库，失败 Toast）。
@@ -2765,62 +1910,19 @@ fun ScheduleScreen(
                 )
             }
 
-            // 教务课表页：WebView 登录模式下从教务导入浮层进入（全屏页，组合序最后 =
-            // 画在所有浮层之上）；页面内脚本回传原文 → 学校适配层映射成课表。
-            // 转场取设置页覆盖层同款整页滑动 + 教务导入浮层左移让位（背后课表页不动）：
-            // 退场播完才卸载，页面 DisposableEffect 到这时才销毁 WebView
-            PageSlideOverlay(
-                visible = schoolWebVisible,
-                state = schoolWebTransition,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                val spec = schoolWebViewTimetable
-                val importService = schoolScheduleImport
-                if (spec != null) {
-                    SchoolTimetableWebViewSheet(
-                        spec = spec,
-                        onDismiss = { schoolTimetableVisible = false },
-                        // 网页方式导入：页面脚本回传原文 → 学校适配层映射成课表 →
-                        // 关页面并复用既有教务导入确认框（确认后走 JSON 导入路径落库）
-                        onExtract = if (spec.importScript != null) {
-                            { raw ->
-                                // 退场动画期间页面仍挂载：用户已关页时丢弃迟到的抓取结果
-                                //（旧「卸载即取消」语义，页面卸载推迟到退场播完）
-                                if (schoolTimetableVisible) {
-                                    when (val r = importService.importFromWebTimetable(raw)) {
-                                        is ImportOutcome.Ok -> {
-                                            schoolTimetableVisible = false
-                                            schoolParsed = r.schedule
-                                        }
-                                        ImportOutcome.NoCourses ->
-                                            AppToasts.show(context, schoolNoCoursesToast)
-                                        is ImportOutcome.Failed -> AppToasts.show(
-                                            context,
-                                            schoolImportErrorTexts[r.error] ?: schoolNoCoursesToast,
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                }
-            }
-            // 全屏页在场（含退场动画）就藏底部导航栏；进度归零、内容卸载后才放回
-            // （同课程详情浮层）
-            LaunchedEffect(schoolWebActive) {
-                onOverlayOverNavBarChange(schoolWebActive)
-            }
         }
         // 新建课表浮层：无激活课表的空态经「创建课表」按钮打开。挂在空态/网格 if-else 之外——
-        // 创建成功瞬间新课表就位、空态翻转为网格，浮层照常播完出场动画（onDismissed）才卸载
+        // 创建成功瞬间新课表就位、空态翻转为网格，浮层照常播完出场动画（onDismissed）才卸载。
+        // 「导入」卡 = 不手动建空表，点击即刻唤起导入课表浮层（挂在本浮层之后的宿主）；
+        // 导入浮层盖上来时本浮层缩小后退（分层动效同其他浮层叠层）
         if (newScheduleVisible) newScheduleMounted = true
         if (newScheduleMounted) {
             NewScheduleSheet(
                 visible = newScheduleVisible,
                 onDismissed = { newScheduleMounted = false },
                 onDismiss = { newScheduleVisible = false },
+                onImport = { importSheetVisible = true },
+                covered = importSheetVisible,
                 onConfirm = { name, start, end ->
                     scope.launch {
                         when (val r = repository.createSchedule(name, start, end)) {
@@ -2833,25 +1935,57 @@ fun ScheduleScreen(
                 },
             )
         }
-        // 浮层在场（含收场动画期间）就藏底部导航栏，onDismissed 卸载后才放回（同课程详情浮层）
-        LaunchedEffect(newScheduleMounted) {
-            onOverlayOverNavBarChange(newScheduleMounted)
+        // 导入课表浮层家族：编辑栏「导入」（有课表）与新建浮层「导入」卡（空态）共用同一
+        // 宿主，挂在页面最末——组合序在所有浮层之后：子浮层与教务课表网页页画在最上层，
+        // 返回键也先于本页其他浮层收到（网页页 → 确认框 → 输入浮层 → AI 识别 → 导入入口
+        // 浮层）。子浮层可见性/导入运行态/学校会话派生全由宿主自持，本页只持有入口浮层开关
+        ScheduleImportSheets(
+            visible = importSheetVisible,
+            onDismiss = { importSheetVisible = false },
+            repository = repository,
+            schools = schools,
+            aiChatRepository = aiChatRepository,
+            // AI 设置出口：宿主已收起自身浮层串（含入口浮层），本页直转设置页 AI 子页
+            onOpenAiSettings = onOpenAiSettings,
+            // 账号与同步出口：宿主已收起自身浮层串（含入口浮层），这里收切换浮层与
+            // 编辑态（整库回滚，同编辑栏取消）后转页
+            onOpenAccountSync = {
+                switcherVisible = false
+                if (editing) cancelEdit()
+                onOpenAccountSync()
+            },
+            onNavBarOverlayChange = { importNavOverlayActive = it },
+            onImported = onImportedSchedule,
+            aiWebTransition = aiWebTransition,
+            schoolWebTransition = schoolWebTransition,
+        )
+        // 脏草稿确认：切换/导入落库成功而有未保存草稿时弹出（requestSwitch 置
+        // pendingSwitchId）。挂页面末尾（导入宿主之后）：导入落库关浮层串的同时弹出，
+        // 确认框盖在退场中的浮层串上；返回键也先于其他浮层收到（优先级最高，同原
+        // 共用挂载块的排布）
+        var discardMounted by remember { mutableStateOf(false) }
+        val discardVisible = pendingSwitchId.isNotEmpty()
+        if (discardVisible) discardMounted = true
+        if (discardMounted) {
+            DiscardSwitchConfirmDialog(
+                visible = discardVisible,
+                onDismissed = { discardMounted = false },
+                onCancel = { pendingSwitchId = "" },
+                onConfirm = { performSwitch(pendingSwitchId) },
+            )
+        }
+        // 底部导航栏让位：新建课表浮层（空态）与导入流程的全屏网页（教务课表页/拾光
+        // 网页）任一在场（含退场动画）即隐藏。两个上报源合并成一次上报——宿主只写
+        // importNavOverlayActive，这里统一发给调用方，避免网页退场写回的 false 提前
+        // 撤掉仍在前场的新建浮层让位
+        LaunchedEffect(newScheduleMounted, importNavOverlayActive) {
+            onOverlayOverNavBarChange(newScheduleMounted || importNavOverlayActive)
         }
     }
 }
 
 /** 普通态顶栏总高估算（状态栏 + 顶栏行 + 日期行 + 星期行），首帧后由实测值覆盖 */
 private val HeaderHeightGuess = 168.dp
-
-/**
- * 导入课表文件选择器的 MIME 过滤：Classpp 分享 JSON 是主形态，但部分文件管理器把 .json
- * 报成 text/plain 或 application/octet-stream，一并放开（内容真伪仍由 ShareCodec 校验）。
- */
-private val ScheduleJsonMimeTypes = arrayOf(
-    "application/json",
-    "text/plain",
-    "application/octet-stream",
-)
 
 /** 编辑栏总高估算（状态栏 + 按钮行 + 星期行），首帧后由实测值覆盖 */
 private val EditBarHeightGuess = 112.dp
