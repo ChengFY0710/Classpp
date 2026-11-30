@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle as ComposeTextStyle
-import androidx.compose.ui.text.font.FontWeight as ComposeFontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.glance.text.FontWeight as GlanceFontWeight
@@ -20,14 +19,14 @@ import com.fangyi.classpp.ui.schedule.barColor
  * - 颜色：深浅与主题色经 [ThemePreferences] 解析后走 [buildClassppColorScheme] /
  *   [buildClassppColors]，与 App 内完全同源（主题色八档、深色 surface、次级文字灰都跟随）。
  * - 文字：组件专用字号与字重——顶部标题与「今日 X 节」计数同为 14sp Bold（设计字重
- *   DemiBold，计数用次级灰）、课程名 14sp Medium、时间·地点 12sp Normal；空态提示仍取
- *   [ClassppTextTokens.emptyHint]。
+ *   DemiBold，计数用次级灰）、课程名 14sp Bold、时间·地点 12sp Medium、空态提示
+ *   14sp Medium（字号取 [ClassppTextTokens.emptyHint]）。
  *
  * 平台限制（Glance 1.2.0，已登记到 docs/字体使用规范.md 第 14 节）：
  * 1. `androidx.glance.text.FontWeight` 只有 Normal / Medium / Bold，**没有 DemiBold /
  *    SemiBold(600)**，600 原值会落到 Normal。且 Glance 的 Medium 与 Bold 底层
- *    TextAppearance 都是 `textStyle=bold`、视觉等同粗体：组件标题按设计 DemiBold 的
- *    强调级直接用 Bold 呈现（Compose Bold 全局禁用的唯一例外）。
+ *    TextAppearance 都是 `textStyle=bold`、视觉等同粗体：小组件标题、计数与课程名
+ *    直接用 Bold 呈现（Compose Bold 全局禁用的例外）。
  * 2. `TextStyle` 没有 lineHeight / fontFeatureSettings：单行短文本按系统行高渲染，
  *    时间数字不做 tnum——组件内文字不会原地换值，没有抖动问题。
  */
@@ -53,11 +52,11 @@ internal data class WidgetTextStyles(
     val headerTitle: GlanceTextStyle,
     /** 顶部「今日 N 节」：14sp Bold（与标题同字号字重），次级灰。 */
     val headerMeta: GlanceTextStyle,
-    /** 课程名：14sp Medium，主文字色。 */
+    /** 课程名：14sp Bold，主文字色。 */
     val courseTitle: GlanceTextStyle,
-    /** 时间 · 地点：12sp Normal，次级灰。 */
+    /** 时间 · 地点：12sp Medium，次级灰。 */
     val courseMeta: GlanceTextStyle,
-    /** 空态提示：emptyHint（14sp Normal），次级灰。 */
+    /** 空态提示：emptyHint 字号 14sp + Medium，次级灰。 */
     val empty: GlanceTextStyle,
 )
 
@@ -98,9 +97,9 @@ private val WidgetHeaderWeight = GlanceFontWeight.Bold
 internal fun widgetTextStyles(colors: WidgetColors): WidgetTextStyles = WidgetTextStyles(
     headerTitle = widgetStyle(WidgetHeaderFontSize, WidgetHeaderWeight, colors.onSurface),
     headerMeta = widgetStyle(WidgetHeaderFontSize, WidgetHeaderWeight, colors.secondaryText),
-    courseTitle = widgetStyle(WidgetCourseTitleFontSize, GlanceFontWeight.Medium, colors.onSurface),
-    courseMeta = widgetStyle(WidgetCourseMetaFontSize, GlanceFontWeight.Normal, colors.secondaryText),
-    empty = ClassppTextTokens.emptyHint.toWidgetStyle(colors.secondaryText),
+    courseTitle = widgetStyle(WidgetCourseTitleFontSize, GlanceFontWeight.Bold, colors.onSurface),
+    courseMeta = widgetStyle(WidgetCourseMetaFontSize, GlanceFontWeight.Medium, colors.secondaryText),
+    empty = ClassppTextTokens.emptyHint.toWidgetStyle(colors.secondaryText, GlanceFontWeight.Medium),
 )
 
 private fun widgetStyle(
@@ -113,16 +112,11 @@ private fun widgetStyle(
     fontWeight = fontWeight,
 )
 
-private fun ComposeTextStyle.toWidgetStyle(color: Color): GlanceTextStyle = GlanceTextStyle(
+private fun ComposeTextStyle.toWidgetStyle(
+    color: Color,
+    fontWeight: GlanceFontWeight,
+): GlanceTextStyle = GlanceTextStyle(
     color = ColorProvider(color),
     fontSize = fontSize,
-    fontWeight = fontWeight.toWidgetWeight(),
+    fontWeight = fontWeight,
 )
-
-/** 600+ → Bold（Glance 无 SemiBold，标题级强调按 Bold 呈现）；500 → Medium；其余 Normal。 */
-private fun ComposeFontWeight?.toWidgetWeight(): GlanceFontWeight = when {
-    this == null -> GlanceFontWeight.Normal
-    weight >= 600 -> GlanceFontWeight.Bold
-    weight >= 500 -> GlanceFontWeight.Medium
-    else -> GlanceFontWeight.Normal
-}
