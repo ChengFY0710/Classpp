@@ -64,11 +64,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.components.MenuGravity
-import com.fangyi.classpp.ui.components.MenuPlacement
-import com.fangyi.classpp.ui.components.PopupMenuCard
-import com.fangyi.classpp.ui.components.PopupMenuPopup
-import com.fangyi.classpp.ui.components.PopupMenuSection
+import com.fangyi.classpp.ui.component.MenuGravity
+import com.fangyi.classpp.ui.component.MenuPlacement
+import com.fangyi.classpp.ui.component.PopupMenuCard
+import com.fangyi.classpp.ui.component.PopupMenuPopup
+import com.fangyi.classpp.ui.component.PopupMenuSection
 import com.fangyi.classpp.ui.effect.hazeSources
 import com.fangyi.classpp.ui.effect.hazeTopBarStyle
 import com.fangyi.classpp.ui.motion.LocalPageOverlayTransform

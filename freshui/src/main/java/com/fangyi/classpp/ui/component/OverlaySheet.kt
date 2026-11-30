@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
@@ -122,7 +122,7 @@ private const val DragExpandFraction = 0.25f
  * 顶栏高度：内容列顶部预留的占位。需要把卡片背景层（[OverlaySheet] 的 [backgroundContent]）
  * 对齐到内容区时使用（背景层本身铺满整卡，不吃这一高度）。
  */
-internal val TopBarHeight = 78.dp
+val TopBarHeight = 78.dp
 
 /**
  * 顶栏（[OverlaySheetTopBar]）渐变遮罩态的底缘渐隐高度：内容从顶栏下滚过时被同色
@@ -334,7 +334,7 @@ fun OverlaySheet(
     // false = 现状全屏形态，布局与手势路径完全不变；参数应静态传入（单个浮层实例内不切换）
     halfScreenEnabled: Boolean = false,
     onDismissed: () -> Unit = {},
-    confirmIcon: Int = com.fangyi.classpp.R.drawable.ic_checkmark_circle,
+    confirmIcon: Int = com.fangyi.freshui.R.drawable.ic_checkmark_circle,
     // 左胶囊图标尺寸（默认同 SheetPillButton 的 30dp）；只影响确认胶囊，单独调某浮层时传值
     confirmIconSize: Dp = 30.dp,
     // 确认胶囊配色覆盖（可选，需成对传）：null = 现有 primary 底 / onPrimary 字

@@ -28,10 +28,10 @@ import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.weekOf
 import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.components.OverlaySheet
+import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.SheetCard
 import com.fangyi.classpp.ui.component.SheetInfoBanner
-import com.fangyi.classpp.ui.components.SheetTopAction
+import com.fangyi.classpp.ui.component.SheetTopAction
 import com.fangyi.classpp.ui.motion.pressFeedback
 import com.fangyi.classpp.ui.theme.ClassppTextTokens
 import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween

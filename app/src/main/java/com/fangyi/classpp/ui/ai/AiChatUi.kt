@@ -73,10 +73,10 @@ import com.fangyi.classpp.data.model.TodoUrgency
 import com.fangyi.classpp.ui.component.EmptyState
 import com.fangyi.classpp.ui.component.EmptyStateActionButton
 import com.fangyi.classpp.ui.components.NoteCard
-import com.fangyi.classpp.ui.components.NoteCardSwipe
+import com.fangyi.classpp.ui.component.NoteCardSwipe
 import com.fangyi.classpp.ui.component.SheetInfoBanner
-import com.fangyi.classpp.ui.components.SwipeAction
-import com.fangyi.classpp.ui.components.SwipeCoordinator
+import com.fangyi.classpp.ui.component.SwipeAction
+import com.fangyi.classpp.ui.component.SwipeCoordinator
 import com.fangyi.classpp.ui.components.labelText
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.PressShade

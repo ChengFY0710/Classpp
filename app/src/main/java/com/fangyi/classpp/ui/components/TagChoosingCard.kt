@@ -72,6 +72,13 @@ import com.fangyi.classpp.ui.theme.SheetCardShape
 import com.fangyi.classpp.ui.theme.SheetFieldHeight
 import com.fangyi.classpp.ui.theme.classppTextStyles
 import dev.chrisbanes.haze.HazeState
+import com.fangyi.classpp.ui.component.MenuGravity
+import com.fangyi.classpp.ui.component.MenuPlacement
+import com.fangyi.classpp.ui.component.PopupMenuItem
+import com.fangyi.classpp.ui.component.PopupMenuPopup
+import com.fangyi.classpp.ui.component.PopupMenuSection
+import com.fangyi.classpp.ui.component.imeFieldTracking
+import com.fangyi.classpp.ui.component.rememberPopupActionGate
 
 /** 标签选择卡里的一项：名字 + 颜色。
  *  用户自定义标签的颜色来自颜色选择器（未挑色时跟随主题 Primary）；课程标签的颜色

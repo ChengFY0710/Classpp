@@ -100,17 +100,17 @@ import com.fangyi.classpp.ui.component.EmptyState
 import com.fangyi.classpp.ui.components.LoadingOverlay
 import com.fangyi.classpp.ui.components.NoteCard
 import com.fangyi.classpp.ui.components.NoteCardSectionHeader
-import com.fangyi.classpp.ui.components.NoteCardSwipe
-import com.fangyi.classpp.ui.components.PopupMenuItem
-import com.fangyi.classpp.ui.components.PopupMenuSection
+import com.fangyi.classpp.ui.component.NoteCardSwipe
+import com.fangyi.classpp.ui.component.PopupMenuItem
+import com.fangyi.classpp.ui.component.PopupMenuSection
 import com.fangyi.classpp.ui.component.SheetInfoBanner
-import com.fangyi.classpp.ui.components.SwipeAction
-import com.fangyi.classpp.ui.components.SwipeCoordinator
-import com.fangyi.classpp.ui.components.TodoInboxCard
-import com.fangyi.classpp.ui.components.TodoInboxItem
+import com.fangyi.classpp.ui.component.SwipeAction
+import com.fangyi.classpp.ui.component.SwipeCoordinator
+import com.fangyi.classpp.ui.component.ChecklistCard
+import com.fangyi.classpp.ui.component.ChecklistItem
 import com.fangyi.classpp.ui.components.labelText
 import com.fangyi.classpp.ui.effect.rememberHazeRetreat
-import com.fangyi.classpp.ui.components.rememberPopupActionGate
+import com.fangyi.classpp.ui.component.rememberPopupActionGate
 import com.fangyi.classpp.ui.motion.CrossPages
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.OffsetOverscrollEffect
@@ -195,7 +195,7 @@ private const val TodoPullPillExitMillis = 160
  * 经 [TodoTopBarPreferences] 持久化）。
  * 顶栏视图菜单（视图块唤起，与排序/分类同款弹层）在列表视图（默认）与收集箱视图
  * 之间切换（选择经 [TodoTopBarPreferences] 持久化，冷启动回到上次视图）：收集箱视图
- * 把非空分组渲染成 [TodoInboxCard]——三组及以上按个性化页的
+ * 把非空分组渲染成 [ChecklistCard]——三组及以上按个性化页的
  * 「瀑布流视图」开关（[masonryView]，默认开启）走两列瀑布流（卡间距 10dp，按卡片
  * 高度落进较短一列）或整宽竖排，两组及以下始终整宽竖排（半宽卡会把标题与
  * 属性行挤得过窄；特殊分组页的单卡同理）；卡内显示
@@ -476,7 +476,7 @@ fun TodoScreen(
     // 所点条目的分期日期（ISO 文本，空 = 非逐期卡）：详情按 id 反查原始待办，逐期上下文
     // 只能由点击带入——随重复的截止行按它折算出该条目的具体截止
     var detailTargetDate by rememberSaveable { mutableStateOf("") }
-    // 详情「开启倒计时」的可用性：收集箱卡不渲染倒计时（TodoInboxCard 组件口径），
+    // 详情「开启倒计时」的可用性：收集箱卡不渲染倒计时（ChecklistCard 组件口径），
     // 从收集箱打开的详情把该项置灰。打开时按页面 key 的视图段写入、不在详情期间重算
     //（浮层盖住页面，视图不会在打开期间变化）；rememberSaveable 与 detailTargetId 同口径。
     // 不在关闭时复位：收场动画期间内容仍在，复位会让菜单项闪回可点状态
@@ -2052,7 +2052,7 @@ internal fun buildTodoSections(
 private val InboxCardSpacing = 10.dp
 
 /**
- * 收集箱视图：四个分组各一张 [TodoInboxCard]。
+ * 收集箱视图：四个分组各一张 [ChecklistCard]。
  *
  * - 三至四个分区（常规分组页/标签页）：按「瀑布流视图」开关（[masonryView]）——
  *   开启（默认）走两列瀑布流，按卡片实际高度自动落进较短的一列（置顶/逾期各占一列后，
@@ -2159,7 +2159,7 @@ private fun TodoInboxContent(
                 // 只能在组合上下文里现算，不进 remember
                 val cardItems = group.map { todo ->
                     val key = todo.listItemKey(flyDoneKeys)
-                    TodoInboxItem(
+                    ChecklistItem(
                         id = key,
                         title = todo.name,
                         time = todo.cardTimeText(),
@@ -2188,7 +2188,7 @@ private fun TodoInboxContent(
                     TodoSection.Active -> R.drawable.ic_checkbox_unchecked
                     TodoSection.Done -> R.drawable.ic_checkbox_checked
                 }
-                TodoInboxCard(
+                ChecklistCard(
                     title = stringResource(section.titleRes),
                     items = cardItems,
                     onTodoClick = { item -> todoByItemId[item.id]?.let(onTodoClick) },

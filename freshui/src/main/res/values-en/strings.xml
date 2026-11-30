@@ -12,4 +12,5 @@
     <string name="appearance_accent_orange">Orange</string>
     <string name="appearance_accent_pink">Pink</string>
     <string name="appearance_accent_sdu_red">SDU Red</string>
+    <string name="cd_popup_menu">Menu</string>
 </resources>

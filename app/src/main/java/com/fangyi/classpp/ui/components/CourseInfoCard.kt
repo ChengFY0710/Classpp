@@ -27,6 +27,7 @@ import com.fangyi.classpp.ui.theme.ClassppTheme
 import com.fangyi.classpp.ui.theme.PageHorizontalSpacing
 import com.fangyi.classpp.ui.theme.PillShape
 import com.fangyi.classpp.ui.theme.isDarkTheme
+import com.fangyi.classpp.ui.component.SettingsRowText
 
 /** 课程行色条宽：与上课提醒卡（DayCourseAlert）同档（4dp） */
 private val CourseBarWidth = 4.dp

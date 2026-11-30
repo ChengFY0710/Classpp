@@ -8,12 +8,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.components.OverlaySheet
-import com.fangyi.classpp.ui.components.SettingsCard
-import com.fangyi.classpp.ui.components.SettingsCardItem
+import com.fangyi.classpp.ui.component.OverlaySheet
+import com.fangyi.classpp.ui.component.SettingsCard
+import com.fangyi.classpp.ui.component.SettingsCardItem
 import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
-import com.fangyi.classpp.ui.components.SheetImeBehavior
-import com.fangyi.classpp.ui.components.SheetTopAction
+import com.fangyi.classpp.ui.component.SheetImeBehavior
+import com.fangyi.classpp.ui.component.SheetTopAction
 import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
 
 /**

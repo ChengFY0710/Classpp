@@ -38,14 +38,14 @@ import com.fangyi.classpp.ui.ai.AiChatNotConfigured
 import com.fangyi.classpp.ui.ai.AiThinkingAurora
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.EmptyState
-import com.fangyi.classpp.ui.components.OverlaySheet
-import com.fangyi.classpp.ui.components.SettingsCardwithIcon
-import com.fangyi.classpp.ui.components.SettingsCardwithIconItem
+import com.fangyi.classpp.ui.component.OverlaySheet
+import com.fangyi.classpp.ui.component.SettingsCardwithIcon
+import com.fangyi.classpp.ui.component.SettingsCardwithIconItem
 import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
-import com.fangyi.classpp.ui.components.SheetImeBehavior
+import com.fangyi.classpp.ui.component.SheetImeBehavior
 import com.fangyi.classpp.ui.component.SheetInfoBanner
-import com.fangyi.classpp.ui.components.SheetTopAction
-import com.fangyi.classpp.ui.components.TopBarHeight
+import com.fangyi.classpp.ui.component.SheetTopAction
+import com.fangyi.classpp.ui.component.TopBarHeight
 import com.fangyi.classpp.ui.motion.pressClickable
 import com.fangyi.classpp.ui.theme.SettingsCardShape
 

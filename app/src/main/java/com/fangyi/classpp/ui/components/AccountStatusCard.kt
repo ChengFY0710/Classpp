@@ -21,6 +21,8 @@ import com.fangyi.classpp.R
 import com.fangyi.classpp.data.sync.AvatarImage
 import com.fangyi.classpp.ui.theme.ClassppTextTokens
 import java.util.GregorianCalendar
+import com.fangyi.classpp.ui.component.SettingsCard
+import com.fangyi.classpp.ui.component.SettingsCardItem
 
 /**
  * 已连接账户的状态快照：账号状态卡（[AccountStatusCard]）的数据来源。调用方只在已连接

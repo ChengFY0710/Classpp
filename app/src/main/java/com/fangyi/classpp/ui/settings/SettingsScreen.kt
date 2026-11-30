@@ -40,9 +40,9 @@ import com.fangyi.classpp.data.ai.AiChatRepository
 import com.fangyi.classpp.data.sync.SchoolRegistry
 import com.fangyi.classpp.data.sync.SessionSlot
 import com.fangyi.classpp.data.update.AppUpdatePreferences
-import com.fangyi.classpp.ui.components.SettingsCardwithIcon
-import com.fangyi.classpp.ui.components.SettingsCardwithIconItem
-import com.fangyi.classpp.ui.components.SheetBottomSlack
+import com.fangyi.classpp.ui.component.SettingsCardwithIcon
+import com.fangyi.classpp.ui.component.SettingsCardwithIconItem
+import com.fangyi.classpp.ui.component.SheetBottomSlack
 import com.fangyi.classpp.ui.motion.LocalPageOverlayActive
 import com.fangyi.classpp.ui.motion.LocalPageOverlayPrewarm
 import com.fangyi.classpp.ui.motion.PageOverlayTransition

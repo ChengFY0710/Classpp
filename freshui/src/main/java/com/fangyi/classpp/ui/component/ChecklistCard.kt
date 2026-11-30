@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
@@ -45,7 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.pressClickable
 import com.fangyi.classpp.ui.motion.pressFeedback
@@ -135,14 +135,14 @@ private val InboxCheckboxShape = RoundedRectangle(6.dp)
  * @param repeat 重复规则（已格式化文本，如 "每天"、"自定义"）：ic_arrow_repeat 图标 +
  *   文本，图标与文字均 primary
  * @param tags 标签名列表（按待办上的顺序展示）：纯文字、无底无图标，字号与属性行同档，
- *   颜色取 [TodoInboxCard.tagColors]（表里没有的名字回落主题 primary）
+ *   颜色取 [ChecklistCard.tagColors]（表里没有的名字回落主题 primary）
  * @param completed 完成态：标题渐变到 secondaryText 并按进度自绘删除线（与 [NoteCard]
- *   同款动画），右侧勾选框选中；勾选切换只回调 [TodoInboxCard.onItemCheckedChange]，
+ *   同款动画），右侧勾选框选中；勾选切换只回调 [ChecklistCard.onItemCheckedChange]，
  *   由调用方更新数据（组件受控）
  * @param overdue 逾期态：标题取 error（与 NoteCard 的 overdue 同口径）；完成态优先于
  *   逾期态（都真时取完成灰）
  */
-data class TodoInboxItem(
+data class ChecklistItem(
     val id: String,
     val title: String,
     val time: String? = null,
@@ -167,7 +167,7 @@ data class TodoInboxItem(
  *   单行超长省略；
  * - 每条待办行 = 标题（整卡/竖排形态 [MaterialTheme.classppTextStyles.fieldLabel] 16sp
  *   SemiBold；[compact] 瀑布流形态收成 [ClassppTextTokens.masonryCardTitle] 14sp SemiBold）+
- *   属性行（[TimeProperty]：时间 secondaryText、截止按 [TodoInboxItem.deadlineColor]、
+ *   属性行（[TimeProperty]：时间 secondaryText、截止按 [ChecklistItem.deadlineColor]、
  *   重复 primary，其后是标签——纯文字、无底无图标，字号与属性行同档，颜色取
  *   [tagColors]），属性行 `FlowRow` 放不下自动换行；行内**不渲染紧急旗、倒计时**；
  * - 行最小高 [InboxRowMinHeight]（[compact] 收 28dp）：没有时间/截止/重复的行，标题
@@ -179,7 +179,7 @@ data class TodoInboxItem(
  *
  * 交互：
  * - [onTodoClick]（必传）：点行（标题/属性行/行内空白处，不含右侧勾选框）回调；宿主据此
- *   用 [TodoInboxItem.id] 反查完整 Todo 并打开待办详情浮层。浮层必须挂在**页面根节点**
+ *   用 [ChecklistItem.id] 反查完整 Todo 并打开待办详情浮层。浮层必须挂在**页面根节点**
  *   ——[OverlaySheet] 是 fillMaxSize 的整屏浮层，挂在卡片或列表项内部只会被卡片/列表项
  *   裁切；组件本身不托管浮层；
  * - [onItemCheckedChange]：勾选框切换（可选，传 null = 勾选框纯展示）；组件不自行改
@@ -188,7 +188,7 @@ data class TodoInboxItem(
  * 宿主接入示例（页面根节点）：
  * ```
  * var detailTargetId by rememberSaveable { mutableStateOf("") }
- * TodoInboxCard(
+ * ChecklistCard(
  *     title = "已置顶",
  *     items = items,
  *     onTodoClick = { detailTargetId = it.id },
@@ -217,16 +217,16 @@ data class TodoInboxItem(
  * @param onItemCheckedChange 勾选切换回调（item, checked）；null = 勾选框不可点
  */
 @Composable
-fun TodoInboxCard(
+fun ChecklistCard(
     title: String,
-    items: List<TodoInboxItem>,
-    onTodoClick: (TodoInboxItem) -> Unit,
+    items: List<ChecklistItem>,
+    onTodoClick: (ChecklistItem) -> Unit,
     modifier: Modifier = Modifier,
     @DrawableRes iconRes: Int? = R.drawable.ic_pin,
     headerColor: Color = MaterialTheme.colorScheme.primary,
     compact: Boolean = false,
     tagColors: Map<String, Color> = emptyMap(),
-    onItemCheckedChange: ((TodoInboxItem, Boolean) -> Unit)? = null,
+    onItemCheckedChange: ((ChecklistItem, Boolean) -> Unit)? = null,
 ) {
     val horizontalPadding = if (compact) InboxCardCompactHorizontalPadding else InboxCardHorizontalPadding
     val headerIconSize = if (compact) InboxHeaderCompactIconSize else InboxHeaderIconSize
@@ -267,7 +267,7 @@ fun TodoInboxCard(
         }
         items.forEachIndexed { index, item ->
             key(item.id) {
-                TodoInboxRow(
+                ChecklistRow(
                     item = item,
                     compact = compact,
                     tagColors = tagColors,
@@ -295,7 +295,7 @@ fun TodoInboxCard(
  * 截止 ic_clock_alarm、重复 ic_arrow_repeat），标签接在属性项之后——纯文字、无底无图标，
  * 字号与属性行同档，颜色取 [tagColors]（缺省回落主题 primary）；窄卡放不下由 FlowRow
  * 换行；没有属性行时靠 [InboxRowMinHeight] 撑高并垂直居中（[compact] 形态收 28dp，
- * 按设计稿密排）。整行恒可点（[TodoInboxCard] 的 onTodoClick 必传）：按压高亮取方角
+ * 按设计稿密排）。整行恒可点（[ChecklistCard] 的 onTodoClick 必传）：按压高亮取方角
  * [RectangleShape]，外缘圆角由卡片的 clip 裁出；勾选框回调为 null 时不挂 toggleable，
  * 只作展示。
  *
@@ -308,13 +308,13 @@ fun TodoInboxCard(
  * 留白画在点区内侧，按压高亮连同留白一起亮。
  */
 @Composable
-private fun TodoInboxRow(
-    item: TodoInboxItem,
+private fun ChecklistRow(
+    item: ChecklistItem,
     compact: Boolean,
     tagColors: Map<String, Color>,
     bottomInset: Dp,
-    onCheckedChange: ((TodoInboxItem, Boolean) -> Unit)?,
-    onTodoClick: (TodoInboxItem) -> Unit,
+    onCheckedChange: ((ChecklistItem, Boolean) -> Unit)?,
+    onTodoClick: (ChecklistItem) -> Unit,
 ) {
     // 截止色缺省回落主题 primary（调用方按剩余天数传入紧急色）
     val deadlineColor = item.deadlineColor ?: MaterialTheme.colorScheme.primary
@@ -515,17 +515,17 @@ private fun InboxRowTitle(
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 900, name = "待办收集箱卡片")
 @Composable
-private fun TodoInboxCardPreview() {
+private fun ChecklistCardPreview() {
     ClassppTheme {
-        TodoInboxCardShowcase()
+        ChecklistCardShowcase()
     }
 }
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 900, name = "待办收集箱卡片（深色）")
 @Composable
-private fun TodoInboxCardDarkPreview() {
+private fun ChecklistCardDarkPreview() {
     ClassppTheme(darkTheme = true) {
-        TodoInboxCardShowcase()
+        ChecklistCardShowcase()
     }
 }
 
@@ -539,7 +539,7 @@ private fun TodoInboxCardDarkPreview() {
  *   绿头 + 灰标题），卡片间距 10dp；紧凑形态的行带标签，验证 14sp 标题与 12sp 纯文字标签。
  */
 @Composable
-private fun TodoInboxCardShowcase() {
+private fun ChecklistCardShowcase() {
     // 预览用标签配色表：任意两个标签色 + 表外名字（回落 primary）
     val tagColors = mapOf(
         "高等数学" to Color(0xFF5C9CE6),
@@ -552,10 +552,10 @@ private fun TodoInboxCardShowcase() {
             .padding(horizontal = PageHorizontalSpacing, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(CardSectionSpacing),
     ) {
-        TodoInboxCard(
+        ChecklistCard(
             title = "已置顶",
             items = listOf(
-                TodoInboxItem(
+                ChecklistItem(
                     id = "time-deadline",
                     title = "待办标题待办标题",
                     time = "12:30",
@@ -563,29 +563,29 @@ private fun TodoInboxCardShowcase() {
                     deadlineColor = MaterialTheme.colorScheme.primary,
                     tags = listOf("高等数学", "实验报告", "复习"),
                 ),
-                TodoInboxItem(
+                ChecklistItem(
                     id = "time",
                     title = "待办标题待办标题",
                     time = "12:30",
                     tags = listOf("实验报告"),
                 ),
-                TodoInboxItem(id = "repeat", title = "待办标题待办标题", repeat = "每天"),
-                TodoInboxItem(
+                ChecklistItem(id = "repeat", title = "待办标题待办标题", repeat = "每天"),
+                ChecklistItem(
                     id = "deadline-urgent",
                     title = "待办标题待办标题",
                     deadline = "明天 8:00",
                     deadlineColor = MaterialTheme.classppColors.urgentOrange,
                 ),
-                TodoInboxItem(id = "completed", title = "待办标题待办标题", completed = true),
+                ChecklistItem(id = "completed", title = "待办标题待办标题", completed = true),
             ),
             tagColors = tagColors,
             onItemCheckedChange = { _, _ -> },
             onTodoClick = {},
         )
-        TodoInboxCard(
+        ChecklistCard(
             title = "收集箱",
             items = listOf(
-                TodoInboxItem(
+                ChecklistItem(
                     id = "all-properties",
                     title = "一条很长的待办标题，用来验证换行时行的自然高度",
                     time = "12:30",
@@ -593,7 +593,7 @@ private fun TodoInboxCardShowcase() {
                     repeat = "每天",
                     tags = listOf("高等数学", "实验报告"),
                 ),
-                TodoInboxItem(id = "no-properties", title = "没有时间、截止与重复的待办"),
+                ChecklistItem(id = "no-properties", title = "没有时间、截止与重复的待办"),
             ),
             tagColors = tagColors,
             onTodoClick = {},
@@ -603,17 +603,17 @@ private fun TodoInboxCardShowcase() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TodoInboxCard(
+            ChecklistCard(
                 title = "已逾期",
                 items = listOf(
-                    TodoInboxItem(
+                    ChecklistItem(
                         id = "overdue-1",
                         title = "待办标题待办标题",
                         overdue = true,
                         tags = listOf("实验报告"),
                     ),
-                    TodoInboxItem(id = "overdue-2", title = "待办标题待办标题", overdue = true),
-                    TodoInboxItem(id = "overdue-3", title = "待办标题待办标题", overdue = true),
+                    ChecklistItem(id = "overdue-2", title = "待办标题待办标题", overdue = true),
+                    ChecklistItem(id = "overdue-3", title = "待办标题待办标题", overdue = true),
                 ),
                 onTodoClick = {},
                 iconRes = R.drawable.ic_checkbox_warning,
@@ -622,12 +622,12 @@ private fun TodoInboxCardShowcase() {
                 tagColors = tagColors,
                 modifier = Modifier.weight(1f),
             )
-            TodoInboxCard(
+            ChecklistCard(
                 title = "已完成",
                 items = listOf(
-                    TodoInboxItem(id = "done-1", title = "待办标题待办标题", completed = true),
-                    TodoInboxItem(id = "done-2", title = "待办标题待办标题", completed = true),
-                    TodoInboxItem(id = "done-3", title = "待办标题待办标题", completed = true),
+                    ChecklistItem(id = "done-1", title = "待办标题待办标题", completed = true),
+                    ChecklistItem(id = "done-2", title = "待办标题待办标题", completed = true),
+                    ChecklistItem(id = "done-3", title = "待办标题待办标题", completed = true),
                 ),
                 onTodoClick = {},
                 iconRes = R.drawable.ic_checkbox_checked,

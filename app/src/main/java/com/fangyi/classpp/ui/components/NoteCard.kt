@@ -76,11 +76,14 @@ import com.fangyi.classpp.ui.theme.SheetFieldHeight
 import com.fangyi.classpp.ui.theme.classppColors
 import com.fangyi.classpp.ui.theme.classppTextStyles
 import com.fangyi.classpp.ui.theme.tabularNumbers
+import com.fangyi.classpp.ui.component.TimeProperty
 import com.kyant.shapes.RoundedRectangle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.fangyi.classpp.ui.component.NoteCardSwipe
+import com.fangyi.classpp.ui.component.NoteCardSwipeLayer
 
 /**
  * 属性行横向间距：时间项之间、时间项与首个标签之间取 [PropertySpacing]（12dp）；
@@ -91,7 +94,6 @@ private val PropertySpacing = 12.dp
 private val TagSpacing = 4.dp
 private val TimeItemEndPadding = PropertySpacing - TagSpacing
 
-private val TimeIconSize = 16.dp
 private val FlagIconSize = 25.dp
 
 /** 已删除样式的撤回按钮：图标 24dp，热区与勾选框同规格（36dp，见卡片右侧） */
@@ -123,48 +125,6 @@ private val CountdownExitSlide = 12.dp
  */
 private val CheckInBarHeight = 6.dp
 private val CheckInBarHeadRadius = 3.dp
-
-/**
- * 时间/截止/重复属性项：图标 16dp + 文本（同色），图标与文字相距 4dp。
- * 待办时间固定 secondaryText（ic_clock）；截止时间按剩余天数取紧急色（ic_clock_alarm）；
- * 重复规则取 primary（ic_arrow_repeat）——图标与文字颜色始终一致。
- * 图标可空（收集箱两列紧凑卡的时间项不画 ic_clock，给 12sp 的窄卡省出文字宽度）。
- * 文本样式默认 [MaterialTheme.classppTextStyles.noteProperty]（14sp Normal · tnum）；紧凑卡传
- * [ClassppTextTokens.metaTextSmall]（12sp Medium / 行高 16 / tnum）。文本默认不限行数
- * （NoteCard 全宽卡不会触界）；窄容器（时间轴任务卡重叠分列）传 maxLines = 1 + Ellipsis，
- * 避免时刻被逐字折行。
- */
-@Composable
-internal fun TimeProperty(
-    @DrawableRes icon: Int?,
-    text: String,
-    tint: Color,
-    modifier: Modifier = Modifier,
-    maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip,
-    textStyle: TextStyle = MaterialTheme.classppTextStyles.noteProperty.tabularNumbers(),
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(TimeIconSize),
-            )
-        }
-        Text(
-            text = text,
-            style = textStyle.copy(color = tint),
-            maxLines = maxLines,
-            overflow = overflow,
-        )
-    }
-}
 
 /**
  * 单枚标签胶囊：标签色 10% 圆角底 + 标签名（文字取标签色）——无图标、纯文字胶囊。

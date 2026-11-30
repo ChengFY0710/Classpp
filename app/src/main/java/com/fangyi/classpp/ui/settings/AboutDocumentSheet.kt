@@ -16,10 +16,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.ai.ChatMarkdown
-import com.fangyi.classpp.ui.components.OverlaySheet
+import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.SheetCard
-import com.fangyi.classpp.ui.components.SheetImeBehavior
-import com.fangyi.classpp.ui.components.SheetTopAction
+import com.fangyi.classpp.ui.component.SheetImeBehavior
+import com.fangyi.classpp.ui.component.SheetTopAction
 import com.fangyi.classpp.ui.theme.ClassppTextTokens
 
 /**

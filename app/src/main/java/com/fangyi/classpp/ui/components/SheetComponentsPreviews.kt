@@ -41,8 +41,21 @@ import com.fangyi.classpp.ui.component.clearFocusOnTap
 import com.fangyi.classpp.ui.theme.ClassppTheme
 import com.fangyi.classpp.ui.theme.PageHorizontalSpacing
 import com.fangyi.classpp.ui.theme.classppColors
-import com.fangyi.classpp.ui.components.SheetTopAction
+import com.fangyi.classpp.ui.component.SheetTopAction
 import kotlin.math.roundToInt
+import com.fangyi.classpp.ui.component.PopupMenuCard
+import com.fangyi.classpp.ui.component.PopupMenuItem
+import com.fangyi.classpp.ui.component.PopupMenuSection
+import com.fangyi.classpp.ui.component.SettingsCard
+import com.fangyi.classpp.ui.component.SettingsCardItem
+import com.fangyi.classpp.ui.component.SettingsCardwithIcon
+import com.fangyi.classpp.ui.component.SettingsCardwithIconItem
+import com.fangyi.classpp.ui.component.SheetPillButton
+import com.fangyi.classpp.ui.component.SheetSearchField
+import com.fangyi.classpp.ui.component.SheetTextArea
+import com.fangyi.classpp.ui.component.SheetTextField
+import com.fangyi.classpp.ui.component.SheetTextFieldGroup
+import com.fangyi.classpp.ui.component.SheetTextFieldItem
 
 /** 设计稿四态与各卡片的快速预览（Android Studio 中直接查看）。 */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390)

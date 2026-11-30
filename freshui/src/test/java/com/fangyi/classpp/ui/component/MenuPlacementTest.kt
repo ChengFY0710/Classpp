@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size

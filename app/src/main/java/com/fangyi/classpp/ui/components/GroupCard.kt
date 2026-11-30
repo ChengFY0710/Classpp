@@ -96,6 +96,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.fangyi.classpp.ui.component.Chevron
+import com.fangyi.classpp.ui.component.SettingsRowText
 
 /** 值文字 ↔ 尾部箭头间距（与 [SettingsCard] 同规格） */
 private val ValueTrailingSpacing = 6.dp

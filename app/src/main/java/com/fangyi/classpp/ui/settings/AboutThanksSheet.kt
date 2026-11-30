@@ -8,12 +8,12 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.components.OverlaySheet
-import com.fangyi.classpp.ui.components.SettingsCard
-import com.fangyi.classpp.ui.components.SettingsCardItem
+import com.fangyi.classpp.ui.component.OverlaySheet
+import com.fangyi.classpp.ui.component.SettingsCard
+import com.fangyi.classpp.ui.component.SettingsCardItem
 import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
-import com.fangyi.classpp.ui.components.SheetImeBehavior
-import com.fangyi.classpp.ui.components.SheetTopAction
+import com.fangyi.classpp.ui.component.SheetImeBehavior
+import com.fangyi.classpp.ui.component.SheetTopAction
 
 /** 第三方项目致谢条目：项目名 + app 内用途文案 + 仓库链接。 */
 private data class Acknowledgement(

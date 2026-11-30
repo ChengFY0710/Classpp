@@ -5,11 +5,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
-import com.fangyi.classpp.ui.components.MenuGravity
-import com.fangyi.classpp.ui.components.MenuPlacement
-import com.fangyi.classpp.ui.components.PopupMenuItem
-import com.fangyi.classpp.ui.components.PopupMenuPopup
-import com.fangyi.classpp.ui.components.PopupMenuSection
+import com.fangyi.classpp.ui.component.MenuGravity
+import com.fangyi.classpp.ui.component.MenuPlacement
+import com.fangyi.classpp.ui.component.PopupMenuItem
+import com.fangyi.classpp.ui.component.PopupMenuPopup
+import com.fangyi.classpp.ui.component.PopupMenuSection
 import dev.chrisbanes.haze.HazeState
 
 /** 菜单上缘压进卡片底部的量：菜单贴着卡片长出来，而不是悬空在下方 */

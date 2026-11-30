@@ -46,6 +46,11 @@ import com.fangyi.classpp.ui.theme.SheetFieldHeight
 import com.fangyi.classpp.ui.theme.classppTextStyles
 import com.fangyi.classpp.ui.theme.isDarkTheme
 import dev.chrisbanes.haze.HazeState
+import com.fangyi.classpp.ui.component.MenuGravity
+import com.fangyi.classpp.ui.component.MenuPlacement
+import com.fangyi.classpp.ui.component.PopupMenuItem
+import com.fangyi.classpp.ui.component.PopupMenuPopup
+import com.fangyi.classpp.ui.component.PopupMenuSection
 
 /**
  * 选择卡：白卡（[SettingsCardShape] 连续曲率圆角 + surface 底）内纵向无缝堆叠的选项行，

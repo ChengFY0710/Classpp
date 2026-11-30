@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.foundation.text.KeyboardActionScope
 import androidx.compose.ui.text.input.ImeAction

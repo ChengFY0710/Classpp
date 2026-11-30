@@ -28,10 +28,10 @@ import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.component.ConfirmDialogCard
 import com.fangyi.classpp.ui.component.DialogPillButton
 import com.fangyi.classpp.ui.component.FadeOverlayDialog
-import com.fangyi.classpp.ui.components.OverlaySheet
+import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.SheetCard
-import com.fangyi.classpp.ui.components.SheetImeBehavior
-import com.fangyi.classpp.ui.components.SheetTopAction
+import com.fangyi.classpp.ui.component.SheetImeBehavior
+import com.fangyi.classpp.ui.component.SheetTopAction
 import com.fangyi.classpp.ui.motion.pressFeedback
 import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
 import com.fangyi.classpp.ui.theme.classppTextStyles

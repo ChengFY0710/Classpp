@@ -41,6 +41,7 @@ import com.fangyi.classpp.ui.theme.SheetCardShape
 import com.fangyi.classpp.ui.theme.SheetFieldHeight
 import com.fangyi.classpp.ui.theme.classppTextStyles
 import dev.chrisbanes.haze.HazeState
+import com.fangyi.classpp.ui.component.imeFieldTracking
 
 /**
  * 底部输入弹卡：单行文本输入的底部弹出卡，框架为 [BottomSelectSheet]——

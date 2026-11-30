@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -47,7 +47,7 @@ import com.fangyi.classpp.ui.theme.PageHorizontalSpacing
  * @param onHeightMeasured 搜索框实测高度回传列表占位项，字体缩放等场景不与条脱节
  */
 @Composable
-internal fun BoxScope.PinnedSheetSearchField(
+fun BoxScope.PinnedSheetSearchField(
     anchorRootY: MutableFloatState,
     value: String,
     onValueChange: (String) -> Unit,
@@ -150,10 +150,10 @@ internal fun sheetSearchPinOffsetPx(
 ): Float = (anchorRootY - containerTopRootY).coerceAtLeast((topBarPx - pinLiftPx).toFloat())
 
 /** 外置搜索条的首帧默认高度：14×2 上下内距 + 24dp 图标（量准后由实测高度接管） */
-internal val SheetSearchFieldDefaultHeight = 52.dp
+val SheetSearchFieldDefaultHeight = 52.dp
 
 /** 搜索框与其上方卡片的间距：浮层单独取 10dp，不跟随顶层块默认的 18dp */
-internal val SheetSearchSectionSpacing = 10.dp
+val SheetSearchSectionSpacing = 10.dp
 
 /** 搜索条钉住位置在顶栏下缘之上的抬升量：贴住后再上移 5dp */
 private val SheetSearchPinLift = 5.dp

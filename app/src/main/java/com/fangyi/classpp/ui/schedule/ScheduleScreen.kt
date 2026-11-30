@@ -92,7 +92,7 @@ import com.fangyi.classpp.ui.component.EmptyState
 import com.fangyi.classpp.ui.component.EmptyStateActionButton
 import com.fangyi.classpp.ui.components.LoadingOverlay
 import com.fangyi.classpp.ui.effect.rememberHazeRetreat
-import com.fangyi.classpp.ui.components.rememberPopupActionGate
+import com.fangyi.classpp.ui.component.rememberPopupActionGate
 import com.fangyi.classpp.ui.motion.LocalPageOverlayTransform
 import com.fangyi.classpp.ui.motion.Motion
 import com.fangyi.classpp.ui.motion.TabTransitionState

@@ -56,6 +56,9 @@ import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.coroutines.launch
+import com.fangyi.classpp.ui.component.SheetPillButton
+import com.fangyi.classpp.ui.component.TopBarPillHeight
+import com.fangyi.classpp.ui.component.rememberTailReservePx
 
 /** 卡片距屏幕左右/底缘的边距：私有值，不随全局页边距走（卡片悬浮感与内容节奏解耦） */
 private val CardEdgeMargin: Dp = 10.dp

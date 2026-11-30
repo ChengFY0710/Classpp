@@ -28,12 +28,12 @@ import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.component.BackHandlerHidesKeyboard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.NoteCard
-import com.fangyi.classpp.ui.components.OverlaySheet
+import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.SheetInfoCard
 import com.fangyi.classpp.ui.component.SheetInfoEntry
 import com.fangyi.classpp.ui.component.SheetInfoPillRow
-import com.fangyi.classpp.ui.components.SheetTextArea
-import com.fangyi.classpp.ui.components.SheetTopAction
+import com.fangyi.classpp.ui.component.SheetTextArea
+import com.fangyi.classpp.ui.component.SheetTopAction
 import com.fangyi.classpp.ui.note.cardTimeText
 import com.fangyi.classpp.ui.note.currentMinuteOfDay
 import com.fangyi.classpp.ui.note.deadlineCardText

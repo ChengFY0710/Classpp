@@ -50,10 +50,10 @@ import com.fangyi.classpp.data.ai.AiProfileKeySource
 import com.fangyi.classpp.data.ai.AiToolTrace
 import com.fangyi.classpp.data.ai.AiTurnTrace
 import com.fangyi.classpp.ui.component.CardSection
-import com.fangyi.classpp.ui.components.SettingsCard
-import com.fangyi.classpp.ui.components.SettingsCardItem
+import com.fangyi.classpp.ui.component.SettingsCard
+import com.fangyi.classpp.ui.component.SettingsCardItem
 import com.fangyi.classpp.ui.component.SettingsInfoHeaderCard
-import com.fangyi.classpp.ui.components.SheetBottomSlack
+import com.fangyi.classpp.ui.component.SheetBottomSlack
 import com.fangyi.classpp.ui.component.SheetInfoBanner
 import com.fangyi.classpp.ui.motion.LocalPageOverlayActive
 import com.fangyi.classpp.ui.motion.LocalPageOverlayPrewarm

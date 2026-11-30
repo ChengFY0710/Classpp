@@ -23,12 +23,12 @@ import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.ui.components.BottomNumberSelectCard
 import com.fangyi.classpp.ui.component.CardSection
 import com.fangyi.classpp.ui.components.CourseInfoCard
-import com.fangyi.classpp.ui.components.OverlaySheet
+import com.fangyi.classpp.ui.component.OverlaySheet
 import com.fangyi.classpp.ui.component.SelectionGrid
-import com.fangyi.classpp.ui.components.SettingsCard
-import com.fangyi.classpp.ui.components.SettingsCardItem
+import com.fangyi.classpp.ui.component.SettingsCard
+import com.fangyi.classpp.ui.component.SettingsCardItem
 import com.fangyi.classpp.ui.component.SheetInfoBanner
-import com.fangyi.classpp.ui.components.SheetTopAction
+import com.fangyi.classpp.ui.component.SheetTopAction
 import com.fangyi.classpp.ui.effect.rememberHazeRetreat
 import com.fangyi.classpp.ui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState

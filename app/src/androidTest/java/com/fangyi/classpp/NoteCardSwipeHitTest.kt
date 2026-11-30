@@ -16,9 +16,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fangyi.classpp.ui.components.NoteCard
-import com.fangyi.classpp.ui.components.NoteCardSwipe
-import com.fangyi.classpp.ui.components.SwipeAction
-import com.fangyi.classpp.ui.components.SwipeCoordinator
+import com.fangyi.classpp.ui.component.NoteCardSwipe
+import com.fangyi.classpp.ui.component.SwipeAction
+import com.fangyi.classpp.ui.component.SwipeCoordinator
 import com.fangyi.classpp.ui.theme.ClassppTheme
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import android.os.SystemClock
 import androidx.compose.foundation.background
@@ -38,7 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import com.fangyi.classpp.ui.component.ClassppSlider
 import com.fangyi.classpp.ui.component.ClassppSwitch
 import com.fangyi.classpp.ui.component.rememberImeVisible
@@ -476,13 +476,13 @@ private fun SliderGroupRow(item: SettingsCardItem.SliderGroup) {
 
 /**
  * label + 可选灰色描述：无描述时单行垂直居中，有描述时整块随行数长高、与尾部控件垂直居中
- * （internal：分组卡同规格复用）。[fillWidth] = true 表示行右侧无控件（纯文字块）：
+ * （供分组卡等上层组件同规格复用）。[fillWidth] = true 表示行右侧无控件（纯文字块）：
  * 描述不再预留尾部 10dp 避让间隙，文字撑满整行可用宽；默认 false 维持原避让规格。
  * [labelColor] 覆盖标题颜色（默认 Unspecified = 随 LocalContentColor onSurface）：
  * 纯文字说明行传 classppColors.secondaryGrey 弱化层级（见 [CustomRow]）。
  */
 @Composable
-internal fun SettingsRowText(
+fun SettingsRowText(
     label: String,
     description: String?,
     modifier: Modifier = Modifier,
@@ -510,9 +510,9 @@ internal fun SettingsRowText(
     }
 }
 
-/** 尾部蓝色右箭头（20dp，primary 着色）（internal：分组卡 Nav 行同款复用） */
+/** 尾部蓝色右箭头（20dp，primary 着色）（分组卡 Nav 行同款复用） */
 @Composable
-internal fun Chevron() {
+fun Chevron() {
     Icon(
         painter = painterResource(R.drawable.ic_chevron_right),
         contentDescription = null,

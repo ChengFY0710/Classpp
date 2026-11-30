@@ -50,6 +50,7 @@ import com.fangyi.classpp.ui.theme.darkened
 import com.fangyi.classpp.ui.theme.dayTaskCardShape
 import com.fangyi.classpp.ui.theme.isDarkTheme
 import com.kyant.shapes.RoundedRectangle
+import com.fangyi.classpp.ui.component.TimeProperty
 
 /**
  * 日程页时间轴右侧的任务卡：课程（上课）或待办（待办），按任务时长比例排布在时间轴

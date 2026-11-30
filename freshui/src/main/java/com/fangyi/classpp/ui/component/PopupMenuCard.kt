@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -49,7 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
+import com.fangyi.freshui.R
 import com.fangyi.classpp.ui.effect.hazeCardStyle
 import com.fangyi.classpp.ui.motion.PopupGlassCard
 import com.fangyi.classpp.ui.motion.pressClickable
@@ -133,7 +133,7 @@ data class PopupMenuSection(
  *
  * 材质：默认不透明白卡；[hazeState] 非空时白底之上叠 Haze 毛玻璃（跨 Popup 窗口采样
  * 宿主页面的 hazeSource，样式 16dp + 70% tint，为菜单卡单独调过的值）；null（如
- * @Preview）退化为不透明白卡。宿主 [com.fangyi.classpp.ui.components.PopupMenuPopup]
+ * @Preview）退化为不透明白卡。宿主 [com.fangyi.classpp.ui.component.PopupMenuPopup]
  * 退场全程保持活采样（防护约定见其 KDoc 与 PopupActionGate），毛玻璃不中途卸载。
  */
 @Composable

@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.classpp.ui.component
 
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -118,7 +118,7 @@ internal val LocalImeRestoreGate = compositionLocalOf<ImeRestoreGate?> { null }
  * 宿主未提供追踪（不在 [ImeScrollTracker] 作用域内）时不挂任何东西，零开销。
  */
 @Composable
-internal fun Modifier.imeFieldTracking(): Modifier {
+fun Modifier.imeFieldTracking(): Modifier {
     val reporting = LocalImeFieldReporting.current ?: return this
     var focused by remember { mutableStateOf(false) }
     // 卸载时按失焦收尾：卸载未必会走一次 onFocusChanged，宿主的「正在编辑」状态要清掉。
@@ -191,7 +191,7 @@ private const val ImeScrollMillis = TailReserveMillis
  * 效果节点已不在场，结构改写安全。
  */
 @Composable
-internal fun rememberTailReservePx(
+fun rememberTailReservePx(
     target: Int,
     imeVisible: Boolean,
     holdCollapse: Boolean = false,
