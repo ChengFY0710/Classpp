@@ -3,7 +3,6 @@ package com.fangyi.classpp.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.glance.text.FontWeight
-import androidx.glance.unit.ColorProvider
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -43,6 +42,6 @@ class WidgetThemeTest {
     fun countdownIsFourteenSpPrimary() {
         val styles = widgetTextStyles(colors)
         assertEquals(14.sp, styles.courseCountdown.fontSize)
-        assertEquals(ColorProvider(Color.Blue), styles.courseCountdown.color)
+        assertEquals(fixedColorProvider(Color.Blue), styles.courseCountdown.color)
     }
 }

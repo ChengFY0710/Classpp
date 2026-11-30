@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle as ComposeTextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.glance.color.ColorProvider as DayNightColorProvider
 import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight as GlanceFontWeight
 import androidx.glance.text.TextStyle as GlanceTextStyle
@@ -141,13 +142,23 @@ internal fun widgetTextStyles(colors: WidgetColors): WidgetTextStyles = WidgetTe
     ),
 )
 
+/**
+ * 固定色 provider：走官方的 day/night 工厂（两端同色即固定色）。
+ * 不能自己实现 [ColorProvider] 接口——Glance 的文本翻译器只识别官方几种实现
+ * （固定色 / 资源色 / day-night），自定义实现会被跳过、文字退回 Launcher 默认色。
+ * 也不用单色工厂 `ColorProvider(Color)`——部分 lint 版本会把它误判为同文件里
+ * `@RestrictTo(LIBRARY_GROUP)` 的 `@ColorRes` 重载。
+ */
+internal fun fixedColorProvider(color: Color): ColorProvider =
+    DayNightColorProvider(color, color)
+
 private fun widgetStyle(
     fontSize: TextUnit,
     fontWeight: GlanceFontWeight,
     color: Color,
     fontFamily: FontFamily? = null,
 ): GlanceTextStyle = GlanceTextStyle(
-    color = ColorProvider(color),
+    color = fixedColorProvider(color),
     fontSize = fontSize,
     fontWeight = fontWeight,
     fontFamily = fontFamily,
@@ -158,7 +169,7 @@ private fun ComposeTextStyle.toWidgetStyle(
     fontWeight: GlanceFontWeight,
     fontFamily: FontFamily? = null,
 ): GlanceTextStyle = GlanceTextStyle(
-    color = ColorProvider(color),
+    color = fixedColorProvider(color),
     fontSize = fontSize,
     fontWeight = fontWeight,
     fontFamily = fontFamily,

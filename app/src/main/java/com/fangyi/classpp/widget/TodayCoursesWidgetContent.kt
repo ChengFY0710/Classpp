@@ -28,12 +28,12 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.Text
-import androidx.glance.unit.ColorProvider
 import com.fangyi.classpp.MainActivity
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TimeText
 import com.fangyi.classpp.ui.theme.WidgetColors
 import com.fangyi.classpp.ui.theme.WidgetTextStyles
+import com.fangyi.classpp.ui.theme.fixedColorProvider
 import com.fangyi.classpp.ui.theme.widgetTextStyles
 
 /**
@@ -108,7 +108,7 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                         provider = ImageProvider(R.drawable.ic_calendar_regular),
                         contentDescription = null,
                         modifier = GlanceModifier.size(HeaderIconSize),
-                        colorFilter = ColorFilter.tint(ColorProvider(colors.onSurface)),
+                        colorFilter = ColorFilter.tint(fixedColorProvider(colors.onSurface)),
                     )
                     Spacer(modifier = GlanceModifier.width(HeaderIconGap))
                     Text(
