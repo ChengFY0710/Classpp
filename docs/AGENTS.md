@@ -49,3 +49,6 @@
   文案、动效十条）以 `docs/组件库API规范.md` 为准，新增或改 public API 前先读它的 PR checklist。
 - 组件预览集中在 `freshui/src/debug/java/com/fangyi/freshui/showcase/`（不进 release AAR）；
   业务卡片预览留在 `app/.../ui/components/SheetComponentsPreviews.kt`。
+- 依赖方向恒为 `app → :freshui`：库内不得 import `com.fangyi.classpp.*` 或 `androidx.glance`，
+  `theme` 不得引用 `effect` / `motion` / `component`，库不得持有 17 个跨层共享文案键。
+  以上由 `freshui/src/test/.../FreshBoundaryTest.kt` 在 `:freshui:testDebugUnitTest` 中锁死。

@@ -2,7 +2,7 @@
 
 > **状态**：当前生效（首批提供方 `:freshui`，消费方 `:app`）
 > **适用范围**：`freshui/src/main/java/com/fangyi/freshui/{component,effect,motion,theme}/**` 下新增或修改的 `public` API，以及宿主对它们的调用点
-> **自动守卫**：`ColorUsageRulesTest` / `FontUsageRulesTest`（令牌）+ `FreshBoundaryTest`（边界，随 Phase 5 落地）
+> **自动守卫**：`ColorUsageRulesTest` / `FontUsageRulesTest`（令牌）+ `FreshBoundaryTest`（边界，2026-11-30 随 Phase 5 落地）
 > **相关**：`docs/AGENTS.md`、`docs/颜色使用规范.md`、`docs/字体使用规范.md`、`docs/间距使用规范.md`
 
 本规范只约束**库对外暴露的形状**。库内部实现（`internal` 函数、私有常量）按模块内习惯写，不受此限。
@@ -109,6 +109,9 @@ fun ExampleCard(
 - 参数命名沿用组件既有语义（`cancelLabel` / `confirmLabel` / `deleteLabel` / `message`），不再引入
   `confirmText` / `cancelText` 这类同义异名；
 - 必填、无默认值：库内一个站内文案都不持有，宿主漏传就该编译失败。
+- `FreshBoundaryTest` 额外登记了业务侧另外 12 个键（`date_card_*` / `urgency_*` / `repeat_unit_day` /
+  `sync_connected_label` / `todo_time_all_day`）——它们随 C 档组件留在 app，登记是为了防止将来又把
+  业务文案搬回库里。守卫同时查 `R.string.<key>` 与 `res` 里的键名定义，改同名资源绕不过去。
 
 ### 1.10 动效
 
@@ -138,13 +141,14 @@ fun ExampleCard(
 [ ] 是否引入了 5 个共享文案键（应为 0）
 [ ] 是否写了裸色值 / 裸 N.sp / tween(300)
 [ ] 宿主用到的符号是否 public，库内辅助是否 internal
+[ ] 是否 import 了 `com.fangyi.classpp.*` / `androidx.glance`（边界守卫会拦）
 ```
 
 命令：
 
 ```bash
 ./gradlew :freshui:compileDebugKotlin      # 库 + src/debug 预览
-./gradlew :freshui:testDebugUnitTest       # 颜色 / 字体守卫
+./gradlew :freshui:testDebugUnitTest       # 颜色 / 字体 / 边界守卫
 ./gradlew :app:assembleDebug               # 宿主侧调用点
 
 # 库内不得出现宿主包名与 Glance
