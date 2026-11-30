@@ -20,8 +20,9 @@ import com.fangyi.classpp.ui.schedule.barColor
  * - 颜色：深浅与主题色经 [ThemePreferences] 解析后走 [buildClassppColorScheme] /
  *   [buildClassppColors]，与 App 内完全同源（主题色八档、深色 surface、次级文字灰都跟随）。
  * - 文字：组件专用字号与字重——顶部标题与「今日 X 节」计数 14sp Medium（计数用次级
- *   灰）、课程名 14sp Medium、时间·地点 12sp Medium、空态提示 14sp Medium（字号取
- *   [ClassppTextTokens.emptyHint]）；层级只靠字号与颜色区分。
+ *   灰）、课程名 14sp Medium、时间·地点 12sp Medium、当前节倒计时「XX 分钟后」14sp
+ *   Medium（primary）、空态提示 14sp Medium（字号取 [ClassppTextTokens.emptyHint]）；
+ *   层级只靠字号与颜色区分。
  *
  * 平台限制（Glance 1.2.0 + 小米字体映射，已登记到 docs/字体使用规范.md 第 14 节）：
  * 1. `androidx.glance.text.FontWeight` 只有 Normal / Medium / Bold，**没有 SemiBold(600)**，
@@ -40,19 +41,19 @@ internal data class WidgetColors(
     val dark: Boolean,
     /** 组件整体底：与课表页页面底同源（background），课程行在其上作 surface 行卡。 */
     val background: Color,
+    /** 课程行底：正在上课也不换底，当前节只靠 2dp primary 描边 + 行尾倒计时区分。 */
     val surface: Color,
     val onSurface: Color,
     val secondaryText: Color,
+    /** 强调色：当前节描边、竖条、倒计时文字。 */
     val primary: Color,
-    /** 当前节行的选中底：规范里的「行选择卡选中底」不透明实色。 */
-    val currentRowBackground: Color,
 ) {
     /** 非当前课程的竖条：课程 18 色与课表 / 日程同源（浅深映射由 barColor 统一给出）。 */
     fun courseBar(color: CourseColor): Color =
         UiCourseColor.valueOf(color.name).barColor(dark)
 }
 
-/** widget 用到的全部文字样式：前四档为组件专用字号，空态沿用 App token。 */
+/** widget 用到的全部文字样式：标题 / 课程名 / 时间·地点 / 倒计时为组件专用字号，空态沿用 App token。 */
 internal data class WidgetTextStyles(
     /** 顶部「第 N 周 · 周X」：14sp Medium（sans-serif-medium），主文字色。 */
     val headerTitle: GlanceTextStyle,
@@ -62,6 +63,8 @@ internal data class WidgetTextStyles(
     val courseTitle: GlanceTextStyle,
     /** 时间 · 地点：12sp Medium（sans-serif-medium 真 500），次级灰。 */
     val courseMeta: GlanceTextStyle,
+    /** 当前节行尾倒计时「XX 分钟后」：14sp Medium，primary 与描边同色。 */
+    val courseCountdown: GlanceTextStyle,
     /** 空态提示：emptyHint 字号 14sp + Medium（sans-serif-medium 真 500），次级灰。 */
     val empty: GlanceTextStyle,
 )
@@ -79,7 +82,6 @@ internal fun resolveWidgetColors(context: Context): WidgetColors {
         onSurface = scheme.onSurface,
         secondaryText = colors.secondaryText,
         primary = scheme.primary,
-        currentRowBackground = colors.primaryContainerSolid,
     )
 }
 
@@ -97,6 +99,7 @@ internal fun resolveWidgetDarkTheme(context: Context): Boolean =
 private val WidgetHeaderFontSize = 14.sp
 private val WidgetCourseTitleFontSize = 14.sp
 private val WidgetCourseMetaFontSize = 12.sp
+private val WidgetCourseCountdownFontSize = 14.sp
 // 组件全部文字 Medium(500)：FontWeight.Medium 底层实为 bold，改走系统字体族 sans-serif-medium
 private val WidgetMediumFamily = FontFamily("sans-serif-medium")
 
@@ -123,6 +126,12 @@ internal fun widgetTextStyles(colors: WidgetColors): WidgetTextStyles = WidgetTe
         WidgetCourseMetaFontSize,
         GlanceFontWeight.Normal,
         colors.secondaryText,
+        fontFamily = WidgetMediumFamily,
+    ),
+    courseCountdown = widgetStyle(
+        WidgetCourseCountdownFontSize,
+        GlanceFontWeight.Normal,
+        colors.primary,
         fontFamily = WidgetMediumFamily,
     ),
     empty = ClassppTextTokens.emptyHint.toWidgetStyle(

@@ -29,7 +29,6 @@ class TodayCoursesWidgetModelTest {
         onSurface = Color.Black,
         secondaryText = Color.Gray,
         primary = Color.Blue,
-        currentRowBackground = Color.Cyan,
     )
 
     private val fiveRows = listOf(
@@ -157,6 +156,14 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
+    fun countdownCountsMinutesToClassEnd() {
+        // 14:30–16:10 的课：15:00 时行尾显示「70 分钟后」，下课那一刻钳到 0
+        assertEquals(70, remainingMinutesOf(16 * 60 + 10, 15 * 60))
+        assertEquals(1, remainingMinutesOf(16 * 60 + 10, 16 * 60 + 9))
+        assertEquals(0, remainingMinutesOf(16 * 60 + 10, 16 * 60 + 10))
+    }
+
+    @Test
     fun stateWithoutScheduleCarriesWeekdayOnly() {
         val state = buildTodayCoursesWidgetState(
             schedule = null,
@@ -219,13 +226,31 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
-    fun nextRefreshSkipsTheMinuteItJustFired() {
-        val schedule = schedule()
-        val now = localMillis(2026, 9, 10, 10, 10)
-        val next = localCalendar(nextRefreshMillis(schedule, now))
+    fun nextRefreshTicksEveryMinuteDuringClass() {
+        // 上课期间行尾倒计时每分钟变：刚在上课时刻触发过（10:10）→ 下一分钟再刷
+        val atStart = localCalendar(
+            nextRefreshMillis(schedule(), localMillis(2026, 9, 10, 10, 10)),
+        )
+        assertEquals(10, atStart.get(Calendar.HOUR_OF_DAY))
+        assertEquals(11, atStart.get(Calendar.MINUTE))
 
-        assertEquals(11, next.get(Calendar.HOUR_OF_DAY))
-        assertEquals(50, next.get(Calendar.MINUTE))
+        // 课中任意秒数（10:30:45）→ 下一个整分钟 10:31:00
+        val midClass = localCalendar(
+            nextRefreshMillis(schedule(), localMillis(2026, 9, 10, 10, 30, second = 45)),
+        )
+        assertEquals(10, midClass.get(Calendar.HOUR_OF_DAY))
+        assertEquals(31, midClass.get(Calendar.MINUTE))
+        assertEquals(0, midClass.get(Calendar.SECOND))
+    }
+
+    @Test
+    fun nextRefreshStopsMinuteTicksAfterClassEnds() {
+        // 下课那一刻（11:50，end 不含）倒计时消失，不再逐分钟唤醒：下一位是次日零点
+        val next = localCalendar(nextRefreshMillis(schedule(), localMillis(2026, 9, 10, 11, 50)))
+
+        assertEquals(11, next.get(Calendar.DAY_OF_MONTH))
+        assertEquals(0, next.get(Calendar.HOUR_OF_DAY))
+        assertEquals(0, next.get(Calendar.MINUTE))
     }
 
     @Test
@@ -268,8 +293,14 @@ class TodayCoursesWidgetModelTest {
         ),
     )
 
-    private fun localMillis(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long =
-        GregorianCalendar(year, month - 1, day, hour, minute, 0).timeInMillis
+    private fun localMillis(
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int,
+        minute: Int,
+        second: Int = 0,
+    ): Long = GregorianCalendar(year, month - 1, day, hour, minute, second).timeInMillis
 
     private fun localCalendar(millis: Long): GregorianCalendar =
         GregorianCalendar().apply { timeInMillis = millis }

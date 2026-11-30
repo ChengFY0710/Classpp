@@ -3,6 +3,7 @@ package com.fangyi.classpp.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.glance.text.FontWeight
+import androidx.glance.unit.ColorProvider
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -19,7 +20,6 @@ class WidgetThemeTest {
         onSurface = Color.Black,
         secondaryText = Color.Gray,
         primary = Color.Blue,
-        currentRowBackground = Color.LightGray,
     )
 
     @Test
@@ -30,11 +30,19 @@ class WidgetThemeTest {
             styles.headerMeta,
             styles.courseTitle,
             styles.courseMeta,
+            styles.courseCountdown,
             styles.empty,
         ).forEach { style ->
             assertEquals("sans-serif-medium", style.fontFamily?.family)
             assertEquals(FontWeight.Normal, style.fontWeight)
         }
         assertEquals(14.sp, styles.empty.fontSize)
+    }
+
+    @Test
+    fun countdownIsFourteenSpPrimary() {
+        val styles = widgetTextStyles(colors)
+        assertEquals(14.sp, styles.courseCountdown.fontSize)
+        assertEquals(ColorProvider(Color.Blue), styles.courseCountdown.color)
     }
 }

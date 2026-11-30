@@ -45,7 +45,6 @@ internal data class WidgetPalette(
     val onSurface: Int,
     val secondaryText: Int,
     val primary: Int,
-    val currentRowBackground: Int,
 )
 
 /** 渲染一行课程：竖条颜色在当前节判定后已解析（当前节 = primary，其余 = 课程色）。 */
@@ -86,7 +85,6 @@ internal fun WidgetColors.toPalette(): WidgetPalette = WidgetPalette(
     onSurface = onSurface.toArgb(),
     secondaryText = secondaryText.toArgb(),
     primary = primary.toArgb(),
-    currentRowBackground = currentRowBackground.toArgb(),
 )
 
 internal fun WidgetPalette.toColors(): WidgetColors = WidgetColors(
@@ -96,7 +94,6 @@ internal fun WidgetPalette.toColors(): WidgetColors = WidgetColors(
     onSurface = Color(onSurface),
     secondaryText = Color(secondaryText),
     primary = Color(primary),
-    currentRowBackground = Color(currentRowBackground),
 )
 
 internal fun encodeWidgetState(state: TodayCoursesWidgetState): String =
@@ -182,6 +179,13 @@ internal fun isOngoing(startMinute: Int, endMinute: Int, nowMinute: Int): Boolea
     nowMinute >= startMinute && nowMinute < endMinute
 
 /**
+ * 当前节行尾倒计时「XX 分钟后」：距本节下课的整分钟数（下课分钟 − 现在分钟）。
+ * 只在 [isOngoing] 为真时展示，所以结果至少 1；跨天 / 时间异常时钳到 0。
+ */
+internal fun remainingMinutesOf(endMinute: Int, nowMinute: Int): Int =
+    (endMinute - nowMinute).coerceAtLeast(0)
+
+/**
  * 取一段可显示的连续课程：
  * - 当天总节数不超过 [limit]：全显示；
  * - 有当前节：以当前节为锚、先带前一节（贴边时向后补足），保证高亮行永远在窗口里；
@@ -207,17 +211,31 @@ internal fun selectWindow(
 }
 
 /**
- * 下一次需要重绘的时间点：今天所有课的开始 / 结束 + 次日零点，取最近的一个。
- * 返回值一定晚于 [nowMillis]——同一分钟触发后续排不会排回自己，避免闹钟自激。
+ * 下一次需要重绘的时间点：今天所有课的开始 / 结束、上课期间的下一个整分钟、次日零点，
+ * 取最近的一个。返回值一定晚于 [nowMillis]——同一分钟触发后续排不会排回自己，避免闹钟自激。
+ *
+ * 上课期间加整分钟刻度：当前节行尾的「XX 分钟后」每分钟都会变，只在节次边界刷新会让
+ * 倒计时停在上课那一刻。下课之后没有可见变化，重新退回纯边界刷新。
  */
 internal fun nextRefreshMillis(schedule: Schedule?, nowMillis: Long): Long {
     val midnight = nextMidnightMillis(nowMillis)
+    val nowMinute = minuteOfDay(nowMillis)
     val today = IsoDate.today(nowMillis)
-    val boundaries = schedule?.agendaOn(today).orEmpty()
+    val agenda = schedule?.agendaOn(today).orEmpty()
+    val boundaries = agenda
         .flatMap { listOf(it.startMinute, it.endMinute) }
         .map { minuteMillis(nowMillis, it) }
-    return (boundaries + midnight).filter { it > nowMillis }.minOrNull() ?: midnight
+    val countdownTick = if (agenda.any { isOngoing(it.startMinute, it.endMinute, nowMinute) }) {
+        minuteMillis(nowMillis, nowMinute) + MinuteMillis
+    } else {
+        null
+    }
+    return (boundaries + listOfNotNull(countdownTick) + midnight)
+        .filter { it > nowMillis }
+        .minOrNull() ?: midnight
 }
+
+private const val MinuteMillis = 60_000L
 
 private fun minuteMillis(nowMillis: Long, minuteOfDay: Int): Long =
     GregorianCalendar().apply {

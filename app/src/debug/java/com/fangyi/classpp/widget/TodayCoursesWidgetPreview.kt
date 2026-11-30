@@ -81,7 +81,6 @@ private fun previewWidgetColors(dark: Boolean): WidgetColors {
         onSurface = scheme.onSurface,
         secondaryText = colors.secondaryText,
         primary = scheme.primary,
-        currentRowBackground = colors.primaryContainerSolid,
     )
 }
 

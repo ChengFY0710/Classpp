@@ -15,12 +15,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 「今日课程」组件的边界刷新。
+ * 「今日课程」组件的刷新调度。
  *
- * 「当前节高亮」只在节次边界变化，所以不靠 30 分钟周期轮询：取「今天下一节课开始 /
- * 当前课结束 / 次日零点」里最近的一个下**精确**闹钟（无精确闹钟权限时按
+ * 可见变化有两个来源：当前节切换（节次边界）与行尾「XX 分钟后」倒计时（上课期间每分钟）。
+ * 所以不靠 30 分钟周期轮询：取「今天下一节课开始 / 当前课结束 / 上课期间的下一个整分钟 /
+ * 次日零点」里最近的一个下**精确**闹钟（无精确闹钟权限时按
  * [NotificationScheduler][com.fangyi.classpp.data.notification.NotificationScheduler]
- * 同一口径降级为非精确）。每次触发后由接收器续排下一次，幂等整体替换。
+ * 同一口径降级为非精确）。每次触发后由接收器续排下一次，幂等整体替换；下课之后只剩
+ * 边界，逐分钟唤醒自动停止。
  */
 internal object WidgetRefresh {
     private const val ACTION_FIRE = "com.fangyi.classpp.widget.action.TODAY_COURSES_REFRESH"
