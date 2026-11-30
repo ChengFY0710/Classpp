@@ -1333,7 +1333,7 @@
     <string name="widget_header_title">桌面小部件</string>
     <string name="widget_header_description">4×2「今日课程」组件，显示当天课程并高亮当前节</string>
     <string name="widget_style_title">样式</string>
-    <string name="widget_style_description">跟随课表，或固定为简约高级、明快清新</string>
+    <string name="widget_style_description">自由切换部件样式</string>
     <string name="widget_style_follow_schedule">跟随课表</string>
     <string name="widget_layout_title">适应布局</string>
     <string name="widget_layout_description">按桌面网格选择，换网格后卡片高度保持一致，小米系默认 4×6</string>

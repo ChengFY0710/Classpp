@@ -1335,7 +1335,7 @@
     <string name="widget_header_title">Home screen widget</string>
     <string name="widget_header_description">4×2 today\'s classes widget, highlights the current class</string>
     <string name="widget_style_title">Style</string>
-    <string name="widget_style_description">Follow your schedule, or fix Simple premium or Bright fresh</string>
+    <string name="widget_style_description">Switch the widget style freely</string>
     <string name="widget_style_follow_schedule">Follow schedule</string>
     <string name="widget_layout_title">Adaptive layout</string>
     <string name="widget_layout_description">Match your launcher grid, Xiaomi devices default to 4×6</string>
