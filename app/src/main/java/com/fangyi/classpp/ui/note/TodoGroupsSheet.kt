@@ -487,7 +487,6 @@ internal fun TodoGroupsSheet(
                                 pinned = group.pinned,
                             )
                         },
-                        modifier = Modifier,
                         // 置顶标记的读屏文案（库内不持有站内文案）
                         pinnedContentDescription = stringResource(R.string.cd_pinned),
                         editing = editing,
