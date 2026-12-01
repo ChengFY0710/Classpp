@@ -9,12 +9,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.AiChatInputBar
@@ -26,12 +28,15 @@ import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
+import com.fangyi.freshui.motion.BlurReveal
+import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 
 /**
- * 卡片陈列：信息卡、校验横幅、待办清单卡、可滑卡壳、待办卡片、AI 输入条、通用行卡。
+ * 卡片陈列：信息卡、校验横幅、待办清单卡、可滑卡壳、待办卡片、AI 输入条、通用行卡，
+ * 以及动效原语 BlurReveal（模糊浮现 / 消失）与 BlurText（文字交叉模糊）的演示。
  *
  * [NoteCardSwipeLayer] 只在有 [com.fangyi.freshui.component.NoteCardSwipe] 时暴露左滑动作；
  * 静态预览传 null，展示的就是无手势的纯卡壳。
@@ -386,6 +391,56 @@ internal fun CardGallery() {
                         style = MaterialTheme.freshTextStyles.fieldLabel,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                }
+            }
+        }
+    }
+
+    ShowcaseSection("BlurReveal 模糊浮现 / 消失") {
+        ShowcaseCard {
+            ShowcaseField {
+                var shown by remember { mutableStateOf(true) }
+                BlurReveal(visible = shown) {
+                    SheetCard(onClick = { shown = false }) {
+                        Text(
+                            text = "点我消失：淡出变糊后移除节点，再点下方卡片重新浮现",
+                            style = MaterialTheme.freshTextStyles.fieldLabel,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                BlurReveal(visible = !shown) {
+                    SheetCard(onClick = { shown = true }) {
+                        Text(
+                            text = "点我浮现：从模糊中上浮聚焦",
+                            style = MaterialTheme.freshTextStyles.fieldLabel,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    ShowcaseSection("BlurText 文字交叉模糊") {
+        ShowcaseCard {
+            ShowcaseField {
+                var index by remember { mutableIntStateOf(0) }
+                val words = listOf("高等数学", "大学物理", "线性代数与解析几何")
+                SheetCard(onClick = { index = (index + 1) % words.size }) {
+                    BlurText(
+                        text = words[index],
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    ) { value, textModifier ->
+                        Text(
+                            text = value,
+                            modifier = textModifier,
+                            style = MaterialTheme.freshTextStyles.fieldLabel,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
         }

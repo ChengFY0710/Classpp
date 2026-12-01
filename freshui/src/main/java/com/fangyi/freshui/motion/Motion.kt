@@ -360,6 +360,38 @@ object Motion {
      */
     const val TodoCountdownCompleteSettleMillis = 260
 
+    /**
+     * 元素模糊浮现入场时长：透明度、上浮、缩放、散焦四条属性同帧起播、同帧走完
+     * （BlurReveal），元素从满糊中浮上来聚焦落定。配合 [Standard]。
+     */
+    const val BlurRevealEnterMillis = 260
+
+    /**
+     * 元素模糊消失退场时长：四条属性反向同帧走完，播完后节点退出组合（BlurReveal）。
+     * 配合 [Standard]；比入场短一档，消失时手感干脆。
+     */
+    const val BlurRevealExitMillis = 200
+
+    /**
+     * 文字交叉模糊的交叉淡入总时长（BlurText）：旧字淡出、新字淡入共用一条进度。
+     * 单次换字真实总时长 = [BlurTextAttackMillis] + [BlurTextReleaseMillis]，
+     * 三条互相对齐，改一边记得补另一边。
+     */
+    const val BlurTextFadeMillis = 320
+
+    /**
+     * 换字瞬间从 0 糊到满的时长（BlurText）：攻击一到位就立刻开始散，中间不留保持段；
+     * 半途再换字会从当前模糊值重新攻击（先快后慢），连续换字因此全程都糊着，
+     * 只有最后一次换字之后才真的走到底——「一直模糊、最后才清晰」。
+     */
+    const val BlurTextAttackMillis = 140
+
+    /**
+     * 满糊后散焦回清晰的时长（BlurText），配合 [Standard]。与 [BlurTextAttackMillis]
+     * 相加即单次换字总时长，与 [BlurTextFadeMillis] 同值。
+     */
+    const val BlurTextReleaseMillis = 180
+
     /** 标准曲线：先加速后减速，页面级进出场与弹出菜单的主曲线。 */
     val Standard: Easing = FastOutSlowInEasing
 

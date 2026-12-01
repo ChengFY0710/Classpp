@@ -1,11 +1,8 @@
 package com.fangyi.classpp.ui.schedule
 
 import android.os.Build
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -78,6 +75,8 @@ import com.fangyi.classpp.R
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.motion.BlurReveal
+import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PageOverlayTransitionState
@@ -522,11 +521,15 @@ fun ScheduleHeader(
                     ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = dateTitle,
-                    style = FreshTextTokens.pageTitle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                // 换周时日期文字交叉模糊：旧字模糊淡出、新字从模糊中聚焦（仅模糊，不上浮）
+                BlurText(text = dateTitle) { text, textModifier ->
+                    Text(
+                        text = text,
+                        modifier = textModifier,
+                        style = FreshTextTokens.pageTitle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 // 箭头方向只在按钮可见时更新：跳回今周后 selectedWeek == todayWeek，
                 // 渐隐退场若沿用实时方向会当场翻面（左箭头变右箭头）
@@ -535,12 +538,9 @@ fun ScheduleHeader(
                 if (showBackToCurrent) {
                     backLookingForwardShown = backLookingForward
                 }
-                // 渐隐出现/渐隐消失（Motion 微交互节奏：进场减速、退场加速）
-                AnimatedVisibility(
-                    visible = showBackToCurrent,
-                    enter = fadeIn(tween(Motion.FastMillis, easing = Motion.Decelerate)),
-                    exit = fadeOut(tween(Motion.FastMillis, easing = Motion.Accelerate)),
-                ) {
+                // 模糊淡化出现/消失（BlurReveal，transform = false：仅透明度 + 模糊，
+                // 不上浮不缩放——小图标按钮浮动会显得跳动）
+                BlurReveal(visible = showBackToCurrent, transform = false) {
                     BackToCurrentButton(
                         // 箭头指向"回到本周"的方向：查看更后的周 → 左箭头往回，更前的周 → 右箭头往前
                         icon = if (backLookingForwardShown) {
@@ -904,13 +904,19 @@ private fun WeekPill(
                 modifier = Modifier.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                // 换周时周数文字交叉模糊：旧字模糊淡出、新字从模糊中聚焦（仅模糊，不上浮）
+                BlurText(
                     // 学期前有多页「第 0 周」（原始周号 ≤ 0：今周~开学前一周），胶囊一律显示「第 0 周」
                     text = stringResource(R.string.week_format, selectedWeek.coerceAtLeast(0)),
-                    style = FreshTextTokens.weekPill,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
+                ) { text, textModifier ->
+                    Text(
+                        text = text,
+                        modifier = textModifier,
+                        style = FreshTextTokens.weekPill,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     imageVector = FreshIcons.ChevronDown,
