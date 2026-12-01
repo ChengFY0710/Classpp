@@ -24,11 +24,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.fangyi.freshui.icon.FreshIcons
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ai.AiChatMessage
@@ -123,7 +124,7 @@ private fun AiChatToolCallCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    painter = painterResource(toolIconRes(call.name)),
+                    imageVector = toolIcon(call.name),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     // Row 基础间距 8dp，额外补 6dp，让 icon ↔ 文字列到 14dp
@@ -170,9 +171,7 @@ private fun AiChatToolCallCard(
                     color = statusColor,
                 )
                 Icon(
-                    painter = painterResource(
-                        if (expanded) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down,
-                    ),
+                    imageVector = if (expanded) FreshIcons.ChevronUp else FreshIcons.ChevronDown,
                     contentDescription = stringResource(
                         if (expanded) R.string.ai_tool_collapse else R.string.ai_tool_expand,
                     ),
@@ -211,17 +210,17 @@ private fun AiChatToolCallCard(
 }
 
 /** 工具卡左侧图标：查询类用搜索，新建待办/分组/标签各用其专属图标，其余写操作用撰写 */
-private fun toolIconRes(name: String): Int = when (name) {
+private fun toolIcon(name: String): ImageVector = when (name) {
     AiToolRegistry.GET_CURRENT_TIME,
     AiToolRegistry.GET_DAY_PLAN,
     AiToolRegistry.SEARCH_TODOS,
     AiToolRegistry.GET_WEEK_SCHEDULE,
     AiToolRegistry.GET_TODO,
-    -> R.drawable.ic_search
-    AiToolRegistry.CREATE_TODOS -> R.drawable.ic_note_add_regular
-    AiToolRegistry.CREATE_TODO_GROUPS -> R.drawable.ic_folder_add
-    AiToolRegistry.CREATE_TODO_TAGS -> R.drawable.ic_tag_add
-    else -> R.drawable.ic_compose
+    -> FreshIcons.Search
+    AiToolRegistry.CREATE_TODOS -> FreshIcons.NoteAddRegular
+    AiToolRegistry.CREATE_TODO_GROUPS -> FreshIcons.FolderAdd
+    AiToolRegistry.CREATE_TODO_TAGS -> FreshIcons.TagAdd
+    else -> FreshIcons.Compose
 }
 
 /** 写操作：参数里的条目数与结果里的数量重复，折叠态只留结果侧 */

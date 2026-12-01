@@ -451,7 +451,7 @@ internal fun AiWebImportSheet(
 
     val topAction = if (recognizing) {
         SettingsTopBarAction(
-            icon = R.drawable.ic_stop,
+            icon = FreshIcons.Stop,
             contentDescription = stringResource(R.string.import_ai_web_stop),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = confirmContentColor,
@@ -459,7 +459,7 @@ internal fun AiWebImportSheet(
         )
     } else {
         SettingsTopBarAction(
-            icon = R.drawable.ic_checkmark,
+            icon = FreshIcons.Checkmark,
             contentDescription = stringResource(R.string.import_ai_web_extract),
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = confirmContentColor,

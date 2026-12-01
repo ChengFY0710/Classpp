@@ -52,18 +52,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.lerp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.kyant.shapes.RoundedRectangle
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -432,14 +433,14 @@ fun DayCalendar(
             }
             Spacer(Modifier.weight(1f))
             NavButton(
-                iconRes = R.drawable.ic_arrow_circle_left,
+                icon = FreshIcons.ArrowCircleLeft,
                 contentDescription = stringResource(
                     if (folded) R.string.cd_calendar_previous_week else R.string.cd_calendar_previous_month,
                 ),
                 onClick = { anchor = if (folded) anchor - 7 else anchor.plusMonthsClamped(-1) },
             )
             NavButton(
-                iconRes = R.drawable.ic_arrow_circle_right,
+                icon = FreshIcons.ArrowCircleRight,
                 contentDescription = stringResource(
                     if (folded) R.string.cd_calendar_next_week else R.string.cd_calendar_next_month,
                 ),
@@ -735,7 +736,7 @@ private fun MonthGrid(
 /** 底栏左右切换按钮：24dp 图标 + 40dp 圆形触控区（按压反馈沿圆轮廓） */
 @Composable
 private fun NavButton(
-    iconRes: Int,
+    icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -747,7 +748,7 @@ private fun NavButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(iconRes),
+            imageVector = icon,
             contentDescription = contentDescription,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(NavIconSize),

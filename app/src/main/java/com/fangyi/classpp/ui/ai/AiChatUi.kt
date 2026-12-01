@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -517,7 +516,7 @@ internal fun AiChatThinkingBlock(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_ai),
+                    imageVector = FreshIcons.Ai,
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier.size(18.dp),
@@ -531,9 +530,7 @@ internal fun AiChatThinkingBlock(
                     modifier = Modifier.weight(1f),
                 )
                 Icon(
-                    painter = painterResource(
-                        if (shownExpanded) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down,
-                    ),
+                    imageVector = if (shownExpanded) FreshIcons.ChevronUp else FreshIcons.ChevronDown,
                     contentDescription = stringResource(R.string.cd_ai_thinking_toggle),
                     tint = tint,
                     modifier = Modifier.size(18.dp),
@@ -696,7 +693,7 @@ internal fun AiChatTodoChangeCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_checkmark_circle_regular),
+                        imageVector = FreshIcons.CheckmarkCircleRegular,
                         contentDescription = null,
                         tint = tint,
                         modifier = Modifier.size(18.dp),
@@ -1319,7 +1316,7 @@ internal fun AiChatErrorBanner(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_alert),
+            imageVector = FreshIcons.Alert,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onErrorContainer,
             modifier = Modifier.size(18.dp),
@@ -1344,7 +1341,7 @@ internal fun AiChatErrorBanner(
         }
         if (onDismiss != null) {
             Icon(
-                painter = painterResource(R.drawable.ic_dismiss_circle),
+                imageVector = FreshIcons.DismissCircle,
                 contentDescription = stringResource(R.string.ai_error_dismiss),
                 tint = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier

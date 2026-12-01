@@ -1,6 +1,5 @@
 package com.fangyi.classpp.ui.note
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -56,7 +55,6 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -533,7 +531,7 @@ internal fun TodoTopBar(
                             .padding(start = PageHorizontalSpacing),
                     ) {
                         IconPill(
-                            iconRes = R.drawable.ic_more_horizontal,
+                            icon = FreshIcons.MoreHorizontal,
                             contentDescription = stringResource(R.string.cd_todo_more),
                             onClick = onMoreClick,
                             backdrop = pillBackdrop,
@@ -565,7 +563,7 @@ internal fun TodoTopBar(
                         // 分组块打开待办分组浮层；概览块打开待办概览浮层
                         TodoBarAction(
                             label = stringResource(R.string.todo_action_group),
-                            iconRes = R.drawable.ic_folder,
+                            icon = FreshIcons.Folder,
                             onClick = onGroupClick,
                             modifier = Modifier
                                 .weight(1f)
@@ -584,7 +582,7 @@ internal fun TodoTopBar(
                             Box {
                                 TodoBarAction(
                                     label = stringResource(R.string.todo_action_sort),
-                                    iconRes = R.drawable.ic_arrow_sort,
+                                    icon = FreshIcons.ArrowSort,
                                     onClick = onSortClick,
                                     contentColor = if (sortEnabled) {
                                         MaterialTheme.colorScheme.onSurface
@@ -614,7 +612,7 @@ internal fun TodoTopBar(
                             Box {
                                 TodoBarAction(
                                     label = stringResource(R.string.todo_action_category),
-                                    iconRes = R.drawable.ic_filter,
+                                    icon = FreshIcons.Filter,
                                     onClick = onCategoryClick,
                                     contentColor = when {
                                         !categoryEnabled -> MaterialTheme.freshColors.negative
@@ -644,10 +642,10 @@ internal fun TodoTopBar(
                             Box {
                                 TodoBarAction(
                                     label = stringResource(R.string.todo_action_view),
-                                    iconRes = if (inboxView) {
-                                        R.drawable.ic_layout_cell_four
+                                    icon = if (inboxView) {
+                                        FreshIcons.LayoutCellFour
                                     } else {
-                                        R.drawable.ic_layout_row_three
+                                        FreshIcons.LayoutRowThree
                                     },
                                     onClick = onViewClick,
                                     contentColor = if (viewEnabled) {
@@ -668,7 +666,7 @@ internal fun TodoTopBar(
                         }
                         TodoBarAction(
                             label = stringResource(R.string.todo_action_overview),
-                            iconRes = R.drawable.ic_clipboard_task,
+                            icon = FreshIcons.ClipboardTask,
                             onClick = onOverviewClick,
                             modifier = Modifier
                                 .weight(1f)
@@ -792,7 +790,7 @@ private fun GroupPill(
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (pinned) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_pin),
+                    imageVector = FreshIcons.Pin,
                     contentDescription = null,
                     tint = if (selected) {
                         if (backdrop != null) {
@@ -967,7 +965,7 @@ private fun AccentPill(
             )
             Spacer(Modifier.width(GroupTabIconSpacing))
             Icon(
-                painter = painterResource(R.drawable.ic_dismiss),
+                imageVector = FreshIcons.Dismiss,
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(GroupTabIconSize),
@@ -1002,7 +1000,7 @@ private fun SpecialGroupPill(
 /** 常驻图标胶囊：surface 底 + primary 图标（设计图蓝色图标） */
 @Composable
 private fun IconPill(
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1029,7 +1027,7 @@ private fun IconPill(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(iconRes),
+            imageVector = icon,
             contentDescription = contentDescription,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(PillIconSize),
@@ -1047,7 +1045,7 @@ private fun IconPill(
 @Composable
 private fun TodoBarAction(
     label: String,
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -1064,7 +1062,7 @@ private fun TodoBarAction(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            painter = painterResource(iconRes),
+            imageVector = icon,
             contentDescription = null,
             tint = contentColor,
             modifier = Modifier.size(EditActionIconSize),

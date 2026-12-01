@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
@@ -649,7 +649,7 @@ fun AddCourseCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_add),
+                    imageVector = FreshIcons.Add,
                     contentDescription = stringResource(R.string.cd_add_course),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(AddIconSize),

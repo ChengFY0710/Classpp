@@ -29,12 +29,12 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.RepeatRule
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
@@ -71,7 +71,7 @@ sealed interface DateSelection {
  * - 值模式（[expanded] = false）：`日期 + 当前值 + <>`；值为 [DateSelection.Custom]
  *   时主行下方追加「自定义日期 / 重复」两行（设计稿卡一、卡三、卡四）。
  * - 选项模式（[expanded] = true）：主行变为 `日期 + 无/今天/明天/自定义 快捷选项 + 收起
- *   图标`（[R.drawable.ic_chevron_down_up] 旋转 90°，尖角向内），自定义子行随之隐藏
+ *   图标`（[com.fangyi.freshui.icon.FreshIcons.ChevronUpDown] 旋转 90°，尖角向内），自定义子行随之隐藏
  *   （设计稿卡二）。
  *
  * 「自定义日期 / 重复」子行的出现/隐藏复用 motion 层 [Expandable]：高度动画期间卡片
@@ -138,7 +138,7 @@ fun DateSelectionCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_clock),
+                imageVector = FreshIcons.Clock,
                 contentDescription = null,
                 tint = colors.onSurface,
                 modifier = Modifier.size(24.dp),
@@ -186,7 +186,7 @@ fun DateSelectionCard(
                 Spacer(Modifier.width(6.dp))
                 // 收起图标：上下尖角相对的 ic_chevron_down_up 旋转 90°，变成左右尖角向内
                 Icon(
-                    painter = painterResource(R.drawable.ic_chevron_down_up),
+                    imageVector = FreshIcons.ChevronDownUp,
                     contentDescription = null,
                     tint = colors.primary,
                     modifier = Modifier
@@ -201,7 +201,7 @@ fun DateSelectionCard(
                 )
                 Spacer(Modifier.width(6.dp))
                 Icon(
-                    painter = painterResource(R.drawable.ic_chevron_left_right),
+                    imageVector = FreshIcons.ChevronLeftRight,
                     contentDescription = null,
                     tint = colors.primary,
                     modifier = Modifier.size(20.dp),
@@ -247,7 +247,7 @@ fun DateSelectionCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Icon(
-                        painter = painterResource(R.drawable.ic_chevron_right),
+                        imageVector = FreshIcons.ChevronRight,
                         contentDescription = null,
                         tint = colors.primary,
                         modifier = Modifier.size(20.dp),
@@ -282,7 +282,7 @@ fun DateSelectionCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Icon(
-                        painter = painterResource(R.drawable.ic_chevron_right),
+                        imageVector = FreshIcons.ChevronRight,
                         contentDescription = null,
                         tint = colors.primary,
                         modifier = Modifier.size(20.dp),

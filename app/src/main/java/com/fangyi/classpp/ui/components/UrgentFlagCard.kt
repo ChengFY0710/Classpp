@@ -18,11 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TodoUrgency
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
@@ -93,7 +93,7 @@ fun UrgentFlagCard(
         // —— 左：当前档 ——
         val currentColor = selected.flagColor()
         Icon(
-            painter = painterResource(R.drawable.ic_flag),
+            imageVector = FreshIcons.Flag,
             contentDescription = null,
             tint = currentColor,
             modifier = Modifier.size(FlagIconSize),
@@ -118,7 +118,7 @@ fun UrgentFlagCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_flag),
+                        imageVector = FreshIcons.Flag,
                         contentDescription = option.flagLabel(),
                         tint = option.flagColor(),
                         modifier = Modifier.size(FlagIconSize),

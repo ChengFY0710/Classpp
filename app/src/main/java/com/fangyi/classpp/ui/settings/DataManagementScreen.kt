@@ -4,7 +4,6 @@ import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,8 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
@@ -501,7 +500,7 @@ private fun BackupBusyCard(text: String) {
 
 /** 用量卡的单行数据 */
 private data class UsageRowData(
-    @DrawableRes val icon: Int,
+    val icon: ImageVector,
     val label: String,
     val value: String,
 )
@@ -523,22 +522,22 @@ private fun StorageUsageCard(
 
     val rows = listOf(
         UsageRowData(
-            icon = R.drawable.ic_app_store,
+            icon = FreshIcons.AppStore,
             label = stringResource(R.string.data_management_storage_app),
             value = usage?.let { bytesText(it.appBytes) } ?: placeholder,
         ),
         UsageRowData(
-            icon = R.drawable.ic_database_person,
+            icon = FreshIcons.DatabasePerson,
             label = stringResource(R.string.data_management_storage_user),
             value = usage?.let { bytesText(it.userBytes) } ?: placeholder,
         ),
         UsageRowData(
-            icon = R.drawable.ic_clock,
+            icon = FreshIcons.Clock,
             label = stringResource(R.string.data_management_storage_cache),
             value = usage?.let { bytesText(it.cacheBytes) } ?: placeholder,
         ),
         UsageRowData(
-            icon = R.drawable.ic_data_pie,
+            icon = FreshIcons.DataPie,
             label = stringResource(R.string.data_management_storage_total),
             value = usage?.let { bytesText(it.totalBytes) } ?: placeholder,
         ),
@@ -600,7 +599,7 @@ private fun StorageUsageCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    painter = painterResource(row.icon),
+                    imageVector = row.icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(24.dp),

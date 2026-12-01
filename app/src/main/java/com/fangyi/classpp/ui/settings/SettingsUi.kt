@@ -1,6 +1,5 @@
 package com.fangyi.classpp.ui.settings
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,11 +31,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
@@ -52,6 +51,7 @@ import com.fangyi.classpp.ui.schedule.totalWeeks
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.freshTextStyles
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.glassSurface
 import com.fangyi.freshui.theme.isGlassStyleEnabled
@@ -251,7 +251,7 @@ internal fun SettingsTopBar(
         // 圆钮改用按压反馈（放大 + 提亮取代涟漪）：反馈放在柔影 graphicsLayer 之前，
         // 缩放连投影一起放大；按压源与点击共用，indication 置 null
         SettingsTopCircleButton(
-            icon = R.drawable.ic_arrow_left,
+            icon = FreshIcons.ArrowLeft,
             contentDescription = stringResource(R.string.cd_settings_close),
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -290,7 +290,7 @@ internal fun SettingsTopBar(
  */
 @Immutable
 internal data class SettingsTopBarAction(
-    @DrawableRes val icon: Int,
+    val icon: ImageVector,
     val contentDescription: String,
     val containerColor: Color,
     val contentColor: Color,
@@ -306,7 +306,7 @@ internal data class SettingsTopBarAction(
  */
 @Composable
 private fun SettingsTopCircleButton(
-    @DrawableRes icon: Int,
+    icon: ImageVector,
     contentDescription: String,
     containerColor: Color,
     contentColor: Color,
@@ -359,7 +359,7 @@ private fun SettingsTopCircleButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(icon),
+            imageVector = icon,
             contentDescription = contentDescription,
             tint = contentColor,
             modifier = Modifier.size(23.dp),

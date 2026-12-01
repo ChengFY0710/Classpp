@@ -52,19 +52,24 @@ fun ExampleCard(
 
 ### 1.3 图标
 
-- 当前状态：库内图标参数已全部 `ImageVector`（2026-12-01「1.0 收口」完成，14 个公开
-  图标参数零 `@DrawableRes`；`ChecklistCard.iconRes` / `SwipeAction.iconRes` 顺势改名
-  `icon`）。
-- 图标集：`com.fangyi.freshui.icon.FreshIcons`——62 个 `ImageVector` 常量（库内 26 +
-  宿主自有 36），由 `tools/gen_fresh_icons.py` 从原 drawable XML 生成（pathData 原样
-  搬入、运行时 `PathParser` 解析，`by lazy` 摊薄首帧开销）。填充为占位黑色，配色一律走
+- 当前状态：库与宿主都不再持有图标 drawable 资源。图标集 `com.fangyi.freshui.icon.FreshIcons`
+  是全仓**唯一图标源**——110 个 `ImageVector` 常量，由 `python tools/gen_fresh_icons.py`
+  从 `tools/icons/`（每个图标一份矢量 XML，仓库内唯一可信源）生成：pathData 原样搬入、
+  运行时 `PathParser` 解析，`by lazy` 摊薄首帧开销。填充为占位黑色，配色一律走
   `Icon(tint=)`；`GradientTintedIcon` 只取 alpha 作遮罩。
-- 位图 / 自定义图标（如关于页 PNG Logo）：走 `(@Composable (Modifier) -> Unit)?` 槽位
+- **新增图标一律进 `FreshIcons`**：把矢量 XML 放进 `tools/icons/`，重跑生成脚本并同步
+  `FreshIconsTest` 的数量断言；宿主与库的 `res/drawable` 都不再新增图标资源。
+- 库内公开图标参数全部 `ImageVector`（14 个，零 `@DrawableRes`）；位图 / 自定义图标
+  （如关于页 PNG Logo）走 `(@Composable (Modifier) -> Unit)?` 槽位
   （`SettingsInfoHeaderCard.iconSlot`，与 `icon` 必须且只能传一个）。
 - 库内零 drawable 由 `FreshBoundaryTest.libraryUsesNoDrawableResources` 锁死：
   `@DrawableRes` / `painterResource` / `vectorResource` / `R.drawable` 一律不得出现
-  （文案资源 `R.string` 不受限）。
-- 新组件一律只收 `ImageVector` 或图标槽位，不再新增 `@DrawableRes` 参数。
+  （文案资源 `R.string` 不受限）；`FreshIconsTest` 锁 110 个成员与 JVM 全量解析。
+- **框架资源例外**（必须保留为 app drawable，框架 API 只收资源 id）：通知小图标
+  `ic_alert` / `ic_calendar_liveupdates` / `ic_note_liveupdates`（`NotificationPoster`）、
+  Glance 小组件 `ic_calendar_regular`（`TodayCoursesWidgetContent` 的 `ImageProvider`）、
+  自适应启动图标 `ic_launcher_background`。位图资源（`app_logo` / `about_avatar` /
+  背景图等）不属于图标，维持现状。
 
 ### 1.4 数据模型
 

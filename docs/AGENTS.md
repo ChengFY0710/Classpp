@@ -47,6 +47,9 @@
 ## 组件库 API 规范
 - `:freshui` 对外暴露的组件 API（参数顺序、状态、图标、数据模型、字号、可见性、预览、命名、
   文案、动效十条）以 `docs/组件库API规范.md` 为准，新增或改 public API 前先读它的 PR checklist。
+- 图标全仓唯一源 `FreshIcons`（`com.fangyi.freshui.icon`）：宿主与库都不得新增图标 drawable。
+  新增图标 = 把矢量 XML 放进 `tools/icons/` + 重跑 `python tools/gen_fresh_icons.py` +
+  同步 `FreshIconsTest` 数量断言。框架资源例外（通知小图标 / Glance / 自适应启动图标）除外。
 - 组件预览集中在 `freshui/src/debug/java/com/fangyi/freshui/showcase/`（不进 release AAR）；
   业务卡片预览留在 `app/.../ui/components/SheetComponentsPreviews.kt`。
 - 依赖方向恒为 `app → :freshui`：库内不得 import `com.fangyi.classpp.*` 或 `androidx.glance`，

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Generate freshui/src/main/java/com/fangyi/freshui/icon/FreshIcons.kt.
 
-Source of truth for the FreshIcons ImageVector constants: reads the 26 vector
-drawables owned by :freshui plus the 33 host-owned vectors used by migrated
-icon parameters, and emits Kotlin code that copies every pathData verbatim.
+FreshIcons is the single home for every UI icon in the repo. The canonical
+sources live in tools/icons/ (one vector XML per icon); this script copies
+every pathData verbatim into Kotlin ImageVector constants.
 
 Run from the repository root:  python tools/gen_fresh_icons.py
 """
@@ -16,55 +16,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LIB_DIR = ROOT / "freshui/src/main/res/drawable"
-APP_DIR = ROOT / "app/src/main/res/drawable"
+ICON_DIR = ROOT / "tools/icons"
 OUT = ROOT / "freshui/src/main/java/com/fangyi/freshui/icon/FreshIcons.kt"
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
-# Host-owned icons that must join the set. Shared names and the app_logo
-# bitmap are intentionally absent: shared icons come from LIB_DIR, the logo
-# stays a drawable behind SettingsInfoHeaderCard's iconSlot.
-APP_ICONS = [
-    "ic_add_circle",
-    "ic_add_circle_regular",
-    "ic_ai",
-    "ic_alert",
-    "ic_app_folder",
-    "ic_archive",
-    "ic_arrow_circle_left",
-    "ic_arrow_circle_up_filled",
-    "ic_arrow_download",
-    "ic_arrow_export_up",
-    "ic_arrow_sync_circle",
-    "ic_book_database",
-    "ic_calendar_arrow_down",
-    "ic_calendar_arrow_repeat_all",
-    "ic_calendar_regular",
-    "ic_clipboard_paste",
-    "ic_clipboard_task",
-    "ic_copy",
-    "ic_delete_filled",
-    "ic_document",
-    "ic_document_image",
-    "ic_document_pdf",
-    "ic_document_word",
-    "ic_edit",
-    "ic_folder",
-    "ic_folder_hint",
-    "ic_hat_graduation",
-    "ic_heart",
-    "ic_hourglass_half",
-    "ic_image",
-    "ic_info",
-    "ic_note_regular",
-    "ic_paint_brush",
-    "ic_pin_off",
-    "ic_rename",
-    "ic_table_cell_center_arrow_repeat_all",
-]
-
-EXPECTED_TOTAL = 62
+EXPECTED_TOTAL = 110
 
 
 def parse_vector(path: Path) -> dict:
@@ -183,11 +140,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * FreshUI 图标集：{total} 个矢量图标（库内 {lib_count} + 宿主自有 {app_count}），全部由原 drawable XML 转制。
+ * FreshUI 图标集：{total} 个矢量图标，全仓唯一图标源（宿主不再持有图标 drawable）。
  *
  * - 填充色只是占位（SolidColor(Color.Black)），实际配色一律由 Icon(tint=) 决定，
  *   GradientTintedIcon 只取 alpha 作遮罩，fill 不参与渲染；
- * - 由 `python tools/gen_fresh_icons.py` 生成，pathData 不得手改；
+ * - 由 `python tools/gen_fresh_icons.py` 从 `tools/icons/` 生成，pathData 不得手改，
+ *   新增图标 = 往 tools/icons/ 放 XML + 重跑脚本；
  * - 常量集不是 @Composable，不配 showcase 预览（API 规范规则 7 只约束 public @Composable）。
  */
 object FreshIcons {{
@@ -247,32 +205,18 @@ private fun freshIcon(
 
 
 def main() -> None:
-    lib_files = sorted(LIB_DIR.glob("ic_*.xml"))
-    assert len(lib_files) == 26, f"expected 26 library icons, found {len(lib_files)}"
+    icon_files = sorted(ICON_DIR.glob("ic_*.xml"))
+    assert len(icon_files) == EXPECTED_TOTAL, (
+        f"expected {EXPECTED_TOTAL} icon sources in tools/icons, found {len(icon_files)}"
+    )
 
-    app_files = [APP_DIR / f"{name}.xml" for name in APP_ICONS]
-    missing = [str(p) for p in app_files if not p.is_file()]
-    assert not missing, f"missing host icons: {missing}"
-    assert len(APP_ICONS) == 36, "expected 36 host icons"
-
-    shared = {p.stem for p in lib_files} & set(APP_ICONS)
-    assert not shared, f"host icon list overlaps library icons: {sorted(shared)}"
-    logo = ROOT / "app/src/main/res/drawable-nodpi/app_logo.png"
-    assert logo.is_file(), "app_logo.png missing (bitmap stays out)"
-
-    icons = [parse_vector(p) for p in lib_files] + [parse_vector(p) for p in app_files]
-    assert len(icons) == EXPECTED_TOTAL, f"expected {EXPECTED_TOTAL}, got {len(icons)}"
-
+    icons = [parse_vector(p) for p in icon_files]
     names = [member_name(icon["name"]) for icon in icons]
     duplicates = {n for n in names if names.count(n) > 1}
     assert not duplicates, f"duplicate members: {duplicates}"
 
     body = "\n".join(member_code(icon) for icon in icons)
-    text = HEADER.format(
-        total=EXPECTED_TOTAL,
-        lib_count=len(lib_files),
-        app_count=len(app_files),
-    ) + "\n" + body + "\n" + FOOTER
+    text = HEADER.format(total=EXPECTED_TOTAL) + "\n" + body + "\n" + FOOTER
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(text, encoding="utf-8", newline="\n")
@@ -281,8 +225,7 @@ def main() -> None:
     assert len(generated) == EXPECTED_TOTAL, f"emitted {len(generated)} members"
     assert len(set(generated)) == len(generated), "duplicate member names in output"
 
-    print(f"generated {OUT.relative_to(ROOT)} with {len(generated)} icons "
-          f"(library {len(lib_files)} + host {len(app_files)})")
+    print(f"generated {OUT.relative_to(ROOT)} with {len(generated)} icons from tools/icons/")
 
 
 if __name__ == "__main__":

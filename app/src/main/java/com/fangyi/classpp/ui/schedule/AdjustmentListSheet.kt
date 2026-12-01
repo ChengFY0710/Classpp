@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -166,7 +165,7 @@ private fun AdjustmentRow(
                 .pressFeedback(press, CircleShape),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_delete),
+                imageVector = FreshIcons.Delete,
                 contentDescription = stringResource(R.string.edit_delete),
                 tint = MaterialTheme.colorScheme.error.copy(alpha = alpha),
             )

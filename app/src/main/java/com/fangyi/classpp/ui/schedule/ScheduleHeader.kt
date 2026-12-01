@@ -56,7 +56,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -70,11 +69,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.fangyi.classpp.R
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
@@ -479,7 +480,7 @@ fun ScheduleHeader(
                         .pressFeedback(editPress, CircleShape, scale = 1.10f),
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_calendar_edit),
+                        imageVector = FreshIcons.CalendarEdit,
                         contentDescription = stringResource(R.string.cd_edit_schedule),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(30.dp)
@@ -501,7 +502,7 @@ fun ScheduleHeader(
                         .pressFeedback(settingsPress, CircleShape, scale = 1.10f),
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_settings),
+                        imageVector = FreshIcons.Settings,
                         contentDescription = stringResource(R.string.cd_settings),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(30.dp)
@@ -543,9 +544,9 @@ fun ScheduleHeader(
                     BackToCurrentButton(
                         // 箭头指向"回到本周"的方向：查看更后的周 → 左箭头往回，更前的周 → 右箭头往前
                         icon = if (backLookingForwardShown) {
-                            R.drawable.ic_arrow_circle_left
+                            FreshIcons.ArrowCircleLeft
                         } else {
-                            R.drawable.ic_arrow_circle_right
+                            FreshIcons.ArrowCircleRight
                         },
                         onClick = { todayWeek?.let(onWeekSelected) },
                         enabled = iconsEnabled,
@@ -708,7 +709,7 @@ fun ScheduleHeader(
  */
 @Composable
 private fun BackToCurrentButton(
-    icon: Int,
+    icon: ImageVector,
     onClick: () -> Unit,
     enabled: Boolean,
     alpha: Float,
@@ -735,7 +736,7 @@ private fun BackToCurrentButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painter = painterResource(icon),
+            imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(20.dp),
@@ -912,7 +913,7 @@ private fun WeekPill(
                 )
                 Spacer(Modifier.width(4.dp))
                 Icon(
-                    painter = painterResource(R.drawable.ic_chevron_down),
+                    imageVector = FreshIcons.ChevronDown,
                     contentDescription = null,
                     modifier = Modifier
                         .size(18.dp)

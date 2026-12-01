@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -633,7 +632,7 @@ fun NoteCard(
                 }
                 if (urgency != TodoUrgency.None) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_flag),
+                        imageVector = FreshIcons.Flag,
                         contentDescription = null,
                         tint = urgency.flagColor(),
                         modifier = Modifier.size(FlagIconSize),
@@ -658,7 +657,7 @@ fun NoteCard(
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_arrow_reset),
+                            imageVector = FreshIcons.ArrowReset,
                             // 取消归档取 primary 蓝（正向出口），回收站撤回取 error 红（警示）；
                             // 同一「放回」图形，靠颜色与语境（所在页）区分语义
                             contentDescription = stringResource(

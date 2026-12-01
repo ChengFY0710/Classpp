@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.classpp.data.destroySafely
 import com.fangyi.classpp.data.shiguang.ShiguangScriptShim
 import com.fangyi.classpp.data.sync.webview.WebViewPolicy
@@ -211,13 +212,13 @@ internal fun ShiguangWebImportSheet(
         readOnly = running,
         action = if (running) {
             WebViewPageAction(
-                icon = R.drawable.ic_stop,
+                icon = FreshIcons.Stop,
                 contentDescription = stringResource(R.string.shiguang_web_stop),
                 onClick = ::stopExecution,
             )
         } else {
             WebViewPageAction(
-                icon = R.drawable.ic_checkmark,
+                icon = FreshIcons.Checkmark,
                 contentDescription = stringResource(R.string.shiguang_web_execute),
                 enabled = pageReady && !loadError,
                 onClick = ::startExecution,

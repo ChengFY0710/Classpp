@@ -1,6 +1,5 @@
 package com.fangyi.classpp.ui.navigation
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -27,13 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.components.BottomFadeScrim
@@ -44,24 +43,25 @@ import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
 
 enum class AppTab(
-    @DrawableRes val iconRes: Int,
+    val icon: ImageVector,
     @StringRes val labelRes: Int,
     /** 选中态改用的图标：待办页选中后胶囊变为「新建待办」入口，null 表示不变 */
-    @DrawableRes val selectedIconRes: Int? = null,
+    val selectedIcon: ImageVector? = null,
     /** 选中态改用的文案，null 表示不变 */
     @StringRes val selectedLabelRes: Int? = null,
 ) {
-    Agenda(R.drawable.ic_day, R.string.nav_schedule),
-    Timetable(R.drawable.ic_calendar, R.string.nav_timetable),
+    Agenda(FreshIcons.Day, R.string.nav_schedule),
+    Timetable(FreshIcons.Calendar, R.string.nav_timetable),
     Todo(
-        iconRes = R.drawable.ic_notes,
+        icon = FreshIcons.Notes,
         labelRes = R.string.nav_todo,
-        selectedIconRes = R.drawable.ic_note_add,
+        selectedIcon = FreshIcons.NoteAdd,
         selectedLabelRes = R.string.nav_todo_create,
     ),
 }
@@ -188,7 +188,7 @@ private fun NavPill(
             MaterialTheme.colorScheme.surface.copy(alpha = GlassIdleTintAlpha)
         }
     // 选中态的胶囊内容可整体换装（待办 → 新建入口），未定义则与常态相同
-    val iconRes = if (selected) tab.selectedIconRes ?: tab.iconRes else tab.iconRes
+    val icon = if (selected) tab.selectedIcon ?: tab.icon else tab.icon
     val labelRes = if (selected) tab.selectedLabelRes ?: tab.labelRes else tab.labelRes
     // 按压态的唯一来源：pressFeedback 与 combinedClickable 共用（涟漪由按压反馈取代，
     // 故手势不再挂 Indication）
@@ -267,7 +267,7 @@ private fun NavPill(
         ) {
             Spacer(Modifier.height(5.dp))
             Icon(
-                painter = painterResource(iconRes),
+                imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(32.dp),

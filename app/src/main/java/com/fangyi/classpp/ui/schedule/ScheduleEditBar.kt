@@ -1,6 +1,5 @@
 package com.fangyi.classpp.ui.schedule
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,11 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.freshui.effect.hazeSources
@@ -36,6 +35,7 @@ import com.fangyi.freshui.effect.hazeTopBarStyle
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.PageOverlayTransitionState
 import com.fangyi.freshui.motion.TabTransitionState
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.transitionFreeze
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -141,7 +141,7 @@ fun ScheduleEditBar(
         ) {
             EditAction(
                 text = stringResource(R.string.edit_cancel),
-                iconRes = R.drawable.ic_calendar_cancel,
+                icon = FreshIcons.CalendarCancel,
                 color = MaterialTheme.colorScheme.error,
                 onClick = onCancel,
                 modifier = Modifier
@@ -150,7 +150,7 @@ fun ScheduleEditBar(
             )
             EditAction(
                 text = stringResource(R.string.edit_import),
-                iconRes = R.drawable.ic_calendar_arrow_down,
+                icon = FreshIcons.CalendarArrowDown,
                 color = MaterialTheme.colorScheme.onSurface,
                 onClick = onImport,
                 modifier = Modifier
@@ -159,7 +159,7 @@ fun ScheduleEditBar(
             )
             EditAction(
                 text = stringResource(R.string.edit_switch_schedule),
-                iconRes = R.drawable.ic_calendar_multiple,
+                icon = FreshIcons.CalendarMultiple,
                 color = MaterialTheme.colorScheme.onSurface,
                 onClick = onSwitchSchedule,
                 modifier = Modifier
@@ -168,7 +168,7 @@ fun ScheduleEditBar(
             )
             EditAction(
                 text = stringResource(R.string.edit_schedule_settings),
-                iconRes = R.drawable.ic_calendar_settings,
+                icon = FreshIcons.CalendarSettings,
                 color = MaterialTheme.colorScheme.onSurface,
                 onClick = onScheduleSettings,
                 modifier = Modifier
@@ -177,7 +177,7 @@ fun ScheduleEditBar(
             )
             EditAction(
                 text = stringResource(R.string.edit_save),
-                iconRes = R.drawable.ic_calendar_checkmark,
+                icon = FreshIcons.CalendarCheckmark,
                 color = MaterialTheme.colorScheme.primary,
                 onClick = onSave,
                 modifier = Modifier
@@ -210,7 +210,7 @@ fun ScheduleEditBar(
 @Composable
 private fun EditAction(
     text: String,
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     color: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -225,7 +225,7 @@ private fun EditAction(
             .padding(horizontal = EditActionInnerPadding, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        EditActionIcon(iconRes = iconRes, color = color)
+        EditActionIcon(icon = icon, color = color)
         Spacer(Modifier.height(EditActionLabelGap))
         Text(
             text = text,
@@ -237,9 +237,9 @@ private fun EditAction(
 
 /** 动作图标：文字已经承载语义，故 contentDescription 交给整块的文本 */
 @Composable
-private fun EditActionIcon(@DrawableRes iconRes: Int, color: Color) {
+private fun EditActionIcon(icon: ImageVector, color: Color) {
     Icon(
-        painter = painterResource(iconRes),
+        imageVector = icon,
         contentDescription = null,
         tint = color,
         modifier = Modifier.size(EditActionIconSize),

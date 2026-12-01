@@ -1,7 +1,6 @@
 package com.fangyi.classpp.ui.note
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -32,13 +31,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.expandRepeatOccurrences
@@ -346,7 +345,7 @@ private fun OverviewTodayCard(stats: TodoOverviewStats) {
                 if (stats.todayTotal == 0) {
                     // 全清特例：今天没做也没欠，环心不放 0/0，放绿勾
                     Icon(
-                        painter = painterResource(R.drawable.ic_checkmark_circle),
+                        imageVector = FreshIcons.CheckmarkCircle,
                         contentDescription = null,
                         tint = MaterialTheme.freshColors.urgentGreen,
                         modifier = Modifier.size(TodayRingCenterIconSize),
@@ -566,7 +565,7 @@ private fun OverviewAttentionCard(stats: TodoOverviewStats) {
             SheetInfoEntry(
                 label = stringResource(R.string.todo_section_overdue),
                 value = stringResource(R.string.todo_overview_items, stats.overdue),
-                icon = { OverviewAttentionLeadingIcon(R.drawable.ic_checkbox_warning) },
+                icon = { OverviewAttentionLeadingIcon(FreshIcons.CheckboxWarning) },
                 valueColor = MaterialTheme.colorScheme.error,
             )
         } else {
@@ -576,7 +575,7 @@ private fun OverviewAttentionCard(stats: TodoOverviewStats) {
             SheetInfoEntry(
                 label = stringResource(R.string.todo_overview_due_today),
                 value = stringResource(R.string.todo_overview_items, stats.dueToday),
-                icon = { OverviewAttentionLeadingIcon(R.drawable.ic_clock_alarm) },
+                icon = { OverviewAttentionLeadingIcon(FreshIcons.ClockAlarm) },
             )
         } else {
             null
@@ -585,7 +584,7 @@ private fun OverviewAttentionCard(stats: TodoOverviewStats) {
             SheetInfoEntry(
                 label = stringResource(R.string.todo_overview_due_next7),
                 value = stringResource(R.string.todo_overview_items, stats.dueNext7),
-                icon = { OverviewAttentionLeadingIcon(R.drawable.ic_calendar_checkmark) },
+                icon = { OverviewAttentionLeadingIcon(FreshIcons.CalendarCheckmark) },
             )
         } else {
             null
@@ -596,9 +595,9 @@ private fun OverviewAttentionCard(stats: TodoOverviewStats) {
 
 /** 留意行行首图标：24dp onSurface，与 SheetInfoCard 图标槽规格对齐 */
 @Composable
-private fun OverviewAttentionLeadingIcon(@DrawableRes icon: Int) {
+private fun OverviewAttentionLeadingIcon(icon: ImageVector) {
     Icon(
-        painter = painterResource(icon),
+        imageVector = icon,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(OverviewRowIconSize),
@@ -740,7 +739,7 @@ private fun OverviewRecentCard(recent: List<OverviewRecent>, today: IsoDate) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_checkmark_circle),
+                    imageVector = FreshIcons.CheckmarkCircle,
                     contentDescription = null,
                     tint = MaterialTheme.freshColors.urgentGreen,
                     modifier = Modifier.size(OverviewRowIconSize),

@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -135,6 +136,7 @@ import com.fangyi.classpp.ui.components.DayTaskAlldayAlert
 import com.fangyi.classpp.ui.components.DayTimeline
 import com.fangyi.classpp.ui.components.DayTodoAlert
 import com.fangyi.freshui.component.LoadingOverlay
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
 import com.fangyi.freshui.motion.DragDirection
@@ -776,8 +778,8 @@ internal fun DayScreen(
             else -> R.string.day_swipe_hint
         },
     )
-    val swipeHintIconRes =
-        if (selectedDate.epochDay > today.epochDay) R.drawable.ic_lock_closed else R.drawable.ic_lock_open
+    val swipeHintIcon =
+        if (selectedDate.epochDay > today.epochDay) FreshIcons.LockClosed else FreshIcons.LockOpen
     val cardBackLabel = stringResource(R.string.cd_day_card_back)
 
     BoxWithConstraints(
@@ -1364,7 +1366,7 @@ internal fun DayScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    painter = painterResource(swipeHintIconRes),
+                    imageVector = swipeHintIcon,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(18.dp),
@@ -1466,7 +1468,7 @@ internal fun DayScreen(
                         )
                         Spacer(Modifier.weight(1f))
                         Icon(
-                            painter = painterResource(R.drawable.ic_image),
+                            imageVector = FreshIcons.Image,
                             contentDescription = stringResource(R.string.cd_day_background),
                             tint = Color.White,
                             modifier = Modifier
@@ -2398,7 +2400,7 @@ private fun DayTopBar(
                     contentAlignment = Alignment.CenterEnd,
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_ai),
+                        imageVector = FreshIcons.Ai,
                         contentDescription = stringResource(R.string.cd_day_chat),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier

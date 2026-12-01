@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -398,7 +397,7 @@ private fun LevelCard(
         )
         if (selected) {
             Icon(
-                painter = painterResource(R.drawable.ic_checkmark),
+                imageVector = FreshIcons.Checkmark,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(end = 12.dp),
@@ -415,7 +414,7 @@ private fun LevelCard(
                 .pressFeedback(press, CircleShape),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_delete),
+                imageVector = FreshIcons.Delete,
                 contentDescription = stringResource(R.string.edit_delete),
                 tint = MaterialTheme.colorScheme.error,
             )

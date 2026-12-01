@@ -21,13 +21,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.freshui.component.NumberWheel
 import com.fangyi.freshui.component.WheelState
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.PillShape
@@ -226,7 +226,7 @@ private fun ClearPillButton(
         ),
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_delete_filled),
+            imageVector = FreshIcons.DeleteFilled,
             contentDescription = null,
             tint = contentColor,
             modifier = Modifier.size(ClearPillIconSize),

@@ -1,6 +1,5 @@
 package com.fangyi.classpp.ui.note
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,15 +18,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.calendar.CalendarEventPlanner
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
@@ -114,7 +114,7 @@ internal fun TodoEditBar(
         ) {
             EditAction(
                 text = stringResource(R.string.todo_edit_delete),
-                iconRes = R.drawable.ic_delete,
+                icon = FreshIcons.Delete,
                 color = MaterialTheme.colorScheme.error,
                 onClick = onDelete,
                 modifier = Modifier
@@ -125,7 +125,7 @@ internal fun TodoEditBar(
                 // 移动：唤起选择分组浮层（GroupPickSheet），点选分组即整批移动——
                 // 未选中任何待办时置灰不可点（与置顶同款置灰语义）
                 text = stringResource(R.string.todo_edit_move),
-                iconRes = R.drawable.ic_folder_arrow_right,
+                icon = FreshIcons.FolderArrowRight,
                 color = if (moveEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.freshColors.negative,
                 onClick = { if (moveEnabled) onMove() },
                 modifier = Modifier
@@ -136,7 +136,7 @@ internal fun TodoEditBar(
                 // 同步：所选待办整批写入系统日历（所有条目都可写，候选判定见
                 // todoSyncCandidates）；没有选中待办时与「移动」同款置灰不可点
                 text = stringResource(R.string.todo_edit_sync),
-                iconRes = R.drawable.ic_calendar_regular,
+                icon = FreshIcons.CalendarRegular,
                 color = if (syncEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.freshColors.negative,
                 onClick = { if (syncEnabled) onSync() },
                 modifier = Modifier
@@ -149,7 +149,7 @@ internal fun TodoEditBar(
                 text = stringResource(
                     if (pinAction == PinAction.Unpin) R.string.todo_edit_unpin else R.string.todo_edit_pin,
                 ),
-                iconRes = if (pinAction == PinAction.Unpin) R.drawable.ic_pin_off else R.drawable.ic_pin,
+                icon = if (pinAction == PinAction.Unpin) FreshIcons.PinOff else FreshIcons.Pin,
                 color = if (pinAction != PinAction.Disabled) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
@@ -168,7 +168,7 @@ internal fun TodoEditBar(
             )
             EditAction(
                 text = stringResource(R.string.todo_edit_confirm),
-                iconRes = R.drawable.ic_checkmark_circle_regular,
+                icon = FreshIcons.CheckmarkCircleRegular,
                 color = MaterialTheme.colorScheme.primary,
                 onClick = onConfirm,
                 modifier = Modifier
@@ -183,7 +183,7 @@ internal fun TodoEditBar(
 @Composable
 private fun EditAction(
     text: String,
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     color: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -198,7 +198,7 @@ private fun EditAction(
             .padding(horizontal = EditActionInnerPadding, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        EditActionIcon(iconRes = iconRes, color = color)
+        EditActionIcon(icon = icon, color = color)
         Spacer(Modifier.height(EditActionLabelGap))
         Text(
             text = text,
@@ -210,9 +210,9 @@ private fun EditAction(
 
 /** 动作图标：文字已经承载语义，故 contentDescription 交给整块的文本 */
 @Composable
-private fun EditActionIcon(@DrawableRes iconRes: Int, color: Color) {
+private fun EditActionIcon(icon: ImageVector, color: Color) {
     Icon(
-        painter = painterResource(iconRes),
+        imageVector = icon,
         contentDescription = null,
         tint = color,
         modifier = Modifier.size(EditActionIconSize),

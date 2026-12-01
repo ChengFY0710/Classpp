@@ -1,7 +1,6 @@
 package com.fangyi.classpp.ui.ai
 
 import android.os.SystemClock
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -27,13 +26,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.freshui.component.MenuGravity
@@ -41,6 +40,7 @@ import com.fangyi.freshui.component.MenuPlacement
 import com.fangyi.freshui.component.PopupMenuItem
 import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.PillShape
@@ -98,7 +98,7 @@ fun AiModelSwitchChip(
     val switchDescription = stringResource(R.string.cd_ai_switch_model, currentModel)
     SwitchChip(
         label = currentModel,
-        iconRes = R.drawable.ic_bot_sparkle,
+        icon = FreshIcons.BotSparkle,
         contentDescription = switchDescription,
         enabled = enabled,
         hazeState = hazeState,
@@ -140,7 +140,7 @@ fun AiReasoningSwitchChip(
     val currentLabel = reasoningIntensityLabel(levels, currentLevel, offSupported)
     SwitchChip(
         label = currentLabel,
-        iconRes = R.drawable.ic_brain_sparkle,
+        icon = FreshIcons.BrainSparkle,
         contentDescription = stringResource(R.string.cd_ai_switch_reasoning, currentLabel),
         enabled = enabled,
         hazeState = hazeState,
@@ -180,7 +180,7 @@ private data class SwitchChipItem(
 @Composable
 private fun SwitchChip(
     label: String,
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     contentDescription: String,
     enabled: Boolean,
     hazeState: HazeState?,
@@ -254,7 +254,7 @@ private fun SwitchChip(
             // 行首图标固定 16dp（与箭头同档）：胶囊高度由 ModelSwitchChipHeight 锁定，
             // 图标不参与撑高，切换方案 / 字号时胶囊保持原高度
             Icon(
-                painter = painterResource(iconRes),
+                imageVector = icon,
                 contentDescription = null,
                 tint = if (enabled) MaterialTheme.colorScheme.primary else contentColor,
                 modifier = Modifier.size(16.dp),
@@ -268,7 +268,7 @@ private fun SwitchChip(
                 modifier = Modifier.widthIn(max = 180.dp),
             )
             Icon(
-                painter = painterResource(R.drawable.ic_chevron_up_down),
+                imageVector = FreshIcons.ChevronUpDown,
                 contentDescription = null,
                 tint = if (enabled) MaterialTheme.colorScheme.primary else contentColor,
                 modifier = Modifier.size(16.dp),

@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -275,7 +274,7 @@ private fun SchoolRow(
         if (selected) {
             Spacer(Modifier.width(12.dp))
             Icon(
-                painter = painterResource(R.drawable.ic_checkmark),
+                imageVector = FreshIcons.Checkmark,
                 contentDescription = null,
                 tint = colors.primary,
                 modifier = Modifier.size(20.dp),

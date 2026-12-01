@@ -18,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -176,7 +175,7 @@ private fun ConversationCard(
         )
         if (isActive) {
             Icon(
-                painter = painterResource(R.drawable.ic_checkmark),
+                imageVector = FreshIcons.Checkmark,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(end = 12.dp),
@@ -194,7 +193,7 @@ private fun ConversationCard(
                 .pressFeedback(press, CircleShape),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_delete),
+                imageVector = FreshIcons.Delete,
                 contentDescription = stringResource(R.string.edit_delete),
                 tint = MaterialTheme.colorScheme.error,
             )

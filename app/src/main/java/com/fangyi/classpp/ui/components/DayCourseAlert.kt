@@ -20,12 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TimeText as TimeFormatter
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.classpp.ui.schedule.CourseColor
 import com.fangyi.classpp.ui.schedule.barColor
@@ -125,7 +126,7 @@ fun DayCourseAlert(
     // —— 标题语义：倒计时按剩余分钟分档（≤10 红 / ≤15 橙 / 更早蓝），上课中蓝
     val titleText: String
     val titleColor: Color
-    val iconRes: Int
+    val icon: ImageVector
     when (state) {
         is DayCourseAlertState.Countdown -> {
             titleText = countdownTitle(state.minutes)
@@ -134,22 +135,22 @@ fun DayCourseAlert(
                 state.minutes <= WarnThresholdMinutes -> MaterialTheme.freshColors.urgentOrange
                 else -> colors.primary
             }
-            iconRes = R.drawable.ic_alert_urgent
+            icon = FreshIcons.AlertUrgent
         }
         DayCourseAlertState.Ongoing -> {
             titleText = "上课中"
             titleColor = colors.primary
-            iconRes = R.drawable.ic_alert_snooze
+            icon = FreshIcons.AlertSnooze
         }
         DayCourseAlertState.NoCourse -> {
             titleText = "今日无课"
             titleColor = colors.primary
-            iconRes = R.drawable.ic_alert_snooze
+            icon = FreshIcons.AlertSnooze
         }
         DayCourseAlertState.DayDone -> {
             titleText = "今日课已上完"
             titleColor = colors.primary
-            iconRes = R.drawable.ic_alert_snooze
+            icon = FreshIcons.AlertSnooze
         }
         is DayCourseAlertState.DaySummary -> {
             titleText = when {
@@ -158,7 +159,7 @@ fun DayCourseAlert(
                 else -> "这天 ${state.count} 节课"
             }
             titleColor = colors.primary
-            iconRes = R.drawable.ic_alert_snooze
+            icon = FreshIcons.AlertSnooze
         }
     }
 
@@ -212,7 +213,7 @@ fun DayCourseAlert(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        painter = painterResource(iconRes),
+                        imageVector = icon,
                         contentDescription = null,
                         tint = titleColor,
                         modifier = Modifier.size(TitleIconSize),

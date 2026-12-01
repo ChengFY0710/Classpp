@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +31,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -282,7 +280,7 @@ internal fun TodoDetailSheet(
                     // 菜单锚点：弹层挂在按钮的 Box 内，锚点窗口坐标即按钮窗口坐标（PopupMenuPopup 约定）
                     Box {
                         Icon(
-                            painter = painterResource(R.drawable.ic_more_circle),
+                            imageVector = FreshIcons.MoreCircle,
                             contentDescription = stringResource(R.string.cd_todo_more),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
@@ -353,14 +351,14 @@ internal fun TodoDetailSheet(
                         SheetInfoEntry(
                             label = stringResource(R.string.deadline_card_label),
                             value = deadlineView.deadlineText() ?: noneText,
-                            icon = { InfoRowIcon(R.drawable.ic_clock_alarm) },
+                            icon = { InfoRowIcon(FreshIcons.ClockAlarm) },
                             // 截止值色与列表卡同源（[deadlineColor]）：离截止越近越急
                             valueColor = deadlineView.deadlineColor(),
                         ),
                         SheetInfoEntry(
                             label = stringResource(R.string.sort_urgency),
                             value = todo.urgency.flagLabel(),
-                            icon = { InfoRowIcon(R.drawable.ic_flag_regular) },
+                            icon = { InfoRowIcon(FreshIcons.FlagRegular) },
                             // 档位色与旗标同源（[flagColor]）：红/橙/黄/绿，无档显灰
                             valueColor = todo.urgency.flagColor(),
                         ),
@@ -368,12 +366,12 @@ internal fun TodoDetailSheet(
                             label = stringResource(R.string.todo_detail_time_label),
                             // 重复待办有所点期次时只显示该期（与所点列表卡一致），否则显示存储日期
                             value = todo.scheduledText(occurrenceDate) ?: noneText,
-                            icon = { InfoRowIcon(R.drawable.ic_clock) },
+                            icon = { InfoRowIcon(FreshIcons.Clock) },
                         ),
                         SheetInfoEntry(
                             label = stringResource(R.string.todo_location_label),
                             value = todo.location.ifBlank { noneText },
-                            icon = { InfoRowIcon(R.drawable.ic_location) },
+                            icon = { InfoRowIcon(FreshIcons.Location) },
                         ),
                     ),
                 )
@@ -709,7 +707,7 @@ private fun AddItemCard(label: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_add_circle_regular),
+            imageVector = FreshIcons.AddCircleRegular,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(24.dp),
@@ -744,9 +742,9 @@ private fun todoAttachmentIcon(attachment: TodoAttachment): ImageVector {
  *  [com.fangyi.classpp.ui.components.SettingsCardwithIcon]）；资源对齐
  *  [com.fangyi.classpp.ui.components.NoteCard] 各属性行（闹钟 = 截止、时钟 = 待办时间）。 */
 @Composable
-private fun InfoRowIcon(@DrawableRes res: Int) {
+private fun InfoRowIcon(icon: ImageVector) {
     Icon(
-        painter = painterResource(res),
+        imageVector = icon,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(24.dp),

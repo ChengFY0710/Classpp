@@ -1,6 +1,5 @@
 package com.fangyi.classpp.ui.webview
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -23,11 +22,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.freshui.component.WebAddressBar
 import com.fangyi.classpp.ui.settings.SettingsTopBar
 import com.fangyi.classpp.ui.settings.SettingsTopBarAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.LocalStatusBarHeight
@@ -45,7 +46,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
  */
 @Immutable
 internal data class WebViewPageAction(
-    @DrawableRes val icon: Int,
+    val icon: ImageVector,
     val contentDescription: String,
     val enabled: Boolean = true,
     val onClick: () -> Unit,
@@ -191,7 +192,7 @@ private fun WebViewPageScaffoldPreview() = FreshTheme {
         desktopMode = true,
         onDesktopModeChange = {},
         action = WebViewPageAction(
-            icon = R.drawable.ic_checkmark,
+            icon = FreshIcons.Checkmark,
             contentDescription = "导入当前学期课表",
             onClick = {},
         ),
