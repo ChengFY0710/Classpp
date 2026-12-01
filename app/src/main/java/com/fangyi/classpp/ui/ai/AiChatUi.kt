@@ -79,6 +79,7 @@ import com.fangyi.freshui.component.SwipeAction
 import com.fangyi.freshui.component.SwipeCoordinator
 import com.fangyi.classpp.ui.components.labelText
 import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.containedRubberBandVerticalScroll
@@ -105,6 +106,14 @@ import com.fangyi.freshui.theme.isDarkTheme
  */
 
 // ---------- 消息气泡 ----------
+
+/**
+ * 消息槽位的「首帧已过」标记。普通对象而非快照状态：只在运行期追加的卡片（工具轮次）
+ * 首次组合时读取一次，翻转本身不需要触发重组。
+ */
+private class MessageFirstFrameFlag {
+    var passed = false
+}
 
 /**
  * 一条消息气泡：user 右对齐（surface 底 / primary 字）/ assistant 左对齐（surface 底 / onSurface 字）。
@@ -170,6 +179,10 @@ internal fun AiChatMessageBubble(
     val segments = remember(content, roundsSignature) {
         if (hasTools) message.assistantSegments(content) else emptyList()
     }
+    // 首帧标记：工具轮次卡片在消息首次组合时就在场（打开历史 / 切对话）直接落位，
+    // 之后才追加的轮次（流式工具调用）播模糊浮现
+    val firstFrame = remember { MessageFirstFrameFlag() }
+    LaunchedEffect(Unit) { firstFrame.passed = true }
     // 正文与思考都没有可展示的内容（待办卡片承接了全部信息）：整条消息不占位；
     // 有工具轮次时即使正文为空也要渲染工具卡
     if (!hasTools && hasTodos && content.isEmpty() && message.reasoning.isEmpty()) return
@@ -214,12 +227,16 @@ internal fun AiChatMessageBubble(
             // 思考卡↔回复气泡：回复内卡片堆叠统一按全局「卡↔卡」节奏（10dp）
             verticalArrangement = Arrangement.spacedBy(CardSectionSpacing),
         ) {
-            if (!isUser && message.reasoning.isNotEmpty()) {
-                AiChatThinkingBlock(
-                    reasoning = message.reasoning,
-                    thinkingInProgress = thinkingInProgress,
-                    streamingTail = streamingTail,
-                )
+            // 思考卡随思考内容出现：运行期新增时模糊浮现，打开历史首帧直接落位
+            // （BlurReveal「首次组合只是出现不是变化」）
+            if (!isUser) {
+                BlurReveal(visible = message.reasoning.isNotEmpty()) {
+                    AiChatThinkingBlock(
+                        reasoning = message.reasoning,
+                        thinkingInProgress = thinkingInProgress,
+                        streamingTail = streamingTail,
+                    )
+                }
             }
             if (showBubble) {
                 Surface(
@@ -279,7 +296,14 @@ internal fun AiChatMessageBubble(
                                         }
                                     }
                                     segment.round?.let { round ->
-                                        AiChatToolRoundBlock(round = round)
+                                        // 运行期追加的工具轮次：模糊浮现；消息首帧就在场
+                                        // （历史 / 切对话）直接落位
+                                        BlurReveal(
+                                            visible = true,
+                                            animateEnter = firstFrame.passed,
+                                        ) {
+                                            AiChatToolRoundBlock(round = round)
+                                        }
                                     }
                                 }
                                 if (message.toolLoopCapped) {

@@ -87,6 +87,7 @@ import com.fangyi.freshui.component.SwipeCoordinator
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.component.rememberImeVisible
+import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
@@ -1452,7 +1453,7 @@ private fun AiChatMessageList(
             // 「正在入场」不会串到别的气泡上（key 不产生布局节点，spacedBy 不变）
             key(message.id) {
                 // 入场判定只在首次组合时求一次：之后清 sendEntrance 既不撤图层、也不重播。
-                // user 条与同一批追加的 assistant 占位一起淡入上抬：「正在思考」的占位也是
+                // user 条与同一批追加的 assistant 占位一起模糊浮现：「正在思考」的占位也是
                 // 这次发送的产物，直接弹出会和上方的 user 气泡脱节
                 val entering = remember {
                     val request = sendEntrance
@@ -1462,15 +1463,6 @@ private fun AiChatMessageList(
                             AiChatRole.User -> message.id == lastUserId
                             AiChatRole.Assistant -> message.id == lastMessageId
                         }
-                }
-                // 不在底部（用户正在翻历史）时位移减半：这次滚动仍是硬跳，
-                // 大幅抬升会和它叠成两段方向相反的运动
-                val riseDp = remember {
-                    if (sendEntrance?.atBottom == false) {
-                        BubbleRiseNearBottom
-                    } else {
-                        BubbleRiseAtBottom
-                    }
                 }
                 val isTail = index == visibleMessages.lastIndex
                 AiChatMessageBubble(
@@ -1487,7 +1479,7 @@ private fun AiChatMessageList(
                     // 重试只对尾部消息有意义（retryLast 绑定活跃对话的失败尾巴）
                     onRetry = if (isTail) onRetry else null,
                     modifier = if (entering) {
-                        Modifier.chatBubbleEntrance(message.id, riseDp)
+                        Modifier.chatBubbleEntrance()
                     } else {
                         Modifier
                     },
@@ -1497,8 +1489,10 @@ private fun AiChatMessageList(
                 }
                 // 已创建待办：按落盘的 id 顺序从活跃待办流反查（被删除/归档的自然消失）。
                 // 反查结果与回调都用 remember 固定：否则每批流式都会生成新 List / 新 lambda，
-                // 让这张卡（以及带卡的尾部消息）在正文增长期间白重组
-                if (message.todoIds.isNotEmpty()) {
+                // 让这张卡（以及带卡的尾部消息）在正文增长期间白重组。
+                // 解析完成时卡片在运行期出现：BlurReveal 模糊浮现；打开历史 / 切对话的
+                // 首帧直接落位（BlurReveal「首次组合只是出现不是变化」）
+                BlurReveal(visible = message.todoIds.isNotEmpty()) {
                     val created = remember(message.todoIds, todosById) {
                         message.todoIds.mapNotNull(todosById::get)
                     }
@@ -1533,8 +1527,9 @@ private fun AiChatMessageList(
                         onUndo = onUndo,
                     )
                 }
-                // 待确认的修改/删除：确认前不写库；目标已消失时卡片仍按名称快照展示
-                if (message.todoChanges.isNotEmpty()) {
+                // 待确认的修改/删除：确认前不写库；目标已消失时卡片仍按名称快照展示。
+                // 卡片在运行期出现时经 BlurReveal 模糊浮现，历史首帧直接落位（同上）
+                BlurReveal(visible = message.todoChanges.isNotEmpty()) {
                     val onApply = remember(onApplyChanges) { { onApplyChanges(message.id) } }
                     val onDismiss = remember(onDismissChanges) { { onDismissChanges(message.id) } }
                     AiChatTodoChangeCard(
@@ -1668,7 +1663,7 @@ private data class ChatScrollSignal(
  * 一次发送的「落位请求」：只在用户主动发送这一条路径上存在，滚底 effect 消费后即清。
  *
  * [atBottom] 在按下发送那一刻读定——为 true 时列表用 [Motion.ChatScrollCatchMillis] 缓动
- * 接住新气泡、气泡抬升满幅；为 false（用户正在翻历史）时沿用原来的立即到底、抬升减半。
+ * 接住新气泡；为 false（用户正在翻历史）时沿用原来的立即到底。
  * [sentAtMillis] 用来认领「这一条」发送追加的气泡（user 条与同帧追加的 assistant 占位）：
  * 只有创建时刻不早于本次发送的消息才算刚落位，请求在窗口内没被消费就切了对话时，
  * 新对话尾部那条旧消息不会误播入场。
@@ -1695,12 +1690,6 @@ private const val MessageWindowInitial = 60
 
 /** 「更早消息」每次展开的条数 */
 private const val MessageWindowStep = 60
-
-/** 气泡抬升幅度（列表在底部）：末尾 [AuroraHeadroom] 空带足够容纳，不会压到上一条消息。 */
-private val BubbleRiseAtBottom = 10.dp
-
-/** 不在底部时的抬升幅度：这次滚动仍是硬跳，幅度减半，免得两段运动叠在一起读成「抖」。 */
-private val BubbleRiseNearBottom = 5.dp
 
 /** 判定「在底部」的容差：与列表末尾差这么多以内都算在底部，照常缓动接住。 */
 private val SendAtBottomSlop = 8.dp

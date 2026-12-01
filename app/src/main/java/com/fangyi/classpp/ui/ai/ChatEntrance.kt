@@ -1,17 +1,10 @@
 package com.fangyi.classpp.ui.ai
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
-import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.blurRevealLayer
+import com.fangyi.freshui.motion.rememberBlurRevealState
 import com.fangyi.freshui.motion.rememberSystemAnimationsEnabled
-import kotlinx.coroutines.launch
 
 /**
  * 本次列表变化是否为「发送追加」：`next` 是 `prev` 严格前缀延长、且只多 1–2 条
@@ -28,41 +21,21 @@ internal fun isPureAppend(prevIds: List<String>, nextIds: List<String>): Boolean
 }
 
 /**
- * 新气泡「抬升落位」：自下方 [riseDp] 上移到位，alpha 0→1。
+ * 新气泡「模糊浮现」：透明度、上浮、缩放、散焦四合一图层，与全项目元素浮现同一口径
+ * （BlurReveal 的图层入口：rememberBlurRevealState + Modifier.blurRevealLayer），
+ * 入场 260ms（Motion.BlurRevealEnterMillis）配 Motion.Standard。
  *
- * 两个属性各走一条 tween（[Motion.ChatBubbleRiseMillis] / [Motion.ChatBubbleFadeMillis]），
- * 同帧起播、alpha 先收尾——文字先可读，位移长尾只负责落稳。全程只读 `Animatable` 的
- * 快照值，逐帧只失效绘制、不触发重组，也不参与测量与布局（消息列在发送中会被逐帧
- * 钉底，任何尺寸动画都会与它抢同一段时间轴）。
+ * 图层只挂到浮现停稳、随后撤掉（稳态零代价）；全程只读动画值、只失效绘制，不参与
+ * 测量与布局（消息列在发送中会被逐帧钉底）。
  *
- * 用法：只在「本气泡需要入场」时挂上——不需要入场的消息由调用点直接传 `Modifier`，
- * 这里不会为它建图层；系统关闭动画时同样直接返回 `this`。判定（是否新消息）由调用点在
- * `key(message.id)` 作用域里用 `remember` 一次性捕获，之后清请求状态也不会撤图层或重播。
+ * 用法：只在「本气泡需要入场」时挂上——不需要入场的消息由调用点直接传 `Modifier`；
+ * 判定（是否新消息）由调用点在 `key(message.id)` 作用域里用 `remember` 一次性捕获，
+ * 之后清请求状态也不会撤图层或重播。系统关闭动画（无障碍「移除动画」/ 动画时长缩放
+ * 归零）时直接呈现终态，连图层都不建。
  */
 @Composable
-internal fun Modifier.chatBubbleEntrance(entranceKey: Any, riseDp: Dp): Modifier {
-    // 系统关闭动画（无障碍「移除动画」/ 动画时长缩放归零）：不抬升、不淡入，直接呈现终态，
-    // 连图层都不建——降级档必须落在「内容完整可见」上，不能停在 alpha 0 或偏移位置
+internal fun Modifier.chatBubbleEntrance(): Modifier {
     if (!rememberSystemAnimationsEnabled()) return this
-    val rise = remember(entranceKey) { Animatable(0f) }
-    val fade = remember(entranceKey) { Animatable(0f) }
-    val risePx = with(LocalDensity.current) { riseDp.toPx() }
-    LaunchedEffect(entranceKey) {
-        launch {
-            rise.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(Motion.ChatBubbleRiseMillis, easing = Motion.Decelerate),
-            )
-        }
-        launch {
-            fade.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(Motion.ChatBubbleFadeMillis, easing = Motion.Decelerate),
-            )
-        }
-    }
-    return graphicsLayer {
-        translationY = (1f - rise.value) * risePx
-        alpha = fade.value
-    }
+    val reveal = rememberBlurRevealState(visible = true, animateEnter = true)
+    return if (reveal.isAnimating) Modifier.blurRevealLayer(reveal) else this
 }
