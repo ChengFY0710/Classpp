@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.fangyi.classpp.data.AppContainer
+import com.fangyi.classpp.data.DayAgendaEntry
 import com.fangyi.classpp.data.agendaOn
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.Schedule
@@ -76,9 +77,9 @@ internal data class WidgetCourseRow(
 @Serializable
 internal data class TodayCoursesWidgetState(
     val hasSchedule: Boolean,
-    /** 展示用周次：开学前钳到 0（与课表页一致），学期结束后钳到总周数。 */
+    /** 展示用周次：开学前钳到 0（与课表页一致），学期结束后钳到总周数。明日模式取明日周次。 */
     val weekNumber: Int,
-    /** 1 = 周一 … 7 = 周日 */
+    /** 展示日的星期：1 = 周一 … 7 = 周日；明日模式为明日星期 */
     val weekday: Int,
     val nowMinute: Int,
     val palette: WidgetPalette,
@@ -88,7 +89,14 @@ internal data class TodayCoursesWidgetState(
      */
     val insetTopDp: Int = 0,
     val insetBottomDp: Int = 0,
-    /** 当天全部课程（升序）；显示几行在组合期按组件高度裁、上完的课隐藏（[selectWindow]）。 */
+    /**
+     * 展示的是明日课程：今天已无课可上（都上完，或本来就没课）且明日有课
+     * （见 [buildTodayCoursesWidgetState]）。为 true 时 [weekNumber] / [weekday] /
+     * [entries] 都是明日的，组合期不再按 [nowMinute] 过滤（[visibleRows]）。
+     * 旧快照缺此键即 false（今天）。
+     */
+    val showingTomorrow: Boolean = false,
+    /** 展示日的全部课程（升序）；显示几行在组合期按组件高度裁（[visibleRows]）。 */
     val entries: List<WidgetCourseRow> = emptyList(),
 )
 
@@ -169,19 +177,27 @@ internal fun buildTodayCoursesWidgetState(
             insetBottomDp = insetBottomDp,
         )
     }
-    val rows = schedule.agendaOn(today).map { entry ->
-        val current = isOngoing(entry.startMinute, entry.endMinute, nowMinute)
-        WidgetCourseRow(
-            courseId = entry.courseId,
-            name = entry.name,
-            location = entry.location,
-            barColor = colors.courseBar(entry.color).toArgb(),
-            cardColor = colors.courseCard(entry.color).toArgb(),
-            titleColor = colors.courseTitle(entry.color).toArgb(),
-            metaColor = colors.courseMeta(entry.color).toArgb(),
-            startMinute = entry.startMinute,
-            endMinute = entry.endMinute,
-            current = current,
+    val todayAgenda = schedule.agendaOn(today)
+    // 今天没有可上的课（都上完了，或本来就没课）才看明日；还有课没上就不预告
+    val tomorrow = today + 1
+    val tomorrowAgenda = if (todayAgenda.none { it.endMinute > nowMinute }) {
+        schedule.agendaOn(tomorrow)
+    } else {
+        emptyList()
+    }
+    // 今天已无课可上、明日还有课：整卡切到明日课程，周次 / 星期同步换成明日
+    // （明日也没课时不切，留在今天：上完的走「今日课程已结束」、本来没课走「今天没有课」）
+    if (tomorrowAgenda.isNotEmpty()) {
+        return TodayCoursesWidgetState(
+            hasSchedule = true,
+            weekNumber = schedule.weekOf(tomorrow).coerceIn(0, schedule.totalWeeks),
+            weekday = tomorrow.isoDayOfWeek(),
+            nowMinute = nowMinute,
+            palette = palette,
+            insetTopDp = insetTopDp,
+            insetBottomDp = insetBottomDp,
+            showingTomorrow = true,
+            entries = tomorrowAgenda.map { colors.courseRow(it, current = false) },
         )
     }
     return TodayCoursesWidgetState(
@@ -192,9 +208,31 @@ internal fun buildTodayCoursesWidgetState(
         palette = palette,
         insetTopDp = insetTopDp,
         insetBottomDp = insetBottomDp,
-        entries = rows,
+        entries = todayAgenda.map { entry ->
+            colors.courseRow(
+                entry,
+                current = isOngoing(entry.startMinute, entry.endMinute, nowMinute),
+            )
+        },
     )
 }
+
+/** 课次 → 渲染行：四种课程色随样式解析好，[current] 决定行尾倒计时（明日课程恒 false）。 */
+private fun WidgetColors.courseRow(
+    entry: DayAgendaEntry,
+    current: Boolean,
+): WidgetCourseRow = WidgetCourseRow(
+    courseId = entry.courseId,
+    name = entry.name,
+    location = entry.location,
+    barColor = courseBar(entry.color).toArgb(),
+    cardColor = courseCard(entry.color).toArgb(),
+    titleColor = courseTitle(entry.color).toArgb(),
+    metaColor = courseMeta(entry.color).toArgb(),
+    startMinute = entry.startMinute,
+    endMinute = entry.endMinute,
+    current = current,
+)
 
 /** 当前是否正在上这节课：开始含、结束不含（与 DayCourseAlert 同口径）。 */
 internal fun isOngoing(startMinute: Int, endMinute: Int, nowMinute: Int): Boolean =
@@ -222,6 +260,19 @@ internal fun selectWindow(
     if (limit <= 0) return emptyList()
     return rows.filter { it.endMinute > nowMinute }.take(limit)
 }
+
+/**
+ * 组合期真正渲染的课程（按组件高度裁到 [limit] 行）：
+ * - 今天：[selectWindow]——上完的课隐藏，窗口从当前节 / 下一节开始；
+ * - 明日（[TodayCoursesWidgetState.showingTomorrow]）：全部展示，不按 [nowMinute] 过滤
+ *   （明日课程尚未开始，用今天的分钟数过滤会把上午的课全裁掉）。
+ */
+internal fun TodayCoursesWidgetState.visibleRows(limit: Int): List<WidgetCourseRow> =
+    if (showingTomorrow) {
+        entries.take(limit.coerceAtLeast(0))
+    } else {
+        selectWindow(entries, nowMinute, limit)
+    }
 
 /**
  * 下一次需要重绘的时间点：今天所有课的开始 / 结束、上课期间的下一个整分钟、次日零点，

@@ -33,10 +33,10 @@ import com.fangyi.freshui.theme.darkened
  * - 样式：[ScheduleCardStyle] 由小部件设置页的样式偏好解析后传入（跟随课表 = 课表页当前
  *   样式）。「简约高级」= 组件底 background、课程行白卡；「明快清新」= 组件底 surface、
  *   行卡与文字配色同课表页明快清新课程卡（[courseCard] / [courseTitle] / [courseMeta]）。
- * - 文字：组件专用字号与字重——顶部标题、日历图标与「今日 X 节」计数 14sp Medium（整行
- *   次级灰）、课程名 14sp Medium、时间·地点 12sp Medium、当前节倒计时「XX 分钟后」14sp
- *   Medium（课程色）、空态提示 14sp Medium（字号取 [FreshTextTokens.emptyHint]）；
- *   层级只靠字号与颜色区分。
+ * - 文字：组件专用字号与字重——顶部标题与日历图标 14sp Medium（`onSurface`，与课程名同
+ *   档实色）、「今日 X 节」计数 14sp Medium（次级灰）、课程名 14sp Medium、时间·地点 12sp
+ *   Medium、当前节倒计时「XX 分钟后」14sp Medium（课程色）、空态提示 14sp Medium（字号取
+ *   [FreshTextTokens.emptyHint]）；层级只靠字号与颜色区分。
  *
  * 平台限制（Glance 1.2.0 + 小米字体映射，已登记到 docs/字体使用规范.md 第 14 节）：
  * 1. `androidx.glance.text.FontWeight` 只有 Normal / Medium / Bold，**没有 SemiBold(600)**，
@@ -103,7 +103,7 @@ internal data class WidgetColors(
 
 /** widget 用到的静态文字样式：标题 / 空态沿用 App token，课程行文字逐行按课程色构造。 */
 internal data class WidgetTextStyles(
-    /** 顶部「第 N 周 · 周X」：14sp Medium（sans-serif-medium），与日历图标同为次级灰。 */
+    /** 顶部「第 N 周 · 周X」：14sp Medium（sans-serif-medium），与日历图标同为 `onSurface`。 */
     val headerTitle: GlanceTextStyle,
     /** 顶部「今日 N 节」：14sp Medium（与标题同字号字重），次级灰。 */
     val headerMeta: GlanceTextStyle,
@@ -159,7 +159,7 @@ internal fun widgetTextStyles(colors: WidgetColors): WidgetTextStyles = WidgetTe
     headerTitle = widgetStyle(
         WidgetHeaderFontSize,
         GlanceFontWeight.Normal,
-        colors.secondaryText,
+        colors.onSurface,
         fontFamily = WidgetMediumFamily,
     ),
     headerMeta = widgetStyle(

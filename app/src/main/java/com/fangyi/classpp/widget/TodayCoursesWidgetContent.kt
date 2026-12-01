@@ -43,13 +43,18 @@ import com.fangyi.classpp.data.model.TimeText
  *   课程卡），标题 = 反板课程色同比压暗一档、时间 / 地点 = 当前板课程色，补白卡取页面灰
  *   `background`；
  * - 两种样式下当前节只用课程色竖条 + 行尾课程色「XX 分钟后」倒计时区分（不画描边）；
- *   顶部标题、日历图标与「今日 N 节」恒次级灰。
+ *   顶部标题与日历图标取 `onSurface`（与课程名同档实色），「今日 / 明日 N 节」恒次级灰。
  * 行卡底 / 课程名 / 时间·地点三色由快照逐行解析好（[WidgetCourseRow]），本文件只透传。
  *
+ * 展示日由快照决定（[TodayCoursesWidgetState.showingTomorrow]）：今天 → 上完的课隐藏、窗口
+ * 从当前节 / 下一节开始；**今天已无课可上（都上完，或本来就没课）且明日有课** → 整卡换成
+ * 明日课程（标题周次 / 星期与「明日 N 节」计数都取明日，课行不带倒计时）；明日也没课 → 留在
+ * 今天：上完了走「今日课程已结束」，本来没课走「今天没有课」。
+ *
  * 版式：行卡按权重弹性铺满（不留底部空条）、色条通高胶囊、卡片间距 [RowGap] = 8dp，
- * 不画 1dp 描边壳。上完的课立即隐藏，窗口从当前节 / 下一节开始（[selectWindow]）；
+ * 不画 1dp 描边壳。上完的课立即隐藏，窗口从当前节 / 下一节开始（[visibleRows]）；
  * 剩余课程少于可见行时用补白卡补满，行高始终均分。
- * 标题行首是 17dp 日历图标（`ic_calendar_regular`，按次级文字色 tint，含无课表态），居 20dp
+ * 标题行首是 17dp 日历图标（`ic_calendar_regular`，按 onSurface tint，含无课表态），居 20dp
  * 行高内、与标题留 5dp——不改变标题行高度和标题↔首卡间距。
  * 支持「适应布局」档位（[WidgetLayoutMode]）：按档位在卡片上下各内缩一段，换桌面网格后
  * 卡片视觉高度与标准档一致，多余高度透明留白。
@@ -66,10 +71,9 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
     val insetBottom = state.insetBottomDp.dp
     // 行数按「扣掉适应布局内缩后的可用高度」计算（200dp 起启用 3 行，低于 200dp 最多 2 行）
     val maxRows = maxRowsForHeight(LocalSize.current.height - insetTop - insetBottom)
-    val rows = selectWindow(state.entries, state.nowMinute, maxRows)
-    // 今天的课全部上完：走「已结束」空态（补白卡只在还有课可显示时补位）
-    val allFinished = state.entries.isNotEmpty() &&
-        state.entries.none { it.endMinute > state.nowMinute }
+    // 今天：隐藏上完的课；明日模式：明日课程全部展示。
+    // 今天无课可上且明日也没课 → 空列表 → 空态
+    val rows = state.visibleRows(maxRows)
     val openApp = actionStartActivity(
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
@@ -103,12 +107,12 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 图标 17dp 居 20dp 行高内：不改变标题行高度与标题↔首卡间距；
-                    // 描边图标按次级文字色 tint（vector 自带 #212121 实色，必须覆盖）
+                    // 描边图标按 onSurface tint，与标题同色（vector 自带 #212121 实色，必须覆盖）
                     Image(
                         provider = ImageProvider(R.drawable.ic_calendar_regular),
                         contentDescription = null,
                         modifier = GlanceModifier.size(HeaderIconSize),
-                        colorFilter = ColorFilter.tint(fixedColorProvider(colors.secondaryText)),
+                        colorFilter = ColorFilter.tint(fixedColorProvider(colors.onSurface)),
                     )
                     Spacer(modifier = GlanceModifier.width(HeaderIconGap))
                     Text(
@@ -121,7 +125,11 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                         Spacer(modifier = GlanceModifier.width(HeaderCountGap))
                         Text(
                             text = context.getString(
-                                R.string.widget_today_count,
+                                if (state.showingTomorrow) {
+                                    R.string.widget_tomorrow_count
+                                } else {
+                                    R.string.widget_today_count
+                                },
                                 state.entries.size,
                             ),
                             style = styles.headerMeta,
@@ -130,7 +138,7 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                     }
                 }
                 Spacer(modifier = GlanceModifier.height(HeaderGap))
-                if (state.entries.isEmpty() || allFinished) {
+                if (rows.isEmpty()) {
                     // 底部留白把文案重心略上提，桌面里看起来才居中
                     Box(
                         modifier = GlanceModifier

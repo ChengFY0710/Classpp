@@ -57,10 +57,10 @@ class WidgetThemeTest {
     }
 
     @Test
-    fun headerTitleUsesSecondaryText() {
-        // 顶部标题与「今日 N 节」同为次级灰；日历图标 tint 在 Content 里取同一份 secondaryText
+    fun headerTitleUsesOnSurface() {
+        // 顶部标题与日历图标同为 onSurface；「今日 N 节」仍是次级灰
         val styles = widgetTextStyles(colors)
-        assertEquals(fixedColorProvider(Color.Gray), styles.headerTitle.color)
+        assertEquals(fixedColorProvider(Color.Black), styles.headerTitle.color)
         assertEquals(fixedColorProvider(Color.Gray), styles.headerMeta.color)
     }
 

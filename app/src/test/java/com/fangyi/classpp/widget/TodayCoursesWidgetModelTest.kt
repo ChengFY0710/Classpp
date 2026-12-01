@@ -17,7 +17,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 小组件的窗口选择 / 当前节判定 / 边界刷新时间：全部是纯函数，不依赖 Android 运行时。
+ * 小组件的窗口选择 / 当前节判定 / 今日上完切明日 / 边界刷新时间：全部是纯函数，
+ * 不依赖 Android 运行时。
  */
 class TodayCoursesWidgetModelTest {
 
@@ -178,6 +179,132 @@ class TodayCoursesWidgetModelTest {
         assertEquals(70, remainingMinutesOf(16 * 60 + 10, 15 * 60))
         assertEquals(1, remainingMinutesOf(16 * 60 + 10, 16 * 60 + 9))
         assertEquals(0, remainingMinutesOf(16 * 60 + 10, 16 * 60 + 10))
+    }
+
+    @Test
+    fun showsTomorrowAfterTodayClassesAreOver() {
+        // 今日（周四）的课上完、明日（周五）有课：整卡切到明日，周次 / 星期 / 行都换成明日
+        val state = buildTodayCoursesWidgetState(
+            schedule = scheduleWithTomorrow(),
+            today = IsoDate.of(2026, 9, 10),
+            nowMinute = 21 * 60,
+            colors = paletteColors,
+        )
+
+        assertTrue(state.showingTomorrow)
+        assertEquals(5, state.weekday)
+        assertEquals(1, state.weekNumber)
+        assertEquals(listOf("f", "g"), state.entries.map { it.courseId })
+        // 明日课程尚未开始：行不带当前节标记
+        assertTrue(state.entries.none { it.current })
+    }
+
+    @Test
+    fun tomorrowRowsIgnoreCurrentMinute() {
+        // 21:00 已晚于明日头两节的下课时间：明日模式不按 nowMinute 过滤，两节都要展示
+        val state = buildTodayCoursesWidgetState(
+            schedule = scheduleWithTomorrow(),
+            today = IsoDate.of(2026, 9, 10),
+            nowMinute = 21 * 60,
+            colors = paletteColors,
+        )
+
+        assertEquals(listOf("f", "g"), state.visibleRows(limit = 3).map { it.courseId })
+        // 今日模式同一批课表在 21:00 已无课可显示
+        assertTrue(selectWindow(state.entries, nowMinute = 21 * 60, limit = 3).isEmpty())
+    }
+
+    @Test
+    fun tomorrowRowsNeverMarkCurrent() {
+        // 明日 19:10–20:50 的课与「今天的 20:00」时间上重叠，也不能标成当前节
+        val state = buildTodayCoursesWidgetState(
+            schedule = scheduleWithTomorrowEveningClass(),
+            today = IsoDate.of(2026, 9, 10),
+            nowMinute = 20 * 60,
+            colors = paletteColors,
+        )
+
+        assertTrue(state.showingTomorrow)
+        assertEquals(listOf("e"), state.entries.map { it.courseId })
+        assertFalse(state.entries.single().current)
+    }
+
+    @Test
+    fun staysOnTodayWhenTomorrowHasNoClasses() {
+        // 明日没课：不切模式，留在今日；窗口为空 → 组件走「今日课程已结束」空态
+        val state = buildTodayCoursesWidgetState(
+            schedule = schedule(),
+            today = IsoDate.of(2026, 9, 10),
+            nowMinute = 21 * 60,
+            colors = paletteColors,
+        )
+
+        assertFalse(state.showingTomorrow)
+        assertEquals(4, state.weekday)
+        assertEquals(listOf("c"), state.entries.map { it.courseId })
+        assertTrue(state.visibleRows(limit = 3).isEmpty())
+    }
+
+    @Test
+    fun noClassesTodayStillPreviewsTomorrow() {
+        // 今天（周四）本来没课、明日（周五）有课：同样预告明日
+        val state = buildTodayCoursesWidgetState(
+            schedule = scheduleWithOnlyTomorrow(),
+            today = IsoDate.of(2026, 9, 10),
+            nowMinute = 8 * 60,
+            colors = paletteColors,
+        )
+
+        assertTrue(state.showingTomorrow)
+        assertEquals(5, state.weekday)
+        assertEquals(listOf("f"), state.entries.map { it.courseId })
+        assertEquals(listOf("f"), state.visibleRows(limit = 2).map { it.courseId })
+    }
+
+    @Test
+    fun noClassesTodayOrTomorrowStaysOnTodayEmpty() {
+        // 今天没课、明日也没课：不切模式，留在今天走「今天没有课」空态
+        val state = buildTodayCoursesWidgetState(
+            schedule = scheduleWithOnlyMonday(),
+            today = IsoDate.of(2026, 9, 10),
+            nowMinute = 8 * 60,
+            colors = paletteColors,
+        )
+
+        assertFalse(state.showingTomorrow)
+        assertEquals(4, state.weekday)
+        assertTrue(state.entries.isEmpty())
+        assertTrue(state.visibleRows(limit = 3).isEmpty())
+    }
+
+    @Test
+    fun keepsTodayBeforeLastClassEnds() {
+        // 11:49（末节下课前一分钟）仍在今日模式
+        val state = buildTodayCoursesWidgetState(
+            schedule = scheduleWithTomorrow(),
+            today = IsoDate.of(2026, 9, 10),
+            nowMinute = 11 * 60 + 49,
+            colors = paletteColors,
+        )
+
+        assertFalse(state.showingTomorrow)
+        assertEquals(listOf("c"), state.visibleRows(limit = 3).map { it.courseId })
+    }
+
+    @Test
+    fun tomorrowModeRollsWeekNumberOnSunday() {
+        // 周日全部上完、明日（周一）有课：周次 +1、星期回到 1
+        val state = buildTodayCoursesWidgetState(
+            schedule = weekendSchedule(),
+            today = IsoDate.of(2026, 9, 13),
+            nowMinute = 21 * 60,
+            colors = paletteColors,
+        )
+
+        assertTrue(state.showingTomorrow)
+        assertEquals(1, state.weekday)
+        assertEquals(2, state.weekNumber)
+        assertEquals(listOf("mon"), state.entries.map { it.courseId })
     }
 
     @Test
@@ -352,23 +479,70 @@ class TodayCoursesWidgetModelTest {
         current = false,
     )
 
-    private fun schedule(): Schedule = Schedule(
+    /** 周四第 2 节 + 周五第 1、2 节：用来验证「今日上完 → 明日有课」的切换。 */
+    private fun scheduleWithTomorrow(): Schedule = schedule(
+        courses = listOf(
+            course(id = "c", name = "电路原理", dayOfWeek = 4, startSlot = 2),
+            course(id = "f", name = "大学英语", dayOfWeek = 5, startSlot = 1),
+            course(id = "g", name = "线性代数", dayOfWeek = 5, startSlot = 2),
+        ),
+    )
+
+    /** 只有周五第 1 节：今天（周四）没课，明日有课。 */
+    private fun scheduleWithOnlyTomorrow(): Schedule = schedule(
+        courses = listOf(course(id = "f", name = "大学英语", dayOfWeek = 5, startSlot = 1)),
+    )
+
+    /** 只有周一第 1 节：今天（周四）与明日（周五）都没课。 */
+    private fun scheduleWithOnlyMonday(): Schedule = schedule(
+        courses = listOf(course(id = "mon", name = "周一课", dayOfWeek = 1, startSlot = 1)),
+    )
+
+    /** 周四第 2 节 + 周五第 5 节（19:10–20:50）：明日行与「今天的 20:00」时间重叠。 */
+    private fun scheduleWithTomorrowEveningClass(): Schedule = schedule(
+        courses = listOf(
+            course(id = "c", name = "电路原理", dayOfWeek = 4, startSlot = 2),
+            course(id = "e", name = "晚课", dayOfWeek = 5, startSlot = 5),
+        ),
+    )
+
+    /** 周日第 2 节 + 周一第 1 节，七天课表：验证跨周切换。 */
+    private fun weekendSchedule(): Schedule = schedule(
+        daysPerWeek = 7,
+        courses = listOf(
+            course(id = "sun", name = "周日课", dayOfWeek = 7, startSlot = 2),
+            course(id = "mon", name = "周一课", dayOfWeek = 1, startSlot = 1),
+        ),
+    )
+
+    private fun schedule(
+        daysPerWeek: Int = 5,
+        courses: List<CourseEntry> = listOf(
+            course(id = "c", name = "电路原理", dayOfWeek = 4, startSlot = 2),
+        ),
+    ): Schedule = Schedule(
         id = "s",
         name = "测试课表",
         termStart = IsoDate.of(2026, 9, 7),
         termEnd = IsoDate.of(2026, 12, 27),
-        courses = listOf(
-            CourseEntry(
-                id = "c",
-                name = "电路原理",
-                teacher = "",
-                location = "学武楼 A206",
-                dayOfWeek = 4,
-                startSlot = 2,
-                weeks = WeekPattern.everyWeek(16),
-                color = CourseColor.Purple,
-            ),
-        ),
+        daysPerWeek = daysPerWeek,
+        courses = courses,
+    )
+
+    private fun course(
+        id: String,
+        name: String,
+        dayOfWeek: Int,
+        startSlot: Int,
+    ): CourseEntry = CourseEntry(
+        id = id,
+        name = name,
+        teacher = "",
+        location = "学武楼 A206",
+        dayOfWeek = dayOfWeek,
+        startSlot = startSlot,
+        weeks = WeekPattern.everyWeek(16),
+        color = CourseColor.Purple,
     )
 
     private fun localMillis(

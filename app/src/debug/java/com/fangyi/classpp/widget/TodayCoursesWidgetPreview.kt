@@ -119,6 +119,20 @@ private fun TodayCoursesWidgetPreviewBrightFreshDark() {
     TodayCoursesWidgetContent(previewState(dark = true, brightFresh = true))
 }
 
+/** 今日全部结束、明日有课：整卡换成明日课程（标题换成明日星期 +「明日 N 节」）。 */
+@Preview(widthDp = 320, heightDp = 157)
+@Composable
+private fun TodayCoursesWidgetPreviewTomorrow() {
+    val state = previewState(dark = false)
+    TodayCoursesWidgetContent(
+        state.copy(
+            showingTomorrow = true,
+            weekday = 5,
+            entries = state.entries.take(2).map { it.copy(current = false) },
+        ),
+    )
+}
+
 /** 浅色无课：当天没有课的空态。 */
 @Preview(widthDp = 320, heightDp = 157)
 @Composable

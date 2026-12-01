@@ -1305,6 +1305,7 @@
     <!-- 组件头部标题：第 X 周 / 周X -->
     <string name="widget_week_weekday">%1$s / %2$s</string>
     <string name="widget_today_count">今日 %1$d 节</string>
+    <string name="widget_tomorrow_count">明日 %1$d 节</string>
     <string name="widget_no_course_today">今天没有课</string>
     <string name="widget_no_course_finished">今日课程已结束</string>
     <string name="widget_course_time">%1$s–%2$s</string>

@@ -17,7 +17,8 @@ import kotlinx.coroutines.withContext
 /**
  * 「今日课程」组件的刷新调度。
  *
- * 可见变化有两个来源：当前节切换（节次边界）与行尾「XX 分钟后」倒计时（上课期间每分钟）。
+ * 可见变化有三个来源：当前节切换（节次边界）、行尾「XX 分钟后」倒计时（上课期间每分钟）、
+ * 今天已无课可上（末节下课那一刻，或本来没课的零点：切到明日课程 / 落今日空态）。
  * 所以不靠 30 分钟周期轮询：取「今天下一节课开始 / 当前课结束 / 上课期间的下一个整分钟 /
  * 次日零点」里最近的一个下**精确**闹钟（无精确闹钟权限时按
  * [NotificationScheduler][com.fangyi.classpp.data.notification.NotificationScheduler]
