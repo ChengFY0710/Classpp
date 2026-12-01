@@ -33,11 +33,14 @@ dependencies {
     api(libs.androidx.compose.animation)
     api(libs.androidx.lifecycle.runtime.compose)
 
-    // 仅出现在实现体（Modifier.hazeSource / drawBackdrop / 形状封装都在库内），用 implementation
-    implementation(libs.haze.core)
-    implementation(libs.haze.blur)
-    implementation(libs.kyant.shapes)
-    implementation(libs.kyant.backdrop)
+    // 组件公开签名直接暴露第三方类型（glassSurface 的 Backdrop/Shadow、Shape.kt 的
+    // RoundedRectangle 系、hazeSources/hazeTopBarStyle 的 HazeState/HazeBlurStyle、
+    // OverlaySheet 的玻璃 CompositionLocal），必须 api：宿主编译期要能解析这些类型，
+    // implementation 只靠 app 重复声明才侥幸通过。守卫见 :consumer-check 编译探针。
+    api(libs.haze.core)
+    api(libs.haze.blur)
+    api(libs.kyant.shapes)
+    api(libs.kyant.backdrop)
     implementation(libs.androidx.compose.ui.tooling.preview)
     // AiChatInputBar 的待发送图片缩略图：AsyncImage 只在实现体里用，不进公开签名
     implementation(libs.coil.compose)
