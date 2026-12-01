@@ -139,6 +139,7 @@ import com.fangyi.freshui.component.LoadingOverlay
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.motion.DragDirection
 import com.fangyi.freshui.motion.DragDirectionLock
 import com.fangyi.freshui.motion.FreezeFrame
@@ -2369,12 +2370,16 @@ private fun DayTopBar(
                     .padding(horizontal = DayTopBarEdgePadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = title,
-                    style = FreshTextTokens.pageTitle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
+                // 切换日期时标题交叉模糊：旧字模糊淡出、新字从模糊中聚焦（仅模糊，不上浮）
+                BlurText(text = title) { text, textModifier ->
+                    Text(
+                        text = text,
+                        modifier = textModifier,
+                        style = FreshTextTokens.pageTitle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 // AI 对话入口：图标 30dp，右缘钉在行内容区右缘（屏幕右 33dp，与标题左
                 // 33dp 对称），随行垂直居中即与标题同一条中线。不用 M3 IconButton——
