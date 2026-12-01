@@ -18,6 +18,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -51,9 +52,10 @@ import com.fangyi.classpp.data.model.TimeText
  * 明日课程（标题周次 / 星期与「明日 N 节」计数都取明日，课行不带倒计时）；明日也没课 → 留在
  * 今天：上完了走「今日课程已结束」，本来没课走「今天没有课」。
  *
- * 版式：行卡按权重弹性铺满（不留底部空条）、色条通高胶囊、卡片间距 [RowGap] = 8dp，
- * 不画 1dp 描边壳。上完的课立即隐藏，窗口从当前节 / 下一节开始（[visibleRows]）；
- * 剩余课程少于可见行时用补白卡补满，行高始终均分。
+ * 版式：行卡按权重弹性铺满（不留底部空条）、色条通高胶囊、行间距 [RowGap] = 8dp 折进
+ * 行槽位顶部内缩（不占列的子元素名额，见 [CourseSlot]）、不画 1dp 描边壳。上完的课立即
+ * 隐藏，窗口从当前节 / 下一节开始（[visibleRows]）；剩余课程少于可见行时用补白卡补满，
+ * 行高始终均分。
  * 标题行首是 17dp 日历图标（`ic_calendar_regular`，按 onSurface tint，含无课表态），居 20dp
  * 行高内、与标题留 5dp——不改变标题行高度和标题↔首卡间距。
  * 支持「适应布局」档位（[WidgetLayoutMode]）：按档位在卡片上下各内缩一段，换桌面网格后
@@ -162,23 +164,22 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                 } else {
                     // 剩余课程先渲染，不足的可见行用补白卡补满：行高始终均分，单行不拉伸
                     val placeholderCount = (maxRows - rows.size).coerceAtLeast(0)
-                    var slot = 0
-                    rows.forEach { entry ->
-                        if (slot > 0) Spacer(modifier = GlanceModifier.height(RowGap))
-                        CourseRow(
-                            entry = entry,
-                            nowMinute = state.nowMinute,
-                            modifier = GlanceModifier.defaultWeight(),
-                        )
-                        slot++
+                    rows.forEachIndexed { index, entry ->
+                        CourseSlot(topGap = index > 0) {
+                            CourseRow(
+                                entry = entry,
+                                nowMinute = state.nowMinute,
+                                modifier = GlanceModifier.fillMaxSize(),
+                            )
+                        }
                     }
                     repeat(placeholderCount) {
-                        if (slot > 0) Spacer(modifier = GlanceModifier.height(RowGap))
-                        CoursePlaceholder(
-                            colors = colors,
-                            modifier = GlanceModifier.defaultWeight(),
-                        )
-                        slot++
+                        CourseSlot(topGap = true) {
+                            CoursePlaceholder(
+                                colors = colors,
+                                modifier = GlanceModifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }
@@ -295,6 +296,28 @@ private fun CoursePlaceholder(
     ) {}
 }
 
+/**
+ * 行槽位：权重铺满剩余高度，行间距 [RowGap] 折成槽位顶部内缩（首行不留），内层卡填满槽位。
+ *
+ * 间距必须做在槽位外层而不是用独立 Spacer 子元素：Glance 容器最多 10 个子元素，超出部分
+ * 会被静默截断。独立 Spacer 时 5 行档凑出 2 + 5 + 4 = 11 个，末行被丢掉且最后一个保留的
+ * 子元素恰好是行距 Spacer，底部留白变成 12 + 8dp。
+ */
+@Composable
+private fun ColumnScope.CourseSlot(
+    topGap: Boolean,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = GlanceModifier
+            .defaultWeight()
+            .fillMaxWidth()
+            .padding(top = if (topGap) RowGap else 0.dp),
+    ) {
+        content()
+    }
+}
+
 /** 3 行档的最小组件高度（扣掉适应布局内缩后）：低于它最多 2 行。 */
 private val ThreeRowMinHeight = 200.dp
 
@@ -335,7 +358,7 @@ private val HeaderIconSize = 17.dp
 private val HeaderIconGap = 5.dp
 private val HeaderCountGap = 8.dp
 private val MinRowHeight = 32.dp
-// 卡片间距 8dp
+// 行间距 8dp（折进行槽位顶部内缩）
 private val RowGap = 8.dp
 private val RowCornerRadius = 12.dp
 // 数行步进：最小行高 + 行距（32 + 8 = 40dp）
@@ -352,5 +375,9 @@ private val BarTextGap = 10.dp
 private val TitleMetaGap = 1.dp
 private val EmptyTextBottomBias = 12.dp
 
-/** 拉高后最多显示的行数：留出余量给未来 4×4，不无限铺满。 */
+/**
+ * 拉高后最多显示的行数：留出余量给未来 4×4，不无限铺满。
+ * 与标题行 + 标题下间距合计为 2 + [MaxRows] 个列子元素，不得超过 Glance 容器的 10 子元素
+ * 上限（超出的会被静默截断）。
+ */
 private const val MaxRows = 6

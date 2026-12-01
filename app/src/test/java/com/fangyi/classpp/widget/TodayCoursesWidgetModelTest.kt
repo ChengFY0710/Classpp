@@ -156,6 +156,13 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
+    fun visibleRowsStayWithinGlanceChildLimit() {
+        // 回归：标题行 + 标题下间距各占 1 个列子元素，再加行槽位必须 ≤ 10——
+        // Glance 容器超出 10 的子元素会被静默截断，表现为拉高后末行丢失、底部留白大于 12dp
+        assertTrue(2 + maxRowsForHeight(10_000.dp) <= 10)
+    }
+
+    @Test
     fun fourByTwoShowsTwoCoursesAndTallerShowsThree() {
         // 回归：15:00 时已上完的 a、b 隐藏，4×2（157dp）显示 c、d；200dp 起显示 c、d、e
         val rows = selectWindow(fiveRows, nowMinute = 15 * 60, maxRowsForHeight(157.dp))
