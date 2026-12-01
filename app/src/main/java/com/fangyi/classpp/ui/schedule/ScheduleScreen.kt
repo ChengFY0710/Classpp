@@ -91,6 +91,7 @@ import com.fangyi.classpp.ui.components.BottomFadeScrim
 import com.fangyi.freshui.component.EmptyState
 import com.fangyi.freshui.component.EmptyStateActionButton
 import com.fangyi.freshui.component.LoadingOverlay
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.component.rememberPopupActionGate
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
@@ -2105,7 +2106,7 @@ private fun EmptyScheduleContent(
         contentAlignment = Alignment.Center,
     ) {
         EmptyState(
-            icon = R.drawable.ic_calendar_regular,
+            icon = FreshIcons.CalendarRegular,
             title = stringResource(R.string.empty_title),
             description = stringResource(R.string.empty_desc),
         ) {

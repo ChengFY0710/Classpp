@@ -41,6 +41,7 @@ import com.fangyi.classpp.ui.components.labelText
 import com.fangyi.classpp.ui.components.markLabels
 import com.fangyi.classpp.ui.components.toCardText
 import com.fangyi.classpp.ui.components.unitText
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.CardSectionSpacing
@@ -138,7 +139,7 @@ internal fun RepeatSettingsSheet(
         },
         rightAction = SheetTopAction(
             label = stringResource(R.string.settings_cancel),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,

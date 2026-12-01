@@ -33,7 +33,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -42,6 +41,7 @@ import com.fangyi.freshui.R
 import com.fangyi.freshui.component.FreshSlider
 import com.fangyi.freshui.component.FreshSwitch
 import com.fangyi.freshui.component.rememberImeVisible
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
@@ -514,7 +514,7 @@ fun SettingsRowText(
 @Composable
 fun Chevron() {
     Icon(
-        painter = painterResource(R.drawable.ic_chevron_right),
+        imageVector = FreshIcons.ChevronRight,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(20.dp),
@@ -554,7 +554,7 @@ private fun SelectMenu(
     val rewriteGate = rememberPopupActionGate()
     Box {
         Icon(
-            painter = painterResource(R.drawable.ic_chevron_up_down),
+            imageVector = FreshIcons.ChevronUpDown,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(20.dp),

@@ -1,7 +1,6 @@
 package com.fangyi.classpp.ui.settings
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +29,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.appVersionCode
@@ -43,6 +43,7 @@ import com.fangyi.classpp.data.update.AppUpdatePreferences
 import com.fangyi.freshui.component.SettingsCardwithIcon
 import com.fangyi.freshui.component.SettingsCardwithIconItem
 import com.fangyi.freshui.component.SheetBottomSlack
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.PageOverlayTransition
@@ -111,7 +112,7 @@ private fun SettingsAccountSyncCard(
     val items = remember(label, valueText, onClick) {
         listOf(
             SettingsCardwithIconItem(
-                icon = R.drawable.ic_arrow_sync_circle,
+                icon = FreshIcons.ArrowSyncCircle,
                 label = label,
                 value = valueText,
                 onClick = onClick,
@@ -143,7 +144,7 @@ private fun SettingsAiEntryCard(
     val items = remember(label, valueText, onClick) {
         listOf(
             SettingsCardwithIconItem(
-                icon = R.drawable.ic_ai,
+                icon = FreshIcons.Ai,
                 label = label,
                 value = valueText,
                 onClick = onClick,
@@ -159,7 +160,7 @@ private fun SettingsAiEntryCard(
  */
 @Composable
 private fun rememberSettingsEntryItem(
-    @DrawableRes icon: Int,
+    icon: ImageVector,
     @StringRes labelRes: Int,
     onClick: () -> Unit,
 ): List<SettingsCardwithIconItem> {
@@ -184,7 +185,7 @@ private fun rememberSettingsAboutItem(
     return remember(label, badge, updateAvailable, onClick) {
         listOf(
             SettingsCardwithIconItem(
-                icon = R.drawable.ic_info,
+                icon = FreshIcons.Info,
                 label = label,
                 value = if (updateAvailable) badge else null,
                 onClick = onClick,
@@ -809,21 +810,21 @@ private fun SettingsHomePage(
                         // 状态变化只重组对应行
                         SettingsCardwithIcon(
                             items = rememberSettingsEntryItem(
-                                icon = R.drawable.ic_paint_brush,
+                                icon = FreshIcons.PaintBrush,
                                 labelRes = R.string.settings_personalization,
                                 onClick = onOpenPersonalization,
                             ),
                         )
                         SettingsCardwithIcon(
                             items = rememberSettingsEntryItem(
-                                icon = R.drawable.ic_alert,
+                                icon = FreshIcons.Alert,
                                 labelRes = R.string.settings_notifications,
                                 onClick = onOpenNotifications,
                             ),
                         )
                         SettingsCardwithIcon(
                             items = rememberSettingsEntryItem(
-                                icon = R.drawable.ic_app_folder,
+                                icon = FreshIcons.AppFolder,
                                 labelRes = R.string.settings_widgets,
                                 onClick = onOpenWidgets,
                             ),
@@ -838,7 +839,7 @@ private fun SettingsHomePage(
                         )
                         SettingsCardwithIcon(
                             items = rememberSettingsEntryItem(
-                                icon = R.drawable.ic_book_database,
+                                icon = FreshIcons.BookDatabase,
                                 labelRes = R.string.settings_data_management,
                                 onClick = onOpenDataManagement,
                             ),

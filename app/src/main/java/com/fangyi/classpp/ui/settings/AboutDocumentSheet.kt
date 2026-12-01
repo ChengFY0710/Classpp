@@ -20,6 +20,7 @@ import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTextTokens
 
 /**
@@ -61,7 +62,7 @@ internal fun AboutDocumentSheet(
         title = stringResource(document.titleRes),
         rightAction = SheetTopAction(
             label = stringResource(R.string.switcher_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,

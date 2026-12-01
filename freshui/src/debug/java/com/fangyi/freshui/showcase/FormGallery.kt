@@ -13,7 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.R
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.ActionRowCard
 import com.fangyi.freshui.component.Chevron
 import com.fangyi.freshui.component.GroupCard
@@ -169,13 +169,13 @@ internal fun FormGallery() {
             ShowcaseField {
                 ActionRowCard(
                     label = "添加一门课程",
-                    icon = R.drawable.ic_add,
+                    icon = FreshIcons.Add,
                     enabled = true,
                     onClick = {},
                 )
                 ActionRowCard(
                     label = "不可用的动作",
-                    icon = R.drawable.ic_delete,
+                    icon = FreshIcons.Delete,
                     enabled = false,
                     onClick = {},
                 )
@@ -238,15 +238,15 @@ internal fun FormGallery() {
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_globe,
+                            icon = FreshIcons.Globe,
                             label = "带图标行",
                             description = "行首 24dp 图标",
                             value = "开启",
-                            trailingIcon = R.drawable.ic_chevron_right,
+                            trailingIcon = FreshIcons.ChevronRight,
                             onClick = {},
                         ),
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_clock,
+                            icon = FreshIcons.Clock,
                             label = "第二行",
                             onClick = {},
                         ),
@@ -259,12 +259,12 @@ internal fun FormGallery() {
     ShowcaseSection("SettingsInfoHeaderCard 信息头卡") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsInfoHeaderCard(
-                icon = R.drawable.ic_info_regular,
+                icon = FreshIcons.InfoRegular,
                 title = "关于 FreshUI",
                 description = "标题 primary 渐变图标 + 说明文字，用于设置页顶部与关于页。",
             )
             SettingsInfoHeaderCard(
-                icon = R.drawable.ic_info_regular,
+                icon = FreshIcons.InfoRegular,
                 title = "保留图标原色",
                 description = "tintIcon = false 时不走渐变着色（应用 Logo 等品牌资源）。",
                 tintIcon = false,
@@ -282,7 +282,7 @@ internal fun FormGallery() {
                 label = "标签行",
                 description = "行首带彩色图标",
                 value = "3",
-                icon = R.drawable.ic_tag,
+                icon = FreshIcons.Tag,
                 iconTint = MaterialTheme.colorScheme.primary,
             ),
         )

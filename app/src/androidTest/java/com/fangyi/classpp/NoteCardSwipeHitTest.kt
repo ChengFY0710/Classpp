@@ -19,6 +19,7 @@ import com.fangyi.classpp.ui.components.NoteCard
 import com.fangyi.freshui.component.NoteCardSwipe
 import com.fangyi.freshui.component.SwipeAction
 import com.fangyi.freshui.component.SwipeCoordinator
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTheme
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -68,7 +69,7 @@ class NoteCardSwipeHitTest {
                                     key = "t2",
                                     coordinator = SwipeCoordinator(),
                                     delete = SwipeAction(
-                                        iconRes = R.drawable.ic_delete,
+                                        icon = FreshIcons.Delete,
                                         tint = Color.Red,
                                         activeColor = Color.Red,
                                         onActiveColor = Color.White,
@@ -88,7 +89,7 @@ class NoteCardSwipeHitTest {
                                     key = "t1",
                                     coordinator = SwipeCoordinator(),
                                     delete = SwipeAction(
-                                        iconRes = R.drawable.ic_delete,
+                                        icon = FreshIcons.Delete,
                                         tint = Color.Red,
                                         activeColor = Color.Red,
                                         onActiveColor = Color.White,
@@ -96,7 +97,7 @@ class NoteCardSwipeHitTest {
                                         onAction = { deleted = true },
                                     ),
                                     pin = SwipeAction(
-                                        iconRes = R.drawable.ic_pin,
+                                        icon = FreshIcons.Pin,
                                         tint = Color.Blue,
                                         activeColor = Color.Blue,
                                         onActiveColor = Color.White,

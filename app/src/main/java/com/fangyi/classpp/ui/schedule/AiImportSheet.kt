@@ -46,6 +46,7 @@ import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.component.TopBarHeight
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.SettingsCardShape
 
@@ -172,7 +173,7 @@ internal fun AiImportSheet(
         onConfirm = { imageUri?.let(onAnalyze) },
         rightAction = SheetTopAction(
             label = stringResource(actionLabel),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = { if (analyzing) onStopAnalyze() else onDismiss() },
@@ -235,14 +236,14 @@ internal fun AiImportSheet(
             // 统一给出，调用点不覆盖
             CardSection {
                 SettingsInfoHeaderCard(
-                    icon = R.drawable.ic_ai,
+                    icon = FreshIcons.Ai,
                     title = stringResource(R.string.import_ai_label),
                     description = stringResource(R.string.import_ai_desc),
                 )
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_image_add,
+                            icon = FreshIcons.ImageAdd,
                             label = stringResource(R.string.import_ai_pick_title),
                             description = stringResource(R.string.import_ai_pick_desc),
                             onClick = launchPicker,
@@ -252,7 +253,7 @@ internal fun AiImportSheet(
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_globe,
+                            icon = FreshIcons.Globe,
                             label = stringResource(R.string.import_ai_web_card_title),
                             description = stringResource(R.string.import_ai_web_card_desc),
                             onClick = onOpenWebImport,
@@ -295,7 +296,7 @@ internal fun AiImportSheet(
                 // 分析提示：与 AI 对话浮层同一个空态组件；其上留白由 EmptyState 自带的
                 // 48dp 与舞台下沿共同构成，与设计稿图片→提示的间距一致
                 EmptyState(
-                    icon = R.drawable.ic_ai,
+                    icon = FreshIcons.Ai,
                     title = stringResource(R.string.import_ai_analyzing_title),
                     description = stringResource(R.string.import_ai_analyzing_desc),
                 )

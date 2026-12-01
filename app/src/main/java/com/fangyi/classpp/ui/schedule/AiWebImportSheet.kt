@@ -73,6 +73,7 @@ import com.fangyi.classpp.ui.ai.SwitchChipSpacing
 import com.fangyi.freshui.component.EmptyState
 import com.fangyi.freshui.component.WebAddressBar
 import com.fangyi.freshui.component.WebAddressBarHeight
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.CardShrinkMotionState
 import com.fangyi.freshui.motion.rememberCardShrinkMotion
 import com.fangyi.classpp.ui.settings.SettingsTopBar
@@ -562,7 +563,7 @@ internal fun AiWebImportSheet(
                         contentAlignment = Alignment.Center,
                     ) {
                         EmptyState(
-                            icon = R.drawable.ic_globe,
+                            icon = FreshIcons.Globe,
                             title = stringResource(R.string.import_ai_web_start_title),
                             description = stringResource(R.string.import_ai_web_start_desc),
                             modifier = Modifier.offset(y = -(topBarHeight / 2)),

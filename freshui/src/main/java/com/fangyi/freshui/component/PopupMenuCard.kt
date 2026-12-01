@@ -1,6 +1,5 @@
 package com.fangyi.freshui.component
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
@@ -43,7 +42,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.fangyi.freshui.icon.FreshIcons
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,7 +95,7 @@ private const val FocusHighlightAlpha = 0.10f
 data class PopupMenuItem(
     val label: String,
     val checked: Boolean = false,
-    @DrawableRes val icon: Int? = null,
+    val icon: ImageVector? = null,
     val enabled: Boolean = true,
     val destructive: Boolean = false,
     val maxLines: Int = 1,
@@ -379,13 +379,13 @@ private fun PopupMenuRow(
         ) {
             when {
                 item.icon != null -> Icon(
-                    painter = painterResource(item.icon),
+                    imageVector = item.icon,
                     contentDescription = null,
                     tint = contentColor,
                     modifier = Modifier.size(MenuIconSize),
                 )
                 item.checked -> Icon(
-                    painter = painterResource(R.drawable.ic_checkmark),
+                    imageVector = FreshIcons.Checkmark,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(CheckIconSize),

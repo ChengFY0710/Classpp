@@ -19,10 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
@@ -128,7 +128,7 @@ fun NoteCardSectionHeader(
 @Composable
 private fun ChevronIcon(expanded: Boolean, rotation: State<Float>) {
     Icon(
-        painter = painterResource(R.drawable.ic_chevron_down),
+        imageVector = FreshIcons.ChevronDown,
         contentDescription = stringResource(
             if (expanded) R.string.cd_section_collapse else R.string.cd_section_expand,
         ),

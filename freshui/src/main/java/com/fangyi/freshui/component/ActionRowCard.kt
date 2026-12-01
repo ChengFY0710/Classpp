@@ -16,7 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
@@ -35,7 +35,7 @@ import com.fangyi.freshui.theme.freshTextStyles
 @Composable
 fun ActionRowCard(
     label: String,
-    icon: Int?,
+    icon: ImageVector?,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -58,7 +58,7 @@ fun ActionRowCard(
     ) {
         if (icon != null) {
             Icon(
-                painter = painterResource(icon),
+                imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(24.dp),

@@ -62,6 +62,7 @@ import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SettingsInfoHeaderCard
 import com.fangyi.freshui.component.SheetBottomSlack
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
@@ -313,7 +314,7 @@ fun DataManagementScreen(
             ) {
                 CardSection {
                     SettingsInfoHeaderCard(
-                        icon = R.drawable.ic_book_database,
+                        icon = FreshIcons.BookDatabase,
                         title = stringResource(R.string.data_management_header_title),
                         description = stringResource(R.string.data_management_header_description),
                     )

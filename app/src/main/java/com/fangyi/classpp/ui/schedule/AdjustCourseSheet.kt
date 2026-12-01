@@ -29,6 +29,7 @@ import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.freshColors
 import dev.chrisbanes.haze.rememberHazeState
@@ -145,7 +146,7 @@ internal fun AdjustCourseSheet(
         rightAction = if (existing != null && onDelete != null) {
             SheetTopAction(
                 label = stringResource(R.string.edit_delete),
-                icon = R.drawable.ic_delete_filled,
+                icon = FreshIcons.DeleteFilled,
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
                 contentColorGlass = MaterialTheme.freshColors.onPrimaryGlass,
@@ -154,7 +155,7 @@ internal fun AdjustCourseSheet(
         } else {
             SheetTopAction(
                 label = stringResource(R.string.settings_cancel),
-                icon = R.drawable.ic_dismiss_circle,
+                icon = FreshIcons.DismissCircle,
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 onClick = onDismiss,

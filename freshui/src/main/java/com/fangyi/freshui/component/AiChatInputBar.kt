@@ -51,7 +51,6 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -62,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.fangyi.freshui.R
 import com.fangyi.freshui.component.fieldTapHotZone
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.ChatImageShape
@@ -346,7 +346,7 @@ fun AiChatInputBar(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            painter = painterResource(R.drawable.ic_dismiss),
+                                            imageVector = FreshIcons.Dismiss,
                                             contentDescription = removeImageLabel,
                                             tint = Color.White,
                                             modifier = Modifier.size(12.dp),
@@ -431,7 +431,7 @@ fun AiChatInputBar(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_add),
+                            imageVector = FreshIcons.Add,
                             contentDescription = stringResource(R.string.cd_ai_add_attachment),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier
@@ -459,7 +459,7 @@ fun AiChatInputBar(
                         items = listOf(
                             PopupMenuItem(
                                 label = takePhotoLabel,
-                                icon = R.drawable.ic_camera,
+                                icon = FreshIcons.Camera,
                                 onClick = {
                                     menuExpanded = false
                                     onTakePhoto()
@@ -467,7 +467,7 @@ fun AiChatInputBar(
                             ),
                             PopupMenuItem(
                                 label = addImageLabel,
-                                icon = R.drawable.ic_image_add,
+                                icon = FreshIcons.ImageAdd,
                                 onClick = {
                                     menuExpanded = false
                                     onAddImage()
@@ -528,7 +528,7 @@ fun AiChatInputBar(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(if (sending) R.drawable.ic_stop else R.drawable.ic_arrow_up),
+                imageVector = if (sending) FreshIcons.Stop else FreshIcons.ArrowUp,
                 contentDescription = stringResource(
                     if (sending) R.string.cd_ai_stop else R.string.cd_ai_send,
                 ),

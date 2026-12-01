@@ -2,7 +2,7 @@
 
 > **状态**：当前生效（首批提供方 `:freshui`，消费方 `:app`）
 > **适用范围**：`freshui/src/main/java/com/fangyi/freshui/{component,effect,motion,theme}/**` 下新增或修改的 `public` API，以及宿主对它们的调用点
-> **自动守卫**：`ColorUsageRulesTest` / `FontUsageRulesTest`（令牌）+ `FreshBoundaryTest`（边界，2026-11-30 随 Phase 5 落地）+ `ShowcaseCoverageTest`（预览覆盖，2026-12-01 随批次 5 落地）
+> **自动守卫**：`ColorUsageRulesTest` / `FontUsageRulesTest`（令牌）+ `FreshBoundaryTest`（边界 + 库内零 drawable，2026-12-01 随图标集收口落地）+ `FreshIconsTest`（图标集形态）+ `ShowcaseCoverageTest`（预览覆盖，2026-12-01 随批次 5 落地）
 > **相关**：`docs/AGENTS.md`、`docs/颜色使用规范.md`、`docs/字体使用规范.md`、`docs/间距使用规范.md`
 
 本规范只约束**库对外暴露的形状**。库内部实现（`internal` 函数、私有常量）按模块内习惯写，不受此限。
@@ -52,13 +52,19 @@ fun ExampleCard(
 
 ### 1.3 图标
 
-- 当前状态：库内仍有 12 处 `@DrawableRes` 参数（`EmptyState.icon`、`GroupCard.GroupCardItem.icon`、
-  `SettingsCardwithIconItem.icon/trailingIcon`、`SettingsInfoHeaderCard.icon`、`NoteCardSwipe.SwipeAction.iconRes`、
-  `OverlaySheet.SheetTopAction.icon`、`SheetPillButton.icon`、`PopupMenuItem.icon`、`TimeProperty.icon`、
-  `ChecklistCard.iconRes`）。这些是迁移期按实施方案 4.3「策略 A」保留的形态。
-- 目标形态：`icon: ImageVector`（库提供 `FreshIcons` 常量集）或 `icon: (@Composable () -> Unit)?` 槽位。
-  转换需要先有图标集、并改约 170 处调用点，因此**单列为一个「1.0 收口」PR**，不与包名重命名混做。
-- 新组件一律不再新增 `@DrawableRes` 参数。
+- 当前状态：库内图标参数已全部 `ImageVector`（2026-12-01「1.0 收口」完成，14 个公开
+  图标参数零 `@DrawableRes`；`ChecklistCard.iconRes` / `SwipeAction.iconRes` 顺势改名
+  `icon`）。
+- 图标集：`com.fangyi.freshui.icon.FreshIcons`——62 个 `ImageVector` 常量（库内 26 +
+  宿主自有 36），由 `tools/gen_fresh_icons.py` 从原 drawable XML 生成（pathData 原样
+  搬入、运行时 `PathParser` 解析，`by lazy` 摊薄首帧开销）。填充为占位黑色，配色一律走
+  `Icon(tint=)`；`GradientTintedIcon` 只取 alpha 作遮罩。
+- 位图 / 自定义图标（如关于页 PNG Logo）：走 `(@Composable (Modifier) -> Unit)?` 槽位
+  （`SettingsInfoHeaderCard.iconSlot`，与 `icon` 必须且只能传一个）。
+- 库内零 drawable 由 `FreshBoundaryTest.libraryUsesNoDrawableResources` 锁死：
+  `@DrawableRes` / `painterResource` / `vectorResource` / `R.drawable` 一律不得出现
+  （文案资源 `R.string` 不受限）。
+- 新组件一律只收 `ImageVector` 或图标槽位，不再新增 `@DrawableRes` 参数。
 
 ### 1.4 数据模型
 
@@ -132,7 +138,6 @@ fun ExampleCard(
 | 例外 | 位置 | 理由 |
 |---|---|---|
 | `fontSize: TextUnit` 公开参数 | `NumberWheel` / `HorizontalNumberWheel` | 滚轮数字基准字号随窗口等比缩放，属特殊展示档位 |
-| `@DrawableRes` 图标参数（12 处） | 见 §1.3 | 迁移期策略 A 的历史形态，待「1.0 收口」统一转 `ImageVector` |
 | 预览里的裸色值 / 假数据 | `freshui/src/debug/**` | 不在守卫扫描面内，且不进 release AAR |
 | `Color.darkened(factor)` 的 `factor` 语义 | `freshui/theme/ColorExt.kt` | 传的是「保留的亮度比例」（0.85f = 压暗 15%），不是压暗量；KDoc 已写明 |
 

@@ -32,6 +32,7 @@ import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
@@ -77,7 +78,7 @@ internal fun AdjustmentListSheet(
         confirmLabel = null,
         rightAction = SheetTopAction(
             label = stringResource(R.string.detail_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,

@@ -40,6 +40,7 @@ import com.fangyi.classpp.ui.note.deadlineCardText
 import com.fangyi.classpp.ui.note.deadlineColor
 import com.fangyi.classpp.ui.note.repeatCardText
 import com.fangyi.classpp.ui.note.deadlineDaysLeft
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.isDarkTheme
@@ -144,11 +145,11 @@ fun CourseDetailSheet(
         title = stringResource(R.string.detail_title),
         // 左上「新建」蓝胶囊（待办分组浮层顶栏同款）：请求打开新建课程待办浮层
         confirmLabel = stringResource(R.string.detail_create_todo),
-        confirmIcon = R.drawable.ic_add_circle,
+        confirmIcon = FreshIcons.AddCircle,
         onConfirm = onCreateTodoClick,
         rightAction = SheetTopAction(
             label = stringResource(R.string.detail_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = closeWithSave,

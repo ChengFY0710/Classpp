@@ -26,6 +26,7 @@ import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SettingsInfoHeaderCard
 import com.fangyi.freshui.component.SheetBottomSlack
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
@@ -148,7 +149,7 @@ fun WidgetSettingsScreen(
                 // 信息头卡不带分组标题：与通知页头部卡同构
                 CardSection {
                     SettingsInfoHeaderCard(
-                        icon = R.drawable.ic_app_folder,
+                        icon = FreshIcons.AppFolder,
                         iconColor = MaterialTheme.colorScheme.primary,
                         title = stringResource(R.string.widget_header_title),
                         description = stringResource(R.string.widget_header_description),

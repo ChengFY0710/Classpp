@@ -1,6 +1,5 @@
 package com.fangyi.freshui.component
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -37,7 +36,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.fangyi.freshui.icon.FreshIcons
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -201,7 +201,7 @@ data class ChecklistItem(
  * @param items 待办行数据，按给定顺序渲染
  * @param onTodoClick 行点击回调（必传）：宿主用 item.id 反查 Todo 并打开详情浮层
  * @param modifier 作用于整卡节点（卡间距、列表项动画等由宿主挂这里）
- * @param iconRes 头部图标；默认 ic_pin，传 null 隐藏图标
+ * @param icon 头部图标（ImageVector）；默认 [FreshIcons.Pin]，传 null 隐藏图标
  * @param headerColor 头部图标与标题的强调色：默认 primary；已逾期传 error、已完成传
  *   urgentGreen（与待办特殊分组页的强调色口径一致）
  * @param compact 紧凑形态（收集箱两列瀑布流）：左右内距 12dp、勾选框热区 28dp、行最小高
@@ -218,7 +218,7 @@ fun ChecklistCard(
     items: List<ChecklistItem>,
     onTodoClick: (ChecklistItem) -> Unit,
     modifier: Modifier = Modifier,
-    @DrawableRes iconRes: Int? = R.drawable.ic_pin,
+    icon: ImageVector? = FreshIcons.Pin,
     headerColor: Color = MaterialTheme.colorScheme.primary,
     compact: Boolean = false,
     tagColors: Map<String, Color> = emptyMap(),
@@ -245,9 +245,9 @@ fun ChecklistCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(InboxHeaderIconGap),
         ) {
-            if (iconRes != null) {
+            if (icon != null) {
                 Icon(
-                    painter = painterResource(iconRes),
+                    imageVector = icon,
                     contentDescription = null,
                     tint = headerColor,
                     modifier = Modifier.size(headerIconSize),
@@ -373,7 +373,7 @@ private fun ChecklistRow(
                 ) {
                     if (item.time != null) {
                         TimeProperty(
-                            icon = R.drawable.ic_clock,
+                            icon = FreshIcons.Clock,
                             text = item.time,
                             tint = MaterialTheme.freshColors.secondaryText,
                             textStyle = propertyStyle,
@@ -381,7 +381,7 @@ private fun ChecklistRow(
                     }
                     if (item.deadline != null) {
                         TimeProperty(
-                            icon = R.drawable.ic_clock_alarm,
+                            icon = FreshIcons.ClockAlarm,
                             text = item.deadline,
                             tint = deadlineColor,
                             textStyle = propertyStyle,
@@ -389,7 +389,7 @@ private fun ChecklistRow(
                     }
                     if (item.repeat != null) {
                         TimeProperty(
-                            icon = R.drawable.ic_arrow_repeat,
+                            icon = FreshIcons.ArrowRepeat,
                             text = item.repeat,
                             tint = MaterialTheme.colorScheme.primary,
                             textStyle = propertyStyle,

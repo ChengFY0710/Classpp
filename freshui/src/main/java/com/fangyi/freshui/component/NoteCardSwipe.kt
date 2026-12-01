@@ -1,6 +1,5 @@
 package com.fangyi.freshui.component
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -35,7 +34,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.fangyi.freshui.icon.FreshIcons
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,7 +85,8 @@ private const val SwipeTapFillMillis = 240
 /**
  * 侧滑动作：[NoteCardSwipe] 的单侧动作定义——图标、取色与业务回调。
  *
- * @property iconRes 图标资源（删除 ic_delete；置顶 ic_pin、取消置顶 ic_pin_off）
+ * @property icon 动作图标（ImageVector，如 [FreshIcons.Delete]；置顶 [FreshIcons.Pin]、
+ * 取消置顶 [FreshIcons.PinOff]）
  * @property tint 未越过执行阈值时的图标色（theme 的 error / primary）
  * @property activeColor 越过执行阈值后背景填充的目标色（与 [tint] 同色）
  * @property onActiveColor 背景填充到位后的图标色——取 theme 的 onError / onPrimary，
@@ -94,7 +95,7 @@ private const val SwipeTapFillMillis = 240
  * @property onAction 松手越过执行阈值（或展开态直接点按动作卡）时执行的业务回调
  */
 class SwipeAction(
-    @DrawableRes val iconRes: Int,
+    val icon: ImageVector,
     val tint: Color,
     val activeColor: Color,
     val onActiveColor: Color,
@@ -442,7 +443,7 @@ private fun SwipeActionButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(action.iconRes),
+            imageVector = action.icon,
             contentDescription = null,
             tint = iconTint,
             modifier = Modifier

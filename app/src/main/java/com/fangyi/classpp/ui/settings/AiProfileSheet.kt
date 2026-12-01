@@ -45,6 +45,7 @@ import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SheetTextFieldGroup
 import com.fangyi.freshui.component.SheetTextFieldItem
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState
@@ -580,7 +581,7 @@ internal fun AiProfileSheet(
         },
         rightAction = SheetTopAction(
             label = stringResource(R.string.settings_cancel),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -616,12 +617,12 @@ internal fun AiProfileSheet(
                             listOf(
                                 PopupMenuItem(
                                     label = renameLabel,
-                                    icon = R.drawable.ic_rename,
+                                    icon = FreshIcons.Rename,
                                     onClick = { openRename(profile) },
                                 ),
                                 PopupMenuItem(
                                     label = deleteLabel,
-                                    icon = R.drawable.ic_delete,
+                                    icon = FreshIcons.Delete,
                                     // 危险操作：error 色 + 自动分割线与「重命名」隔离（B6）
                                     destructive = true,
                                     onClick = { requestDelete(profile) },
@@ -681,7 +682,7 @@ internal fun AiProfileSheet(
                 // 保存为新方案：只入库不激活，成功后自动选中新增方案
                 ActionRowCard(
                     label = stringResource(R.string.ai_profile_save_as),
-                    icon = R.drawable.ic_add_circle_regular,
+                    icon = FreshIcons.AddCircleRegular,
                     enabled = true,
                     onClick = ::openSaveAs,
                 )
@@ -709,7 +710,7 @@ internal fun AiProfileSheet(
                 }
                 ActionRowCard(
                     label = stringResource(R.string.ai_settings_model_add),
-                    icon = R.drawable.ic_add_circle_regular,
+                    icon = FreshIcons.AddCircleRegular,
                     enabled = true,
                     onClick = ::openAddModel,
                 )

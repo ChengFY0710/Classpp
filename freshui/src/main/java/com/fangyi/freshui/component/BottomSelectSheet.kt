@@ -41,6 +41,7 @@ import com.fangyi.freshui.R
 import com.fangyi.freshui.component.rememberImeVisible
 import com.fangyi.freshui.effect.hazeCardStyle
 import com.fangyi.freshui.effect.hazeSources
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.BottomSelectSheetShape
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
@@ -339,7 +340,7 @@ fun BottomSelectSheet(
                         ) {
                             SheetPillButton(
                                 label = cancelLabel,
-                                icon = R.drawable.ic_dismiss_circle,
+                                icon = FreshIcons.DismissCircle,
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.height(TopBarPillHeight),
@@ -348,7 +349,7 @@ fun BottomSelectSheet(
                             )
                             SheetPillButton(
                                 label = confirmLabel,
-                                icon = R.drawable.ic_checkmark_circle,
+                                icon = FreshIcons.CheckmarkCircle,
                                 // 禁用态用项目置灰语义（白底 + negative 内容色，同 EditActionRow）
                                 containerColor = if (confirmEnabled) {
                                     MaterialTheme.colorScheme.primary

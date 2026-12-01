@@ -47,6 +47,7 @@ import com.fangyi.freshui.component.SheetTextField
 import com.fangyi.freshui.component.SheetTextFieldGroup
 import com.fangyi.freshui.component.SheetTextFieldItem
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
@@ -227,7 +228,7 @@ internal fun AiModelConfigSheet(
         rightAction = if (editingModel != null) {
             SheetTopAction(
                 label = deleteLabel,
-                icon = R.drawable.ic_delete_filled,
+                icon = FreshIcons.DeleteFilled,
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
                 contentColorGlass = MaterialTheme.freshColors.onPrimaryGlass,
@@ -236,7 +237,7 @@ internal fun AiModelConfigSheet(
         } else {
             SheetTopAction(
                 label = stringResource(R.string.settings_cancel),
-                icon = R.drawable.ic_dismiss_circle,
+                icon = FreshIcons.DismissCircle,
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 onClick = onDismiss,
@@ -290,7 +291,7 @@ internal fun AiModelConfigSheet(
                 }
                 ActionRowCard(
                     label = stringResource(R.string.ai_model_reasoning_add),
-                    icon = R.drawable.ic_add_circle_regular,
+                    icon = FreshIcons.AddCircleRegular,
                     enabled = true,
                     onClick = ::openAddLevel,
                 )

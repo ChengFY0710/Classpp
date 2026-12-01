@@ -21,7 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.R
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.CardSectionTitle
 import com.fangyi.freshui.component.FreshSlider
@@ -181,7 +181,7 @@ internal fun BasicControlsGallery() {
     ShowcaseSection("EmptyState 空态") {
         ShowcaseCard {
             EmptyState(
-                icon = R.drawable.ic_search,
+                icon = FreshIcons.Search,
                 title = "没有找到相关内容",
                 description = "换个关键词，或先添加一条记录",
                 action = {
@@ -226,12 +226,12 @@ internal fun BasicControlsGallery() {
         ShowcaseCard {
             ShowcaseField {
                 TimeProperty(
-                    icon = R.drawable.ic_clock,
+                    icon = FreshIcons.Clock,
                     text = "08:40 - 10:15",
                     tint = MaterialTheme.freshColors.secondaryText,
                 )
                 TimeProperty(
-                    icon = R.drawable.ic_clock_alarm,
+                    icon = FreshIcons.ClockAlarm,
                     text = "截止还剩 2 小时",
                     tint = MaterialTheme.colorScheme.error,
                 )
@@ -277,14 +277,14 @@ internal fun BasicControlsGallery() {
                 ) {
                     SheetPillButton(
                         label = "取消",
-                        icon = R.drawable.ic_dismiss,
+                        icon = FreshIcons.Dismiss,
                         containerColor = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         onClick = {},
                     )
                     SheetPillButton(
                         label = "确认",
-                        icon = R.drawable.ic_checkmark,
+                        icon = FreshIcons.Checkmark,
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         onClick = {},

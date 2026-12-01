@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -71,6 +72,7 @@ import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
@@ -196,33 +198,33 @@ private val HorizontalClipShape = object : Shape {
  * 软删除（仓库 deletedTodos 流：单卡撤回恢复 / 左滑彻底删除）；已归档接入归档
  * （仓库 archivedTodos 流：单卡取消归档 / 左滑软删进最近删除）。
  *
- * [iconRes]/[labelRes] 供胶囊渲染，[emptyHintRes] 供空列表占位；强调色不在枚举里
+ * [icon]/[labelRes] 供胶囊渲染，[emptyHintRes] 供空列表占位；强调色不在枚举里
  * 存死（Color 非资源语义），按条目在 [SpecialGroupPill] 处映射：已完成 = 绿
  * （urgentGreen）、已逾期/最近删除 = 红（error）、其余 = primary 蓝。
  */
 internal enum class TodoSpecialSection(
-    @DrawableRes val iconRes: Int,
+    val icon: ImageVector,
     @StringRes val labelRes: Int,
     @StringRes val emptyHintRes: Int,
 ) {
     Completed(
-        R.drawable.ic_checkbox_checked,
+        FreshIcons.CheckboxChecked,
         R.string.todo_section_completed,
         R.string.todo_empty_completed,
     ),
     Incomplete(
-        R.drawable.ic_checkbox_unchecked,
+        FreshIcons.CheckboxUnchecked,
         R.string.todo_section_incomplete,
         R.string.todo_empty_incomplete,
     ),
     Overdue(
-        R.drawable.ic_checkbox_warning,
+        FreshIcons.CheckboxWarning,
         R.string.todo_section_overdue,
         R.string.todo_empty_overdue,
     ),
-    Pinned(R.drawable.ic_pin, R.string.todo_section_pinned, R.string.todo_empty_pinned),
-    Archived(R.drawable.ic_archive, R.string.todo_section_archived, R.string.todo_empty_archived),
-    Trash(R.drawable.ic_delete, R.string.todo_section_trash, R.string.todo_empty_trash),
+    Pinned(FreshIcons.Pin, R.string.todo_section_pinned, R.string.todo_empty_pinned),
+    Archived(FreshIcons.Archive, R.string.todo_section_archived, R.string.todo_empty_archived),
+    Trash(FreshIcons.Delete, R.string.todo_section_trash, R.string.todo_empty_trash),
 }
 
 /**
@@ -474,7 +476,7 @@ internal fun TodoTopBar(
                         TwoPhasePillPresence(visible = tagPillName != null) {
                             lastTagPillName?.let { name ->
                                 AccentPill(
-                                    iconRes = R.drawable.ic_tag,
+                                    icon = FreshIcons.Tag,
                                     label = name,
                                     accent = tagPillColor ?: MaterialTheme.colorScheme.primary,
                                     selected = tagPillSelected,
@@ -922,7 +924,7 @@ private fun Modifier.accentPillFade(alpha: () -> Float): Modifier {
  */
 @Composable
 private fun AccentPill(
-    @DrawableRes iconRes: Int,
+    icon: ImageVector,
     label: String,
     accent: Color,
     selected: Boolean,
@@ -951,7 +953,7 @@ private fun AccentPill(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                painter = painterResource(iconRes),
+                imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(GroupTabIconSize),
@@ -987,7 +989,7 @@ private fun SpecialGroupPill(
     backdrop: Backdrop? = null,
 ) {
     AccentPill(
-        iconRes = section.iconRes,
+        icon = section.icon,
         label = stringResource(section.labelRes),
         accent = section.accentColor(),
         selected = selected,

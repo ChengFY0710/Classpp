@@ -156,12 +156,17 @@ fun AboutScreen(
                 // 顶部无题分组：应用信息 + 作者 + 版本（检查更新 / 更新日志）+ 致谢，组内卡间距走默认
                 CardSection {
                     SettingsInfoHeaderCard(
-                        // 关于页应用 Logo：设计稿导出的位图资源
-                        icon = R.drawable.app_logo,
                         title = stringResource(R.string.about_app_title),
                         description = stringResource(R.string.about_app_description),
-                        // 应用图标保留原色，不做主题色渐变
-                        tintIcon = false,
+                        // 关于页应用 Logo：设计稿导出的位图资源，走槽位渲染（ImageVector 槽不收位图）
+                        iconSlot = { iconModifier ->
+                            Image(
+                                painter = painterResource(R.drawable.app_logo),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = iconModifier,
+                            )
+                        },
                         // 品牌图标比常规头部卡图标更大，并按连续曲率圆角裁出圆滑轮廓
                         iconSize = AboutAppIconSize,
                         iconShape = AppIconShape,

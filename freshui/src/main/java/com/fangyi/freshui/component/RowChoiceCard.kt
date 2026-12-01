@@ -26,9 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
@@ -136,7 +136,7 @@ fun RowChoiceCard(
                                     contentAlignment = Alignment.CenterStart,
                                 ) {
                                     Icon(
-                                        painter = painterResource(R.drawable.ic_checkmark),
+                                        imageVector = FreshIcons.Checkmark,
                                         contentDescription = null,
                                         tint = colors.primary,
                                         modifier = Modifier

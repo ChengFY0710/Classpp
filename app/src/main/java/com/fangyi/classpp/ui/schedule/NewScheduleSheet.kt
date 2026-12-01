@@ -26,6 +26,7 @@ import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTextField
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.classpp.ui.settings.TermDatesCard
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -92,7 +93,7 @@ internal fun NewScheduleSheet(
         onConfirm = { onConfirm(name.trim(), start, end) },
         rightAction = SheetTopAction(
             label = stringResource(R.string.settings_cancel),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -157,7 +158,7 @@ internal fun NewScheduleSheet(
                     SettingsCardwithIcon(
                         items = listOf(
                             SettingsCardwithIconItem(
-                                icon = R.drawable.ic_calendar_arrow_down,
+                                icon = FreshIcons.CalendarArrowDown,
                                 label = stringResource(R.string.import_sheet_title),
                                 description = stringResource(R.string.new_schedule_import_desc),
                                 onClick = it,

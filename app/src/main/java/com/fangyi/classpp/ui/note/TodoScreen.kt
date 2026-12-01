@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -110,6 +111,7 @@ import com.fangyi.freshui.component.ChecklistCard
 import com.fangyi.freshui.component.ChecklistItem
 import com.fangyi.classpp.ui.components.labelText
 import com.fangyi.freshui.effect.rememberHazeRetreat
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.rememberPopupActionGate
 import com.fangyi.freshui.motion.CrossPages
 import com.fangyi.freshui.motion.Motion
@@ -1086,7 +1088,7 @@ fun TodoScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     EmptyState(
-                                        icon = R.drawable.ic_note_regular,
+                                        icon = FreshIcons.NoteRegular,
                                         title = stringResource(R.string.todo_empty_group_title),
                                         description = stringResource(R.string.todo_empty_group_hint),
                                     )
@@ -1125,7 +1127,7 @@ fun TodoScreen(
                                     }
                                     // 空态与常规分组页同位置：窗口正中间；回收站提示条仍贴顶
                                     EmptyState(
-                                        icon = emptySection.iconRes,
+                                        icon = emptySection.icon,
                                         title = stringResource(emptySection.labelRes),
                                         description = stringResource(emptySection.emptyHintRes),
                                         modifier = Modifier.align(Alignment.Center),
@@ -2183,16 +2185,16 @@ private fun TodoInboxContent(
                     TodoSection.Pinned, TodoSection.Active -> MaterialTheme.colorScheme.primary
                 }
                 val icon = when (section) {
-                    TodoSection.Pinned -> R.drawable.ic_pin
-                    TodoSection.Overdue -> R.drawable.ic_checkbox_warning
-                    TodoSection.Active -> R.drawable.ic_checkbox_unchecked
-                    TodoSection.Done -> R.drawable.ic_checkbox_checked
+                    TodoSection.Pinned -> FreshIcons.Pin
+                    TodoSection.Overdue -> FreshIcons.CheckboxWarning
+                    TodoSection.Active -> FreshIcons.CheckboxUnchecked
+                    TodoSection.Done -> FreshIcons.CheckboxChecked
                 }
                 ChecklistCard(
                     title = stringResource(section.titleRes),
                     items = cardItems,
                     onTodoClick = { item -> todoByItemId[item.id]?.let(onTodoClick) },
-                    iconRes = icon,
+                    icon = icon,
                     headerColor = accent,
                     compact = !fullWidthCards,
                     tagColors = tagColors,
@@ -2932,7 +2934,7 @@ private fun TodoCard(
                 key = todo.id + "#" + (todo.dates.firstOrNull()?.epochDay?.toString() ?: ""),
                 coordinator = swipeCoordinator,
                 delete = SwipeAction(
-                    iconRes = R.drawable.ic_delete,
+                    icon = FreshIcons.Delete,
                     tint = MaterialTheme.colorScheme.error,
                     activeColor = MaterialTheme.colorScheme.error,
                     onActiveColor = MaterialTheme.colorScheme.onError,
@@ -2940,7 +2942,7 @@ private fun TodoCard(
                     onAction = onDelete,
                 ),
                 pin = SwipeAction(
-                    iconRes = if (todo.pinned) R.drawable.ic_pin_off else R.drawable.ic_pin,
+                    icon = if (todo.pinned) FreshIcons.PinOff else FreshIcons.Pin,
                     tint = MaterialTheme.colorScheme.primary,
                     activeColor = MaterialTheme.colorScheme.primary,
                     onActiveColor = MaterialTheme.colorScheme.onPrimary,
@@ -2991,7 +2993,7 @@ private fun TrashedTodoCard(
             key = todo.id,
             coordinator = swipeCoordinator,
             delete = SwipeAction(
-                iconRes = R.drawable.ic_delete,
+                icon = FreshIcons.Delete,
                 tint = MaterialTheme.colorScheme.error,
                 activeColor = MaterialTheme.colorScheme.error,
                 onActiveColor = MaterialTheme.colorScheme.onError,
@@ -3040,7 +3042,7 @@ private fun ArchivedTodoCard(
             key = todo.id,
             coordinator = swipeCoordinator,
             delete = SwipeAction(
-                iconRes = R.drawable.ic_delete,
+                icon = FreshIcons.Delete,
                 tint = MaterialTheme.colorScheme.error,
                 activeColor = MaterialTheme.colorScheme.error,
                 onActiveColor = MaterialTheme.colorScheme.onError,

@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.R
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.AiChatInputBar
 import com.fangyi.freshui.component.ChecklistCard
 import com.fangyi.freshui.component.ChecklistItem
@@ -89,7 +89,7 @@ internal fun CardGallery() {
                         ),
                     ),
                     onTodoClick = {},
-                    iconRes = R.drawable.ic_pin,
+                    icon = FreshIcons.Pin,
                     headerColor = MaterialTheme.colorScheme.primary,
                     onItemCheckedChange = { item, isChecked ->
                         checked = if (isChecked) checked + item.id else checked - item.id

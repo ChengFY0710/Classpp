@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.alarm.AlarmClockPlanner
@@ -75,6 +76,7 @@ import com.fangyi.classpp.ui.components.endConditionText
 import com.fangyi.classpp.ui.components.flagColor
 import com.fangyi.classpp.ui.components.flagLabel
 import com.fangyi.classpp.ui.components.labelText
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.NoteCardShape
@@ -230,7 +232,7 @@ internal fun TodoDetailSheet(
     OverlaySheet(
         title = stringResource(R.string.todo_detail_title),
         confirmLabel = stringResource(R.string.detail_edit),
-        confirmIcon = R.drawable.ic_edit,
+        confirmIcon = FreshIcons.Edit,
         // 编辑图标单独调到 26dp（其余浮层维持默认 30dp）
         confirmIconSize = 26.dp,
         onConfirm = {
@@ -239,7 +241,7 @@ internal fun TodoDetailSheet(
         },
         rightAction = SheetTopAction(
             label = stringResource(R.string.detail_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = closeWithSave,
@@ -397,7 +399,7 @@ internal fun TodoDetailSheet(
                             key = step.id,
                             coordinator = stepSwipeCoordinator,
                             delete = SwipeAction(
-                                iconRes = R.drawable.ic_delete,
+                                icon = FreshIcons.Delete,
                                 tint = MaterialTheme.colorScheme.error,
                                 activeColor = MaterialTheme.colorScheme.error,
                                 onActiveColor = MaterialTheme.colorScheme.onError,
@@ -525,7 +527,7 @@ internal fun TodoDetailSheet(
                     items = listOf(
                         PopupMenuItem(
                             label = stringResource(R.string.todo_attachment_delete),
-                            icon = R.drawable.ic_delete,
+                            icon = FreshIcons.Delete,
                             destructive = true,
                             onClick = {
                                 attachmentMenuVisible = false
@@ -626,7 +628,7 @@ private fun TitleMoreMenu(
                 items = listOf(
                     PopupMenuItem(
                         label = stringResource(R.string.todo_menu_add_to_calendar),
-                        icon = R.drawable.ic_calendar_regular,
+                        icon = FreshIcons.CalendarRegular,
                         // 所有待办都可添加到日历；置灰仅由宿主是否具备日历编排上下文决定
                         enabled = calendarEnabled,
                         onClick = {
@@ -639,7 +641,7 @@ private fun TitleMoreMenu(
                     // 收起菜单后直接执行，不走 rewriteGate
                     PopupMenuItem(
                         label = stringResource(R.string.todo_menu_add_to_alarm),
-                        icon = R.drawable.ic_clock_alarm,
+                        icon = FreshIcons.ClockAlarm,
                         enabled = alarmEnabled,
                         onClick = {
                             onDismiss()
@@ -656,7 +658,7 @@ private fun TitleMoreMenu(
                                 R.string.todo_menu_countdown_start
                             },
                         ),
-                        icon = R.drawable.ic_hourglass_half,
+                        icon = FreshIcons.HourglassHalf,
                         enabled = countdownEnabled,
                         onClick = {
                             onDismiss()
@@ -670,7 +672,7 @@ private fun TitleMoreMenu(
                     // destructive：error 色 + 自动与常规项用分割线隔离（B6）
                     PopupMenuItem(
                         label = stringResource(R.string.todo_menu_archive),
-                        icon = R.drawable.ic_archive,
+                        icon = FreshIcons.Archive,
                         destructive = true,
                         onClick = {
                             onDismiss()
@@ -726,16 +728,15 @@ private fun AddItemCard(label: String, onClick: () -> Unit) {
  * 同步附件的 MIME 由 [com.fangyi.classpp.data.xmu.XmuAttachmentMime] 按扩展名解析，
  * 本机附件取系统 Provider 的类型，都会落到这里。
  */
-@DrawableRes
-private fun todoAttachmentIcon(attachment: TodoAttachment): Int {
+private fun todoAttachmentIcon(attachment: TodoAttachment): ImageVector {
     val mime = attachment.mimeType.trim().lowercase()
     return when {
-        mime.startsWith("image/") -> R.drawable.ic_document_image
-        mime == "application/pdf" -> R.drawable.ic_document_pdf
+        mime.startsWith("image/") -> FreshIcons.DocumentImage
+        mime == "application/pdf" -> FreshIcons.DocumentPdf
         mime == "application/msword" ||
             mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ->
-            R.drawable.ic_document_word
-        else -> R.drawable.ic_document
+            FreshIcons.DocumentWord
+        else -> FreshIcons.Document
     }
 }
 

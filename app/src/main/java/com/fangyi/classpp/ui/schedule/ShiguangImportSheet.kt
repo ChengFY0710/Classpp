@@ -53,6 +53,7 @@ import com.fangyi.freshui.component.SheetSearchSectionSpacing
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.component.firstLatinLetter
 import com.fangyi.freshui.component.groupInAlphabetOrder
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -184,7 +185,7 @@ internal fun ShiguangImportSheet(
         confirmLabel = null,
         rightAction = SheetTopAction(
             label = stringResource(R.string.switcher_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -214,7 +215,7 @@ internal fun ShiguangImportSheet(
             item(key = ShiguangIntroKey) {
                 CardSection(modifier = Modifier.padding(bottom = SheetSearchSectionSpacing)) {
                     SettingsInfoHeaderCard(
-                        icon = R.drawable.ic_globe,
+                        icon = FreshIcons.Globe,
                         title = stringResource(R.string.shiguang_sheet_header_title),
                         description = stringResource(R.string.shiguang_sheet_header_desc),
                     )
@@ -269,7 +270,7 @@ internal fun ShiguangImportSheet(
                 adapters.isEmpty() && loadFailed -> item(key = ShiguangLoadFailedKey) {
                     CardSection(modifier = Modifier.padding(top = SheetSectionSpacingBetween)) {
                         EmptyState(
-                            icon = R.drawable.ic_alert,
+                            icon = FreshIcons.Alert,
                             title = stringResource(R.string.shiguang_load_failed_title),
                             description = stringResource(R.string.shiguang_load_failed_desc),
                             action = {
@@ -284,7 +285,7 @@ internal fun ShiguangImportSheet(
                 adapters.isEmpty() -> item(key = ShiguangEmptyKey) {
                     CardSection(modifier = Modifier.padding(top = SheetSectionSpacingBetween)) {
                         EmptyState(
-                            icon = R.drawable.ic_search,
+                            icon = FreshIcons.Search,
                             title = stringResource(R.string.shiguang_empty_title),
                             description = stringResource(R.string.shiguang_empty_desc),
                         )
@@ -302,7 +303,7 @@ internal fun ShiguangImportSheet(
                         item(key = ShiguangNoResultKey) {
                             CardSection(modifier = Modifier.padding(top = SheetSectionSpacingBetween)) {
                                 EmptyState(
-                                    icon = R.drawable.ic_hat_graduation,
+                                    icon = FreshIcons.HatGraduation,
                                     title = stringResource(R.string.shiguang_empty_title),
                                     description = stringResource(R.string.shiguang_empty_desc),
                                 )

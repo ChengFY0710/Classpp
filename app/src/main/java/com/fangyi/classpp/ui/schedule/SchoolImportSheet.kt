@@ -34,6 +34,7 @@ import com.fangyi.freshui.component.SettingsCardwithIconItem
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
@@ -113,7 +114,7 @@ internal fun SchoolImportSheet(
         onConfirm = { if (confirmEnabled) onConfirm(selected) },
         rightAction = SheetTopAction(
             label = stringResource(R.string.settings_cancel),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -135,7 +136,7 @@ internal fun SchoolImportSheet(
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_arrow_sync_circle,
+                            icon = FreshIcons.ArrowSyncCircle,
                             label = stringResource(R.string.settings_account_sync),
                             value = accountStatus,
                             onClick = onOpenAccountSync,
@@ -150,7 +151,7 @@ internal fun SchoolImportSheet(
                     SettingsCardwithIcon(
                         items = listOf(
                             SettingsCardwithIconItem(
-                                icon = R.drawable.ic_calendar_regular,
+                                icon = FreshIcons.CalendarRegular,
                                 label = stringResource(R.string.sync_import_webview_entry),
                                 description = stringResource(R.string.sync_import_webview_desc),
                                 onClick = onOpenWebViewTimetable,

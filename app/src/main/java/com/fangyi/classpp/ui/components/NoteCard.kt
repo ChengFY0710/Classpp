@@ -1,6 +1,5 @@
 package com.fangyi.classpp.ui.components
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -63,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TodoUrgency
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
@@ -600,7 +600,7 @@ fun NoteCard(
                         ) {
                             if (time != null) {
                                 TimeProperty(
-                                    icon = R.drawable.ic_clock,
+                                    icon = FreshIcons.Clock,
                                     text = time,
                                     tint = MaterialTheme.freshColors.secondaryText,
                                     modifier = Modifier.padding(end = TimeItemEndPadding),
@@ -608,7 +608,7 @@ fun NoteCard(
                             }
                             if (deadline != null) {
                                 TimeProperty(
-                                    icon = R.drawable.ic_clock_alarm,
+                                    icon = FreshIcons.ClockAlarm,
                                     text = deadline,
                                     tint = deadlineColor,
                                     modifier = Modifier.padding(end = TimeItemEndPadding),
@@ -616,7 +616,7 @@ fun NoteCard(
                             }
                             if (repeat != null) {
                                 TimeProperty(
-                                    icon = R.drawable.ic_arrow_repeat,
+                                    icon = FreshIcons.ArrowRepeat,
                                     text = repeat,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(end = TimeItemEndPadding),

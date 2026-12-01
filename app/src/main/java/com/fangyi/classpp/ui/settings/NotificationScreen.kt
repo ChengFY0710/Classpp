@@ -41,6 +41,7 @@ import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SettingsInfoHeaderCard
 import com.fangyi.freshui.component.SheetBottomSlack
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.Motion
@@ -195,7 +196,7 @@ fun NotificationScreen(
                 // 做 45° 同色淡出渐变，见 SettingsInfoHeaderCard），与个性化页头部卡同构
                 CardSection {
                     SettingsInfoHeaderCard(
-                        icon = R.drawable.ic_alert,
+                        icon = FreshIcons.Alert,
                         iconColor = MaterialTheme.colorScheme.primary,
                         title = stringResource(R.string.notification_header_title),
                         description = stringResource(R.string.notification_header_description),

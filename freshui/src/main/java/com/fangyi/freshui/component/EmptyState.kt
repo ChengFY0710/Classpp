@@ -1,6 +1,5 @@
 package com.fangyi.freshui.component
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,7 +61,7 @@ private val EmptyStateActionVerticalPadding = 10.dp
  */
 @Composable
 fun EmptyState(
-    @DrawableRes icon: Int,
+    icon: ImageVector,
     title: String,
     description: String,
     modifier: Modifier = Modifier,
@@ -82,7 +81,7 @@ fun EmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
-                painter = painterResource(icon),
+                imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(EmptyStateIconSize),

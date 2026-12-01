@@ -10,6 +10,7 @@ import com.fangyi.freshui.component.MenuPlacement
 import com.fangyi.freshui.component.PopupMenuItem
 import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
+import com.fangyi.freshui.icon.FreshIcons
 import dev.chrisbanes.haze.HazeState
 
 /** 菜单上缘压进卡片底部的量：菜单贴着卡片长出来，而不是悬空在下方 */
@@ -46,7 +47,7 @@ internal fun CourseContextMenu(
             add(
                 PopupMenuItem(
                     label = stringResource(R.string.edit_copy_course),
-                    icon = R.drawable.ic_copy,
+                    icon = FreshIcons.Copy,
                     onClick = onCopy,
                 ),
             )
@@ -57,7 +58,7 @@ internal fun CourseContextMenu(
                     label = stringResource(
                         if (adjustIsEditing) R.string.edit_edit_adjust else R.string.edit_adjust_course,
                     ),
-                    icon = R.drawable.ic_calendar_arrow_repeat_all,
+                    icon = FreshIcons.CalendarArrowRepeatAll,
                     onClick = onAdjust,
                 ),
             )
@@ -66,7 +67,7 @@ internal fun CourseContextMenu(
             add(
                 PopupMenuItem(
                     label = stringResource(R.string.edit_new_alternate),
-                    icon = R.drawable.ic_table_cell_center_arrow_repeat_all,
+                    icon = FreshIcons.TableCellCenterArrowRepeatAll,
                     onClick = onNewAlternate,
                 ),
             )
@@ -102,7 +103,7 @@ internal fun SlotContextMenu(
         items = listOf(
             PopupMenuItem(
                 label = stringResource(R.string.edit_paste_course),
-                icon = R.drawable.ic_clipboard_paste,
+                icon = FreshIcons.ClipboardPaste,
                 onClick = onPaste,
             ),
         ),

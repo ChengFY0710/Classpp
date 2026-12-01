@@ -56,6 +56,7 @@ import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.tabularNumbers
@@ -257,7 +258,7 @@ internal fun TimeSchemeSheet(
         },
         rightAction = SheetTopAction(
             label = stringResource(R.string.settings_cancel),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -304,7 +305,7 @@ internal fun TimeSchemeSheet(
                             listOf(
                                 PopupMenuItem(
                                     label = renameSchemeLabel,
-                                    icon = R.drawable.ic_rename,
+                                    icon = FreshIcons.Rename,
                                     onClick = {
                                         nameTargetId = scheme.id
                                         nameDraft = scheme.name
@@ -314,7 +315,7 @@ internal fun TimeSchemeSheet(
                                 ),
                                 PopupMenuItem(
                                     label = deleteSchemeLabel,
-                                    icon = R.drawable.ic_delete,
+                                    icon = FreshIcons.Delete,
                                     // 危险操作：error 色 + 自动分割线与「重命名」隔离（B6）
                                     destructive = true,
                                     onClick = {
@@ -446,7 +447,7 @@ internal fun TimeSchemeSheet(
                 // 保存方案：自定义状态下始终可点；点击唤起底部名称输入
                 ActionRowCard(
                     label = stringResource(R.string.time_scheme_save),
-                    icon = R.drawable.ic_add_circle_regular,
+                    icon = FreshIcons.AddCircleRegular,
                     enabled = saveEnabled,
                     onClick = {
                         nameTargetId = null

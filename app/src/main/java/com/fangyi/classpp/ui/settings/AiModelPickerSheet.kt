@@ -30,6 +30,7 @@ import com.fangyi.classpp.data.ai.AiFetchedModel
 import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.freshTextStyles
@@ -86,7 +87,7 @@ internal fun AiModelPickerSheet(
         },
         rightAction = SheetTopAction(
             label = stringResource(R.string.settings_cancel),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,

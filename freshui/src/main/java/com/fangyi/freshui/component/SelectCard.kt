@@ -28,9 +28,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
@@ -241,7 +241,7 @@ private fun SelectCardRow(
             modifier = Modifier.weight(1f),
         )
         Icon(
-            painter = painterResource(R.drawable.ic_checkmark),
+            imageVector = FreshIcons.Checkmark,
             contentDescription = null,
             tint = colors.primary,
             modifier = Modifier

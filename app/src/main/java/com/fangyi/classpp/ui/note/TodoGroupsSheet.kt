@@ -48,6 +48,7 @@ import com.fangyi.freshui.component.SettingsCardwithIconItem
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetPillButton
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
@@ -348,7 +349,7 @@ internal fun TodoGroupsSheet(
         confirmLabel = stringResource(
             if (editing || tagEditing) R.string.edit_confirm else R.string.todo_groups_create,
         ),
-        confirmIcon = if (editing || tagEditing) R.drawable.ic_checkmark_circle else R.drawable.ic_add_circle,
+        confirmIcon = if (editing || tagEditing) FreshIcons.CheckmarkCircle else FreshIcons.AddCircle,
         // 编辑态确认 = 提交草稿并退编辑（分组写回整表、标签写回重排）；普通态「新建」=
         // 挂载底部输入弹卡（两段式，同删除确认框）
         onConfirm = {
@@ -367,7 +368,7 @@ internal fun TodoGroupsSheet(
                 if (editing || tagEditing) R.string.settings_cancel else R.string.todo_groups_close,
             ),
             // 两态都是 ✕ 圆：普通态 = 关闭（白胶囊深色圆），编辑态 = 取消（白胶囊深色圆）
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = requestClose,
@@ -456,7 +457,7 @@ internal fun TodoGroupsSheet(
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_folder_hint,
+                            icon = FreshIcons.FolderHint,
                             label = stringResource(R.string.todo_group_ungrouped),
                             value = ungroupedCount.toString(),
                             onClick = { if (!editing && !tagEditing) onOpenUngrouped() },
@@ -467,7 +468,7 @@ internal fun TodoGroupsSheet(
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_folder,
+                            icon = FreshIcons.Folder,
                             label = stringResource(R.string.todo_group_all),
                             value = totalCount.toString(),
                             onClick = { if (!editing && !tagEditing) onOpenAll() },
@@ -510,20 +511,20 @@ internal fun TodoGroupsSheet(
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_checkbox_checked,
+                            icon = FreshIcons.CheckboxChecked,
                             label = stringResource(R.string.todo_section_completed),
                             value = completedCount.toString(),
                             // 行右侧箭头是设计语言；点击跳转由宿主收起浮层 + 顶栏首位出胶囊
                             onClick = { if (!editing && !tagEditing) onOpenSpecial(TodoSpecialSection.Completed) },
                         ),
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_checkbox_unchecked,
+                            icon = FreshIcons.CheckboxUnchecked,
                             label = stringResource(R.string.todo_section_incomplete),
                             value = incompleteCount.toString(),
                             onClick = { if (!editing && !tagEditing) onOpenSpecial(TodoSpecialSection.Incomplete) },
                         ),
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_checkbox_warning,
+                            icon = FreshIcons.CheckboxWarning,
                             label = stringResource(R.string.todo_section_overdue),
                             value = overdueCount.toString(),
                             onClick = { if (!editing && !tagEditing) onOpenSpecial(TodoSpecialSection.Overdue) },
@@ -535,13 +536,13 @@ internal fun TodoGroupsSheet(
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_pin,
+                            icon = FreshIcons.Pin,
                             label = stringResource(R.string.todo_section_pinned),
                             value = pinnedCount.toString(),
                             onClick = { if (!editing && !tagEditing) onOpenSpecial(TodoSpecialSection.Pinned) },
                         ),
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_archive,
+                            icon = FreshIcons.Archive,
                             label = stringResource(R.string.todo_section_archived),
                             value = archivedCount.toString(),
                             onClick = { if (!editing && !tagEditing) onOpenSpecial(TodoSpecialSection.Archived) },
@@ -553,7 +554,7 @@ internal fun TodoGroupsSheet(
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_delete,
+                            icon = FreshIcons.Delete,
                             label = stringResource(R.string.todo_section_trash),
                             value = deletedCount.toString(),
                             onClick = { if (!editing && !tagEditing) onOpenSpecial(TodoSpecialSection.Trash) },
@@ -581,7 +582,7 @@ internal fun TodoGroupsSheet(
                                 value = todos.count { tag.name in it.tags }.toString(),
                                 // 课程标签只读：锁定前缀，编辑态里重命名/删除置灰
                                 locked = tag.isCourse,
-                                icon = R.drawable.ic_tag,
+                                icon = FreshIcons.Tag,
                                 // 课程标签取与主题相反的课程卡配色（与卡片/顶栏胶囊同源）；
                                 // 用户标签取 colorArgb，未挑色与缺表均回落主题 primary
                                 iconTint = if (tag.isCourse) {
@@ -858,7 +859,7 @@ private fun EditActionRow(
                         label = stringResource(
                             if (params.pinAction == PinAction.Unpin) R.string.settings_cancel else R.string.edit_pin,
                         ),
-                        icon = if (params.pinAction == PinAction.Unpin) R.drawable.ic_pin_off else R.drawable.ic_pin,
+                        icon = if (params.pinAction == PinAction.Unpin) FreshIcons.PinOff else FreshIcons.Pin,
                         containerColor = MaterialTheme.colorScheme.surface,
                         contentColor = if (pinEnabled) MaterialTheme.colorScheme.primary else negative,
                         onClick = params.onPin,
@@ -872,7 +873,7 @@ private fun EditActionRow(
                 }
                 SheetPillButton(
                     label = stringResource(R.string.edit_rename),
-                    icon = R.drawable.ic_rename,
+                    icon = FreshIcons.Rename,
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = if (params.renameEnabled) MaterialTheme.colorScheme.primary else negative,
                     onClick = params.onRename,
@@ -885,7 +886,7 @@ private fun EditActionRow(
                 )
                 SheetPillButton(
                     label = stringResource(R.string.edit_delete),
-                    icon = R.drawable.ic_delete,
+                    icon = FreshIcons.Delete,
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = if (params.hasSelection) MaterialTheme.colorScheme.error else negative,
                     onClick = params.onDelete,

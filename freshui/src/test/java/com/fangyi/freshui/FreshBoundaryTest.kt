@@ -20,6 +20,7 @@ import java.io.File
  * | 4 不出现 17 个共享文案键 | [sharedStringsStayInHost] |
  * | 5 不写裸色值 / 裸字号 | `ColorUsageRulesTest` / `FontUsageRulesTest` |
  * | 6 `theme` 不依赖 `effect` / `motion` / `component` | [themeNeverDependsOnUpperLayers] |
+ * | 7 不引用 drawable 资源（图标一律走 `FreshIcons`） | [libraryUsesNoDrawableResources] |
  *
  * 另加一条模块级检查 [moduleDeclaresNoHostDependency]：源码里偷偷 import 会被上表拦住，
  * 但 `implementation(project(":app"))` 这种构建脚本级的反向依赖只能在这里防。
@@ -142,6 +143,45 @@ class FreshBoundaryTest {
             "边界守卫失败：`:freshui` 不得引入 Glance（小组件是宿主能力）：${buildFile.path}",
             Regex("""\bglance\b""").containsMatchIn(text),
         )
+    }
+
+    /**
+     * 图标守卫：库内图标一律走 [com.fangyi.freshui.icon.FreshIcons]（ImageVector），
+     * 公开参数不得再收 `@DrawableRes`，实现不得再碰 `painterResource` / `R.drawable`
+     * （文案资源 R.string 等不受此限）。注释先剥离，KDoc 里的历史提及不计。
+     */
+    @Test
+    fun libraryUsesNoDrawableResources() {
+        val banned = listOf(
+            "@DrawableRes",
+            "painterResource",
+            "vectorResource",
+            """R\.drawable\.""",
+            """R\.mipmap\.""",
+        ).map(::Regex)
+        val violations = libFiles.flatMap { file ->
+            file.readText(Charsets.UTF_8).stripComments().lines()
+                .mapIndexedNotNull { index, line ->
+                    banned.firstOrNull { it.containsMatchIn(line) }
+                        ?.let { "${file.relativePath()}:${index + 1}: ${line.trim()}" }
+                }
+        }
+        assertTrue(
+            "图标守卫失败：库内不得引用 drawable 资源，图标请用 FreshIcons（ImageVector）" +
+                "（文案资源不受此限）：\n" + violations.joinToString("\n"),
+            violations.isEmpty(),
+        )
+    }
+
+    /** 剥离块注释与行注释，保留换行与行号（块注释按行替换为空白）。 */
+    private fun String.stripComments(): String {
+        val noBlock = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL).replace(this) { match ->
+            match.value.map { if (it == '\n') '\n' else ' ' }.joinToString("")
+        }
+        return noBlock.lineSequence().joinToString("\n") { line ->
+            val idx = line.indexOf("//")
+            if (idx >= 0) line.substring(0, idx) else line
+        }
     }
 
     /** 逐行取出 `import` 语句——只认真正的 import，KDoc 里的包名提及不计（DoD G4 的口径） */

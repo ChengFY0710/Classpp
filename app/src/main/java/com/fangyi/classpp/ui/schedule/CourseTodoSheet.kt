@@ -41,6 +41,7 @@ import com.fangyi.freshui.component.SettingsCardwithIcon
 import com.fangyi.freshui.component.SettingsCardwithIconItem
 import com.fangyi.freshui.component.SheetTextField
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.classpp.ui.note.DEFAULT_DEADLINE_MINUTE
 import com.fangyi.classpp.ui.note.currentMinuteOfDay
@@ -205,7 +206,7 @@ internal fun CourseTodoSheet(
         },
         rightAction = SheetTopAction(
             label = stringResource(R.string.settings_cancel),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -239,7 +240,7 @@ internal fun CourseTodoSheet(
                     SettingsCardwithIcon(
                         items = listOf(
                             SettingsCardwithIconItem(
-                                icon = R.drawable.ic_clock_alarm,
+                                icon = FreshIcons.ClockAlarm,
                                 label = stringResource(R.string.deadline_card_label),
                                 value = stringResource(
                                     if (mode == DeadlineMode.NextClass) {
@@ -249,7 +250,7 @@ internal fun CourseTodoSheet(
                                     },
                                 ),
                                 // 尾部上下箭头：提示「点行弹菜单」而非「进入下一层」（选择行同款）
-                                trailingIcon = R.drawable.ic_chevron_up_down,
+                                trailingIcon = FreshIcons.ChevronUpDown,
                                 onClick = {
                                     // 弹菜单前收键盘（入口行进弹层的通用约定）
                                     focusManager.clearFocus()

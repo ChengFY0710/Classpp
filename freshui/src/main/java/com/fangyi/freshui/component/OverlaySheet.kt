@@ -1,6 +1,5 @@
 package com.fangyi.freshui.component
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -63,7 +62,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.fangyi.freshui.icon.FreshIcons
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -184,7 +184,7 @@ enum class SheetImeBehavior { ContentScroll, IgnoreIme }
 /** 顶栏右侧动作（取消 / 删除…），样式由调用方给出以复用同一颗胶囊按钮。 */
 data class SheetTopAction(
     val label: String,
-    @DrawableRes val icon: Int,
+    val icon: ImageVector,
     val containerColor: Color,
     val contentColor: Color,
     val onClick: () -> Unit,
@@ -334,7 +334,7 @@ fun OverlaySheet(
     // false = 现状全屏形态，布局与手势路径完全不变；参数应静态传入（单个浮层实例内不切换）
     halfScreenEnabled: Boolean = false,
     onDismissed: () -> Unit = {},
-    confirmIcon: Int = com.fangyi.freshui.R.drawable.ic_checkmark_circle,
+    confirmIcon: ImageVector = FreshIcons.CheckmarkCircle,
     // 左胶囊图标尺寸（默认同 SheetPillButton 的 30dp）；只影响确认胶囊，单独调某浮层时传值
     confirmIconSize: Dp = 30.dp,
     // 确认胶囊配色覆盖（可选，需成对传）：null = 现有 primary 底 / onPrimary 字
@@ -991,7 +991,7 @@ private fun OverlaySheetTopBar(
     title: String,
     confirmLabel: String?,
     confirmEnabled: Boolean = true,
-    confirmIcon: Int,
+    confirmIcon: ImageVector,
     confirmIconSize: Dp = 30.dp,
     confirmContainerColor: Color? = null,
     confirmContentColor: Color? = null,
@@ -1175,7 +1175,7 @@ private fun OverlaySheetTopBar(
 @Composable
 fun SheetPillButton(
     label: String,
-    @DrawableRes icon: Int,
+    icon: ImageVector,
     containerColor: Color,
     contentColor: Color,
     onClick: () -> Unit,
@@ -1234,7 +1234,7 @@ fun SheetPillButton(
     ) {
         val iconComposable: @Composable () -> Unit = {
             Icon(
-                painter = painterResource(icon),
+                imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(iconSize),

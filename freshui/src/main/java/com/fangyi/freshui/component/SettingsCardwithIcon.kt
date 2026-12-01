@@ -1,6 +1,5 @@
 package com.fangyi.freshui.component
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -26,10 +25,10 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.R
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
@@ -45,18 +44,18 @@ import com.fangyi.freshui.theme.isDarkTheme
  * 可带右侧 primary 色当前值与灰色描述文字（自动换行、行卡随之长高）。
  *
  * [trailingIcon] 覆盖尾部指示图标（null = 默认主题色右箭头）：选择行传
- * `R.drawable.ic_chevron_up_down`（上下箭头，同 [SettingsCardItem.Select] 行尾规格），
+ * [FreshIcons.ChevronUpDown]（上下箭头，同 [SettingsCardItem.Select] 行尾规格），
  * 提示「点行弹菜单」而非「进入下一层」。
  *
  * [onLongClick] 可选长按回调（带该行窗口坐标，供调用方锚定上下文菜单）；null = 只支持单击。
  */
 @Immutable
 data class SettingsCardwithIconItem(
-    @DrawableRes val icon: Int,
+    val icon: ImageVector,
     val label: String,
     val description: String? = null,
     val value: String? = null,
-    @DrawableRes val trailingIcon: Int? = null,
+    val trailingIcon: ImageVector? = null,
     val onLongClick: ((Rect) -> Unit)? = null,
     val onClick: () -> Unit,
 )
@@ -177,7 +176,7 @@ private fun SettingsCardwithIconRow(item: SettingsCardwithIconItem) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painter = painterResource(item.icon),
+            imageVector = item.icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(24.dp),
@@ -193,7 +192,7 @@ private fun SettingsCardwithIconRow(item: SettingsCardwithIconItem) {
         }
         if (item.trailingIcon != null) {
             Icon(
-                painter = painterResource(item.trailingIcon),
+                imageVector = item.trailingIcon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),

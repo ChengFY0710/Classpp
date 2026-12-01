@@ -67,6 +67,7 @@ import com.fangyi.freshui.component.TagItem
 import com.fangyi.classpp.ui.components.TimeRangeSlider
 import com.fangyi.classpp.ui.components.UrgentFlagCard
 import com.fangyi.classpp.ui.schedule.courseTagColors
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
@@ -326,7 +327,7 @@ internal fun NewTodoSheet(
             // 编辑模式左上改红色「删除」（同 AddCoursePanel）；关闭改走返回/下拉/点遮罩
             SheetTopAction(
                 label = stringResource(R.string.edit_delete),
-                icon = R.drawable.ic_delete_filled,
+                icon = FreshIcons.DeleteFilled,
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
                 contentColorGlass = MaterialTheme.freshColors.onPrimaryGlass,
@@ -335,7 +336,7 @@ internal fun NewTodoSheet(
         } else {
             SheetTopAction(
                 label = stringResource(R.string.settings_cancel),
-                icon = R.drawable.ic_dismiss_circle,
+                icon = FreshIcons.DismissCircle,
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 onClick = onDismiss,
@@ -374,7 +375,7 @@ internal fun NewTodoSheet(
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_folder,
+                            icon = FreshIcons.Folder,
                             label = stringResource(R.string.todo_groups_title),
                             // 右侧当前分组：未选 = 默认「未分组」（选中值随确认落库，见类 KDoc）
                             value = selectedGroupName ?: stringResource(R.string.todo_group_ungrouped),
@@ -394,7 +395,7 @@ internal fun NewTodoSheet(
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_clock_alarm,
+                            icon = FreshIcons.ClockAlarm,
                             label = stringResource(R.string.deadline_card_label),
                             // 右侧当前截止：未设 = 「无」（已设展示见 deadlineEntryValue 声明处）
                             value = deadlineEntryValue,
@@ -824,7 +825,7 @@ internal fun GroupPickSheet(
         // 左上「新建」（同 TodoGroupsSheet 普通态）：点开命名卡，不当作确认语义——本浮层
         // 没有需要确认的动作，确认槽只借位置与配色（与分组浮层一致的蓝胶囊）
         confirmLabel = stringResource(R.string.todo_groups_create),
-        confirmIcon = R.drawable.ic_add_circle,
+        confirmIcon = FreshIcons.AddCircle,
         onConfirm = {
             createDraft = ""
             createMounted = true
@@ -832,7 +833,7 @@ internal fun GroupPickSheet(
         },
         rightAction = SheetTopAction(
             label = stringResource(R.string.todo_groups_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -855,7 +856,7 @@ internal fun GroupPickSheet(
                 SettingsCardwithIcon(
                     items = listOf(
                         SettingsCardwithIconItem(
-                            icon = R.drawable.ic_folder_hint,
+                            icon = FreshIcons.FolderHint,
                             label = stringResource(R.string.todo_group_ungrouped),
                             value = todos.count { it.group == null }.toString(),
                             onClick = { onPick(null) },

@@ -55,6 +55,7 @@ import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SettingsInfoHeaderCard
 import com.fangyi.freshui.component.SheetBottomSlack
 import com.fangyi.freshui.component.SheetInfoBanner
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
@@ -303,7 +304,7 @@ fun AISettingsScreen(
 
                         CardSection {
                             SettingsInfoHeaderCard(
-                                icon = R.drawable.ic_ai,
+                                icon = FreshIcons.Ai,
                                 title = stringResource(R.string.ai_settings_header_title),
                                 description = stringResource(R.string.ai_settings_header_description),
                             )

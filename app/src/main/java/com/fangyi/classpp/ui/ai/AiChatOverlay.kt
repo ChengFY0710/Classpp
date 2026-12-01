@@ -84,6 +84,7 @@ import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.component.SwipeCoordinator
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.component.rememberImeVisible
 import com.fangyi.freshui.motion.Motion
@@ -891,14 +892,14 @@ fun AiChatOverlay(
         // 左上「对话」= 打开「所有对话」管理浮层；没有对话时按钮保持可点、点击无反应。
         // 配色与右上「关闭」胶囊同款（白底深色字），不再用确认默认的蓝底白字
         confirmLabel = stringResource(R.string.ai_sheet_chat),
-        confirmIcon = R.drawable.ic_add_circle,
+        confirmIcon = FreshIcons.AddCircle,
         confirmContainerColor = MaterialTheme.colorScheme.surface,
         confirmContentColor = MaterialTheme.colorScheme.onSurface,
         onConfirm = ::openConversations,
         // 右上「关闭」：白胶囊深色 ✕，点击即收起浮层（与其它浮层顶栏关闭同一颗胶囊）
         rightAction = SheetTopAction(
             label = stringResource(R.string.ai_sheet_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,

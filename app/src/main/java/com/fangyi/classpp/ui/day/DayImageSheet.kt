@@ -45,6 +45,7 @@ import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.DayImageCellShape
 import dev.chrisbanes.haze.HazeState
@@ -138,7 +139,7 @@ fun DayImageSheet(
     OverlaySheet(
         title = stringResource(R.string.day_image_sheet_title),
         confirmLabel = stringResource(R.string.day_image_import),
-        confirmIcon = R.drawable.ic_add_circle,
+        confirmIcon = FreshIcons.AddCircle,
         onConfirm = {
             pickerLauncher.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -146,7 +147,7 @@ fun DayImageSheet(
         },
         rightAction = SheetTopAction(
             label = stringResource(R.string.day_image_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -163,7 +164,7 @@ fun DayImageSheet(
         if (images.isEmpty()) {
             // 空图库：复用通用空态（图标 + 标题 + 描述），引导从顶栏「导入」添加
             EmptyState(
-                icon = R.drawable.ic_image,
+                icon = FreshIcons.Image,
                 title = stringResource(R.string.day_image_empty_title),
                 description = stringResource(R.string.day_image_empty_desc),
             )
@@ -299,7 +300,7 @@ private fun ImageMenuPopup(
                 items = listOf(
                     PopupMenuItem(
                         label = stringResource(R.string.day_image_delete),
-                        icon = R.drawable.ic_delete,
+                        icon = FreshIcons.Delete,
                         enabled = deleteEnabled,
                         destructive = true,
                         onClick = onDelete,

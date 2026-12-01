@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.R
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.BottomColorSelectCard
 import com.fangyi.freshui.component.BottomNumberSelectCard
 import com.fangyi.freshui.component.BottomSelectCard
@@ -68,7 +68,7 @@ internal fun OverlaySheetGallery() {
                 onConfirm = {},
                 rightAction = SheetTopAction(
                     label = "取消",
-                    icon = R.drawable.ic_dismiss,
+                    icon = FreshIcons.Dismiss,
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     onClick = {},
@@ -78,7 +78,7 @@ internal fun OverlaySheetGallery() {
                 bottomContent = {
                     SheetPillButton(
                         label = "添加课程",
-                        icon = R.drawable.ic_add,
+                        icon = FreshIcons.Add,
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         onClick = {},
@@ -189,14 +189,14 @@ internal fun OverlayMenuGallery() {
     val menuSections = listOf(
         PopupMenuSection(
             items = listOf(
-                PopupMenuItem(label = "编辑", icon = R.drawable.ic_add),
-                PopupMenuItem(label = "置顶", icon = R.drawable.ic_pin, checked = true),
+                PopupMenuItem(label = "编辑", icon = FreshIcons.Add),
+                PopupMenuItem(label = "置顶", icon = FreshIcons.Pin, checked = true),
             ),
         ),
         PopupMenuSection(
             showDivider = true,
             items = listOf(
-                PopupMenuItem(label = "删除", icon = R.drawable.ic_delete, destructive = true),
+                PopupMenuItem(label = "删除", icon = FreshIcons.Delete, destructive = true),
             ),
         ),
     )

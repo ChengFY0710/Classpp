@@ -43,6 +43,7 @@ import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SettingsInfoHeaderCard
 import com.fangyi.freshui.component.SheetBottomSlack
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.Motion
@@ -580,7 +581,7 @@ private fun ColorModeSection(
     // Primary 色渐变（iconColor 传入后在卡内做 45° 同色淡出渐变，见 SettingsInfoHeaderCard）
     CardSection {
         SettingsInfoHeaderCard(
-            icon = R.drawable.ic_paint_brush,
+            icon = FreshIcons.PaintBrush,
             iconColor = MaterialTheme.colorScheme.primary,
             title = stringResource(R.string.personalization_header_title),
             description = stringResource(R.string.personalization_header_description),

@@ -14,6 +14,7 @@ import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SettingsInfoHeaderCard
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 
 /** 第三方项目致谢条目：项目名 + app 内用途文案 + 仓库链接。 */
 private data class Acknowledgement(
@@ -106,7 +107,7 @@ internal fun AboutThanksSheet(
         title = stringResource(R.string.about_thanks),
         rightAction = SheetTopAction(
             label = stringResource(R.string.switcher_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -120,7 +121,7 @@ internal fun AboutThanksSheet(
         CardSection {
             // 顶部信息头部卡：与设置页同款，说明这一屏是第三方项目致谢列表
             SettingsInfoHeaderCard(
-                icon = R.drawable.ic_heart,
+                icon = FreshIcons.Heart,
                 title = stringResource(R.string.about_thanks_header_title),
                 description = stringResource(R.string.about_thanks_header_description),
             )

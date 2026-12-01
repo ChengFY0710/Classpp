@@ -78,6 +78,7 @@ import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SwipeAction
 import com.fangyi.freshui.component.SwipeCoordinator
 import com.fangyi.classpp.ui.components.labelText
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.containedRubberBandVerticalScroll
@@ -613,7 +614,7 @@ internal fun AiChatCreatedTodoList(
                     key = todo.id,
                     coordinator = swipeCoordinator,
                     delete = SwipeAction(
-                        iconRes = R.drawable.ic_delete,
+                        icon = FreshIcons.Delete,
                         tint = MaterialTheme.colorScheme.error,
                         activeColor = MaterialTheme.colorScheme.error,
                         onActiveColor = MaterialTheme.colorScheme.onError,
@@ -1364,7 +1365,7 @@ internal fun AiChatNotConfigured(
     modifier: Modifier = Modifier,
 ) {
     EmptyState(
-        icon = R.drawable.ic_ai,
+        icon = FreshIcons.Ai,
         title = stringResource(R.string.ai_not_configured_title),
         description = stringResource(R.string.ai_not_configured_hint),
         modifier = modifier,
@@ -1380,7 +1381,7 @@ internal fun AiChatNotConfigured(
 @Composable
 internal fun AiChatEmptyState(modifier: Modifier = Modifier) {
     EmptyState(
-        icon = R.drawable.ic_ai,
+        icon = FreshIcons.Ai,
         title = stringResource(R.string.ai_empty_title),
         description = stringResource(R.string.ai_empty_hint),
         modifier = modifier,

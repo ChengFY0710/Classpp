@@ -56,6 +56,7 @@ import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
@@ -117,7 +118,7 @@ internal fun TodoOverviewSheet(
         confirmLabel = null,
         rightAction = SheetTopAction(
             label = stringResource(R.string.detail_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -132,7 +133,7 @@ internal fun TodoOverviewSheet(
             if (stats.total == 0) {
                 // 空态走统一 EmptyState 组件，同其他浮层空态的视觉语言
                 EmptyState(
-                    icon = R.drawable.ic_clipboard_task,
+                    icon = FreshIcons.ClipboardTask,
                     title = stringResource(R.string.todo_overview_empty_title),
                     description = stringResource(R.string.todo_overview_empty_hint),
                 )

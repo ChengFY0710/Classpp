@@ -54,6 +54,7 @@ import com.fangyi.freshui.component.SheetTextField
 import com.fangyi.freshui.component.SheetTextFieldGroup
 import com.fangyi.freshui.component.SheetTextFieldItem
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
@@ -401,7 +402,7 @@ fun AddCoursePanel(
         rightAction = if (existing != null && onDelete != null) {
             SheetTopAction(
                 label = stringResource(R.string.edit_delete),
-                icon = R.drawable.ic_delete_filled,
+                icon = FreshIcons.DeleteFilled,
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
                 contentColorGlass = MaterialTheme.freshColors.onPrimaryGlass,
@@ -410,7 +411,7 @@ fun AddCoursePanel(
         } else {
             SheetTopAction(
                 label = stringResource(R.string.settings_cancel),
-                icon = R.drawable.ic_dismiss_circle,
+                icon = FreshIcons.DismissCircle,
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 onClick = onDismiss,

@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
@@ -68,6 +69,7 @@ import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PressShade
@@ -163,7 +165,7 @@ private enum class UpdateFailureKind { Check, Changelog, Download, Verify, Insta
 private data class UpdateSheetSpec(
     val title: String,
     val confirmLabel: String? = null,
-    val confirmIcon: Int = R.drawable.ic_checkmark_circle,
+    val confirmIcon: ImageVector = FreshIcons.CheckmarkCircle,
     val onConfirm: () -> Unit = {},
     val rightAction: SheetTopAction,
     val dismissible: Boolean,
@@ -378,25 +380,25 @@ internal fun AboutUpdateSheet(
     val spec: UpdateSheetSpec = when (current) {
         is UpdateSheetState.CheckingUpdate -> UpdateSheetSpec(
             title = checkTitle,
-            rightAction = sheetAction(closeLabel, R.drawable.ic_dismiss_circle) { dismiss() },
+            rightAction = sheetAction(closeLabel, FreshIcons.DismissCircle) { dismiss() },
             dismissible = false,
         )
 
         is UpdateSheetState.LoadingChangelog -> UpdateSheetSpec(
             title = changelogTitle,
-            rightAction = sheetAction(closeLabel, R.drawable.ic_dismiss_circle) { dismiss() },
+            rightAction = sheetAction(closeLabel, FreshIcons.DismissCircle) { dismiss() },
             dismissible = false,
         )
 
         is UpdateSheetState.Changelog -> UpdateSheetSpec(
             title = changelogTitle,
-            rightAction = sheetAction(closeLabel, R.drawable.ic_dismiss_circle) { dismiss() },
+            rightAction = sheetAction(closeLabel, FreshIcons.DismissCircle) { dismiss() },
             dismissible = true,
         )
 
         is UpdateSheetState.UpToDate -> UpdateSheetSpec(
             title = checkTitle,
-            rightAction = sheetAction(closeLabel, R.drawable.ic_dismiss_circle) { dismiss() },
+            rightAction = sheetAction(closeLabel, FreshIcons.DismissCircle) { dismiss() },
             dismissible = true,
         )
 
@@ -404,9 +406,9 @@ internal fun AboutUpdateSheet(
             val actionLabel = if (current.update.canDownload) updateLabel else releaseLabel
             val actionIcon = if (current.update.canDownload) {
                 // 与确认按钮同款图标
-                R.drawable.ic_checkmark_circle
+                FreshIcons.CheckmarkCircle
             } else {
-                R.drawable.ic_arrow_export_up
+                FreshIcons.ArrowExportUp
             }
             val action: () -> Unit = {
                 if (current.update.canDownload) {
@@ -436,7 +438,7 @@ internal fun AboutUpdateSheet(
                     onConfirm = action,
                     rightAction = sheetAction(
                         closeLabel,
-                        R.drawable.ic_dismiss_circle,
+                        FreshIcons.DismissCircle,
                     ) { dismiss() },
                     dismissible = true,
                     confirmAtEnd = true,
@@ -446,7 +448,7 @@ internal fun AboutUpdateSheet(
 
         is UpdateSheetState.Downloading -> UpdateSheetSpec(
             title = checkTitle,
-            rightAction = sheetAction(closeLabel, R.drawable.ic_dismiss_circle) {
+            rightAction = sheetAction(closeLabel, FreshIcons.DismissCircle) {
                 currentJob?.cancel()
                 currentJob = null
                 state = UpdateSheetState.Available(current.update)
@@ -457,7 +459,7 @@ internal fun AboutUpdateSheet(
         is UpdateSheetState.InstallPermission -> UpdateSheetSpec(
             title = checkTitle,
             confirmLabel = settingsLabel,
-            confirmIcon = R.drawable.ic_arrow_circle_right_filled,
+            confirmIcon = FreshIcons.ArrowCircleRightFilled,
             onConfirm = {
                 if (ApkInstaller.openInstallPermissionSettings(context)) {
                     // 授权页返回后停在更新提示，用户可直接再次点「更新」
@@ -467,7 +469,7 @@ internal fun AboutUpdateSheet(
                 }
             },
             // 左「关闭」直接关闭浮层，右「去设置」打开系统安装权限页
-            rightAction = sheetAction(closeLabel, R.drawable.ic_dismiss_circle) { dismiss() },
+            rightAction = sheetAction(closeLabel, FreshIcons.DismissCircle) { dismiss() },
             dismissible = true,
             confirmAtEnd = true,
         )
@@ -483,11 +485,11 @@ internal fun AboutUpdateSheet(
             }
             val rightAction = if (forcedUpdate != null) {
                 // 强制更新失败：先回到不可关闭的更新提示，避免把用户留在失败页
-                sheetAction(backLabel, R.drawable.ic_arrow_circle_left) {
+                sheetAction(backLabel, FreshIcons.ArrowCircleLeft) {
                     state = UpdateSheetState.Available(forcedUpdate)
                 }
             } else {
-                sheetAction(closeLabel, R.drawable.ic_dismiss_circle) { dismiss() }
+                sheetAction(closeLabel, FreshIcons.DismissCircle) { dismiss() }
             }
             UpdateSheetSpec(
                 // 检查更新链路标题恒为「检查更新」，具体失败类型由内容卡说明
@@ -497,7 +499,7 @@ internal fun AboutUpdateSheet(
                     checkTitle
                 },
                 confirmLabel = retryLabel,
-                confirmIcon = R.drawable.ic_arrow_repeat,
+                confirmIcon = FreshIcons.ArrowRepeat,
                 onConfirm = primaryAction,
                 rightAction = rightAction,
                 dismissible = forcedUpdate == null,
@@ -624,7 +626,7 @@ private fun UpdateLoadingContent(text: String) {
 private fun UpdateUpToDateContent(localVersionName: String) {
     CardSection {
         SettingsInfoHeaderCard(
-            icon = R.drawable.ic_checkmark_circle,
+            icon = FreshIcons.CheckmarkCircle,
             title = stringResource(R.string.about_update_up_to_date_title),
             description = stringResource(
                 R.string.about_update_up_to_date_desc,
@@ -765,7 +767,7 @@ private fun UpdateReleaseCard(
 private fun UpdateAvailableContent(update: AvailableUpdate) {
     CardSection {
         SettingsInfoHeaderCard(
-            icon = R.drawable.ic_arrow_circle_up_filled,
+            icon = FreshIcons.ArrowCircleUpFilled,
             title = stringResource(R.string.about_update_available_title),
             description = updateVersionDescription(update),
         )
@@ -822,7 +824,7 @@ private fun UpdateDownloadingContent(state: UpdateSheetState.Downloading) {
     val context = LocalContext.current
     CardSection {
         SettingsInfoHeaderCard(
-            icon = R.drawable.ic_arrow_download,
+            icon = FreshIcons.ArrowDownload,
             title = stringResource(R.string.about_update_downloading_title),
             description = stringResource(
                 R.string.about_update_version_desc_no_date,
@@ -864,7 +866,7 @@ private fun UpdateDownloadingContent(state: UpdateSheetState.Downloading) {
 private fun UpdatePermissionContent(update: AvailableUpdate) {
     CardSection {
         SettingsInfoHeaderCard(
-            icon = R.drawable.ic_info,
+            icon = FreshIcons.Info,
             title = stringResource(R.string.about_update_permission_title),
             description = updateVersionDescription(update),
         )
@@ -896,7 +898,7 @@ private fun UpdateFailedContent(
     }
     CardSection {
         SettingsInfoHeaderCard(
-            icon = R.drawable.ic_info_regular,
+            icon = FreshIcons.InfoRegular,
             title = stringResource(titleRes),
             description = update?.let { updateVersionDescription(it) }
                 ?: stringResource(R.string.about_current_version, localVersionName),
@@ -977,7 +979,7 @@ private fun updateVersionDescription(update: AvailableUpdate): String =
 @Composable
 private fun sheetAction(
     label: String,
-    icon: Int,
+    icon: ImageVector,
     primary: Boolean = false,
     onClick: () -> Unit,
 ): SheetTopAction {

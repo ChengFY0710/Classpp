@@ -1,6 +1,5 @@
 package com.fangyi.freshui.component
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
@@ -62,7 +61,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.fangyi.freshui.icon.FreshIcons
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -147,7 +147,7 @@ data class GroupCardItem(
     val value: String? = null,
     val pinned: Boolean = false,
     val locked: Boolean = false,
-    @DrawableRes val icon: Int? = null,
+    val icon: ImageVector? = null,
     val iconTint: Color? = null,
 )
 
@@ -451,7 +451,7 @@ private fun GroupCardRowContent(
     ) {
         item.icon?.let { icon ->
             Icon(
-                painter = painterResource(icon),
+                imageVector = icon,
                 contentDescription = null,
                 tint = item.iconTint ?: MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(IconSize),
@@ -460,7 +460,7 @@ private fun GroupCardRowContent(
         }
         if (item.pinned) {
             Icon(
-                painter = painterResource(R.drawable.ic_pin),
+                imageVector = FreshIcons.Pin,
                 contentDescription = pinnedContentDescription,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(PinMarkSize),
@@ -496,9 +496,7 @@ private fun GroupCardRowTrailing(
     ) { isEditing ->
         if (isEditing) {
             Icon(
-                painter = painterResource(
-                    if (selected) R.drawable.ic_checkbox_checked else R.drawable.ic_checkbox_unchecked,
-                ),
+                imageVector = if (selected) FreshIcons.CheckboxChecked else FreshIcons.CheckboxUnchecked,
                 contentDescription = null,
                 tint = if (selected) MaterialTheme.colorScheme.primary
                 else MaterialTheme.freshColors.secondaryText,

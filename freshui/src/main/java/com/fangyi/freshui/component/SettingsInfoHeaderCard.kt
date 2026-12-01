@@ -1,7 +1,5 @@
 package com.fangyi.freshui.component
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,12 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -29,8 +27,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -69,24 +67,29 @@ private const val IconGradientEndAlpha = 0.25f
  *
  * 规格（对齐 [SettingsCard]）：
  * - 图标 [InfoHeaderIconSize]（[iconSize] 可调）：[iconColor] 为 45° 斜向渐变起点
- *   （100% 不透明 → 25% 同色，右下淡出），调用点可换色；图标本身的 fillColor 不参与
- *   着色，镂空处透出卡面底色；
- *   [tintIcon] = false 时图标保持原色（应用 Logo 等自带配色的资源），不做渐变着色；
+ *   （100% 不透明 → 25% 同色，右下淡出），调用点可换色；图标本身的填充色不参与
+ *   着色，镂空处透出卡面底色；位图 Logo 等非 ImageVector 图标走 [iconSlot]；
+ *   [tintIcon] = false 时图标保持 ImageVector 原色，不做渐变着色；
  *   [iconShape] 非空时按该连续曲率形状裁剪（应用图标位图用）；
  *   [iconScale] 可把图标内容在槽位内再放大（超出部分被 [iconShape] 裁掉）；
  * - 标题：fieldLabel（16sp SemiBold onSurface），与设置卡行 label 同款；
  * - 说明：settingsDescription（14sp/20sp Normal secondaryText），不限行数、按文案自然换行，
  *   行数增减时卡片高度随之伸缩，说明距卡底的留白保持不变；
  * - 纯展示：无点击与按压反馈。
+ *
+ * [icon] 与 [iconSlot] 必须且只能传一个：矢量图标走 [icon]，位图 / 任意自定义内容走
+ * [iconSlot]（槽位会拿到已按 [iconSize] / [iconShape] / [iconScale] 处理好的 Modifier，
+ * 内容需自行消费它）。
  */
 @Composable
 fun SettingsInfoHeaderCard(
-    @DrawableRes icon: Int,
     title: String,
     description: String,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    iconSlot: (@Composable (Modifier) -> Unit)? = null,
     iconColor: Color = MaterialTheme.colorScheme.primary,
-    // false = 保留图标原色（应用 Logo 等品牌资源）；true = 走 [GradientTintedIcon] 渐变成色
+    // false = 保留图标原色（tintIcon 关闭时按 ImageVector 自带填充色渲染）
     tintIcon: Boolean = true,
     // 图标边长（默认 40dp）；关于页应用图标可传更大值
     iconSize: Dp = InfoHeaderIconSize,
@@ -95,6 +98,9 @@ fun SettingsInfoHeaderCard(
     // 图标内容在槽位内的额外缩放（1f = 不缩放）；> 1 需同时传 [iconShape] 兜住溢出
     iconScale: Float = 1f,
 ) {
+    require((icon == null) != (iconSlot == null)) {
+        "SettingsInfoHeaderCard：icon 与 iconSlot 必须且只能传一个（位图 Logo 走 iconSlot）"
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -131,18 +137,18 @@ fun SettingsInfoHeaderCard(
                     Modifier
                 },
             )
-            if (tintIcon) {
-                GradientTintedIcon(
-                    icon = icon,
+            when {
+                iconSlot != null -> iconSlot(iconModifier)
+                tintIcon -> GradientTintedIcon(
+                    icon = icon!!,
                     color = iconColor,
                     modifier = iconModifier,
                 )
-            } else {
-                Image(
-                    painter = painterResource(icon),
+                else -> Icon(
+                    imageVector = icon!!,
                     contentDescription = null,
-                    // 位图图标铺满槽位（不做 letterbox），再由 [iconShape] 裁出圆滑轮廓
-                    contentScale = ContentScale.Crop,
+                    // 保留原色：tint 关闭时按 ImageVector 自带填充色渲染
+                    tint = Color.Unspecified,
                     modifier = iconModifier,
                 )
             }
@@ -173,11 +179,11 @@ fun SettingsInfoHeaderCard(
  */
 @Composable
 internal fun GradientTintedIcon(
-    @DrawableRes icon: Int,
+    icon: ImageVector,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val painter = painterResource(icon)
+    val painter = rememberVectorPainter(icon)
     Spacer(
         modifier = modifier.drawWithCache {
             // 45° 斜向（左上 → 右下）：同色 100% → 25%

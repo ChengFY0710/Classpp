@@ -35,12 +35,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import com.fangyi.freshui.component.fieldTapHotZone
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.PillShape
@@ -146,7 +146,7 @@ fun SheetSearchField(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_search),
+            imageVector = FreshIcons.Search,
             contentDescription = null,
             tint = MaterialTheme.freshColors.secondaryText,
             modifier = Modifier.size(24.dp),
@@ -189,7 +189,7 @@ fun SheetSearchField(
         if (value.isNotEmpty()) {
             Spacer(Modifier.width(12.dp))
             Icon(
-                painter = painterResource(R.drawable.ic_dismiss_circle),
+                imageVector = FreshIcons.DismissCircle,
                 contentDescription = clearContentDescription.ifEmpty { null },
                 tint = MaterialTheme.freshColors.secondaryText,
                     // 按压反馈直接落在 24dp 图标圆上：玻璃 + API 31+ 走 pressScale Q弹，

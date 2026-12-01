@@ -37,7 +37,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import com.fangyi.freshui.component.fieldTapHotZone
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.PillShape
@@ -275,7 +275,7 @@ fun WebAddressBar(
                 )
             } else {
                 Icon(
-                    painter = painterResource(R.drawable.ic_globe),
+                    imageVector = FreshIcons.Globe,
                     contentDescription = null,
                     tint = MaterialTheme.freshColors.secondaryText,
                     modifier = Modifier.size(24.dp),
@@ -357,7 +357,7 @@ fun WebAddressBar(
                 WebAddressBarAction.Open -> {
                     Spacer(Modifier.width(12.dp))
                     Icon(
-                        painter = painterResource(R.drawable.ic_arrow_circle_right_filled),
+                        imageVector = FreshIcons.ArrowCircleRightFilled,
                         contentDescription = openLabel,
                         tint = MaterialTheme.colorScheme.primary,
                         // 按压反馈直接落在 24dp 图标圆上：玻璃 + API 31+ 走 pressScale Q弹，
@@ -375,7 +375,7 @@ fun WebAddressBar(
                 WebAddressBarAction.More -> {
                     Spacer(Modifier.width(12.dp))
                     Icon(
-                        painter = painterResource(R.drawable.ic_more_circle),
+                        imageVector = FreshIcons.MoreCircle,
                         contentDescription = moreLabel,
                         tint = MaterialTheme.colorScheme.primary,
                         // 只读 / 状态态保留 more 图标但不可点：识别期间切 UA 会重载网页，

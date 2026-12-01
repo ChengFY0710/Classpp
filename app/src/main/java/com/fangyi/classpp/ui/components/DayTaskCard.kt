@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.TimeText
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.classpp.ui.schedule.CourseColor
@@ -1035,7 +1036,7 @@ private fun ColumnScope.NarrowTodoContent(task: DayTask.Todo, lines: DayTaskText
         ) {
             task.deadlineText?.let { deadline ->
                 TimeProperty(
-                    icon = R.drawable.ic_clock_alarm,
+                    icon = FreshIcons.ClockAlarm,
                     text = deadline,
                     tint = task.deadlineColor,
                     modifier = Modifier.padding(end = TaskPropertyItemEndPadding),
@@ -1045,7 +1046,7 @@ private fun ColumnScope.NarrowTodoContent(task: DayTask.Todo, lines: DayTaskText
             }
             task.repeatText?.let { repeat ->
                 TimeProperty(
-                    icon = R.drawable.ic_arrow_repeat,
+                    icon = FreshIcons.ArrowRepeat,
                     text = repeat,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(end = TaskPropertyItemEndPadding),
@@ -1185,7 +1186,7 @@ private fun VerticalTodoContent(
                 // 重叠分列后卡可能只剩一半宽：属性项单行省略，避免逐字折行（图 5 同款截断）
                 task.deadlineText?.let { deadline ->
                     TimeProperty(
-                        icon = R.drawable.ic_clock_alarm,
+                        icon = FreshIcons.ClockAlarm,
                         text = deadline,
                         tint = task.deadlineColor,
                         modifier = Modifier.padding(end = TaskPropertyItemEndPadding),
@@ -1195,7 +1196,7 @@ private fun VerticalTodoContent(
                 }
                 task.repeatText?.let { repeat ->
                     TimeProperty(
-                        icon = R.drawable.ic_arrow_repeat,
+                        icon = FreshIcons.ArrowRepeat,
                         text = repeat,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(end = TaskPropertyItemEndPadding),

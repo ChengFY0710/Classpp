@@ -14,6 +14,7 @@ import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SettingsInfoHeaderCard
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 
 /**
@@ -63,7 +64,7 @@ internal fun ImportScheduleSheet(
         confirmLabel = null,
         rightAction = SheetTopAction(
             label = stringResource(R.string.switcher_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -82,7 +83,7 @@ internal fun ImportScheduleSheet(
                 // 顶部信息头部卡（与设置页同款）：各类导入方式的总说明，
                 // 教务未适配时引导去试拾光或 Wakeup 导入
                 SettingsInfoHeaderCard(
-                    icon = R.drawable.ic_calendar_arrow_down,
+                    icon = FreshIcons.CalendarArrowDown,
                     title = stringResource(R.string.import_sheet_header_title),
                     description = stringResource(R.string.import_sheet_header_desc),
                 )

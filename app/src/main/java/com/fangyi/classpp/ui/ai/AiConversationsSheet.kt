@@ -32,6 +32,7 @@ import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.freshTextStyles
@@ -88,12 +89,12 @@ internal fun AiConversationsSheet(
     OverlaySheet(
         title = stringResource(R.string.ai_conversations_title),
         confirmLabel = stringResource(R.string.ai_conversations_new),
-        confirmIcon = R.drawable.ic_add_circle,
+        confirmIcon = FreshIcons.AddCircle,
         // 「新建」：新建对话并关闭浮层（回调由调用方收口）
         onConfirm = onCreate,
         rightAction = SheetTopAction(
             label = stringResource(R.string.ai_sheet_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,

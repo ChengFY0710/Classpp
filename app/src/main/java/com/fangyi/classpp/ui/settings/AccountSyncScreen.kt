@@ -72,6 +72,7 @@ import com.fangyi.freshui.component.SettingsInfoHeaderCard
 import com.fangyi.freshui.component.SheetBottomSlack
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.PageSlideOverlay
@@ -775,7 +776,7 @@ private fun AccountSyncContent(
                 // 顶部无题分组：头部卡 + 账号状态/登录入口，组内卡间距 10dp
                 CardSection {
                     SettingsInfoHeaderCard(
-                        icon = R.drawable.ic_arrow_sync_circle,
+                        icon = FreshIcons.ArrowSyncCircle,
                         title = schoolText(spec.headerTitle),
                         description = schoolText(spec.headerDescription),
                     )
@@ -1351,7 +1352,7 @@ private fun SyncPreviewSheet(
         },
         rightAction = SheetTopAction(
             label = stringResource(R.string.settings_cancel),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,

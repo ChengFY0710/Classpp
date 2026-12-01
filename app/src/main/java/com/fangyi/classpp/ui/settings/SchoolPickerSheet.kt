@@ -48,6 +48,7 @@ import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.component.firstLatinLetter
 import com.fangyi.freshui.component.groupInAlphabetOrder
 import com.fangyi.classpp.ui.schools.schoolText
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -132,7 +133,7 @@ internal fun SchoolPickerSheet(
         title = stringResource(R.string.school_picker_title),
         rightAction = SheetTopAction(
             label = stringResource(R.string.switcher_close),
-            icon = R.drawable.ic_dismiss_circle,
+            icon = FreshIcons.DismissCircle,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onDismiss,
@@ -186,7 +187,7 @@ internal fun SchoolPickerSheet(
                     // 搜索框与下方内容同属两个分段：静止时保持 18dp 分段间距
                     CardSection(modifier = Modifier.padding(top = SheetSectionSpacingBetween)) {
                         EmptyState(
-                            icon = R.drawable.ic_search,
+                            icon = FreshIcons.Search,
                             title = stringResource(R.string.school_search_no_result_title),
                             description = stringResource(R.string.school_search_no_result_desc),
                         )

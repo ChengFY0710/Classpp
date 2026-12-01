@@ -53,12 +53,12 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import com.fangyi.freshui.component.fieldTapHotZone
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
@@ -389,7 +389,7 @@ fun TagChoosingCard(
                     )
                     Spacer(Modifier.weight(1f))
                     Icon(
-                        painter = painterResource(R.drawable.ic_chevron_down),
+                        imageVector = FreshIcons.ChevronDown,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
@@ -477,7 +477,7 @@ private fun TagCapsule(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_tag),
+            imageVector = FreshIcons.Tag,
             contentDescription = null,
             tint = contentColor,
             modifier = Modifier.size(TagIconSize),
@@ -523,7 +523,7 @@ private fun TagDeleteMenu(
                 items = listOf(
                     PopupMenuItem(
                         label = deleteLabel,
-                        icon = R.drawable.ic_delete,
+                        icon = FreshIcons.Delete,
                         destructive = true,
                         onClick = onDelete,
                     ),
