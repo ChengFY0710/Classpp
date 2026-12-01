@@ -163,6 +163,28 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
+    fun rowHeightDividesUsableHeightEqually() {
+        // 行区 = 组件高 - 卡内距 22 - 标题行 20 - 标题下间距 6；行距 8×（行数-1）折进槽位
+        // 157dp、2 行：行区 109 → (109 - 8) / 2 = 50.5dp
+        assertEquals(50.5f, rowHeightFor(157.dp, rows = 2).value, 0.01f)
+        // 200dp、3 行：行区 152 → (152 - 16) / 3 ≈ 45.33dp
+        assertEquals(45.333f, rowHeightFor(200.dp, rows = 3).value, 0.01f)
+        // 无行可放时不产生高度
+        assertEquals(0f, rowHeightFor(157.dp, rows = 0).value, 0.01f)
+    }
+
+    @Test
+    fun explicitRowHeightsPreserveTotalHeight() {
+        // 回归（首张卡高一个 RowGap）：等高行卡 × 行数 + 行距合计必须恰好铺满行区，
+        // 即首末行贴边、总高与行距都不变，只有每张卡高度变得一致
+        listOf(110.dp, 140.dp, 157.dp, 200.dp, 260.dp, 400.dp).forEach { height ->
+            val rows = maxRowsForHeight(height)
+            val total = rowHeightFor(height, rows) * rows + 8.dp * (rows - 1)
+            assertEquals((height - 48.dp).value, total.value, 0.01f)
+        }
+    }
+
+    @Test
     fun fourByTwoShowsTwoCoursesAndTallerShowsThree() {
         // 回归：15:00 时已上完的 a、b 隐藏，4×2（157dp）显示 c、d；200dp 起显示 c、d、e
         val rows = selectWindow(fiveRows, nowMinute = 15 * 60, maxRowsForHeight(157.dp))
