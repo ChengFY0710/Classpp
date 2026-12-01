@@ -2,6 +2,7 @@ package com.fangyi.freshui.motion
 
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.EaseOutExpo
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -373,6 +374,24 @@ object Motion {
     const val BlurRevealExitMillis = 200
 
     /**
+     * 让位 → 浮现展开（RevealExpandable）的槽位让位时长：出现时槽位高度先在内容全透明的
+     * 状态下从 0 长到全高、邻卡逐帧被推开，配合 [ExpoOut]——前段极快、长尾轻收，大部分
+     * 让位在头一百毫秒内走完，「腾地方」先于内容现身。退场不用本值：收起仍走
+     * [collapseSpring]（内容先谢幕，槽位再收拢）。
+     */
+    const val RevealSlotExpandMillis = 300
+
+    /**
+     * 槽位让位到内容浮现的领先量（RevealExpandable）：从槽位张开的瞬间算起，播到本值时
+     * 高度已走进 [ExpoOut] 的约 97.9%（160/300，cubic-bezier(0.16,1,0.3,1) 采样；
+     * 150ms 处 97.2% 太贴线），剩下不到 3% 由 [RevealSlotExpandMillis] 的长尾收完——
+     * 内容此时才起播 [BlurRevealEnterMillis] 的模糊浮现，两段尾段重叠约 140ms，读作
+     * 「让位将尽、卡片顺势浮现」。须保证 [ExpoOut] 在本时刻进度 ≥ 0.97
+     * （守卫见 RevealSlotTimingTest）。
+     */
+    const val RevealSlotLeadMillis = 160
+
+    /**
      * 文字交叉模糊的交叉淡入总时长（BlurText）：旧字淡出、新字淡入共用一条进度。
      * 单次换字真实总时长 = [BlurTextAttackMillis] + [BlurTextReleaseMillis]，
      * 三条互相对齐，改一边记得补另一边。
@@ -409,6 +428,14 @@ object Motion {
      * 遮罩、视差等从同一进度派生，自动跟随这一条。
      */
     val Overlay: Easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+
+    /**
+     * 强减速曲线：cubic-bezier(0.16, 1, 0.3, 1)（Material 的 EaseOutExpo）——起步即近全速、
+     * 长尾极缓，位移前 1/3 就基本走完，收尾只剩「落稳」。用于槽位让位这种「先腾地方」的
+     * 开场位移（[RevealSlotExpandMillis]）；与整页层级交叉的进场放大同源（同为 EaseOutExpo，
+     * 那边按单效果参数自包含在 CrossPageSpec 内）。
+     */
+    val ExpoOut: Easing = EaseOutExpo
 
     /**
      * 页面切换的层级交叉时序（[CrossPageSpec]）：「旧页原位沉退、新页延迟后浮入」的

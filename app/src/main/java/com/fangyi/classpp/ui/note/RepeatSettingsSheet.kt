@@ -42,8 +42,8 @@ import com.fangyi.classpp.ui.components.markLabels
 import com.fangyi.classpp.ui.components.toCardText
 import com.fangyi.classpp.ui.components.unitText
 import com.fangyi.freshui.icon.FreshIcons
-import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.RevealExpandable
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
@@ -56,13 +56,13 @@ import java.util.TimeZone
  * 模式同 [GroupPickSheet]——画在表单浮层之后、自建 haze 采样源、后注册 BackHandler）。
  *
  * 结构：类型选择卡（[SelectCard] 单选：无重复/每天/每周/每月/每年/自定义）→ 与类型卡同分组、
- * 随任一重复档位经 [Expandable] 展开的两张卡：「重复待办合并」开关卡（[SettingsCard]，
+ * 随任一重复档位经 [RevealExpandable] 展开的两张卡：「重复待办合并」开关卡（[SettingsCard]，
  * [SettingsCardItem.Toggle]，默认开——列表里整条系列合并成一条滚动卡，关闭则逾期/已完成
  * 分期逐条拆分）与结束设置卡（[SettingsCard]——「结束」选择行弹菜单切 永不/日期/次数，
  * 日期档卡内追加「结束日期」导航行唤起 [BottomDateSelectCard]，次数档追加「重复次数」
  * 导航行（唤起 [BottomNumberSelectCard]）与其下的「打卡模式」开关行，卡高变化经
  * animateContentSize 过渡）→ 选「自定义」
- * 时经 [Expandable] 展开自定义区——「自定义重复」分组内是 [SettingsCard]
+ * 时经 [RevealExpandable] 展开自定义区——「自定义重复」分组内是 [SettingsCard]
  * （「频率」选择行弹行内菜单切天/周/月/年；「每」导航行经 [BottomNumberSelectCard] 选 1..99
  * 的间隔）与方格（[SelectionGrid]，多选）：周 = 一~日、月 = 1~31、年 = 1月~12月，天无方格。
  *
@@ -175,9 +175,10 @@ internal fun RepeatSettingsSheet(
                     },
                 )
                 // 重复待办合并开关 + 结束设置卡：与类型选择卡同分组，随任一重复档位展开/
-                // 收起（合并与结束条件只随重复存在）。合并开关决定列表口径——开 = 整条系列
+                // 收起（合并与结束条件只随重复存在；先让位后模糊浮现，收场先谢幕再收拢，
+                // 见 RevealExpandable）。合并开关决定列表口径——开 = 整条系列
                 // 一条滚动卡（过去的就过去吧），关 = 逾期/已完成分期逐条拆分
-                Expandable(expanded = draft.type != RepeatType.None) {
+                RevealExpandable(expanded = draft.type != RepeatType.None) {
                     Column(verticalArrangement = Arrangement.spacedBy(CardSectionSpacing)) {
                         SettingsCard(
                             items = listOf(
@@ -268,9 +269,10 @@ internal fun RepeatSettingsSheet(
                     }
                 }
             }
-            // 自定义区随「自定义」档位展开/收起（高度动画，兄弟内容逐帧让位，同日期卡子行）；
+            // 自定义区随「自定义」档位展开/收起（先让位后模糊浮现，收场先谢幕再收拢，
+            // 见 RevealExpandable）；
             // 频率/间隔卡与方格同属「自定义重复」一个分组，组内走 CardSection 默认节奏
-            Expandable(expanded = draft.type == RepeatType.Custom) {
+            RevealExpandable(expanded = draft.type == RepeatType.Custom) {
                 CardSection(title = stringResource(R.string.repeat_custom_section)) {
                     SettingsCard(
                         // 选择行菜单叠在本浮层上，模糊本层内容（采样源同顶栏）

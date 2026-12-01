@@ -30,13 +30,15 @@ import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
 import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.BlurText
+import com.fangyi.freshui.motion.RevealExpandable
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 卡片陈列：信息卡、校验横幅、待办清单卡、可滑卡壳、待办卡片、AI 输入条、通用行卡，
- * 以及动效原语 BlurReveal（模糊浮现 / 消失）与 BlurText（文字交叉模糊）的演示。
+ * 以及动效原语的演示：BlurReveal（模糊浮现 / 消失）、BlurText（文字交叉模糊）与
+ * RevealExpandable（先让位、再模糊浮现的两段式展开）。
  *
  * [NoteCardSwipeLayer] 只在有 [com.fangyi.freshui.component.NoteCardSwipe] 时暴露左滑动作；
  * 静态预览传 null，展示的就是无手势的纯卡壳。
@@ -417,6 +419,37 @@ internal fun CardGallery() {
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
+                }
+            }
+        }
+    }
+
+    ShowcaseSection("RevealExpandable 让位后模糊浮现") {
+        ShowcaseCard {
+            ShowcaseField {
+                var shown by remember { mutableStateOf(false) }
+                SheetCard(onClick = { shown = !shown }) {
+                    Text(
+                        text = if (shown) "点我收起：卡先谢幕，槽位再收拢" else "点我展开：邻卡先让位，卡再浮现",
+                        style = MaterialTheme.freshTextStyles.fieldLabel,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                RevealExpandable(expanded = shown) {
+                    SheetCard(onClick = {}) {
+                        Text(
+                            text = "让位到约 97% 后，内容才开始模糊浮现",
+                            style = MaterialTheme.freshTextStyles.fieldLabel,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                SheetCard(onClick = {}) {
+                    Text(
+                        text = "邻居卡：让位 / 收拢时逐帧移动",
+                        style = MaterialTheme.freshTextStyles.fieldLabel,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
         }

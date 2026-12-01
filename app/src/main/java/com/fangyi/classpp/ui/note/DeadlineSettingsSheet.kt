@@ -27,7 +27,7 @@ import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.icon.FreshIcons
-import com.fangyi.freshui.motion.Expandable
+import com.fangyi.freshui.motion.RevealExpandable
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState
@@ -46,7 +46,7 @@ private const val MILLIS_PER_DAY = 86_400_000L
  * 后注册 BackHandler）。
  *
  * 结构（顶层块一律 [CardSection]）：第一部分无题分组——「设置截止日期」开关卡 + 日期/时刻卡
- * （开关关闭整卡收起，[Expandable] 同重复设置页的自定义区；「下一次重复开始前」打开时卡内
+ * （开关关闭整卡收起，[RevealExpandable] 同重复设置页的自定义区；「下一次重复开始前」打开时卡内
  * 只收起「日期」行、「时刻」行保留——重复组每一期截止时刻统一沿用此值；两行分别弹
  * [BottomDateSelectCard] / [BottomTimeSelectCard]）；第二部分「重复待办截止日期」
  * 分组随主开关整组展开/收起——「下一次重复开始前」开关（仅重复待办可开，[hasRepeat] = false
@@ -134,8 +134,8 @@ internal fun DeadlineSettingsSheet(
         hazeState = sheetHazeState,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(SheetSectionSpacingBetween)) {
-            // 第一部分（无分组标题）：截止开关卡 + 日期/时刻卡——开关关闭整卡收起（高度动画，
-            // 兄弟内容逐帧让位，同重复设置页自定义区）；「下一次重复开始前」打开时卡内只收起
+            // 第一部分（无分组标题）：截止开关卡 + 日期/时刻卡——开关关闭整卡收起（先让位后
+            // 模糊浮现，收场先谢幕再收拢，见 RevealExpandable）；「下一次重复开始前」打开时卡内只收起
             // 「日期」行（各期截止日期自动折算，固定日期不再参与），「时刻」行保留——重复组
             // 每一期截止时刻统一沿用这里设置的时刻；草稿里的日期保留，作为落库载体
             CardSection {
@@ -149,7 +149,7 @@ internal fun DeadlineSettingsSheet(
                         ),
                     ),
                 )
-                Expandable(expanded = enabled) {
+                RevealExpandable(expanded = enabled) {
                     SettingsCard(
                         modifier = Modifier.animateContentSize(),
                         hazeState = sheetHazeState,
@@ -181,10 +181,11 @@ internal fun DeadlineSettingsSheet(
                 }
             }
             // 第二部分：随主开关整组展开/收起（「设置截止日期」关 = 无截止语义，随重复
-            // 设置一并隐藏；Expandable 高度动画，兄弟内容逐帧让位，同第一部分的日期/时刻卡）。
+            // 设置一并隐藏；先让位后模糊浮现，收场先谢幕再收拢，见 RevealExpandable，
+            // 同第一部分的日期/时刻卡）。
             // 组内：「下一次重复开始前」开关（无重复日期时禁用锁定为关）+ 开始前天数行
             // （开关打开后展开，animateContentSize 使行增减平滑过渡）
-            Expandable(expanded = enabled) {
+            RevealExpandable(expanded = enabled) {
                 CardSection(title = stringResource(R.string.deadline_sheet_repeat_section)) {
                     SettingsCard(
                         modifier = Modifier.animateContentSize(),

@@ -42,7 +42,7 @@ import com.fangyi.freshui.component.SettingsCardwithIconItem
 import com.fangyi.freshui.component.SheetTextField
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.icon.FreshIcons
-import com.fangyi.freshui.motion.Expandable
+import com.fangyi.freshui.motion.RevealExpandable
 import com.fangyi.classpp.ui.note.DEFAULT_DEADLINE_MINUTE
 import com.fangyi.classpp.ui.note.currentMinuteOfDay
 import com.fangyi.freshui.theme.FreshTheme
@@ -302,8 +302,9 @@ internal fun CourseTodoSheet(
                     )
                 }
                 // 「自定义」档位展开的周次行：独立白卡（组内间距 CardSection 默认 10dp，
-                // 与设计稿一致）；展开/收起走高度动画（同截止设置浮层的日期/时刻卡）
-                Expandable(expanded = mode == DeadlineMode.Custom) {
+                // 与设计稿一致）；展开/收起走两段编排（先让位后模糊浮现，收场先谢幕
+                // 再收拢，见 RevealExpandable）
+                RevealExpandable(expanded = mode == DeadlineMode.Custom) {
                     SettingsCard(
                         items = listOf(
                             SettingsCardItem.Nav(
