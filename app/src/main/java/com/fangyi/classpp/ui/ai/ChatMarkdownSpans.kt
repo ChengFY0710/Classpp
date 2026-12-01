@@ -24,7 +24,7 @@ private val InlineCodePaddingVertical = 1.sp
 /**
  * Markdown 行内代码与高亮背景的圆角绘制器。
  *
- * 库只会在 `SpanStyle.background` 非空时绘制圆角背景，因此 [ClassppTextTokens.chatInlineCode]
+ * 库只会在 `SpanStyle.background` 非空时绘制圆角背景，因此 [FreshTextTokens.chatInlineCode]
  * 的 `SpanStyle` 必须保留 `background`（见 `ChatMarkdown` 的 annotator settings）。
  *
  * `remember` 必须放在 [markdownExtendedSpans] 的 lambda 内：库会为每个文本块调用该 lambda，

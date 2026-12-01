@@ -46,8 +46,8 @@ import com.fangyi.freshui.theme.BottomSelectSheetShape
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.TopBarRowHorizontalPadding
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.theme.rememberGlassBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -162,7 +162,7 @@ fun BottomSelectSheet(
     // 层是 GPU 反馈环）。与卡片的 Haze 磨砂同源挂内容（Haze 管整卡磨砂、Backdrop 只
     // 喂两颗玻璃按钮），两套采样互不干扰
     val glassButtonsEnabled = isGlassStyleEnabled()
-    val glassButtonsBackdrop = rememberGlassBackdrop(MaterialTheme.classppColors.bottomSheetColor)
+    val glassButtonsBackdrop = rememberGlassBackdrop(MaterialTheme.freshColors.bottomSheetColor)
     val glassButtonBackdrop = if (glassButtonsEnabled) glassButtonsBackdrop else null
 
     // ——— 进出场共用一条进度：0 = 完全显示，1 = 完全滑出屏幕下方 ———
@@ -278,7 +278,7 @@ fun BottomSelectSheet(
                     spotShadowColor = Color.Black.copy(alpha = shadowAlpha.coerceIn(0f, 1f))
                 },
                 shape = BottomSelectSheetShape,
-                color = MaterialTheme.classppColors.bottomSheetColor,
+                color = MaterialTheme.freshColors.bottomSheetColor,
             ) {
                 // 卡片磨砂（hazeState 非空时）挂在容器上：hazeBlur 画在 Surface 底色之上、
                 // 内容之下（同 PopupMenuCard 白卡毛玻璃配方），玻璃感由 tint 统一。
@@ -356,10 +356,10 @@ fun BottomSelectSheet(
                                     MaterialTheme.colorScheme.surface
                                 },
                                 contentColor = when {
-                                    !confirmEnabled -> MaterialTheme.classppColors.negative
+                                    !confirmEnabled -> MaterialTheme.freshColors.negative
                                     // primary 底玻璃染色后偏暗，深色下换玻璃前景色
                                     glassButtonBackdrop != null ->
-                                        MaterialTheme.classppColors.onPrimaryGlass
+                                        MaterialTheme.freshColors.onPrimaryGlass
                                     else -> MaterialTheme.colorScheme.onPrimary
                                 },
                                 modifier = Modifier.height(TopBarPillHeight),
@@ -371,7 +371,7 @@ fun BottomSelectSheet(
                         }
                         Text(
                             text = title,
-                            style = MaterialTheme.classppTextStyles.topBarTitle,
+                            style = MaterialTheme.freshTextStyles.topBarTitle,
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }

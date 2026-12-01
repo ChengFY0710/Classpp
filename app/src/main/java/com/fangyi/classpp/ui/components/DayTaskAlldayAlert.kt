@@ -20,7 +20,7 @@ import com.fangyi.classpp.data.model.TodoTimeKind
 import com.fangyi.classpp.data.model.TodoUrgency
 import com.fangyi.classpp.ui.note.repeatCardText
 import com.fangyi.classpp.ui.note.toCardDateLabel
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 
 /** 全天卡行序：紧急度高在前，同档按截止近的在前（截止不上行，仅作稳定排序） */
 internal val DayAlertAllDayRowOrder: Comparator<Todo> = TodoSort.Urgency.comparator()
@@ -140,7 +140,7 @@ private fun DayTaskAlldayAlertRowContent(
 @Preview(showBackground = true, widthDp = 412, name = "全天任务提醒卡（今天多行）")
 @Composable
 private fun DayTaskAlldayAlertPreview() {
-    ClassppTheme {
+    FreshTheme {
         DayTaskAlldayAlert(
             todos = listOf(
                 // 无截止：本卡显示
@@ -219,7 +219,7 @@ private fun DayTaskAlldayAlertPreview() {
 @Preview(showBackground = true, widthDp = 412, name = "非今天（按 viewDate 取全天任务）")
 @Composable
 private fun DayTaskAlldayAlertViewDatePreview() {
-    ClassppTheme {
+    FreshTheme {
         DayTaskAlldayAlert(
             todos = listOf(
                 // 命中查看日：显示「后天 全天」

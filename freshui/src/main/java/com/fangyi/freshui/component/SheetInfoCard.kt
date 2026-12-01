@@ -23,9 +23,9 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.component.SheetCardPadding
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 
-/** 单条信息：左侧 label + 右侧值（均走统一角色样式，见 classppTextStyles）。 */
+/** 单条信息：左侧 label + 右侧值（均走统一角色样式，见 freshTextStyles）。 */
 data class SheetInfoEntry(
     val label: String,
     val value: String,
@@ -87,12 +87,12 @@ fun SheetInfoCard(
                 }
                 Text(
                     text = entry.label,
-                    style = MaterialTheme.classppTextStyles.fieldLabel,
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = entry.value,
-                    style = MaterialTheme.classppTextStyles.fieldValue,
+                    style = MaterialTheme.freshTextStyles.fieldValue,
                     // 值色：不传时显式回落主题 primary（与 fieldValue 角色色同源，深浅模式随主题）
                     color = entry.valueColor ?: MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.End,

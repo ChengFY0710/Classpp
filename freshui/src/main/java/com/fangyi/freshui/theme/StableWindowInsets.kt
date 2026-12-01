@@ -64,7 +64,7 @@ val LocalNavigationBarInsets = compositionLocalOf { WindowInsets() }
 
 /**
  * 在组合根部提供稳定的状态栏 / 导航栏让位（见 [LocalStatusBarHeight] 与
- * [LocalNavigationBarHeight] 的 KDoc）。由 [ClassppTheme] 统一挂载，页面 / 浮层 /
+ * [LocalNavigationBarHeight] 的 KDoc）。由 [FreshTheme] 统一挂载，页面 / 浮层 /
  * 弹出菜单（Compose Popup 子组合会继承 CompositionLocal）一律从对应的 Local 取值。
  */
 @OptIn(ExperimentalLayoutApi::class)

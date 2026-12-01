@@ -78,8 +78,8 @@ import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.rememberOffsetOverscrollFactory
 import com.fangyi.freshui.motion.rubberBandHorizontalScroll
 import com.fangyi.freshui.motion.transitionFreeze
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.EditActionBarHeight
 import com.fangyi.freshui.theme.EditActionIconSize
 import com.fangyi.freshui.theme.EditActionInnerPadding
@@ -89,8 +89,8 @@ import com.fangyi.freshui.theme.EditBarTopPadding
 import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
@@ -587,7 +587,7 @@ internal fun TodoTopBar(
                                     contentColor = if (sortEnabled) {
                                         MaterialTheme.colorScheme.onSurface
                                     } else {
-                                        MaterialTheme.classppColors.negative
+                                        MaterialTheme.freshColors.negative
                                     },
                                     enabled = sortEnabled,
                                 )
@@ -615,7 +615,7 @@ internal fun TodoTopBar(
                                     iconRes = R.drawable.ic_filter,
                                     onClick = onCategoryClick,
                                     contentColor = when {
-                                        !categoryEnabled -> MaterialTheme.classppColors.negative
+                                        !categoryEnabled -> MaterialTheme.freshColors.negative
                                         categoryFiltered -> MaterialTheme.colorScheme.primary
                                         else -> MaterialTheme.colorScheme.onSurface
                                     },
@@ -651,7 +651,7 @@ internal fun TodoTopBar(
                                     contentColor = if (viewEnabled) {
                                         MaterialTheme.colorScheme.onSurface
                                     } else {
-                                        MaterialTheme.classppColors.negative
+                                        MaterialTheme.freshColors.negative
                                     },
                                     enabled = viewEnabled,
                                 )
@@ -766,7 +766,7 @@ private fun GroupPill(
         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
     val contentColor = when {
         // primary 底玻璃染色后偏暗，深色下换玻璃前景色；未选白玻璃沿用 onSurface
-        selected && backdrop != null -> MaterialTheme.classppColors.onPrimaryGlass
+        selected && backdrop != null -> MaterialTheme.freshColors.onPrimaryGlass
         selected -> MaterialTheme.colorScheme.onPrimary
         else -> MaterialTheme.colorScheme.onSurface
     }
@@ -794,7 +794,7 @@ private fun GroupPill(
                     contentDescription = null,
                     tint = if (selected) {
                         if (backdrop != null) {
-                            MaterialTheme.classppColors.onPrimaryGlass
+                            MaterialTheme.freshColors.onPrimaryGlass
                         } else {
                             MaterialTheme.colorScheme.onPrimary
                         }
@@ -807,7 +807,7 @@ private fun GroupPill(
             }
             Text(
                 text = label,
-                style = MaterialTheme.classppTextStyles.pillButton,
+                style = MaterialTheme.freshTextStyles.pillButton,
                 color = contentColor,
                 maxLines = 1,
             )
@@ -816,12 +816,12 @@ private fun GroupPill(
 }
 
 /**
- * 特殊分组页强调色：已完成 = 绿（[com.fangyi.freshui.theme.ClassppColors.urgentGreen]）、
+ * 特殊分组页强调色：已完成 = 绿（[com.fangyi.freshui.theme.FreshColors.urgentGreen]）、
  * 已逾期/最近删除 = 红（colorScheme.error），未完成/已置顶/已归档 = primary 蓝（设计图六色）。
  */
 @Composable
 private fun TodoSpecialSection.accentColor(): Color = when (this) {
-    TodoSpecialSection.Completed -> MaterialTheme.classppColors.urgentGreen
+    TodoSpecialSection.Completed -> MaterialTheme.freshColors.urgentGreen
     TodoSpecialSection.Overdue, TodoSpecialSection.Trash -> MaterialTheme.colorScheme.error
     TodoSpecialSection.Incomplete, TodoSpecialSection.Pinned, TodoSpecialSection.Archived ->
         MaterialTheme.colorScheme.primary
@@ -959,7 +959,7 @@ private fun AccentPill(
             Spacer(Modifier.width(GroupTabIconSpacing))
             Text(
                 text = label,
-                style = MaterialTheme.classppTextStyles.pillButton,
+                style = MaterialTheme.freshTextStyles.pillButton,
                 color = contentColor,
                 maxLines = 1,
             )
@@ -1071,7 +1071,7 @@ private fun TodoBarAction(
         Text(
             text = label,
             color = contentColor,
-            style = ClassppTextTokens.actionLabel,
+            style = FreshTextTokens.actionLabel,
         )
     }
 }
@@ -1081,7 +1081,7 @@ private val PreviewGroups = listOf("作业", "日常琐事", "考试复习", "�
 @Preview(showBackground = true, widthDp = 412, name = "待办顶栏")
 @Composable
 private fun TodoTopBarPreview() {
-    ClassppTheme {
+    FreshTheme {
         TodoTopBarPreviewContent()
     }
 }
@@ -1089,7 +1089,7 @@ private fun TodoTopBarPreview() {
 @Preview(showBackground = true, widthDp = 412, name = "待办顶栏（特殊分组页）")
 @Composable
 private fun TodoTopBarSpecialPreview() {
-    ClassppTheme {
+    FreshTheme {
         TodoTopBarPreviewContent(specialSection = TodoSpecialSection.Completed)
     }
 }
@@ -1097,7 +1097,7 @@ private fun TodoTopBarSpecialPreview() {
 @Preview(showBackground = true, widthDp = 412, name = "待办顶栏（特殊胶囊未选中）")
 @Composable
 private fun TodoTopBarSpecialInactivePreview() {
-    ClassppTheme {
+    FreshTheme {
         // 胶囊常驻但页面已离开：白底彩字形态，常规选中态恢复（选中「全部」）
         TodoTopBarPreviewContent(
             specialSection = TodoSpecialSection.Completed,
@@ -1109,7 +1109,7 @@ private fun TodoTopBarSpecialInactivePreview() {
 @Preview(showBackground = true, widthDp = 412, name = "待办顶栏（展开）")
 @Composable
 private fun TodoTopBarExpandedPreview() {
-    ClassppTheme {
+    FreshTheme {
         TodoTopBarPreviewContent(initialMenuExpanded = true)
     }
 }
@@ -1117,7 +1117,7 @@ private fun TodoTopBarExpandedPreview() {
 @Preview(showBackground = true, widthDp = 412, name = "待办顶栏（深色，展开）")
 @Composable
 private fun TodoTopBarDarkPreview() {
-    ClassppTheme(darkTheme = true) {
+    FreshTheme(darkTheme = true) {
         TodoTopBarPreviewContent(initialMenuExpanded = true)
     }
 }

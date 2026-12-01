@@ -37,7 +37,7 @@ import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 
 /**
@@ -78,7 +78,7 @@ data class SettingsCardwithIconItem(
  *   整卡内容不足时差额均摊给各行撑高（单行卡与旧「行高 min 60」规格渲染一致）；行内
  *   左右 16，内距画在交互区**内侧**；
  * - 颜色只取四处主题色：surface（卡底）、onSurface（label/图标）、primary（箭头/行值，
- *   值经 fieldValue 角色）、classppColors.secondaryText（描述），深浅模式自动适配。
+ *   值经 fieldValue 角色）、freshColors.secondaryText（描述），深浅模式自动适配。
  */
 @Composable
 fun SettingsCardwithIcon(
@@ -187,7 +187,7 @@ private fun SettingsCardwithIconRow(item: SettingsCardwithIconItem) {
         if (item.value != null) {
             Text(
                 text = item.value,
-                style = MaterialTheme.classppTextStyles.fieldValue,
+                style = MaterialTheme.freshTextStyles.fieldValue,
             )
             Spacer(Modifier.width(6.dp))
         }

@@ -17,10 +17,10 @@
 | 2 | 组件默认无状态 | 业务值不写进 `remember { mutableStateOf }`；状态与回调由调用方持有 |
 | 3 | 不接收 `@DrawableRes Int` | 图标走 `ImageVector` 或 `(@Composable () -> Unit)?` 槽位 |
 | 4 | 不接收数据模型 | 不收 `Todo` / `CourseEntry` / `RepeatRule` / `IsoDate`，只收基本类型与已格式化字符串 |
-| 5 | 字号只走 `ClassppTextTokens` | 不暴露 `fontSize: TextUnit`（滚轮这类特殊展示档位除外，见 §2） |
+| 5 | 字号只走 `FreshTextTokens` | 不暴露 `fontSize: TextUnit`（滚轮这类特殊展示档位除外，见 §2） |
 | 6 | `public` + KDoc；实现细节 `internal` | 跨模块边界后 `internal` 对宿主不可见，编译器会拦 |
 | 7 | 每个 `public` 组件配预览 | 集中在 `freshui/src/debug/.../showcase/`，深浅各一 |
-| 8 | 命名沿用现有符号 | 门面仍叫 `ClassppTheme` / `classppColors` / `ClassppTextTokens`；不新增 `Fresh*` 组件名 |
+| 8 | 命名统一 Fresh | 门面叫 `FreshTheme` / `freshColors` / `FreshTextTokens`；不再新增 `Classpp*` 符号（`Fresh` 前缀只留给门面与图标集，业务组件用语义名） |
 | 9 | 文案：自有文案随库 res，跨层共用一律参数化 | 库里不出现 5 个共享键（见 §3） |
 | 10 | 动画参数走 motion token | 不写 `tween(300)` / `durationMillis = 300` 字面量 |
 
@@ -72,7 +72,7 @@ fun ExampleCard(
 `fontSize: TextUnit` 不进公开签名。唯一例外是滚轮的数字基准字号：
 
 - `NumberWheel.fontSize`、`HorizontalNumberWheel.fontSize`——默认值分别取
-  `ClassppTextTokens.timeWheelNumber.fontSize` / `horizontalWheelNumber.fontSize`，属「特殊展示档位」，
+  `FreshTextTokens.timeWheelNumber.fontSize` / `horizontalWheelNumber.fontSize`，属「特殊展示档位」，
   调用方只在缩放场景传比例派生的值。新增例外要先登记在本节。
 
 ### 1.6 可见性
@@ -94,11 +94,12 @@ fun ExampleCard(
 
 ### 1.8 命名
 
-本轮的改名只发生在产物层（模块 `:freshui`、包 `com.fangyi.freshui.*`、文档里的 FreshUI）。
-代码符号保持 `Classpp*`：690 处调用 + 1,496 行 import 的改动会覆盖整个 UI 层，review 无法逐行核对。
-将来若改名，走「`@Deprecated` 包装函数保留一个版本」的路径，不做双名并存。
+符号与产物层已统一 Fresh：模块 `:freshui`、包 `com.fangyi.freshui.*`、门面 `FreshTheme` /
+`freshColors` / `FreshTextTokens`。库尚未发布，无二进制兼容负担，故于 2026-12-01 一次性改名
+（124 个 `.kt`、903 行），不留 `@Deprecated` 别名、不做双名并存——两个名字同时存在会让评审
+分不清新旧边界，也会让守卫的白名单失效。
 
-组件用语义名（`SettingsCard` / `ChecklistCard`），`Fresh` 前缀只留给门面。
+组件用语义名（`SettingsCard` / `ChecklistCard`），`Fresh` 前缀只留给门面与图标集（`FreshIcons`）。
 
 ### 1.9 文案
 

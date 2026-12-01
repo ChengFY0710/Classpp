@@ -22,14 +22,14 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.component.CardSectionTitle
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SettingsCardShape
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 陈列页骨架：套主题、给统一背景与滚动，深浅两态由 [darkTheme] 切换。
@@ -42,7 +42,7 @@ internal fun ShowcasePage(
     darkTheme: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ClassppTheme(darkTheme = darkTheme) {
+    FreshTheme(darkTheme = darkTheme) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -99,14 +99,14 @@ internal fun ShowcaseRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
-                style = MaterialTheme.classppTextStyles.fieldLabel,
+                style = MaterialTheme.freshTextStyles.fieldLabel,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (description != null) {
                 Text(
                     text = description,
-                    style = ClassppTextTokens.settingsDescription,
-                    color = MaterialTheme.classppColors.secondaryText,
+                    style = FreshTextTokens.settingsDescription,
+                    color = MaterialTheme.freshColors.secondaryText,
                 )
             }
         }
@@ -129,7 +129,7 @@ internal fun ShowcaseField(
         if (label != null) {
             Text(
                 text = label,
-                style = MaterialTheme.classppTextStyles.fieldLabel,
+                style = MaterialTheme.freshTextStyles.fieldLabel,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
@@ -142,8 +142,8 @@ internal fun ShowcaseField(
 internal fun ShowcaseNote(text: String) {
     Text(
         text = text,
-        style = ClassppTextTokens.settingsDescription,
-        color = MaterialTheme.classppColors.secondaryText,
+        style = FreshTextTokens.settingsDescription,
+        color = MaterialTheme.freshColors.secondaryText,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier

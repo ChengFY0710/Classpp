@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.sync.AvatarImage
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import java.util.GregorianCalendar
 import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
@@ -93,7 +93,7 @@ private fun AccountAvatar(name: String, image: AvatarImage?) {
         if (initial != null) {
             Text(
                 text = initial.toString(),
-                style = ClassppTextTokens.avatarInitial,
+                style = FreshTextTokens.avatarInitial,
                 color = MaterialTheme.colorScheme.primary,
             )
         }

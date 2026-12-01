@@ -33,8 +33,8 @@ import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.RowShape
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.R
 
 /**
@@ -98,7 +98,7 @@ fun RowChoiceCard(
                             .fillMaxWidth(1f / options.size)
                             .fillMaxHeight()
                             .graphicsLayer { translationX = pillOffset * size.width }
-                            .background(MaterialTheme.classppColors.primaryContainerSolid, RowShape),
+                            .background(MaterialTheme.freshColors.primaryContainerSolid, RowShape),
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -150,7 +150,7 @@ fun RowChoiceCard(
                                 }
                                 Text(
                                     text = label,
-                                    style = MaterialTheme.classppTextStyles.fieldLabel,
+                                    style = MaterialTheme.freshTextStyles.fieldLabel,
                                     color = textColor,
                                 )
                             }

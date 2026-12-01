@@ -38,8 +38,8 @@ import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.DialogShape
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowShape
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.tabularNumbers
 import kotlin.math.max
 import kotlin.math.min
@@ -199,8 +199,8 @@ fun TimeRangeSlider(
     onTimePickRequest: ((initialMinute: Int, isStart: Boolean, onPicked: (minuteOfDay: Int) -> Unit) -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    // 轨道点色：卡面细弱元素色（深浅取值见 ClassppColors.onSurfaceCard）
-    val dotColor = MaterialTheme.classppColors.onSurfaceCard
+    // 轨道点色：卡面细弱元素色（深浅取值见 FreshColors.onSurfaceCard）
+    val dotColor = MaterialTheme.freshColors.onSurfaceCard
     // 正在通过弹窗自定义时间的胶囊（null = 无）
     var editingIsStart by remember { mutableStateOf<Boolean?>(null) }
     // 手势与布局共用的几何快照：测量里写入、手势里读。普通对象而非快照状态——
@@ -490,7 +490,7 @@ private fun TimeHandle(
     ) {
         Text(
             text = TimeText.format(minutes),
-            style = MaterialTheme.classppTextStyles.fieldLabel.tabularNumbers(),
+            style = MaterialTheme.freshTextStyles.fieldLabel.tabularNumbers(),
             color = colors.primary,
         )
     }

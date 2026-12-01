@@ -65,14 +65,14 @@ import com.fangyi.freshui.component.SheetBottomSlack
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SettingsCardShape
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.themeAccent
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -492,8 +492,8 @@ private fun BackupBusyCard(text: String) {
         Spacer(Modifier.height(12.dp))
         Text(
             text = text,
-            style = ClassppTextTokens.dialogMessage,
-            color = MaterialTheme.classppColors.secondaryText,
+            style = FreshTextTokens.dialogMessage,
+            color = MaterialTheme.freshColors.secondaryText,
         )
     }
 }
@@ -516,7 +516,7 @@ private fun StorageUsageCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val colors = MaterialTheme.classppColors
+    val colors = MaterialTheme.freshColors
     val placeholder = stringResource(R.string.data_management_storage_placeholder)
     fun bytesText(bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
 
@@ -607,12 +607,12 @@ private fun StorageUsageCard(
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = row.label,
-                    style = MaterialTheme.classppTextStyles.fieldLabel,
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = row.value,
-                    style = MaterialTheme.classppTextStyles.fieldValue,
+                    style = MaterialTheme.freshTextStyles.fieldValue,
                 )
             }
         }
@@ -701,8 +701,8 @@ private fun LegendItem(color: Color, label: String) {
         Spacer(Modifier.width(6.dp))
         Text(
             text = label,
-            style = ClassppTextTokens.settingsDescription.copy(
-                color = MaterialTheme.classppColors.secondaryText,
+            style = FreshTextTokens.settingsDescription.copy(
+                color = MaterialTheme.freshColors.secondaryText,
             ),
         )
     }

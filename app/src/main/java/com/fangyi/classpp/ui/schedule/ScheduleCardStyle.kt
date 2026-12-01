@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.fangyi.classpp.R
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 
 /**
@@ -82,7 +82,7 @@ internal fun ScheduleCardStyle.gridLineColor(): Color {
     return when (this) {
         ScheduleCardStyle.SimplePremium -> outline
         ScheduleCardStyle.BrightFresh -> if (dark) {
-            MaterialTheme.classppColors.onSurfaceCard
+            MaterialTheme.freshColors.onSurfaceCard
                 .copy(alpha = GridLineDarkLift)
                 .compositeOver(outline)
         } else {

@@ -97,11 +97,11 @@ import com.fangyi.classpp.ui.note.rememberTodoAttachmentOpener
 import com.fangyi.classpp.ui.note.todoAttachmentSources
 import com.fangyi.classpp.ui.schedule.courseTagColors
 import com.fangyi.freshui.theme.CardSectionSpacing
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.kyant.backdrop.Backdrop
@@ -1591,8 +1591,8 @@ private fun AiChatEarlierMessagesHint(
         ) {
             Text(
                 text = stringResource(R.string.ai_history_window_earlier, hiddenCount),
-                style = ClassppTextTokens.secondaryText,
-                color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.secondaryText,
+                color = MaterialTheme.freshColors.secondaryText,
             )
         }
     }

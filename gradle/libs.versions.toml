@@ -19,8 +19,8 @@ activityCompose = "1.13.0"
 kotlin = "2.4.21"
 composeBom = "2026.09.00"
 # 1.2.0 为当前稳定版（1.3.0 仍是 alpha）。首页「今日课程」小组件用：Glance 与项目同为
-# Compose 声明式布局；取色/字号经 ui/theme/WidgetTheme 从既有 colorScheme / ClassppColors /
-# ClassppTextTokens 派生，widget 侧不另立色板或字号。不引入 glance-material3（不用 M3 动态色）。
+# Compose 声明式布局；取色/字号经 ui/theme/WidgetTheme 从既有 colorScheme / FreshColors /
+# FreshTextTokens 派生，widget 侧不另立色板或字号。不引入 glance-material3（不用 M3 动态色）。
 # glance-preview / glance-appwidget-preview 与 glance 同版本发布，仅 debugImplementation 引入，
 # 供 Android Studio 的 Glance IDE 预览用（见 widget/TodayCoursesWidgetPreview.kt）
 glance = "1.2.0"

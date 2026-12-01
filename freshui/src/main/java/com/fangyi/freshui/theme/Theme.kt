@@ -58,10 +58,10 @@ private val DarkColorScheme = darkColorScheme(
 
 /**
  * colorScheme 槽位之外的自定义主题色。
- * 浅色/深色各一套取值，由 [ClassppTheme] 按模式 provide。
+ * 浅色/深色各一套取值，由 [FreshTheme] 按模式 provide。
  */
 @Immutable
-data class ClassppColors(
+data class FreshColors(
     /**
      * 次级说明文字灰：H 取主色、S/L 取默认灰，随主题色切换
      * （默认蓝为浅 #ABAFB4 / 深 #7E858D）。
@@ -80,7 +80,7 @@ data class ClassppColors(
     val onPrimaryGlass: Color,
     /**
      * 选中方格的不透明 primaryContainer 替身：半透明底色在按压反馈提亮/压暗时会透出
-     * 下层色导致闪烁，方格选中底改用本实色。随 [ClassppTheme] 的主题色取值
+     * 下层色导致闪烁，方格选中底改用本实色。随 [FreshTheme] 的主题色取值
      * （见 [ThemeAccent]）；默认蓝为浅 #E2EDFB / 深 #394C67。
      */
     val primaryContainerSolid: Color,
@@ -101,7 +101,7 @@ data class ClassppColors(
      */
     val negative: Color,
     /**
-     * 开关（ClassppSwitch）不可点击时的置灰轨道色：浅 #EEEEEE / 深 #1F1F1F，
+     * 开关（FreshSwitch）不可点击时的置灰轨道色：浅 #EEEEEE / 深 #1F1F1F，
      * 不论 checked 与否——与 [negative] 的「弱化」语义分开，专表禁用。
      */
     val switchDisabled: Color,
@@ -135,7 +135,7 @@ data class ClassppColors(
     val aiAuroraPalettes: List<AiAuroraPalette>,
 )
 
-private val LightClassppColors = ClassppColors(
+private val LightFreshColors = FreshColors(
     secondaryText = SecondaryText,
     secondaryGrey = SecondaryGrey,
     onPrimaryGlass = OnPrimaryGlass,
@@ -159,7 +159,7 @@ private val LightClassppColors = ClassppColors(
     ),
 )
 
-private val DarkClassppColors = ClassppColors(
+private val DarkFreshColors = FreshColors(
     secondaryText = DarkSecondaryText,
     secondaryGrey = DarkSecondaryGrey,
     onPrimaryGlass = DarkOnPrimaryGlass,
@@ -183,14 +183,14 @@ private val DarkClassppColors = ClassppColors(
     ),
 )
 
-private val LocalClassppColors = staticCompositionLocalOf { LightClassppColors }
+private val LocalFreshColors = staticCompositionLocalOf { LightFreshColors }
 
-/** 默认 = 浅色一组（与 [ClassppColors] 同一约定），未包 [ClassppTheme] 时预览不崩 */
-private val LocalClassppTextStyles = staticCompositionLocalOf {
-    classppTextStyles(LightColorScheme, LightClassppColors)
+/** 默认 = 浅色一组（与 [FreshColors] 同一约定），未包 [FreshTheme] 时预览不崩 */
+private val LocalFreshTextStyles = staticCompositionLocalOf {
+    freshTextStyles(LightColorScheme, LightFreshColors)
 }
 
-private val LocalClassppDarkTheme = staticCompositionLocalOf { false }
+private val LocalFreshDarkTheme = staticCompositionLocalOf { false }
 
 private val LocalThemeAccent = staticCompositionLocalOf { ThemeAccent.Blue }
 
@@ -198,28 +198,28 @@ private val LocalThemeAccent = staticCompositionLocalOf { ThemeAccent.Blue }
 val MaterialTheme.themeAccent: ThemeAccent
     @Composable get() = LocalThemeAccent.current
 
-/** 主题自定义色访问入口，用法：`MaterialTheme.classppColors.secondaryText` */
-val MaterialTheme.classppColors: ClassppColors
-    @Composable get() = LocalClassppColors.current
+/** 主题自定义色访问入口，用法：`MaterialTheme.freshColors.secondaryText` */
+val MaterialTheme.freshColors: FreshColors
+    @Composable get() = LocalFreshColors.current
 
-/** 角色化文字样式访问入口，用法：`MaterialTheme.classppTextStyles.fieldLabel`（定义见 Type.kt） */
-val MaterialTheme.classppTextStyles: ClassppTextStyles
-    @Composable get() = LocalClassppTextStyles.current
+/** 角色化文字样式访问入口，用法：`MaterialTheme.freshTextStyles.fieldLabel`（定义见 Type.kt） */
+val MaterialTheme.freshTextStyles: FreshTextStyles
+    @Composable get() = LocalFreshTextStyles.current
 
 /**
- * 当前是否深色主题：跟随 [ClassppTheme] 的入参（含设置页的手动覆盖），
+ * 当前是否深色主题：跟随 [FreshTheme] 的入参（含设置页的手动覆盖），
  * 而非系统设置。colorScheme 槽位之外的颜色（置灰规范色、Haze tint 等）按它选深浅取值。
  */
 val MaterialTheme.isDarkTheme: Boolean
-    @Composable get() = LocalClassppDarkTheme.current
+    @Composable get() = LocalFreshDarkTheme.current
 
 /**
  * 按深浅 + 主题色装配 colorScheme。
  *
- * 从 [ClassppTheme] 抽出：桌面小组件（Glance）在组合之外也要拿到同一套色，
+ * 从 [FreshTheme] 抽出：桌面小组件（Glance）在组合之外也要拿到同一套色，
  * 不允许在 widget 侧另抄一份色值（见 `widget/WidgetTheme.kt`）。
  */
-fun buildClassppColorScheme(darkTheme: Boolean, accent: ThemeAccent): ColorScheme {
+fun buildFreshColorScheme(darkTheme: Boolean, accent: ThemeAccent): ColorScheme {
     val base = if (darkTheme) DarkColorScheme else LightColorScheme
     val primary = accent.primary(darkTheme)
     return base.copy(
@@ -238,9 +238,9 @@ fun buildClassppColorScheme(darkTheme: Boolean, accent: ThemeAccent): ColorSchem
     )
 }
 
-/** 按深浅 + 主题色装配 [ClassppColors]；与 [buildClassppColorScheme] 同源。 */
-fun buildClassppColors(darkTheme: Boolean, accent: ThemeAccent): ClassppColors =
-    (if (darkTheme) DarkClassppColors else LightClassppColors).copy(
+/** 按深浅 + 主题色装配 [FreshColors]；与 [buildFreshColorScheme] 同源。 */
+fun buildFreshColors(darkTheme: Boolean, accent: ThemeAccent): FreshColors =
+    (if (darkTheme) DarkFreshColors else LightFreshColors).copy(
         secondaryText = accent.secondaryText(darkTheme),
         secondaryGrey = accent.secondaryGrey(darkTheme),
         onSurfaceCard = accent.onSurfaceCard(darkTheme),
@@ -248,23 +248,23 @@ fun buildClassppColors(darkTheme: Boolean, accent: ThemeAccent): ClassppColors =
     )
 
 @Composable
-fun ClassppTheme(
+fun FreshTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     accent: ThemeAccent = ThemeAccent.Blue,
     content: @Composable () -> Unit,
 ) {
     // 主题色改 primary 家族、页面背景、深色 surface、分割线、遮罩与次级文字/灰；ColorScheme 无 equals，
     // 必须 remember 住实例，否则每次重组都会重建派生色并连带重建 textStyles
-    val colorScheme = remember(accent, darkTheme) { buildClassppColorScheme(darkTheme, accent) }
-    val classppColors = remember(accent, darkTheme) { buildClassppColors(darkTheme, accent) }
+    val colorScheme = remember(accent, darkTheme) { buildFreshColorScheme(darkTheme, accent) }
+    val freshColors = remember(accent, darkTheme) { buildFreshColors(darkTheme, accent) }
     // 角色化文字样式由主题色派生：深浅/主题色切换时重建，同一主题下实例稳定（static local 不额外失效）
-    val textStyles = remember(colorScheme, classppColors) {
-        classppTextStyles(colorScheme, classppColors)
+    val textStyles = remember(colorScheme, freshColors) {
+        freshTextStyles(colorScheme, freshColors)
     }
     CompositionLocalProvider(
-        LocalClassppColors provides classppColors,
-        LocalClassppTextStyles provides textStyles,
-        LocalClassppDarkTheme provides darkTheme,
+        LocalFreshColors provides freshColors,
+        LocalFreshTextStyles provides textStyles,
+        LocalFreshDarkTheme provides darkTheme,
         LocalThemeAccent provides accent,
     ) {
         MaterialTheme(

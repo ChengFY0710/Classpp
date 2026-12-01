@@ -24,9 +24,9 @@ import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.freshui.component.FadeOverlayDialog
 import com.fangyi.freshui.motion.pressClickable
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.RowShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 
 /**
  * 「请选择要编辑的交替课程」选择弹窗（设计稿三）：同一格上的多门课先让用户点名，
@@ -55,8 +55,8 @@ internal fun AlternatePickerDialog(
             Text(
                 text = stringResource(R.string.edit_alternate_pick_title),
                 modifier = Modifier.fillMaxWidth(),
-                style = ClassppTextTokens.secondaryTextLarge,
-                color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.secondaryTextLarge,
+                color = MaterialTheme.freshColors.secondaryText,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(14.dp))
@@ -96,7 +96,7 @@ private fun AlternateCourseRow(
     ) {
         Text(
             text = course.name,
-            style = ClassppTextTokens.alternateRowTitle,
+            style = FreshTextTokens.alternateRowTitle,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -105,8 +105,8 @@ private fun AlternateCourseRow(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = meta,
-                style = ClassppTextTokens.hintText,
-                color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.hintText,
+                color = MaterialTheme.freshColors.secondaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -1,6 +1,6 @@
 package com.fangyi.classpp.ui.schedule
 
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,8 +32,8 @@ class WeekPickerGeometryTest {
     private val sideMax = WeekPickerShadowPadding.value
     private val bottomMax = WeekPickerShadowBottomPadding.value
     private val shadowMin = WeekPickerShadowMinPadding.value
-    private val numberFont = ClassppTextTokens.weekGridNumber.fontSize.value
-    private val numberLineHeight = ClassppTextTokens.weekGridNumber.lineHeight.value
+    private val numberFont = FreshTextTokens.weekGridNumber.fontSize.value
+    private val numberLineHeight = FreshTextTokens.weekGridNumber.lineHeight.value
     private val shadowElevation = WeekPickerShadowElevation.value
     private val cardCorner = WeekPickerCardCorner.value
     private val cellCorner = WeekPickerCellCorner.value
@@ -60,7 +60,7 @@ class WeekPickerGeometryTest {
         rows * g.cellSize.value + (rows + 1) * g.cellSpace.value
 
     private fun fontOf(g: WeekPickerGeometry): Float =
-        ClassppTextTokens.weekGridNumberScaled(g.visualScale).fontSize.value
+        FreshTextTokens.weekGridNumberScaled(g.visualScale).fontSize.value
 
     private fun assertRoundedShapesScaleWith(g: WeekPickerGeometry) {
         assertEquals(cardCorner * g.visualScale, g.cardCorner.value, EPS)
@@ -68,7 +68,7 @@ class WeekPickerGeometryTest {
         assertEquals(shadowElevation * g.visualScale, g.shadowElevation.value, EPS)
         assertEquals(numberFont * g.visualScale, fontOf(g), EPS)
         assertEquals(numberLineHeight * g.visualScale,
-            ClassppTextTokens.weekGridNumberScaled(g.visualScale).lineHeight.value, EPS)
+            FreshTextTokens.weekGridNumberScaled(g.visualScale).lineHeight.value, EPS)
     }
 
     /** 384dp 是正常手机的参考点：49dp 方格、卡片 350dp、两侧各 17dp */

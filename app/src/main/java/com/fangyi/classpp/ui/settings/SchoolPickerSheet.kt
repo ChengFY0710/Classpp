@@ -50,10 +50,10 @@ import com.fangyi.freshui.component.groupInAlphabetOrder
 import com.fangyi.classpp.ui.schools.schoolText
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 学校选择浮层（指导 §3.2）：列出 [schools] 注册序，当前学校行文字主色 + 行尾主题色对勾。
@@ -255,7 +255,7 @@ private fun SchoolRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = name,
-                style = MaterialTheme.classppTextStyles.fieldLabel.copy(
+                style = MaterialTheme.freshTextStyles.fieldLabel.copy(
                     color = if (selected) colors.primary else colors.onSurface,
                 ),
                 maxLines = 1,
@@ -264,8 +264,8 @@ private fun SchoolRow(
             Spacer(Modifier.height(3.dp))
             Text(
                 text = capabilitySummary(spec),
-                style = ClassppTextTokens.settingsDescription.copy(
-                    color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.settingsDescription.copy(
+                    color = MaterialTheme.freshColors.secondaryText,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -834,7 +834,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     // 今日课程小组件跟随外观：切深浅 / 换主题色后立即重绘。widget 侧从
-                    // theme_prefs 读同一份外观，颜色仍由 buildClassppColorScheme 装配
+                    // theme_prefs 读同一份外观，颜色仍由 buildFreshColorScheme 装配
                     LaunchedEffect(darkTheme, themeAccent) {
                         refreshTodayCoursesWidget(this@MainActivity.applicationContext)
                     }

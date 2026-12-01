@@ -82,8 +82,8 @@ import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.SheetShape
 import com.fangyi.freshui.theme.TopBarRowHorizontalPadding
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.glassSurface
 import com.fangyi.freshui.theme.isGlassStyleEnabled
@@ -189,7 +189,7 @@ data class SheetTopAction(
     val contentColor: Color,
     val onClick: () -> Unit,
     // 玻璃模式下的内容色：默认同 [contentColor]（白色玻璃内容不变）；
-    // primary/error 染色玻璃由调用方传 ClassppColors.onPrimaryGlass
+    // primary/error 染色玻璃由调用方传 FreshColors.onPrimaryGlass
     val contentColorGlass: Color = contentColor,
 )
 
@@ -1013,9 +1013,9 @@ private fun OverlaySheetTopBar(
         else -> MaterialTheme.colorScheme.primary
     }
     val resolvedConfirmContentColor = when {
-        !confirmEnabled -> MaterialTheme.classppColors.negative
+        !confirmEnabled -> MaterialTheme.freshColors.negative
         confirmContentColor != null -> confirmContentColor
-        buttonBackdrop != null -> MaterialTheme.classppColors.onPrimaryGlass
+        buttonBackdrop != null -> MaterialTheme.freshColors.onPrimaryGlass
         else -> MaterialTheme.colorScheme.onPrimary
     }
     val actionContentColor =
@@ -1149,7 +1149,7 @@ private fun OverlaySheetTopBar(
             }
             Text(
                 text = title,
-                style = MaterialTheme.classppTextStyles.topBarTitle,
+                style = MaterialTheme.freshTextStyles.topBarTitle,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -1243,7 +1243,7 @@ fun SheetPillButton(
         if (!iconAtEnd) iconComposable()
         Text(
             text = label,
-            style = MaterialTheme.classppTextStyles.pillButton,
+            style = MaterialTheme.freshTextStyles.pillButton,
             color = contentColor,
         )
         if (iconAtEnd) iconComposable()

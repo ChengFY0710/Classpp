@@ -29,8 +29,8 @@ import com.fangyi.classpp.data.model.Todo
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
 import com.fangyi.freshui.motion.pressClickable
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.EditActionBarHeight
 import com.fangyi.freshui.theme.EditActionIconSize
 import com.fangyi.freshui.theme.EditActionInnerPadding
@@ -38,7 +38,7 @@ import com.fangyi.freshui.theme.EditActionLabelGap
 import com.fangyi.freshui.theme.EditActionShape
 import com.fangyi.freshui.theme.EditBarTopPadding
 import com.fangyi.freshui.theme.LocalStatusBarInsets
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -66,7 +66,7 @@ internal val EditBarRowSpace = EditBarTopPadding + EditActionBarHeight
  * [onSync] 把所选待办整批写入系统日历（流程见 CalendarAddFlow：权限、账户选择与写入
  * 全在其中编排，所有待办都可写入——没有待办日期时按截止日期、再退到当天）。
  * [moveEnabled] 为 false（未选中任何待办）时「移动」置灰（icon 与文字转
- * [classppColors.negative]、点击无效）；[syncEnabled] 为 false（没有选中的待办，口径见
+ * [freshColors.negative]、点击无效）；[syncEnabled] 为 false（没有选中的待办，口径见
  * [todoSyncCandidates]）时「同步」同样置灰。置顶块随 [pinAction]
  * 三态切换：只选中已置顶待办时显示「取消」+ ic_pin_off、点击 [onUnpin] 取消置顶；只
  * 选中未置顶或混合选择（既有已置顶又有未置顶）时显示「置顶」+ ic_pin、点击 [onPin]
@@ -126,7 +126,7 @@ internal fun TodoEditBar(
                 // 未选中任何待办时置灰不可点（与置顶同款置灰语义）
                 text = stringResource(R.string.todo_edit_move),
                 iconRes = R.drawable.ic_folder_arrow_right,
-                color = if (moveEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.classppColors.negative,
+                color = if (moveEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.freshColors.negative,
                 onClick = { if (moveEnabled) onMove() },
                 modifier = Modifier
                     .weight(1f)
@@ -137,7 +137,7 @@ internal fun TodoEditBar(
                 // todoSyncCandidates）；没有选中待办时与「移动」同款置灰不可点
                 text = stringResource(R.string.todo_edit_sync),
                 iconRes = R.drawable.ic_calendar_regular,
-                color = if (syncEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.classppColors.negative,
+                color = if (syncEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.freshColors.negative,
                 onClick = { if (syncEnabled) onSync() },
                 modifier = Modifier
                     .weight(1f)
@@ -153,7 +153,7 @@ internal fun TodoEditBar(
                 color = if (pinAction != PinAction.Disabled) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
-                    MaterialTheme.classppColors.negative
+                    MaterialTheme.freshColors.negative
                 },
                 onClick = {
                     when (pinAction) {
@@ -203,7 +203,7 @@ private fun EditAction(
         Text(
             text = text,
             color = color,
-            style = ClassppTextTokens.actionLabel,
+            style = FreshTextTokens.actionLabel,
         )
     }
 }
@@ -243,7 +243,7 @@ internal fun todoSyncCandidates(todos: List<Todo>, selected: Set<String>): List<
 @Preview(showBackground = true, name = "待办编辑顶栏")
 @Composable
 private fun TodoEditBarPreview() {
-    ClassppTheme {
+    FreshTheme {
         TodoEditBar(
             moveEnabled = true,
             syncEnabled = true,
@@ -261,7 +261,7 @@ private fun TodoEditBarPreview() {
 @Preview(showBackground = true, name = "待办编辑顶栏（取消置顶）")
 @Composable
 private fun TodoEditBarUnpinPreview() {
-    ClassppTheme {
+    FreshTheme {
         TodoEditBar(
             moveEnabled = true,
             syncEnabled = true,
@@ -279,7 +279,7 @@ private fun TodoEditBarUnpinPreview() {
 @Preview(showBackground = true, name = "待办编辑顶栏（置顶置灰）")
 @Composable
 private fun TodoEditBarPinDisabledPreview() {
-    ClassppTheme {
+    FreshTheme {
         TodoEditBar(
             moveEnabled = true,
             syncEnabled = false,
@@ -297,7 +297,7 @@ private fun TodoEditBarPinDisabledPreview() {
 @Preview(showBackground = true, name = "待办编辑顶栏（移动置灰）")
 @Composable
 private fun TodoEditBarMoveDisabledPreview() {
-    ClassppTheme {
+    FreshTheme {
         TodoEditBar(
             moveEnabled = false,
             syncEnabled = false,

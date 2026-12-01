@@ -21,9 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.pressFeedback
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 
 /** 确认框白卡内容：左对齐大标题 + 浅灰说明 + 底部两颗等宽胶囊，删除/放弃确认框共用 */
 @Composable
@@ -37,15 +37,15 @@ fun ConfirmDialogCard(
     ) {
         Text(
             text = title,
-            style = ClassppTextTokens.dialogTitle,
+            style = FreshTextTokens.dialogTitle,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp),
         )
         Spacer(Modifier.height(10.dp))
         Text(
             text = message,
-            style = ClassppTextTokens.dialogMessage,
-            color = MaterialTheme.classppColors.secondaryText,
+            style = FreshTextTokens.dialogMessage,
+            color = MaterialTheme.freshColors.secondaryText,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp),
         )
         Spacer(Modifier.height(28.dp))
@@ -101,7 +101,7 @@ fun DialogPillButton(
     ) {
         Text(
             text = label,
-            style = ClassppTextTokens.buttonText,
+            style = FreshTextTokens.buttonText,
             color = contentColor,
         )
     }

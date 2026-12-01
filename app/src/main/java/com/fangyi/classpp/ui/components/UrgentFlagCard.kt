@@ -29,8 +29,8 @@ import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /** 旗标图标尺寸（设计稿左右两处同尺寸） */
 private val FlagIconSize = 25.dp
@@ -43,10 +43,10 @@ private val FlagTouchTarget = 40.dp
 @Composable
 fun TodoUrgency.flagColor(): Color = when (this) {
     TodoUrgency.Critical -> MaterialTheme.colorScheme.error
-    TodoUrgency.High -> MaterialTheme.classppColors.urgentOrange
-    TodoUrgency.Medium -> MaterialTheme.classppColors.urgentYellow
-    TodoUrgency.Low -> MaterialTheme.classppColors.urgentGreen
-    TodoUrgency.None -> MaterialTheme.classppColors.secondaryText
+    TodoUrgency.High -> MaterialTheme.freshColors.urgentOrange
+    TodoUrgency.Medium -> MaterialTheme.freshColors.urgentYellow
+    TodoUrgency.Low -> MaterialTheme.freshColors.urgentGreen
+    TodoUrgency.None -> MaterialTheme.freshColors.secondaryText
 }
 
 /** 紧急程度 → 档位名（非常紧急/很紧急/紧急/不紧急/无） */
@@ -101,7 +101,7 @@ fun UrgentFlagCard(
         Spacer(Modifier.width(12.dp))
         Text(
             text = selected.flagLabel(),
-            style = MaterialTheme.classppTextStyles.fieldLabel.copy(color = currentColor),
+            style = MaterialTheme.freshTextStyles.fieldLabel.copy(color = currentColor),
         )
 
         Spacer(Modifier.weight(1f))

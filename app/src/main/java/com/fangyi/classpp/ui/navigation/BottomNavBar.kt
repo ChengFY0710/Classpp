@@ -37,13 +37,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.components.BottomFadeScrim
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
@@ -174,7 +174,7 @@ private fun NavPill(
     // 玻璃模式下选中项转白：染了主题蓝的玻璃上用主题蓝/深色图文都读不清
     val contentColor =
         when {
-            useGlass && selected -> MaterialTheme.classppColors.onPrimaryGlass
+            useGlass && selected -> MaterialTheme.freshColors.onPrimaryGlass
             selected -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.onSurface
         }
@@ -274,7 +274,7 @@ private fun NavPill(
             )
             Text(
                 text = stringResource(labelRes),
-                style = ClassppTextTokens.navLabel,
+                style = FreshTextTokens.navLabel,
                 color = contentColor,
                 modifier = Modifier.offset(y = - 1.dp),
             )
@@ -298,7 +298,7 @@ private fun TodoSelectedPreview() = BottomNavBarPreview(AppTab.Todo)
 /** 模拟页面内容置于导航栏之后，便于观察渐变遮罩的淡出效果 */
 @Composable
 private fun BottomNavBarPreview(selectedTab: AppTab) {
-    ClassppTheme {
+    FreshTheme {
         Box(
             Modifier
                 .fillMaxSize()

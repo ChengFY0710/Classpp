@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.rememberSystemAnimationsEnabled
 import com.fangyi.freshui.theme.AiAuroraPalette
-import com.fangyi.freshui.theme.ClassppTheme
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.FreshTheme
+import com.fangyi.freshui.theme.freshColors
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.delay
@@ -268,7 +268,7 @@ enum class AiAuroraAnchor { Full, Center }
  *   不再重建 colorStops 数组；
  * - 绘制走 `graphicsLayer(compositingStrategy = Offscreen)` + `BlendMode.DstIn` 遮罩，
  *   只影响本组件这一层；
- * - 色值只允许经 `MaterialTheme.classppColors.aiAuroraPalettes` 取用（四组浅/深成对
+ * - 色值只允许经 `MaterialTheme.freshColors.aiAuroraPalettes` 取用（四组浅/深成对
  *   配色）；这是全 app 唯一的多色装饰性渐变（见《颜色使用规范》第 0.7 / 6.4 条），
  *   不得复制到其它背景。
  *
@@ -284,7 +284,7 @@ fun AiThinkingAurora(
     // 光场构图锚点：默认整卡弥散光场（AI 对话浮层），Center = 围绕内容中线的环绕光场
     anchor: AiAuroraAnchor = AiAuroraAnchor.Full,
 ) {
-    val palettes = MaterialTheme.classppColors.aiAuroraPalettes
+    val palettes = MaterialTheme.freshColors.aiAuroraPalettes
     val blobs = remember(anchor) { auroraBlobs(anchor) }
     // 遮罩只需要 alpha：用 surface 的深浅色值承载透明度，避免在业务代码里写恒白色
     val maskColor = MaterialTheme.colorScheme.surface
@@ -650,7 +650,7 @@ private fun centerAuroraBlobs(): List<AuroraBlob> = listOf(
 /** 整卡光场（进场终态）：预览没有帧时钟，animateFloatAsState 直接以目标值呈现完整光场 */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 760)
 @Composable
-private fun AiThinkingAuroraFullPreview() = ClassppTheme {
+private fun AiThinkingAuroraFullPreview() = FreshTheme {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -663,7 +663,7 @@ private fun AiThinkingAuroraFullPreview() = ClassppTheme {
 /** 深色整卡光场：深色板为同色相压暗的深极光 */
 @Preview(showBackground = true, backgroundColor = 0xFF0F1114, widthDp = 390, heightDp = 760)
 @Composable
-private fun AiThinkingAuroraDarkFullPreview() = ClassppTheme(darkTheme = true) {
+private fun AiThinkingAuroraDarkFullPreview() = FreshTheme(darkTheme = true) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -676,7 +676,7 @@ private fun AiThinkingAuroraDarkFullPreview() = ClassppTheme(darkTheme = true) {
 /** 中部环绕光场（导入浮层）：同样轮换配色并接入公共漂移，构图与旧版一致 */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 240)
 @Composable
-private fun AiThinkingAuroraCenterPreview() = ClassppTheme {
+private fun AiThinkingAuroraCenterPreview() = FreshTheme {
     Box(
         modifier = Modifier
             .fillMaxWidth()

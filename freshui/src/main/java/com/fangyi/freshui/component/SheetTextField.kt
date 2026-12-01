@@ -46,7 +46,7 @@ import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 浮层内输入框（单行便捷入口）：白卡片 + 左侧黑色粗体 label + 右对齐可编辑值。
@@ -229,7 +229,7 @@ private fun SheetTextFieldRow(item: SheetTextFieldItem) {
             if (interaction is PressInteraction.Release) keyboard?.show()
         }
     }    // 值区文字样式（角色样式）：空值不可见时要取它的色再置透明，故先取值
-    val valueStyle = MaterialTheme.classppTextStyles.fieldValue
+    val valueStyle = MaterialTheme.freshTextStyles.fieldValue
 
     Row(
         modifier = item.modifier
@@ -241,7 +241,7 @@ private fun SheetTextFieldRow(item: SheetTextFieldItem) {
     ) {
         Text(
             text = item.label,
-            style = MaterialTheme.classppTextStyles.fieldLabel,
+            style = MaterialTheme.freshTextStyles.fieldLabel,
         )
         Spacer(Modifier.width(12.dp))
         BasicTextField(
@@ -288,7 +288,7 @@ private fun SheetTextFieldRow(item: SheetTextFieldItem) {
                     if (item.value.isEmpty() && !focused && item.placeholder.isNotEmpty()) {
                         Text(
                             text = item.placeholder,
-                            style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+                            style = MaterialTheme.freshTextStyles.fieldPlaceholder,
                             textAlign = TextAlign.End,
                             modifier = Modifier.fillMaxWidth(),
                         )

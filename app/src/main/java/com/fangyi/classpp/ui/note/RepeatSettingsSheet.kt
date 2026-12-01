@@ -44,7 +44,7 @@ import com.fangyi.classpp.ui.components.unitText
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.CardSectionSpacing
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState
 import java.util.GregorianCalendar
@@ -419,7 +419,7 @@ private fun IsoDate.plusMonths(months: Int): IsoDate =
 /** 自定义重复 + 结束日期快速预览（Android Studio 中直接查看） */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 900)
 @Composable
-private fun RepeatSettingsSheetPreview() = ClassppTheme {
+private fun RepeatSettingsSheetPreview() = FreshTheme {
     RepeatSettingsSheet(
         visible = true,
         initial = RepeatRule(

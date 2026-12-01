@@ -28,11 +28,11 @@ import com.fangyi.classpp.R
 import com.fangyi.freshui.component.WebAddressBar
 import com.fangyi.classpp.ui.settings.SettingsTopBar
 import com.fangyi.classpp.ui.settings.SettingsTopBarAction
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.PageHorizontalSpacing
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.theme.rememberGlassBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -91,7 +91,7 @@ internal fun WebViewPageScaffold(
     val glassBackdrop = rememberGlassBackdrop(background)
     val buttonBackdrop = if (glassEnabled) glassBackdrop else null
     val confirmContentColor = if (glassEnabled) {
-        MaterialTheme.classppColors.onPrimaryGlass
+        MaterialTheme.freshColors.onPrimaryGlass
     } else {
         MaterialTheme.colorScheme.onPrimary
     }
@@ -183,7 +183,7 @@ private val BottomBarVerticalPadding = 10.dp
 
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390)
 @Composable
-private fun WebViewPageScaffoldPreview() = ClassppTheme {
+private fun WebViewPageScaffoldPreview() = FreshTheme {
     WebViewPageScaffold(
         title = "教务课表",
         onBack = {},

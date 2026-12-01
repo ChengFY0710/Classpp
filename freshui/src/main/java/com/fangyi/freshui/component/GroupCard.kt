@@ -81,8 +81,8 @@ import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.RowShape
 import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -501,13 +501,13 @@ private fun GroupCardRowTrailing(
                 ),
                 contentDescription = null,
                 tint = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.classppColors.secondaryText,
+                else MaterialTheme.freshColors.secondaryText,
                 modifier = Modifier.size(CheckMarkSize),
             )
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (item.value != null) {
-                    Text(text = item.value, style = MaterialTheme.classppTextStyles.fieldValue)
+                    Text(text = item.value, style = MaterialTheme.freshTextStyles.fieldValue)
                     Spacer(Modifier.width(ValueTrailingSpacing))
                 }
                 Chevron()
@@ -543,7 +543,7 @@ private fun GroupCardDragFloat(
             .background(MaterialTheme.colorScheme.surface)
             .border(
                 width = FloatBorderWidth,
-                color = MaterialTheme.classppColors.secondaryText.copy(alpha = FloatBorderAlpha),
+                color = MaterialTheme.freshColors.secondaryText.copy(alpha = FloatBorderAlpha),
                 shape = RowShape,
             ),
     ) {

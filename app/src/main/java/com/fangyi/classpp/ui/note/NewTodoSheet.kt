@@ -68,7 +68,7 @@ import com.fangyi.classpp.ui.components.TimeRangeSlider
 import com.fangyi.classpp.ui.components.UrgentFlagCard
 import com.fangyi.classpp.ui.schedule.courseTagColors
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -329,7 +329,7 @@ internal fun NewTodoSheet(
                 icon = R.drawable.ic_delete_filled,
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
-                contentColorGlass = MaterialTheme.classppColors.onPrimaryGlass,
+                contentColorGlass = MaterialTheme.freshColors.onPrimaryGlass,
                 onClick = onDelete,
             )
         } else {

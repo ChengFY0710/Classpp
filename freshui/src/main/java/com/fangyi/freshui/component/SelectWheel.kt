@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.fangyi.freshui.motion.Motion
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -73,7 +73,7 @@ private val UnitGap: Dp = 10.dp
 /**
  * 数字滚轮积木（BottomTimeSelectCard / BottomDateSelectCard 共用）：垂直 draggable 的
  * 自绘选择轮。选中数字 onSurface 全尺寸、字重 SemiBold，未选中字重 Medium（字重离散，
- * 跨半格直接切换，不随距离插值）；离中心越远逐帧混向 classppColors.secondaryText、
+ * 跨半格直接切换，不随距离插值）；离中心越远逐帧混向 freshColors.secondaryText、
  * 缩小（邻格 [AdjacentScale] 倍）并渐隐（[FadeOutItems] 格处完全消失，早于视口裁剪边），
  * 数字跟手移动时上下格连续插值——上面的渐隐缩小消失、下面的渐隐放大出现。
  * 滚动期零重组：位移、颜色、透明度都是 draw 期从滚动量算出的纯函数（常驻组合零重组哲学）。
@@ -285,7 +285,7 @@ fun NumberWheel(
     state: WheelState,
     format: (Int) -> String,
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = ClassppTextTokens.timeWheelNumber.fontSize,
+    fontSize: TextUnit = FreshTextTokens.timeWheelNumber.fontSize,
     unit: String? = null,
 ) {
     val density = LocalDensity.current
@@ -295,16 +295,16 @@ fun NumberWheel(
     }
     val textMeasurer = rememberTextMeasurer()
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val sideColor = MaterialTheme.classppColors.secondaryText
+    val sideColor = MaterialTheme.freshColors.secondaryText
     // 数字样式不设色：颜色随离中心的距离在 draw 期逐帧混出（onSurface→secondaryText）。
     // fontFeatureSettings "tnum" = 等宽数字（tabular figures）：1/0 等数字同宽，滚动换值、
     // 中心数字宽度与单位位置都不抖动（字体不支持该特性时自动忽略，无副作用）
-    val numberStyle = ClassppTextTokens.timeWheelNumber.copy(fontSize = fontSize)
+    val numberStyle = FreshTextTokens.timeWheelNumber.copy(fontSize = fontSize)
     // 选中格字重 SemiBold、未选中 Medium：字重离散（两档字形轮廓不同，不像颜色能插值），
     // 跨半格直接切换；单位锚点量宽也用它，与循环里 centerIndex 判据保持一致
     val selectedStyle = numberStyle.copy(fontWeight = FontWeight.SemiBold)
     // 单位样式：静态灰字（secondaryText），不随滚动缩放/渐隐
-    val unitStyle = ClassppTextTokens.wheelUnit
+    val unitStyle = FreshTextTokens.wheelUnit
 
     Canvas(
         modifier = modifier

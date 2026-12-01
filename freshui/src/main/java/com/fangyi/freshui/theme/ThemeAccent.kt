@@ -146,15 +146,15 @@ private fun Color.hueDegrees(): Float {
 
 /**
  * 主题色（强调色）八选一：换 primary 家族——primary / onPrimary / primaryContainer /
- * inversePrimary / [ClassppColors.primaryContainerSolid]——以及页面背景 [background]、
+ * inversePrimary / [FreshColors.primaryContainerSolid]——以及页面背景 [background]、
  * 深色卡片面 [surface]、分割线 [outline]、次级说明文字 [secondaryText]、
- * SettingsCard 说明行标题 [secondaryGrey]、卡面细弱元素 [ClassppColors.onSurfaceCard]
+ * SettingsCard 说明行标题 [secondaryGrey]、卡面细弱元素 [FreshColors.onSurfaceCard]
  * 与弹层压暗遮罩 [scrim]；其余背景层（error、
- * 紧急旗标、AI 光场）与 [ClassppColors.storageApp] 均固定。
+ * 紧急旗标、AI 光场）与 [FreshColors.storageApp] 均固定。
  * 枚举顺序即色板顺序（蓝/厦大蓝/青/绿/紫/橙/粉/山大红）。
  *
  * 业务代码只在主题色选择器里读色球颜色（[primary]），其余场景一律读
- * `colorScheme` / `classppColors` 槽位。
+ * `colorScheme` / `freshColors` 槽位。
  */
 enum class ThemeAccent(@StringRes val labelRes: Int, private val tokens: AccentTokens) {
     Blue(

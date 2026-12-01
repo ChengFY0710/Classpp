@@ -42,10 +42,10 @@ import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.classpp.ui.schedule.CourseColor
 import com.fangyi.classpp.ui.schedule.barColor
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.DayCourseAlertTagShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.darkened
 import com.fangyi.freshui.theme.dayTaskCardShape
 import com.fangyi.freshui.theme.isDarkTheme
@@ -625,13 +625,13 @@ private fun dayTaskContentMinHeight(
     width: Dp,
     fontScale: Float,
 ): Dp {
-    val titleLine = (ClassppTextTokens.taskCardTitle.lineHeight.value * fontScale).dp
-    val timeLine = (ClassppTextTokens.metaTextSmall.lineHeight.value * fontScale).dp
-    val tagLine = (ClassppTextTokens.compactTagText.lineHeight.value * fontScale).dp
+    val titleLine = (FreshTextTokens.taskCardTitle.lineHeight.value * fontScale).dp
+    val timeLine = (FreshTextTokens.metaTextSmall.lineHeight.value * fontScale).dp
+    val tagLine = (FreshTextTokens.compactTagText.lineHeight.value * fontScale).dp
     if (narrow) {
         // 窄卡：顶行时间 + 标题 + 内容，元素间距统一 TaskLineSpacing。课程备注按卡宽
         // 估算换行行数，避免渲染撑高后压住下卡
-        val infoLine = (ClassppTextTokens.metaText.lineHeight.value * fontScale).dp
+        val infoLine = (FreshTextTokens.metaText.lineHeight.value * fontScale).dp
         return when (task) {
             is DayTask.Course -> {
                 val hasTeacherLocation =
@@ -649,7 +649,7 @@ private fun dayTaskContentMinHeight(
                 val rows = listOfNotNull(task.deadlineText, task.repeatText).size
                 val rowHeight = maxOf(
                     TaskPropertyIconSize,
-                    (ClassppTextTokens.metaText.lineHeight.value * fontScale).dp,
+                    (FreshTextTokens.metaText.lineHeight.value * fontScale).dp,
                 )
                 var height = TaskContentPaddingVertical * 2 +
                     timeLine + TaskLineSpacing + titleLine
@@ -678,7 +678,7 @@ private fun dayTaskContentMinHeight(
     val right = when (task) {
         is DayTask.Course -> {
             val infoCount = listOfNotNull(task.teacher, task.location, task.note).size
-            val metaLine = (ClassppTextTokens.metaText.lineHeight.value * fontScale).dp
+            val metaLine = (FreshTextTokens.metaText.lineHeight.value * fontScale).dp
             // 短卡基线两行：无实测上下文时按两行保守估算（高卡的实际行数由
             // placement.lines 决定，可超出该基线）
             val noteSecondLine = if (task.note != null) metaLine else 0.dp
@@ -692,7 +692,7 @@ private fun dayTaskContentMinHeight(
             val rows = listOfNotNull(task.deadlineText, task.repeatText).size
             val rowHeight = maxOf(
                 TaskPropertyIconSize,
-                (ClassppTextTokens.metaText.lineHeight.value * fontScale).dp,
+                (FreshTextTokens.metaText.lineHeight.value * fontScale).dp,
             )
             TaskContentPaddingVertical * 2 +
                 titleLine +
@@ -713,7 +713,7 @@ private fun dayTaskContentMinHeight(
  *  （单测/预览）；渲染侧由 [DayTaskCardContent] 实测整体内容高度 */
 private fun estimateNarrowNoteLines(text: String, width: Dp, fontScale: Float): Int {
     val contentWidth = (width - TaskCardPaddingHorizontal * 2).value
-    val charWidth = ClassppTextTokens.metaText.fontSize.value * fontScale
+    val charWidth = FreshTextTokens.metaText.fontSize.value * fontScale
     if (contentWidth <= 0f || charWidth <= 0f) return 1
     val charsPerLine = (contentWidth / charWidth).toInt().coerceAtLeast(1)
     return ((text.length + charsPerLine - 1) / charsPerLine)
@@ -744,12 +744,12 @@ private fun solveDayTaskTextLines(
     if (compact) return DayTaskTextLines(title = 1, info = 1, note = 0)
 
     val titleStyle = when (task) {
-        is DayTask.Course -> ClassppTextTokens.courseTaskCardTitle
-        is DayTask.Todo -> ClassppTextTokens.taskCardTitle
+        is DayTask.Course -> FreshTextTokens.courseTaskCardTitle
+        is DayTask.Todo -> FreshTextTokens.taskCardTitle
     }
     val titleLine = (titleStyle.lineHeight.value * fontScale).dp
-    val metaLine = (ClassppTextTokens.metaText.lineHeight.value * fontScale).dp
-    val timeLine = (ClassppTextTokens.metaTextSmall.lineHeight.value * fontScale).dp
+    val metaLine = (FreshTextTokens.metaText.lineHeight.value * fontScale).dp
+    val timeLine = (FreshTextTokens.metaTextSmall.lineHeight.value * fontScale).dp
 
     // 文本可用宽度：窄卡整行；竖排卡扣掉左时间列（标签定宽与时间文字估算取大）、
     // 列间距与待办勾选框热区。只影响自然行数估算，不参与高度求解
@@ -758,7 +758,7 @@ private fun solveDayTaskTextLines(
         else -> {
             val timeColumn = maxOf(
                 TaskTagWidth,
-                (ClassppTextTokens.metaTextSmall.fontSize.value * fontScale *
+                (FreshTextTokens.metaTextSmall.fontSize.value * fontScale *
                     TimeColumnTextWidthEm).dp,
             )
             val checkbox = if (task is DayTask.Todo) {
@@ -791,13 +791,13 @@ private fun solveDayTaskTextLines(
     val infoWanted = if (infoText.isEmpty()) {
         0
     } else {
-        estimateTextLineCount(infoText, ClassppTextTokens.metaText, textWidth, fontScale)
+        estimateTextLineCount(infoText, FreshTextTokens.metaText, textWidth, fontScale)
     }
     val noteText = (task as? DayTask.Course)?.note?.let { "备注：$it" }.orEmpty()
     val noteWanted = if (noteText.isEmpty()) {
         0
     } else {
-        estimateTextLineCount(noteText, ClassppTextTokens.metaText, textWidth, fontScale)
+        estimateTextLineCount(noteText, FreshTextTokens.metaText, textWidth, fontScale)
     }
 
     var title = 1
@@ -986,7 +986,7 @@ private fun NarrowTaskContent(task: DayTask, accent: Color, lines: DayTaskTextLi
 private fun ColumnScope.NarrowCourseContent(task: DayTask.Course, lines: DayTaskTextLines) {
     Text(
         text = task.name,
-        style = ClassppTextTokens.courseTaskCardTitle,
+        style = FreshTextTokens.courseTaskCardTitle,
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = lines.title,
         overflow = TextOverflow.Ellipsis,
@@ -997,7 +997,7 @@ private fun ColumnScope.NarrowCourseContent(task: DayTask.Course, lines: DayTask
         ?.let {
             TaskInfoText(
                 text = it,
-                color = MaterialTheme.classppColors.secondaryText,
+                color = MaterialTheme.freshColors.secondaryText,
                 maxLines = lines.info,
             )
         }
@@ -1016,9 +1016,9 @@ private fun ColumnScope.NarrowCourseContent(task: DayTask.Course, lines: DayTask
 private fun ColumnScope.NarrowTodoContent(task: DayTask.Todo, lines: DayTaskTextLines) {
     Text(
         text = task.name,
-        style = ClassppTextTokens.taskCardTitle.copy(
+        style = FreshTextTokens.taskCardTitle.copy(
             color = if (task.completed) {
-                MaterialTheme.classppColors.secondaryText
+                MaterialTheme.freshColors.secondaryText
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
@@ -1126,16 +1126,16 @@ private fun VerticalCourseContent(
     ) {
         Text(
             text = task.name,
-            style = ClassppTextTokens.courseTaskCardTitle,
+            style = FreshTextTokens.courseTaskCardTitle,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = lines.title,
             overflow = TextOverflow.Ellipsis,
         )
-        task.teacher?.let { TaskInfoText(it, MaterialTheme.classppColors.secondaryText) }
+        task.teacher?.let { TaskInfoText(it, MaterialTheme.freshColors.secondaryText) }
         task.location?.let {
             TaskInfoText(
                 text = it,
-                color = MaterialTheme.classppColors.secondaryText,
+                color = MaterialTheme.freshColors.secondaryText,
                 maxLines = lines.info,
             )
         }
@@ -1165,9 +1165,9 @@ private fun VerticalTodoContent(
     ) {
         Text(
             text = task.name,
-            style = ClassppTextTokens.taskCardTitle.copy(
+            style = FreshTextTokens.taskCardTitle.copy(
                 color = if (task.completed) {
-                    MaterialTheme.classppColors.secondaryText
+                    MaterialTheme.freshColors.secondaryText
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
@@ -1262,9 +1262,9 @@ private fun CompactTaskTitle(title: String, completed: Boolean, modifier: Modifi
     Text(
         text = title,
         modifier = modifier,
-        style = ClassppTextTokens.taskCardTitle.copy(
+        style = FreshTextTokens.taskCardTitle.copy(
             color = if (completed) {
-                MaterialTheme.classppColors.secondaryText
+                MaterialTheme.freshColors.secondaryText
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
@@ -1319,7 +1319,7 @@ private fun TaskTagBox(
 private fun TaskTimeText(text: String, color: Color) {
     Text(
         text = text,
-        style = ClassppTextTokens.metaTextSmall,
+        style = FreshTextTokens.metaTextSmall,
         color = color,
     )
 }
@@ -1329,7 +1329,7 @@ private fun TaskTimeText(text: String, color: Color) {
 private fun TaskTagText(text: String, color: Color) {
     Text(
         text = text,
-        style = ClassppTextTokens.compactTagText,
+        style = FreshTextTokens.compactTagText,
         color = color,
     )
 }
@@ -1340,7 +1340,7 @@ private fun TaskTagText(text: String, color: Color) {
 private fun TaskInfoText(text: String, color: Color, maxLines: Int = 1) {
     Text(
         text = text,
-        style = ClassppTextTokens.metaText,
+        style = FreshTextTokens.metaText,
         color = color,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
@@ -1462,12 +1462,12 @@ private val PreviewCourseColor = CourseColor.Blue
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 900)
 @Composable
 private fun DayTaskCardPreview() {
-    ClassppTheme {
+    FreshTheme {
         Box(Modifier.fillMaxSize()) {
             // 截止配色读当前主题（浅/深预览各得其所，口径同 Todo.deadlineColor），
             // 作 remember key：深浅切换时重摆
             val deadlinePrimary = MaterialTheme.colorScheme.primary
-            val deadlineYellow = MaterialTheme.classppColors.urgentYellow
+            val deadlineYellow = MaterialTheme.freshColors.urgentYellow
             val deadlineRed = MaterialTheme.colorScheme.error
             // 区域宽 = 390 − 时间列 44 − 竖线距 12 − 右缘页边距 12（与 DayTimeline 同口径）
             val placements = remember(deadlinePrimary, deadlineYellow, deadlineRed) {
@@ -1557,7 +1557,7 @@ private fun DayTaskCardPreview() {
 )
 @Composable
 private fun DayTaskCardNarrowPreview() {
-    ClassppTheme {
+    FreshTheme {
         Box(Modifier.fillMaxSize()) {
             DayTaskCard(
                 DayTaskPlacement(
@@ -1566,7 +1566,7 @@ private fun DayTaskCardNarrowPreview() {
                         name = "待办标题待办标题待办标题",
                         completed = false,
                         deadlineText = "明天 8:00",
-                        deadlineColor = MaterialTheme.classppColors.urgentOrange,
+                        deadlineColor = MaterialTheme.freshColors.urgentOrange,
                         onToggle = null,
                         startMinute = 13 * 60,
                         endMinute = 14 * 60,

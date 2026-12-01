@@ -50,12 +50,12 @@ import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.rememberHazeState
 
 /**
@@ -230,7 +230,7 @@ internal fun AiModelConfigSheet(
                 icon = R.drawable.ic_delete_filled,
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
-                contentColorGlass = MaterialTheme.classppColors.onPrimaryGlass,
+                contentColorGlass = MaterialTheme.freshColors.onPrimaryGlass,
                 onClick = ::deleteModel,
             )
         } else {
@@ -384,7 +384,7 @@ private fun LevelCard(
     SheetCard(onClick = onClick) {
         Text(
             text = level,
-            style = MaterialTheme.classppTextStyles.fieldLabel.copy(
+            style = MaterialTheme.freshTextStyles.fieldLabel.copy(
                 color = if (selected) {
                     MaterialTheme.colorScheme.primary
                 } else {
@@ -470,6 +470,6 @@ private fun LevelPresetChip(label: String, onClick: () -> Unit) {
             .clip(PillShape)
             .background(contentColor.copy(alpha = ReasoningPresetBackgroundAlpha))
             .padding(ReasoningPresetPadding),
-        style = ClassppTextTokens.secondaryTextSmall.copy(color = contentColor),
+        style = FreshTextTokens.secondaryTextSmall.copy(color = contentColor),
     )
 }

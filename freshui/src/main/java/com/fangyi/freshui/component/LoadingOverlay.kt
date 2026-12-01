@@ -19,8 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import com.fangyi.freshui.component.FadeOverlayDialog
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
 
 /**
  * 全屏加载浮层：与账号与同步页「正在同步…」同款 [FadeOverlayDialog] + [LoadingCard]。
@@ -63,8 +63,8 @@ fun LoadingCard(message: String) {
         Spacer(Modifier.height(12.dp))
         Text(
             text = message,
-            style = ClassppTextTokens.dialogMessage,
-            color = MaterialTheme.classppColors.secondaryText,
+            style = FreshTextTokens.dialogMessage,
+            color = MaterialTheme.freshColors.secondaryText,
         )
     }
 }

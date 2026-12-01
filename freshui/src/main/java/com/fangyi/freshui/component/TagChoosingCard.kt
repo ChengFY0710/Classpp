@@ -64,13 +64,13 @@ import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rubberBandHorizontalScroll
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.HazeState
 import com.fangyi.freshui.component.MenuGravity
 import com.fangyi.freshui.component.MenuPlacement
@@ -262,7 +262,7 @@ fun TagChoosingCard(
                     .padding(horizontal = RowCardPaddingHorizontal, vertical = RowCardPaddingVertical),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val valueStyle = MaterialTheme.classppTextStyles.fieldValue
+                val valueStyle = MaterialTheme.freshTextStyles.fieldValue
                 BasicTextField(
                     value = text,
                     onValueChange = { text = it },
@@ -290,7 +290,7 @@ fun TagChoosingCard(
                             if (text.isEmpty() && !focused && inputPlaceholder.isNotEmpty()) {
                                 Text(
                                     text = inputPlaceholder,
-                                    style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+                                    style = MaterialTheme.freshTextStyles.fieldPlaceholder,
                                 )
                             }
                             innerTextField()
@@ -385,7 +385,7 @@ fun TagChoosingCard(
                 ) {
                     Text(
                         text = courseSectionTitle,
-                        style = MaterialTheme.classppTextStyles.fieldLabel,
+                        style = MaterialTheme.freshTextStyles.fieldLabel,
                     )
                     Spacer(Modifier.weight(1f))
                     Icon(
@@ -484,7 +484,7 @@ private fun TagCapsule(
         )
         Text(
             text = item.name,
-            style = ClassppTextTokens.secondaryTextSmall.copy(color = contentColor),
+            style = FreshTextTokens.secondaryTextSmall.copy(color = contentColor),
         )
     }
 }

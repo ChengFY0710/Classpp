@@ -20,7 +20,7 @@ import com.fangyi.classpp.ui.note.cardTimeText
 import com.fangyi.classpp.ui.note.deadlineCardText
 import com.fangyi.classpp.ui.note.deadlineColor
 import com.fangyi.classpp.ui.note.repeatCardText
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 
 /**
  * 日程页的待办提醒卡：未完成待办合并一张白卡（DayCardShape），
@@ -185,7 +185,7 @@ private fun DayTodoAlertRowContent(
 @Preview(showBackground = true, widthDp = 412, name = "待办提醒卡（逾期/0/1/2天多行）")
 @Composable
 private fun DayTodoAlertPreview() {
-    ClassppTheme {
+    FreshTheme {
         DayTodoAlert(
             todos = listOf(
                 Todo(
@@ -238,7 +238,7 @@ private fun DayTodoAlertPreview() {
 @Preview(showBackground = true, widthDp = 412, name = "非今天（截止窗口按 viewDate 推算）")
 @Composable
 private fun DayTodoAlertViewDatePreview() {
-    ClassppTheme {
+    FreshTheme {
         DayTodoAlert(
             todos = listOf(
                 // 截止 = viewDate 当天：上卡，倒计时「0 天」（红）

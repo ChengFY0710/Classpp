@@ -55,10 +55,10 @@ import com.fangyi.freshui.component.firstLatinLetter
 import com.fangyi.freshui.component.groupInAlphabetOrder
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 「拾光教务导入」学校选择浮层：导入课表浮层的「从拾光教务导入」行打开，叠在导入浮层
@@ -139,13 +139,13 @@ internal fun ShiguangImportSheet(
     // 行样式按主题构造一次后下传：300 行不再各自 .copy()，行参数也因此保持相等、
     // 过滤时更容易整行跳过重组
     val colorScheme = MaterialTheme.colorScheme
-    val textStyles = MaterialTheme.classppTextStyles
-    val secondaryTextColor = MaterialTheme.classppColors.secondaryText
+    val textStyles = MaterialTheme.freshTextStyles
+    val secondaryTextColor = MaterialTheme.freshColors.secondaryText
     val rowTitleStyle = remember(colorScheme, textStyles) {
         textStyles.fieldLabel.copy(color = colorScheme.onSurface)
     }
     val rowDescriptionStyle = remember(secondaryTextColor) {
-        ClassppTextTokens.settingsDescription.copy(color = secondaryTextColor)
+        FreshTextTokens.settingsDescription.copy(color = secondaryTextColor)
     }
     // 点行回调经 remember(adapter) 固定：过滤时保留下来的行参数不变（配合 items(key=)），
     // 输入搜索词只重组可见行，不再每次按键重排全部条目
@@ -258,7 +258,7 @@ internal fun ShiguangImportSheet(
                                 Spacer(Modifier.width(12.dp))
                                 Text(
                                     text = stringResource(R.string.shiguang_loading),
-                                    style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+                                    style = MaterialTheme.freshTextStyles.fieldPlaceholder,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )

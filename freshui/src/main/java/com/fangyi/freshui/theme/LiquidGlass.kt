@@ -63,7 +63,7 @@ data class LiquidGlassStyle(
 
 /**
  * 玻璃材质开关的组合本地下发：玻璃效果复用在多个共享组件，调用点分散，逐层传参
- * 会穿透一长串中间签名——组合根部提供、任意深处读取。MainActivity 在 ClassppTheme
+ * 会穿透一长串中间签名——组合根部提供、任意深处读取。MainActivity 在 FreshTheme
  * 外层用「更高级的玻璃材质」开关的即时值提供（读 .value，翻转自根部重组，与
  * themeMode 同一模式）；未提供（预览等）时默认关闭 = 原实现。持久化见
  * GlassPreferences；启用判定统一走 [isGlassStyleEnabled]（含 SDK 双门控）。

@@ -17,8 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.tabularNumbers
 import com.fangyi.freshui.R
 import com.kyant.shapes.RoundedRectangle
@@ -47,7 +47,7 @@ private val InfoBannerShape = RoundedRectangle(20.dp)
 /**
  * 浮层信息提示条：白底 [InfoBannerShape] 圆角条，左侧信息图标 + 说明文字，
  * 单行时整组水平垂直居中。底色走 [MaterialTheme.colorScheme.surface]（浮层画布为
- * background 浅灰，白条可读），字号走 [ClassppTextTokens.secondaryTextLarge]。
+ * background 浅灰，白条可读），字号走 [FreshTextTokens.secondaryTextLarge]。
  * 常规信息态图标与文字取 secondaryText；[isError] = true（校验错误/不可继续的提示）
  * 时两者统一换成 Error 红，与底部错误提示语义一致。
  *
@@ -65,7 +65,7 @@ fun SheetInfoBanner(
     val contentColor = if (isError) {
         MaterialTheme.colorScheme.error
     } else {
-        MaterialTheme.classppColors.secondaryText
+        MaterialTheme.freshColors.secondaryText
     }
     Row(
         modifier = modifier
@@ -89,7 +89,7 @@ fun SheetInfoBanner(
         Text(
             text = text,
             // 文案含随编辑变化的节次数字：等宽避免整行居中时左右抖动
-            style = ClassppTextTokens.secondaryTextLarge.tabularNumbers(),
+            style = FreshTextTokens.secondaryTextLarge.tabularNumbers(),
             color = contentColor,
         )
     }

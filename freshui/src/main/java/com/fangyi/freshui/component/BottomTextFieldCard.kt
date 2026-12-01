@@ -39,7 +39,7 @@ import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.HazeState
 import com.fangyi.freshui.component.imeFieldTracking
 
@@ -168,7 +168,7 @@ private fun BottomCardTextField(
         label = "bottomCardFieldStroke",
     )
     val strokeWidth = 2.dp * strokeProgress
-    val valueStyle = MaterialTheme.classppTextStyles.fieldValue
+    val valueStyle = MaterialTheme.freshTextStyles.fieldValue
 
     Box(
         modifier = modifier
@@ -233,7 +233,7 @@ private fun BottomCardTextField(
                     if (value.isEmpty() && !focused && placeholder.isNotEmpty()) {
                         Text(
                             text = placeholder,
-                            style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+                            style = MaterialTheme.freshTextStyles.fieldPlaceholder,
                             textAlign = TextAlign.Start,
                             modifier = Modifier.fillMaxWidth(),
                         )

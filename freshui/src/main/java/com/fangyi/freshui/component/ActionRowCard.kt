@@ -23,8 +23,8 @@ import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 整宽白卡操作行（保存方案 / 保存为新方案等）：内容居中，主色图标（可选）+ 主色文字。
@@ -43,7 +43,7 @@ fun ActionRowCard(
     val contentColor = if (enabled) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.classppColors.negative
+        MaterialTheme.freshColors.negative
     }
     Row(
         modifier = modifier
@@ -67,7 +67,7 @@ fun ActionRowCard(
         }
         Text(
             text = label,
-            style = MaterialTheme.classppTextStyles.fieldValue,
+            style = MaterialTheme.freshTextStyles.fieldValue,
             color = contentColor,
         )
     }

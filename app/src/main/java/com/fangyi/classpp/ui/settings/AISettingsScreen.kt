@@ -58,11 +58,11 @@ import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.DialogShape
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.PageHorizontalSpacing
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.themeAccent
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -591,14 +591,14 @@ private fun AiDebugTracePanel(
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = stringResource(R.string.ai_debug_trace_dialog),
-                    style = ClassppTextTokens.dialogTitle,
+                    style = FreshTextTokens.dialogTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = stringResource(R.string.ai_debug_trace_hint),
-                    style = ClassppTextTokens.secondaryTextSmall,
-                    color = MaterialTheme.classppColors.secondaryText,
+                    style = FreshTextTokens.secondaryTextSmall,
+                    color = MaterialTheme.freshColors.secondaryText,
                 )
                 Spacer(Modifier.height(12.dp))
                 Column(
@@ -610,15 +610,15 @@ private fun AiDebugTracePanel(
                     if (lines.isEmpty()) {
                         Text(
                             text = stringResource(R.string.ai_debug_trace_empty),
-                            style = ClassppTextTokens.metaTextSmall,
-                            color = MaterialTheme.classppColors.secondaryText,
+                            style = FreshTextTokens.metaTextSmall,
+                            color = MaterialTheme.freshColors.secondaryText,
                         )
                     } else {
                         lines.forEach { line ->
                             Text(
                                 text = line,
-                                style = ClassppTextTokens.metaTextSmall,
-                                color = MaterialTheme.classppColors.secondaryText,
+                                style = FreshTextTokens.metaTextSmall,
+                                color = MaterialTheme.freshColors.secondaryText,
                             )
                         }
                     }
@@ -630,7 +630,7 @@ private fun AiDebugTracePanel(
                 ) {
                     Text(
                         text = stringResource(R.string.ai_debug_trace_clear),
-                        style = ClassppTextTokens.textButton,
+                        style = FreshTextTokens.textButton,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .clickable {
@@ -641,7 +641,7 @@ private fun AiDebugTracePanel(
                     )
                     Text(
                         text = stringResource(R.string.ai_debug_trace_close),
-                        style = ClassppTextTokens.textButton,
+                        style = FreshTextTokens.textButton,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .clickable(onClick = onDismiss)

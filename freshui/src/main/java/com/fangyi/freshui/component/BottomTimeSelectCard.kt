@@ -23,7 +23,7 @@ private fun pad2(value: Int): String = value.toString().padStart(2, '0')
  *
  * 滚轮视觉与手感收在共享积木 SelectWheel.kt（同包）：跟手 → 松手惯性滑行 → 吸附最近
  * 整格（ui.motion 的 Motion.Settle，无过冲），越界橡皮筋阻尼；选中数字 onSurface 全尺寸，
- * 邻格混向 classppColors.secondaryText、缩小并渐隐，滚动期零重组。
+ * 邻格混向 freshColors.secondaryText、缩小并渐隐，滚动期零重组。
  *
  * [onConfirm]（确认胶囊）回调当前吸附最近的两格值；滚轮在弹窗保持组合期间记住上次
  * 选择，移出组合（[onDismissed] 之后）重建时回到 [initialHour] / [initialMinute]。

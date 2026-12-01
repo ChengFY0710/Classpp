@@ -81,11 +81,11 @@ import com.fangyi.freshui.motion.rememberPageOverlayTransitionState
 import com.fangyi.classpp.ui.schools.SchoolUi
 import com.fangyi.classpp.ui.schools.WebViewLoginOutcome
 import com.fangyi.classpp.ui.schools.schoolText
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.themeAccent
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -192,8 +192,8 @@ private fun AccountSyncPlaceholder(
                 if (failed) {
                     Text(
                         text = stringResource(R.string.account_sync_load_failed),
-                        style = ClassppTextTokens.settingsDescription,
-                        color = MaterialTheme.classppColors.secondaryText,
+                        style = FreshTextTokens.settingsDescription,
+                        color = MaterialTheme.freshColors.secondaryText,
                     )
                 } else {
                     CircularProgressIndicator()
@@ -1403,7 +1403,7 @@ private fun SyncPreviewSheet(
                             R.string.sync_deadline_unparseable,
                             p.deadlineUnparseableCount,
                         ),
-                        style = ClassppTextTokens.settingsDescription,
+                        style = FreshTextTokens.settingsDescription,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1418,8 +1418,8 @@ private fun SyncPreviewSheet(
                 CardSection {
                     Text(
                         text = stringResource(R.string.sync_preview_empty),
-                        style = ClassppTextTokens.settingsDescription,
-                        color = MaterialTheme.classppColors.secondaryText,
+                        style = FreshTextTokens.settingsDescription,
+                        color = MaterialTheme.freshColors.secondaryText,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 14.dp),

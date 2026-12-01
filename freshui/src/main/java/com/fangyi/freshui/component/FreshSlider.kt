@@ -35,13 +35,13 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.detectHorizontalSwipeGestures
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** 轨道高度与滑块尺寸同 [ClassppSwitch]：32 胶囊、24 圆球、4 内边距（行程 = 轨道宽 − 32） */
+/** 轨道高度与滑块尺寸同 [FreshSwitch]：32 胶囊、24 圆球、4 内边距（行程 = 轨道宽 − 32） */
 private val TrackHeight = 32.dp
 private val ThumbSize = 24.dp
 private val ThumbInset = 4.dp
@@ -60,14 +60,14 @@ private val MarkerPassedColor = Color(0x66FFFFFF)
 private const val TrackAlpha = 0.8f
 
 /**
- * 滑动选择条：胶囊轨道 + 与 [ClassppSwitch] 同尺寸的白色圆球，宽度由调用方 modifier
+ * 滑动选择条：胶囊轨道 + 与 [FreshSwitch] 同尺寸的白色圆球，宽度由调用方 modifier
  * 决定（需给定宽度，推荐 `Modifier.fillMaxWidth()`）。两种交互：
  * - **拖动**：整条轨道任意位置按住拖动，跟手连续取值（[valueRange] 内任意 Float，无档位）；
  * - **点击跳转**：点轨道任意位置，圆球以 Motion.FastMillis 节奏动画滑到点击处；
  *   落进默认值吸附半径则吸附到默认值，动画到位补一次震动。
  *
  * 颜色主要取自 theme：已填充轨道 = [MaterialTheme.colorScheme.primary]，未填充轨道 =
- * [MaterialTheme.classppColors.onSurfaceCard] 按 [TrackAlpha]（80%）降不透明度叠卡片底，
+ * [MaterialTheme.freshColors.onSurfaceCard] 按 [TrackAlpha]（80%）降不透明度叠卡片底，
  * 默认值标记小球未越过默认值时 = Color.Black 按浅 10% / 深 36% 取透明度
  * （组件私有 [MarkerAlphaLight] / [MarkerAlphaDark]），当前值越过默认值后 =
  * 白色 40%（组件私有 [MarkerPassedColor]）；圆球与开关一致，任何模式恒白。
@@ -81,7 +81,7 @@ private const val TrackAlpha = 0.8f
  * 受控组件：[onValueChange] 只回吐新值，[value] 状态由调用方持有。
  */
 @Composable
-fun ClassppSlider(
+fun FreshSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -90,7 +90,7 @@ fun ClassppSlider(
     snapThreshold: Dp = 10.dp,
 ) {
     // 未填充轨道取 onSurfaceCard 的 80% 不透明度；标记改走组件私有黑白常量，不再取 theme 扩展色
-    val trackColor = MaterialTheme.classppColors.onSurfaceCard.copy(alpha = TrackAlpha)
+    val trackColor = MaterialTheme.freshColors.onSurfaceCard.copy(alpha = TrackAlpha)
     val fillColor = MaterialTheme.colorScheme.primary
     // 标记小球黑色透明度按深浅分档：浅 10% / 深 36%（规范 6.4 第 6 类既定场景）
     val markerAlpha = if (MaterialTheme.isDarkTheme) MarkerAlphaDark else MarkerAlphaLight
@@ -100,7 +100,7 @@ fun ClassppSlider(
         targetValue = if (value > defaultValue) MarkerPassedColor
         else markerDefaultColor,
         animationSpec = tween(Motion.FastMillis, easing = Motion.Decelerate),
-        label = "classppSliderMarker",
+        label = "freshSliderMarker",
     )
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -271,7 +271,7 @@ fun ClassppSlider(
                 .size(MarkerSize)
                 .background(markerColor, CircleShape),
         )
-        // 白色圆球：与 ClassppSwitch 同写法，offset 只负责水平行程，垂直由父容器居中
+        // 白色圆球：与 FreshSwitch 同写法，offset 只负责水平行程，垂直由父容器居中
         Box(
             modifier = Modifier
                 .padding(start = ThumbInset)

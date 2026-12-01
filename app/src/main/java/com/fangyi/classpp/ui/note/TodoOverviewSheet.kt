@@ -57,15 +57,15 @@ import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.theme.CardSectionSpacing
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowShape
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import kotlin.math.min
 
 /**
@@ -93,7 +93,7 @@ import kotlin.math.min
  *   同一张卡只归一个口径（逾期 > 今天截止 > 待办时间为今天），不重复计数。
  *
  * 颜色只取主题语义色（完成 urgentGreen、逾期 error、其余 primary、次级 secondaryText），
- * 字号全部走 [ClassppTextTokens]，卡片/间距沿用浮层既有 token。顶栏只有右侧「关闭」胶囊，
+ * 字号全部走 [FreshTextTokens]，卡片/间距沿用浮层既有 token。顶栏只有右侧「关闭」胶囊，
  * 返回键/遮罩/下拉关闭都只请求关闭，播完退场动画才由宿主卸载（两段式）。
  */
 @Composable
@@ -347,7 +347,7 @@ private fun OverviewTodayCard(stats: TodoOverviewStats) {
                     Icon(
                         painter = painterResource(R.drawable.ic_checkmark_circle),
                         contentDescription = null,
-                        tint = MaterialTheme.classppColors.urgentGreen,
+                        tint = MaterialTheme.freshColors.urgentGreen,
                         modifier = Modifier.size(TodayRingCenterIconSize),
                     )
                 } else {
@@ -357,7 +357,7 @@ private fun OverviewTodayCard(stats: TodoOverviewStats) {
                             stats.todayCompleted,
                             stats.todayTotal,
                         ),
-                        style = ClassppTextTokens.countdownNumber,
+                        style = FreshTextTokens.countdownNumber,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                     )
@@ -380,8 +380,8 @@ private fun TodayProgressRing(
     LaunchedEffect(target) {
         progress.animateTo(target, tween(durationMillis = TodayRingGrowMillis))
     }
-    val trackColor = MaterialTheme.classppColors.onSurfaceCard
-    val progressColor = MaterialTheme.classppColors.urgentGreen
+    val trackColor = MaterialTheme.freshColors.onSurfaceCard
+    val progressColor = MaterialTheme.freshColors.urgentGreen
     Box(modifier = Modifier.size(TodayRingSize), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = TodayRingStroke.toPx()
@@ -437,7 +437,7 @@ private fun OverviewStatCardsRow(stats: TodoOverviewStats) {
             countColor = if (stats.overdue > 0) {
                 MaterialTheme.colorScheme.error
             } else {
-                MaterialTheme.classppColors.secondaryText
+                MaterialTheme.freshColors.secondaryText
             },
             modifier = Modifier.weight(1f),
         )
@@ -460,15 +460,15 @@ private fun OverviewStatCard(
             Text(
                 text = count.toString(),
                 // statNumber：行高收紧到字号档——默认行盒的下延留白会把「数字+描述」整组顶得偏上
-                style = ClassppTextTokens.statNumber,
+                style = FreshTextTokens.statNumber,
                 color = countColor,
                 maxLines = 1,
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = label,
-                style = ClassppTextTokens.metaTextSmall,
-                color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.metaTextSmall,
+                color = MaterialTheme.freshColors.secondaryText,
                 maxLines = 1,
             )
         }
@@ -518,11 +518,11 @@ private fun WeekDayCell(
         ) {
             Text(
                 text = label,
-                style = ClassppTextTokens.navLabel.copy(
+                style = FreshTextTokens.navLabel.copy(
                     color = if (isToday) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.classppColors.secondaryText
+                        MaterialTheme.freshColors.secondaryText
                     },
                     fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium,
                 ),
@@ -542,9 +542,9 @@ private fun WeekDayCell(
                         .clip(PillShape)
                         .background(
                             if (day.count > 0) {
-                                MaterialTheme.classppColors.urgentGreen
+                                MaterialTheme.freshColors.urgentGreen
                             } else {
-                                MaterialTheme.classppColors.onSurfaceCard
+                                MaterialTheme.freshColors.onSurfaceCard
                             },
                         ),
                 )
@@ -616,7 +616,7 @@ private fun OverviewDistributionCard(stats: TodoOverviewStats) {
                 OverviewStatColumn(
                     count = stats.completed,
                     label = stringResource(R.string.todo_section_completed),
-                    color = MaterialTheme.classppColors.urgentGreen,
+                    color = MaterialTheme.freshColors.urgentGreen,
                     modifier = Modifier.weight(1f),
                 )
                 OverviewStatColumn(
@@ -653,15 +653,15 @@ private fun OverviewStatColumn(
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = count.toString(),
-            style = ClassppTextTokens.countdownNumber,
-            color = if (count > 0) color else MaterialTheme.classppColors.secondaryText,
+            style = FreshTextTokens.countdownNumber,
+            color = if (count > 0) color else MaterialTheme.freshColors.secondaryText,
             maxLines = 1,
         )
         Spacer(Modifier.height(2.dp))
         Text(
             text = label,
-            style = ClassppTextTokens.metaTextSmall,
-            color = MaterialTheme.classppColors.secondaryText,
+            style = FreshTextTokens.metaTextSmall,
+            color = MaterialTheme.freshColors.secondaryText,
             maxLines = 1,
         )
     }
@@ -671,7 +671,7 @@ private fun OverviewStatColumn(
 @Composable
 private fun DistributionBar(completed: Int, active: Int, overdue: Int) {
     val colors = listOf(
-        MaterialTheme.classppColors.urgentGreen,
+        MaterialTheme.freshColors.urgentGreen,
         MaterialTheme.colorScheme.primary,
         MaterialTheme.colorScheme.error,
     )
@@ -741,13 +741,13 @@ private fun OverviewRecentCard(recent: List<OverviewRecent>, today: IsoDate) {
                 Icon(
                     painter = painterResource(R.drawable.ic_checkmark_circle),
                     contentDescription = null,
-                    tint = MaterialTheme.classppColors.urgentGreen,
+                    tint = MaterialTheme.freshColors.urgentGreen,
                     modifier = Modifier.size(OverviewRowIconSize),
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = item.title,
-                    style = MaterialTheme.classppTextStyles.fieldLabel,
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -755,7 +755,7 @@ private fun OverviewRecentCard(recent: List<OverviewRecent>, today: IsoDate) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = relativeDayLabel(item.day, today),
-                    style = MaterialTheme.classppTextStyles.noteProperty,
+                    style = MaterialTheme.freshTextStyles.noteProperty,
                 )
             }
         }
@@ -816,7 +816,7 @@ private const val MinSegmentFraction = 0.02f
 /** 概览浮层预览：今日完成 2 件 + 逾期 1 + 今天截止 1 + 待办时间为今天（明天截止）1 → 环形 2/5 */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 900)
 @Composable
-private fun TodoOverviewSheetPreview() = ClassppTheme {
+private fun TodoOverviewSheetPreview() = FreshTheme {
     val today = IsoDate.today()
     val now = System.currentTimeMillis()
     TodoOverviewSheet(

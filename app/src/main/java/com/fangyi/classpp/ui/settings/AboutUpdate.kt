@@ -73,12 +73,12 @@ import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.CardSectionSpacing
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -611,8 +611,8 @@ private fun UpdateLoadingContent(text: String) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     text = text,
-                    style = ClassppTextTokens.dialogMessage,
-                    color = MaterialTheme.classppColors.secondaryText,
+                    style = FreshTextTokens.dialogMessage,
+                    color = MaterialTheme.freshColors.secondaryText,
                 )
             }
         }
@@ -723,14 +723,14 @@ private fun UpdateReleaseCard(
             ) {
                 Text(
                     text = versionName,
-                    style = MaterialTheme.classppTextStyles.fieldLabel,
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
                     modifier = Modifier.weight(1f),
                 )
                 if (publishedAt.isNotBlank()) {
                     Text(
                         text = formatUpdateReleaseDate(publishedAt),
-                        style = MaterialTheme.classppTextStyles.fieldValue,
-                        color = MaterialTheme.classppColors.secondaryText,
+                        style = MaterialTheme.freshTextStyles.fieldValue,
+                        color = MaterialTheme.freshColors.secondaryText,
                     )
                     Spacer(Modifier.width(6.dp))
                 }
@@ -836,8 +836,8 @@ private fun UpdateDownloadingContent(state: UpdateSheetState.Downloading) {
                         R.string.about_update_downloading_percent,
                         percent,
                     ),
-                    style = ClassppTextTokens.settingsDescription,
-                    color = MaterialTheme.classppColors.secondaryText,
+                    style = FreshTextTokens.settingsDescription,
+                    color = MaterialTheme.freshColors.secondaryText,
                 )
                 Spacer(Modifier.height(UpdateProgressTextGap))
                 LinearProgressIndicator(
@@ -851,8 +851,8 @@ private fun UpdateDownloadingContent(state: UpdateSheetState.Downloading) {
                         Formatter.formatFileSize(context, state.downloadedBytes),
                         Formatter.formatFileSize(context, state.totalBytes),
                     ),
-                    style = ClassppTextTokens.settingsDescription,
-                    color = MaterialTheme.classppColors.secondaryText,
+                    style = FreshTextTokens.settingsDescription,
+                    color = MaterialTheme.freshColors.secondaryText,
                 )
             }
         }
@@ -945,8 +945,8 @@ private fun UpdateChangelogContent(markdown: String) {
         if (markdown.isBlank()) {
             Text(
                 text = stringResource(R.string.about_update_changelog_empty),
-                style = ClassppTextTokens.settingsDescription,
-                color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.settingsDescription,
+                color = MaterialTheme.freshColors.secondaryText,
             )
         } else {
             SelectionContainer {
@@ -997,7 +997,7 @@ private fun sheetAction(
         containerColor = containerColor,
         contentColor = contentColor,
         contentColorGlass = if (primary) {
-            MaterialTheme.classppColors.onPrimaryGlass
+            MaterialTheme.freshColors.onPrimaryGlass
         } else {
             contentColor
         },

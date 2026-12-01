@@ -35,9 +35,9 @@ import com.fangyi.freshui.component.SheetTextFieldItem
 import com.fangyi.freshui.component.TagChoosingCard
 import com.fangyi.freshui.component.TagItem
 import com.fangyi.freshui.component.WebAddressBar
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 表单陈列：输入框、搜索、地址栏、单选/多选、设置卡三种行型、分组卡、标签选择、分组标题。
@@ -221,7 +221,7 @@ internal fun FormGallery() {
                             trailing = {
                                 Text(
                                     text = "右槽",
-                                    style = MaterialTheme.classppTextStyles.fieldValue,
+                                    style = MaterialTheme.freshTextStyles.fieldValue,
                                 )
                             },
                             onClick = {},
@@ -321,10 +321,10 @@ internal fun FormGallery() {
                 TagChoosingCard(
                     userTags = listOf(
                         TagItem(name = "重点", color = MaterialTheme.colorScheme.primary),
-                        TagItem(name = "复习", color = MaterialTheme.classppColors.urgentOrange),
+                        TagItem(name = "复习", color = MaterialTheme.freshColors.urgentOrange),
                     ),
                     courseTags = listOf(
-                        TagItem(name = "高等数学", color = MaterialTheme.classppColors.urgentGreen),
+                        TagItem(name = "高等数学", color = MaterialTheme.freshColors.urgentGreen),
                     ),
                     selectedNames = selectedNames,
                     onSelectionChange = { selectedNames = it },
@@ -372,8 +372,8 @@ internal fun FormGallery() {
                 )
                 Text(
                     text = "展开态把内容插在下方，箭头与标题同排。",
-                    style = ClassppTextTokens.settingsDescription,
-                    color = MaterialTheme.classppColors.secondaryText,
+                    style = FreshTextTokens.settingsDescription,
+                    color = MaterialTheme.freshColors.secondaryText,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp),

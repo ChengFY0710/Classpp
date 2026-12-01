@@ -33,10 +33,10 @@ import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.motion.pressFeedback
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 「设置调课」列表浮层：展示当前课表的全部单次调课，按原课次周次升序。
@@ -138,7 +138,7 @@ private fun AdjustmentRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = course.name,
-                style = MaterialTheme.classppTextStyles.fieldLabel.copy(
+                style = MaterialTheme.freshTextStyles.fieldLabel.copy(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
                 ),
                 maxLines = 1,
@@ -147,8 +147,8 @@ private fun AdjustmentRow(
             Spacer(Modifier.size(3.dp))
             Text(
                 text = stringResource(R.string.adjust_summary_arrow, source, target),
-                style = ClassppTextTokens.settingsDescription.copy(
-                    color = MaterialTheme.classppColors.secondaryText.copy(alpha = alpha),
+                style = FreshTextTokens.settingsDescription.copy(
+                    color = MaterialTheme.freshColors.secondaryText.copy(alpha = alpha),
                 ),
                 modifier = Modifier.padding(end = 10.dp),
                 maxLines = 1,

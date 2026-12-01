@@ -31,7 +31,7 @@ import com.fangyi.freshui.component.SheetCardPadding
 import com.fangyi.freshui.component.fieldTapHotZone
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.SheetCardShape
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 浮层「大量文字输入框」（备注等长文本用）：一张白卡，文本顶左对齐、可换行。
@@ -87,7 +87,7 @@ fun SheetTextArea(
     )
     val strokeWidth = 2.dp * strokeProgress
     // 值区文字样式（角色样式）：空值不可见时要取它的色再置透明，故先取值（同 SheetTextField）
-    val valueStyle = MaterialTheme.classppTextStyles.fieldValue
+    val valueStyle = MaterialTheme.freshTextStyles.fieldValue
 
     BasicTextField(
         value = value,
@@ -133,7 +133,7 @@ fun SheetTextArea(
                 if (value.isEmpty() && !focused && placeholder.isNotEmpty()) {
                     Text(
                         text = placeholder,
-                        style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+                        style = MaterialTheme.freshTextStyles.fieldPlaceholder,
                     )
                 }
                 innerTextField()

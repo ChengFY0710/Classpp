@@ -34,7 +34,7 @@ import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 「所有对话」管理浮层（AI 对话浮层左上「对话」胶囊唤起）——容器为 [OverlaySheet]，
@@ -162,7 +162,7 @@ private fun ConversationCard(
     SheetCard(onClick = onClick) {
         Text(
             text = displayName,
-            style = MaterialTheme.classppTextStyles.fieldLabel.copy(
+            style = MaterialTheme.freshTextStyles.fieldLabel.copy(
                 color = if (isActive) {
                     MaterialTheme.colorScheme.primary
                 } else {

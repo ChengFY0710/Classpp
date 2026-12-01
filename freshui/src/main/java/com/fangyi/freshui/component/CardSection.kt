@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.settingsRowMetrics
 
 /**
@@ -73,6 +73,6 @@ fun CardSectionTitle(
     Text(
         text = text,
         modifier = modifier.padding(start = 6.dp),
-        style = MaterialTheme.classppTextStyles.sectionTitle.settingsRowMetrics(),
+        style = MaterialTheme.freshTextStyles.sectionTitle.settingsRowMetrics(),
     )
 }

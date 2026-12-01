@@ -123,12 +123,12 @@ import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.classpp.ui.schedule.courseTagColors
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.theme.rememberGlassBackdrop
@@ -1305,7 +1305,7 @@ fun TodoScreen(
             ) {
                 Text(
                     text = pullHintText,
-                    style = ClassppTextTokens.secondaryTextLarge,
+                    style = FreshTextTokens.secondaryTextLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -1994,8 +1994,8 @@ private fun PullSyncingPill(
         )
         Text(
             text = text,
-            style = ClassppTextTokens.secondaryTextLarge,
-            color = MaterialTheme.classppColors.secondaryText,
+            style = FreshTextTokens.secondaryTextLarge,
+            color = MaterialTheme.freshColors.secondaryText,
         )
     }
 }
@@ -2120,8 +2120,8 @@ private fun TodoInboxContent(
             ) {
                 Text(
                     text = emptyHint,
-                    style = ClassppTextTokens.emptyHint,
-                    color = MaterialTheme.classppColors.secondaryText,
+                    style = FreshTextTokens.emptyHint,
+                    color = MaterialTheme.freshColors.secondaryText,
                 )
             }
         }
@@ -2178,7 +2178,7 @@ private fun TodoInboxContent(
                 val todoByItemId = group.associateBy { it.listItemKey(flyDoneKeys) }
                 // 头部强调色与图标：已完成绿、已逾期红、其余 primary（颜色规范 4.3）
                 val accent = when (section) {
-                    TodoSection.Done -> MaterialTheme.classppColors.urgentGreen
+                    TodoSection.Done -> MaterialTheme.freshColors.urgentGreen
                     TodoSection.Overdue -> MaterialTheme.colorScheme.error
                     TodoSection.Pinned, TodoSection.Active -> MaterialTheme.colorScheme.primary
                 }
@@ -2687,8 +2687,8 @@ private fun TodoList(
                             ) {
                                 Text(
                                     text = emptyHint,
-                                    style = ClassppTextTokens.emptyHint,
-                                    color = MaterialTheme.classppColors.secondaryText,
+                                    style = FreshTextTokens.emptyHint,
+                                    color = MaterialTheme.freshColors.secondaryText,
                                 )
                             }
                         }
@@ -2737,8 +2737,8 @@ private fun TodoList(
                         ) {
                             Text(
                                 text = emptyHint,
-                                style = ClassppTextTokens.emptyHint,
-                                color = MaterialTheme.classppColors.secondaryText,
+                                style = FreshTextTokens.emptyHint,
+                                color = MaterialTheme.freshColors.secondaryText,
                             )
                         }
                     }
@@ -2776,8 +2776,8 @@ private fun TodoList(
                     ) {
                         Text(
                             text = emptyHint,
-                            style = ClassppTextTokens.emptyHint,
-                            color = MaterialTheme.classppColors.secondaryText,
+                            style = FreshTextTokens.emptyHint,
+                            color = MaterialTheme.freshColors.secondaryText,
                         )
                     }
                 }
@@ -3125,8 +3125,8 @@ internal fun Todo.deadlineColor(daysLeft: Long?): Color {
     val days = daysLeft ?: return MaterialTheme.colorScheme.primary
     return when {
         days == 0L -> MaterialTheme.colorScheme.error
-        days == 1L -> MaterialTheme.classppColors.urgentOrange
-        days == 2L -> MaterialTheme.classppColors.urgentYellow
+        days == 1L -> MaterialTheme.freshColors.urgentOrange
+        days == 2L -> MaterialTheme.freshColors.urgentYellow
         days > 2 -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.error
     }

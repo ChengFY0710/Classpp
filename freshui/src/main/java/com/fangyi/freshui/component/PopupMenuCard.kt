@@ -55,8 +55,8 @@ import com.fangyi.freshui.motion.PopupGlassCard
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressSelectable
 import com.fangyi.freshui.theme.MenuShape
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.HazeState
 
 /** 勾选图标边长；未勾选行保留同宽空槽，勾选/未勾选的文字左缘对齐（设计稿） */
@@ -87,7 +87,7 @@ private const val FocusHighlightAlpha = 0.10f
  * @param checked 勾选态：行首画勾选标记、内容色取 primary
  * @param icon 行首图标（可选）：与勾选槽共位，传入时该槽改画图标（勾选标记让位，两者语义互斥）；
  *   图标型菜单的行首槽加宽到 [MenuIconSize]
- * @param enabled false = 置灰不可点：内容色取主题置灰色 `classppColors.negative`，行不吃点击与按压反馈
+ * @param enabled false = 置灰不可点：内容色取主题置灰色 `freshColors.negative`，行不吃点击与按压反馈
  * @param destructive 危险动作（删除 / 归档等）：内容色取主题 error，且内容层会在它之前自动补
  *   一条分割线与普通项隔离（iOS destructive item / Material error 色同语义）
  * @param maxLines 文案行数上限：默认 1（超长省略，菜单不被长文案撑宽）；需要多行的场景显式放开
@@ -309,7 +309,7 @@ private fun PopupMenuRow(
     onKeyNavigation: () -> Unit,
 ) {
     val contentColor = when {
-        !item.enabled -> MaterialTheme.classppColors.negative
+        !item.enabled -> MaterialTheme.freshColors.negative
         item.destructive -> MaterialTheme.colorScheme.error
         item.checked -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurface
@@ -395,7 +395,7 @@ private fun PopupMenuRow(
         Spacer(Modifier.width(CheckLabelSpacing))
         Text(
             text = item.label,
-            style = MaterialTheme.classppTextStyles.fieldLabel,
+            style = MaterialTheme.freshTextStyles.fieldLabel,
             color = contentColor,
             maxLines = item.maxLines,
             overflow = TextOverflow.Ellipsis,

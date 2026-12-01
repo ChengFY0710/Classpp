@@ -23,8 +23,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -59,7 +59,7 @@ fun HorizontalNumberWheel(
     state: WheelState,
     format: (Int) -> String,
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = ClassppTextTokens.horizontalWheelNumber.fontSize,
+    fontSize: TextUnit = FreshTextTokens.horizontalWheelNumber.fontSize,
     unit: String? = null,
 ) {
     val density = LocalDensity.current
@@ -69,15 +69,15 @@ fun HorizontalNumberWheel(
     }
     val textMeasurer = rememberTextMeasurer()
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val sideColor = MaterialTheme.classppColors.secondaryText
+    val sideColor = MaterialTheme.freshColors.secondaryText
     // 数字样式不设色：颜色随离中心的距离在 draw 期逐帧混出（onSurface→secondaryText）；
     // "tnum" 等宽数字同竖向（字体不支持该特性时自动忽略，无副作用）
-    val numberStyle = ClassppTextTokens.horizontalWheelNumber.copy(fontSize = fontSize)
+    val numberStyle = FreshTextTokens.horizontalWheelNumber.copy(fontSize = fontSize)
     // 选中格字重 SemiBold、未选中 Medium：字重离散（两档字形轮廓不同，不像颜色能插值），
     // 跨半格直接切换；单位锚点量宽也用它，与循环里 centerIndex 判据保持一致
     val selectedStyle = numberStyle.copy(fontWeight = FontWeight.SemiBold)
     // 单位样式：静态灰字（secondaryText），不随滚动缩放/渐隐
-    val unitStyle = ClassppTextTokens.wheelUnit
+    val unitStyle = FreshTextTokens.wheelUnit
 
     Canvas(
         modifier = modifier

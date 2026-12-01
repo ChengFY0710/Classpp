@@ -15,10 +15,10 @@ import java.io.File
  * 1. 业务代码（`ui/theme` 外，含库内 effect / motion / component）不得出现 `Color(0x…)` 裸色值；
  *    功能调色板与预览数据按白名单放行。
  * 2. 不得直接 import `ui/theme/Color.kt` 的顶层色值 val（`Error` / `Correct` / `Primary` 等），
- *    取色必须经 `MaterialTheme.colorScheme` / `MaterialTheme.classppColors`。
+ *    取色必须经 `MaterialTheme.colorScheme` / `MaterialTheme.freshColors`。
  * 3. `MaterialTheme.isDarkTheme` 只允许既定的深浅分档场景（课程调色板参数、按压反馈方向、
  *    标签文字压暗系数、台历视觉/remember key、滑杆标记透明度分档），不得用于手动挑选不同色值。
- * 4. `colorScheme.onSurfaceVariant` 已归一到 `classppColors.secondaryText`，业务代码零使用。
+ * 4. `colorScheme.onSurfaceVariant` 已归一到 `freshColors.secondaryText`，业务代码零使用。
  *
  * 新增颜色请先在 `ui/theme/Color.kt` 定义浅/深成对值并在 `Theme.kt` 装配；确需例外时，
  * 先更新规范文档与这里的白名单。
@@ -48,7 +48,7 @@ class ColorUsageRulesTest {
     private val rawColorFileWhitelist = setOf(
         "com/fangyi/classpp/ui/schedule/CourseCard.kt", // 课程 18 色浅/深双表
         "com/fangyi/classpp/ui/note/NewTodoSheet.kt", // 标签 8 色板（深浅同值系有意）
-        "com/fangyi/freshui/component/ClassppSlider.kt", // MarkerPassedColor 滑杆标记
+        "com/fangyi/freshui/component/FreshSlider.kt", // MarkerPassedColor 滑杆标记
         "com/fangyi/classpp/ui/components/SheetComponentsPreviews.kt", // 纯预览文件
     )
 
@@ -72,7 +72,7 @@ class ColorUsageRulesTest {
             .filterNot { it.relativePath() in rawColorFileWhitelist }
             .flatMap { file -> file.violationsOutsidePreviews(rules) }
         assertTrue(
-            "颜色规范守卫失败：业务代码不得写裸色值，请改用 colorScheme / classppColors / " +
+            "颜色规范守卫失败：业务代码不得写裸色值，请改用 colorScheme / freshColors / " +
                 "CourseColor.barColor / NewTagColorPalette：\n" + violations.joinToString("\n"),
             violations.isEmpty(),
         )
@@ -94,7 +94,7 @@ class ColorUsageRulesTest {
             .filterNot { it.relativePath() in themeValImportWhitelist }
             .flatMap { file -> file.violations(listOf(rule)) }
         assertTrue(
-            "颜色规范守卫失败：请改用 MaterialTheme.colorScheme / MaterialTheme.classppColors：" +
+            "颜色规范守卫失败：请改用 MaterialTheme.colorScheme / MaterialTheme.freshColors：" +
                 "\n" + violations.joinToString("\n"),
             violations.isEmpty(),
         )
@@ -148,7 +148,7 @@ class ColorUsageRulesTest {
                     Regex("""colorScheme\.onSurfaceVariant\b"""),
                 ),
             ),
-            "颜色规范守卫失败：onSurfaceVariant 已归一到 classppColors.secondaryText" +
+            "颜色规范守卫失败：onSurfaceVariant 已归一到 freshColors.secondaryText" +
                 "（规范第 12 节 9 条），不要再新增使用：\n",
         )
     }

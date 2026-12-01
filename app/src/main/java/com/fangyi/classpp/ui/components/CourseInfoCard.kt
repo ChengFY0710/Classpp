@@ -23,7 +23,7 @@ import com.fangyi.freshui.component.SheetCard
 import com.fangyi.classpp.ui.schedule.CourseColor
 import com.fangyi.classpp.ui.schedule.barColor
 import com.fangyi.freshui.theme.CardSectionSpacing
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.isDarkTheme
@@ -77,7 +77,7 @@ internal fun CourseInfoCard(
 @Preview(showBackground = true, name = "课程信息卡", widthDp = 360)
 @Composable
 private fun CourseInfoCardPreview() {
-    ClassppTheme {
+    FreshTheme {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

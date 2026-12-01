@@ -20,7 +20,7 @@ import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 
 /**
  * 关于页「用前须知」的文档类型：浮层标题与正文 raw markdown 一一对应。
@@ -40,7 +40,7 @@ internal enum class AboutDocument(
  * 关于页文档浮层：免责声明 / 开源协议 / 隐私与政策共用。
  *
  * 与 AI 回答气泡同源（[ChatMarkdown] 的 Chat 模式）：标题层级、块间距与字距都和
- * AI 对话的 Markdown 渲染一致，正文复用 [ClassppTextTokens.chatBody] 等字号 token；
+ * AI 对话的 Markdown 渲染一致，正文复用 [FreshTextTokens.chatBody] 等字号 token；
  * 外层是统一白卡 [SheetCard]（默认 [com.fangyi.freshui.component.SheetCardPadding]，
  * 左右 16 / 上下 14）。整篇文档放在一张卡内，由 [OverlaySheet] 统一滚动；浮层无输入框，
  * 键盘不必让位。
@@ -82,7 +82,7 @@ internal fun AboutDocumentSheet(
                 if (markdown.isBlank()) {
                     Text(
                         text = stringResource(R.string.about_document_load_failed),
-                        style = ClassppTextTokens.chatBody,
+                        style = FreshTextTokens.chatBody,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.fillMaxWidth(),
                     )

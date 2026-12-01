@@ -19,12 +19,12 @@ import androidx.compose.ui.unit.sp
  * AI 对话与「用前须知」文档的 Markdown（Chat 模式）另经
  *   [withChatMarkdownLetterSpacing] 派生 `0.3sp` 正字距。
  * - token 只描述字号 / 字重 / 行高 / 字距 / 字体家族，不包含颜色；颜色仍由
- *   `MaterialTheme.colorScheme` / `ClassppColors` 在调用处或 [ClassppTextStyles] 中派生。
+ *   `MaterialTheme.colorScheme` / `FreshColors` 在调用处或 [FreshTextStyles] 中派生。
  * - `Text` 未显式传 `style` 时会继承 `LocalTextStyle`（[Typography.bodyLarge]：
  *   16sp / Normal / 24sp / 0sp）；未写行高、字距的 token 也会继承该值。
  * - 时间、倒计时、数字滚轮统一用 [tabularNumbers] 的等宽数字。
  */
-object ClassppTextTokens {
+object FreshTextTokens {
     // ---------- 标题族 ----------
     /** 页面顶栏日期标题：23sp SemiBold，UI 最大常规档；仅此级展示标题保留负字距。 */
     val pageTitle = TextStyle(fontSize = 23.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp, letterSpacing = (-0.3).sp)

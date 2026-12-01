@@ -41,10 +41,10 @@ import com.fangyi.freshui.component.MenuPlacement
 import com.fangyi.freshui.component.PopupMenuItem
 import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
@@ -196,7 +196,7 @@ private fun SwitchChip(
     val contentColor = if (enabled) {
         MaterialTheme.colorScheme.onSurface
     } else {
-        MaterialTheme.classppColors.negative
+        MaterialTheme.freshColors.negative
     }
 
     // 发送中禁用：菜单若还开着就收起，避免回答期间切模型 / 切强度造成歧义
@@ -261,7 +261,7 @@ private fun SwitchChip(
             )
             Text(
                 text = label,
-                style = ClassppTextTokens.metaText,
+                style = FreshTextTokens.metaText,
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

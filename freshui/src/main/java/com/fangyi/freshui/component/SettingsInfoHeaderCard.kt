@@ -34,10 +34,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.SettingsCardShape
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 卡内上留白：24dp（大于下留白，内容整组略偏下）。两行说明时卡高为 159dp
@@ -149,14 +149,14 @@ fun SettingsInfoHeaderCard(
             Spacer(Modifier.height(InfoHeaderIconTitleGap))
             Text(
                 text = title,
-                style = MaterialTheme.classppTextStyles.fieldLabel,
+                style = MaterialTheme.freshTextStyles.fieldLabel,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(InfoHeaderTitleDescriptionGap))
             Text(
                 text = description,
-                style = ClassppTextTokens.settingsDescription.copy(
-                    color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.settingsDescription.copy(
+                    color = MaterialTheme.freshColors.secondaryText,
                 ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),

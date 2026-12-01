@@ -76,14 +76,14 @@ import com.fangyi.classpp.ui.components.flagColor
 import com.fangyi.classpp.ui.components.flagLabel
 import com.fangyi.classpp.ui.components.labelText
 import com.fangyi.freshui.motion.pressClickable
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.NoteCardShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetFieldHeight
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -271,7 +271,7 @@ internal fun TodoDetailSheet(
                 ) {
                     Text(
                         text = todo.name,
-                        style = ClassppTextTokens.detailTitle,
+                        style = FreshTextTokens.detailTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         // 避让按钮：占满剩余宽度，过长自动换行
                         modifier = Modifier.weight(1f),
@@ -590,7 +590,7 @@ internal fun TodoDetailSheet(
  * 或该待办已标记完成时置灰不可点；可时点按交 [onAddToAlarm]，由宿主经 rememberAddToAlarm
  * 写入系统时钟的一次性闹钟——静默添加、不设重复星期）；倒计时在
  * [countdownEnabled] 为 false（无截止日期、该待办已标记完成，或当前视图不显示倒计时）
- * 时置灰不可点（`classppColors.negative`）、可点时点按把新开关值交 [onCountdownToggle]
+ * 时置灰不可点（`freshColors.negative`）、可点时点按把新开关值交 [onCountdownToggle]
  * 落库；文案：置灰时恒显「开启倒计时」（不暴露「关闭」误导用户以为还能操作），
  * 可点时随传入的 [countdownOn] 在「开启/关闭倒计时」间切换（状态源 = `Todo.countdown`，
  * 不在本组件内留存）；归档（恒可点，详情只可能被活跃待办打开）点按交 [onArchive]
@@ -690,7 +690,7 @@ private fun TitleMoreMenu(
 /**
  * 「添加步骤 / 添加附件」行卡（本文件私有）：白底 + [NoteCardShape]（与步骤卡同形），
  * 行高下限同步骤卡（[SheetFieldHeight]），内容居中——primary 着色的 ic_add_circle
- * 24dp 与文案（[classppTextStyles] 的 fieldValue），两者间距 12dp。
+ * 24dp 与文案（[freshTextStyles] 的 fieldValue），两者间距 12dp。
  */
 @Composable
 private fun AddItemCard(label: String, onClick: () -> Unit) {
@@ -715,7 +715,7 @@ private fun AddItemCard(label: String, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Text(
             text = label,
-            style = MaterialTheme.classppTextStyles.fieldValue,
+            style = MaterialTheme.freshTextStyles.fieldValue,
         )
     }
 }

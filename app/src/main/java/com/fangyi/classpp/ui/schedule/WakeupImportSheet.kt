@@ -37,7 +37,7 @@ import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 「Wakeup 口令导入」浮层：导入课表浮层的 Wakeup 入口打开，叠在它之上（本浮层盖上来时
@@ -117,7 +117,7 @@ internal fun WakeupImportSheet(
                             text = progressText.ifEmpty {
                                 stringResource(R.string.import_wakeup_running)
                             },
-                            style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+                            style = MaterialTheme.freshTextStyles.fieldPlaceholder,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )

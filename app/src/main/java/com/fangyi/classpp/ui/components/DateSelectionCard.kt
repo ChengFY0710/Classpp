@@ -42,8 +42,8 @@ import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 import java.util.GregorianCalendar
 import java.util.Locale
@@ -146,7 +146,7 @@ fun DateSelectionCard(
             Spacer(Modifier.width(12.dp))
             Text(
                 text = stringResource(R.string.date_card_label),
-                style = MaterialTheme.classppTextStyles.fieldLabel,
+                style = MaterialTheme.freshTextStyles.fieldLabel,
             )
             if (expanded) {
                 // 快捷选项为纯文字按钮（无按压反馈 / 涟漪占位）：文字按内容占宽，Row 内
@@ -197,7 +197,7 @@ fun DateSelectionCard(
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = selectionLabel(value),
-                    style = MaterialTheme.classppTextStyles.fieldValue,
+                    style = MaterialTheme.freshTextStyles.fieldValue,
                 )
                 Spacer(Modifier.width(6.dp))
                 Icon(
@@ -214,7 +214,7 @@ fun DateSelectionCard(
             if (shownCustom != null) {
                 HorizontalDivider(
                     thickness = 1.dp,   // 线粗细
-                    color = MaterialTheme.classppColors.onSurfaceCard,
+                    color = MaterialTheme.freshColors.onSurfaceCard,
                     modifier = Modifier.padding(horizontal = 16.dp).offset(y = (-3).dp),
                 )
                 // 自定义日期行：点按弹 M3 DatePickerDialog（退场动画中 custom 已为空时忽略点击）。
@@ -238,12 +238,12 @@ fun DateSelectionCard(
                 ) {
                     Text(
                         text = stringResource(R.string.date_card_custom_date),
-                        style = MaterialTheme.classppTextStyles.fieldLabel,
+                        style = MaterialTheme.freshTextStyles.fieldLabel,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = shownCustom.date.toCardText(),
-                        style = MaterialTheme.classppTextStyles.fieldValue,
+                        style = MaterialTheme.freshTextStyles.fieldValue,
                     )
                     Spacer(Modifier.width(6.dp))
                     Icon(
@@ -273,12 +273,12 @@ fun DateSelectionCard(
                 ) {
                     Text(
                         text = stringResource(R.string.date_card_repeat),
-                        style = MaterialTheme.classppTextStyles.fieldLabel,
+                        style = MaterialTheme.freshTextStyles.fieldLabel,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = shownCustom.repeat.summaryText(),
-                        style = MaterialTheme.classppTextStyles.fieldValue,
+                        style = MaterialTheme.freshTextStyles.fieldValue,
                     )
                     Spacer(Modifier.width(6.dp))
                     Icon(
@@ -318,7 +318,7 @@ private fun QuickOptionText(
 ) {
     Text(
         text = label,
-        style = MaterialTheme.classppTextStyles.fieldValue,
+        style = MaterialTheme.freshTextStyles.fieldValue,
         maxLines = 1,
         // 内边距画在点击区内侧：触控区比文字外扩一圈，文字间隙的误触不落回整行收起
         modifier = Modifier

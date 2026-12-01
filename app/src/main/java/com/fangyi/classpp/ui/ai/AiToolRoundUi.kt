@@ -41,9 +41,9 @@ import com.fangyi.classpp.data.ai.AiToolRoundStatus
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.ChatCardShape
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -86,8 +86,8 @@ internal fun AiChatToolRoundBlock(
 internal fun AiChatToolLoopCappedHint(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(R.string.ai_tool_loop_capped),
-        style = ClassppTextTokens.secondaryTextSmall,
-        color = MaterialTheme.classppColors.secondaryText,
+        style = FreshTextTokens.secondaryTextSmall,
+        color = MaterialTheme.freshColors.secondaryText,
         modifier = modifier.padding(horizontal = 2.dp),
     )
 }
@@ -106,7 +106,7 @@ private fun AiChatToolCallCard(
     val statusColor = when (status) {
         ToolStatus.Failed -> MaterialTheme.colorScheme.error
         ToolStatus.Completed -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.classppColors.secondaryText
+        else -> MaterialTheme.freshColors.secondaryText
     }
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -134,7 +134,7 @@ private fun AiChatToolCallCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = toolDisplayName(call.name),
-                        style = MaterialTheme.classppTextStyles.fieldLabel,
+                        style = MaterialTheme.freshTextStyles.fieldLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -143,8 +143,8 @@ private fun AiChatToolCallCard(
                         Spacer(Modifier.size(3.dp))
                         Text(
                             text = description,
-                            style = ClassppTextTokens.settingsDescription.copy(
-                                color = MaterialTheme.classppColors.secondaryText,
+                            style = FreshTextTokens.settingsDescription.copy(
+                                color = MaterialTheme.freshColors.secondaryText,
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -155,7 +155,7 @@ private fun AiChatToolCallCard(
                     CircularProgressIndicator(
                         modifier = Modifier.size(12.dp),
                         strokeWidth = 1.5.dp,
-                        color = MaterialTheme.classppColors.secondaryText,
+                        color = MaterialTheme.freshColors.secondaryText,
                     )
                 } else {
                     Box(
@@ -166,7 +166,7 @@ private fun AiChatToolCallCard(
                 }
                 Text(
                     text = toolStatusText(status),
-                    style = ClassppTextTokens.secondaryTextSmall,
+                    style = FreshTextTokens.secondaryTextSmall,
                     color = statusColor,
                 )
                 Icon(
@@ -176,7 +176,7 @@ private fun AiChatToolCallCard(
                     contentDescription = stringResource(
                         if (expanded) R.string.ai_tool_collapse else R.string.ai_tool_expand,
                     ),
-                    tint = MaterialTheme.classppColors.secondaryText,
+                    tint = MaterialTheme.freshColors.secondaryText,
                     // 与思考卡右侧展开箭头保持同尺寸
                     modifier = Modifier.size(18.dp),
                 )
@@ -192,16 +192,16 @@ private fun AiChatToolCallCard(
                     if (details.isEmpty()) {
                         Text(
                             text = stringResource(R.string.ai_tool_result_empty),
-                            style = ClassppTextTokens.secondaryTextSmall,
-                            color = MaterialTheme.classppColors.secondaryText,
+                            style = FreshTextTokens.secondaryTextSmall,
+                            color = MaterialTheme.freshColors.secondaryText,
                         )
                     } else {
                         // 不设行数上限：用单个 Text 承载全部明细（每行一个换行），
                         // 避免上千条结果时创建上千个 Text 组合项。
                         Text(
                             text = details.joinToString("\n"),
-                            style = ClassppTextTokens.secondaryTextSmall,
-                            color = MaterialTheme.classppColors.secondaryText,
+                            style = FreshTextTokens.secondaryTextSmall,
+                            color = MaterialTheme.freshColors.secondaryText,
                         )
                     }
                 }

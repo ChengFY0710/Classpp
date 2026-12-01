@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 
 /** 轨道尺寸对齐 M3 Switch 默认：52 x 32 胶囊、滑块 24、四周内边距 4（滑动行程 20） */
 private val TrackWidth = 52.dp
@@ -33,9 +33,9 @@ private val ThumbInset = 4.dp
 /**
  * 开关按钮：胶囊轨道 + 恒定大小的白色圆点滑块。
  *
- * 颜色规格：[enabled] 为 false（不可点击）时轨道固定取 [MaterialTheme.classppColors.switchDisabled]
+ * 颜色规格：[enabled] 为 false（不可点击）时轨道固定取 [MaterialTheme.freshColors.switchDisabled]
  * （浅 #EEEEEE / 深 #1F1F1F），不论 checked；否则激活 = [MaterialTheme.colorScheme.primary] 轨道、
- * 未激活 = [MaterialTheme.classppColors.onSurfaceCard]（默认蓝档浅 #DCE2E7 / 深 #4D5157，
+ * 未激活 = [MaterialTheme.freshColors.onSurfaceCard]（默认蓝档浅 #DCE2E7 / 深 #4D5157，
  * 其余档随主题色派生）。
  * [onCheckedChange] 为 null 表示点击自理（如设置卡整行可点、开关只做指示），颜色仍按 checked 正常显示。
  * 圆点无论状态与深浅模式都保持 White。
@@ -47,7 +47,7 @@ private val ThumbInset = 4.dp
  * 按压涟漪被胶囊圆角裁剪。[onCheckedChange] 为 null 或 [enabled] 为 false 时不可交互（语义与 M3 Switch 一致）。
  */
 @Composable
-fun ClassppSwitch(
+fun FreshSwitch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -55,17 +55,17 @@ fun ClassppSwitch(
 ) {
     val trackColor by animateColorAsState(
         targetValue = when {
-            !enabled -> MaterialTheme.classppColors.switchDisabled
+            !enabled -> MaterialTheme.freshColors.switchDisabled
             checked -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.classppColors.onSurfaceCard
+            else -> MaterialTheme.freshColors.onSurfaceCard
         },
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
-        label = "classppSwitchTrack",
+        label = "freshSwitchTrack",
     )
     val thumbOffset: Dp by animateDpAsState(
         targetValue = if (checked) TrackWidth - ThumbSize - ThumbInset * 2 else 0.dp,
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
-        label = "classppSwitchThumb",
+        label = "freshSwitchThumb",
     )
     Box(
         modifier = modifier

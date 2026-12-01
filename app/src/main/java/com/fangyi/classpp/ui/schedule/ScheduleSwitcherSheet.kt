@@ -41,14 +41,14 @@ import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 「切换课表」浮层（编辑栏中间按钮打开）——容器为 [OverlaySheet]，进出场动画与
@@ -171,7 +171,7 @@ private fun ScheduleCard(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = schedule.name,
-                style = MaterialTheme.classppTextStyles.fieldLabel.copy(
+                style = MaterialTheme.freshTextStyles.fieldLabel.copy(
                     color = if (isActive) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -188,8 +188,8 @@ private fun ScheduleCard(
                     schedule.termStart.toSlashText(),
                     schedule.termEnd.toSlashText(),
                 ),
-                style = ClassppTextTokens.settingsDescription.copy(
-                    color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.settingsDescription.copy(
+                    color = MaterialTheme.freshColors.secondaryText,
                 ),
                 modifier = Modifier.padding(end = 10.dp),
                 maxLines = 1,
@@ -245,7 +245,7 @@ private fun ExportCurrentScheduleRow(onClick: () -> Unit) {
     ) {
         Text(
             text = stringResource(R.string.switcher_export),
-            style = MaterialTheme.classppTextStyles.fieldValue,
+            style = MaterialTheme.freshTextStyles.fieldValue,
             color = MaterialTheme.colorScheme.primary,
         )
     }

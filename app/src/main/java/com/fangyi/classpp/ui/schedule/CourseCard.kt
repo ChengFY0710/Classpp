@@ -48,9 +48,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.freshui.motion.pressFeedback
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.darkened
 import com.fangyi.freshui.theme.isDarkTheme
 
@@ -87,10 +87,10 @@ internal fun cardContentHeightDp(
     showStartTime: Boolean,
     showEndTime: Boolean,
 ): Float {
-    val meta = ClassppTextTokens.courseCardMeta.lineHeight.value
-    val title = ClassppTextTokens.compactCardTitle.lineHeight.value
-    val teacher = ClassppTextTokens.courseCardTeacher.lineHeight.value
-    val location = ClassppTextTokens.courseCardLocation.lineHeight.value
+    val meta = FreshTextTokens.courseCardMeta.lineHeight.value
+    val title = FreshTextTokens.compactCardTitle.lineHeight.value
+    val teacher = FreshTextTokens.courseCardTeacher.lineHeight.value
+    val location = FreshTextTokens.courseCardLocation.lineHeight.value
     val lines = (if (showStartTime) meta else 0f) + title + location +
         (if (showTeacher) teacher else 0f) + (if (showEndTime) meta else 0f)
     // 课程名↔教师的 1dp 已计入安全余量；教师行显示时再多教师↔地点的 1dp
@@ -290,7 +290,7 @@ fun CourseCard(
     onLongClick: (() -> Unit)? = null,
     endTime: String = slot.endTime,
 ) {
-    val inactiveColor = MaterialTheme.classppColors.negative
+    val inactiveColor = MaterialTheme.freshColors.negative
     val dark = MaterialTheme.isDarkTheme
     val freshStyle = style == ScheduleCardStyle.BrightFresh
     val barColor = if (course.active) {
@@ -302,7 +302,7 @@ fun CourseCard(
     val secondaryColor = when {
         !course.active -> inactiveColor
         freshStyle -> barColor
-        else -> MaterialTheme.classppColors.secondaryText
+        else -> MaterialTheme.freshColors.secondaryText
     }
     // 调课卡在课程名前内联一个 Primary 色的「调」字：与课名同排同行，不再占角标宽度；
     // 无障碍描述带上原名次，视障用户也能知道这张卡是从哪次课调过来的
@@ -411,8 +411,8 @@ fun CourseCard(
                 val localDensity = LocalDensity.current
                 val fontScale = localDensity.fontScale
                 val spPx = { sp: Float -> sp * fontScale * localDensity.density }
-                val nameStyle = ClassppTextTokens.compactCardTitle
-                val locationStyle = ClassppTextTokens.courseCardLocation
+                val nameStyle = FreshTextTokens.compactCardTitle
+                val locationStyle = FreshTextTokens.courseCardLocation
                 // 卡高不足时先收结束时间、再收开始时间；阈值 = 各可见行组合的内容高度
                 val visibility = resolveCardVisibility(
                     cardHeightDp = maxHeight.value,
@@ -469,7 +469,7 @@ fun CourseCard(
                     if (plan.visibility.showStartTime) {
                         Text(
                             text = slot.startTime,
-                            style = ClassppTextTokens.courseCardMeta,
+                            style = FreshTextTokens.courseCardMeta,
                             color = barColor,
                             maxLines = 1,
                             textAlign = TextAlign.Start,
@@ -478,7 +478,7 @@ fun CourseCard(
                     Column() {
                         Text(
                             text = courseName,
-                            style = ClassppTextTokens.compactCardTitle,
+                            style = FreshTextTokens.compactCardTitle,
                             color = nameColor,
                             maxLines = plan.lines.name,
                             overflow = TextOverflow.Ellipsis,
@@ -493,7 +493,7 @@ fun CourseCard(
                         if (hasTeacher) {
                             Text(
                                 text = course.teacher,
-                                style = ClassppTextTokens.courseCardTeacher,
+                                style = FreshTextTokens.courseCardTeacher,
                                 color = secondaryColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -504,7 +504,7 @@ fun CourseCard(
                         // 上课地点：档位封顶之外还受实测自然行数约束（见 allocateCardLines）
                         Text(
                             text = course.location,
-                            style = ClassppTextTokens.courseCardLocation,
+                            style = FreshTextTokens.courseCardLocation,
                             color = secondaryColor,
                             textAlign = TextAlign.Start,
                             maxLines = plan.lines.location,
@@ -515,7 +515,7 @@ fun CourseCard(
                 if (plan.visibility.showEndTime) {
                     Text(
                         text = endTime,
-                        style = ClassppTextTokens.courseCardMeta,
+                        style = FreshTextTokens.courseCardMeta,
                         color = barColor,
                         maxLines = 1,
                         textAlign = TextAlign.Start,
@@ -566,7 +566,7 @@ internal fun addCardContentHeightDp(
     showStartTime: Boolean,
     showEndTime: Boolean,
 ): Float {
-    val meta = ClassppTextTokens.courseCardMeta.lineHeight.value
+    val meta = FreshTextTokens.courseCardMeta.lineHeight.value
     val lines = (if (showStartTime) meta else 0f) + (if (showEndTime) meta else 0f)
     return (AddCardPaddingVertical * 2).value + AddIconSize.value + lines * fontScale
 }
@@ -667,7 +667,7 @@ fun AddCourseCard(
 private fun AddCardTime(text: String) {
     Text(
         text = text,
-        style = ClassppTextTokens.courseCardMeta,
+        style = FreshTextTokens.courseCardMeta,
         color = MaterialTheme.colorScheme.inversePrimary,
         maxLines = 1,
     )
@@ -689,7 +689,7 @@ private fun RowScope.GridCell(content: @Composable () -> Unit) {
 @Preview(showBackground = true, name = "添加卡片 · 整行实际尺寸", widthDp = 360)
 @Composable
 private fun AddCourseCardRowPreview() {
-    ClassppTheme {
+    FreshTheme {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -712,7 +712,7 @@ private fun AddCourseCardRowPreview() {
 @Preview(showBackground = true, name = "添加卡片 · 与课程卡片对照", widthDp = 360)
 @Composable
 private fun AddCourseCardComparePreview() {
-    ClassppTheme {
+    FreshTheme {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -749,7 +749,7 @@ private fun AddCourseCardComparePreview() {
 @Preview(showBackground = true, name = "常规卡片")
 @Composable
 private fun CourseCardPreview() {
-    ClassppTheme {
+    FreshTheme {
         CourseCard(
             course = MockCourses[4],
             slot = DefaultTimeSlots[1],
@@ -761,7 +761,7 @@ private fun CourseCardPreview() {
 @Preview(showBackground = true, name = "两行长名")
 @Composable
 private fun CourseCardLongNamePreview() {
-    ClassppTheme {
+    FreshTheme {
         CourseCard(
             course = MockCourses[0],
             slot = DefaultTimeSlots[0],
@@ -773,7 +773,7 @@ private fun CourseCardLongNamePreview() {
 @Preview(showBackground = true, name = "交替课程卡片", widthDp = 360)
 @Composable
 private fun CourseCardAlternatePreview() {
-    ClassppTheme {
+    FreshTheme {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -825,7 +825,7 @@ private fun SevenDayRowPreview() {
         weekend[0],                                                // 周六
         weekend[1],                                                // 周日
     )
-    ClassppTheme {
+    FreshTheme {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -852,7 +852,7 @@ private fun SevenDayRowPreview() {
 @Preview(showBackground = true, name = "收起起止时间", widthDp = 360)
 @Composable
 private fun CourseCardCollapsedPreview() {
-    ClassppTheme {
+    FreshTheme {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -879,7 +879,7 @@ private fun CourseCardCollapsedPreview() {
 @Preview(showBackground = true, name = "添加卡片 · 收起起止时间", widthDp = 360)
 @Composable
 private fun AddCourseCardCollapsedPreview() {
-    ClassppTheme {
+    FreshTheme {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

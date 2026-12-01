@@ -48,10 +48,10 @@ import com.fangyi.freshui.R
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.NoteCardShape
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.tabularNumbers
 import com.kyant.shapes.RoundedRectangle
 
@@ -158,11 +158,11 @@ data class ChecklistItem(
  *   （默认 16dp；[compact] 收 12dp）；卡顶留白画在头部上缘，卡底留白收进末行点区内侧
  *   （末行按压高亮一直铺到卡底，内容位置不变，同 [SettingsCard] 的整卡按压）；
  * - 头部图标（缺省 ic_pin）与标题统一 [headerColor]（默认 primary：已置顶/未完成；
- *   已逾期传 error、已完成传 urgentGreen），标题取 [ClassppTextTokens.cardTitle]
+ *   已逾期传 error、已完成传 urgentGreen），标题取 [FreshTextTokens.cardTitle]
  *   （16sp SemiBold / 行高 20，与整卡形态的行标题同档，靠颜色与图标拉开层级），
  *   单行超长省略；
- * - 每条待办行 = 标题（整卡/竖排形态 [MaterialTheme.classppTextStyles.fieldLabel] 16sp
- *   SemiBold；[compact] 瀑布流形态收成 [ClassppTextTokens.masonryCardTitle] 14sp SemiBold）+
+ * - 每条待办行 = 标题（整卡/竖排形态 [MaterialTheme.freshTextStyles.fieldLabel] 16sp
+ *   SemiBold；[compact] 瀑布流形态收成 [FreshTextTokens.masonryCardTitle] 14sp SemiBold）+
  *   属性行（[TimeProperty]：时间 secondaryText、截止按 [ChecklistItem.deadlineColor]、
  *   重复 primary，其后是标签——纯文字、无底无图标，字号与属性行同档，颜色取
  *   [tagColors]），属性行 `FlowRow` 放不下自动换行；行内**不渲染紧急旗、倒计时**；
@@ -206,7 +206,7 @@ data class ChecklistItem(
  *   urgentGreen（与待办特殊分组页的强调色口径一致）
  * @param compact 紧凑形态（收集箱两列瀑布流）：左右内距 12dp、勾选框热区 28dp、行最小高
  *   28dp（两种形态行上下另各留 2dp 呼吸留白）、头部图标 20dp、行标题 14sp
- *   （[ClassppTextTokens.masonryCardTitle]）；默认 false = 整卡形态（16dp / 36dp / 48dp /
+ *   （[FreshTextTokens.masonryCardTitle]）；默认 false = 整卡形态（16dp / 36dp / 48dp /
  *   24dp / 16sp）
  * @param tagColors 标签配色表（标签名 → 颜色，与列表卡同一张表）；空表或表里没有的名字
  *   回落主题 primary
@@ -255,7 +255,7 @@ fun ChecklistCard(
             }
             Text(
                 text = title,
-                style = ClassppTextTokens.cardTitle,
+                style = FreshTextTokens.cardTitle,
                 color = headerColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -284,10 +284,10 @@ fun ChecklistCard(
 /**
  * 单条收集箱待办行：左侧标题 + 属性行（时间/截止/重复 + 标签），右侧勾选框。
  *
- * 行高按内容自然增长：标题（整卡形态 [MaterialTheme.classppTextStyles.fieldLabel]，
- * 16sp / 行高继承 24dp；[compact] 瀑布流形态 [ClassppTextTokens.masonryCardTitle]，
+ * 行高按内容自然增长：标题（整卡形态 [MaterialTheme.freshTextStyles.fieldLabel]，
+ * 16sp / 行高继承 24dp；[compact] 瀑布流形态 [FreshTextTokens.masonryCardTitle]，
  * 14sp / 20dp）+ 2dp 间距 + 属性行（[TimeProperty]：默认 14sp/24；[compact] 用
- * 12sp/16 的 [ClassppTextTokens.metaTextSmall]）；三个属性项一律带图标（时间 ic_clock、
+ * 12sp/16 的 [FreshTextTokens.metaTextSmall]）；三个属性项一律带图标（时间 ic_clock、
  * 截止 ic_clock_alarm、重复 ic_arrow_repeat），标签接在属性项之后——纯文字、无底无图标，
  * 字号与属性行同档，颜色取 [tagColors]（缺省回落主题 primary）；窄卡放不下由 FlowRow
  * 换行；没有属性行时靠 [InboxRowMinHeight] 撑高并垂直居中（[compact] 形态收 28dp，
@@ -324,16 +324,16 @@ private fun ChecklistRow(
     // 属性行字号：整卡形态与 NoteCard 同款 14sp；两列紧凑卡按设计稿用 12sp 时间行 token，
     // 让「时间 + 截止」在 132dp 左右的内容宽里尽量同排；两种形态都带 tnum，时间换值不抖动
     val propertyStyle = if (compact) {
-        ClassppTextTokens.metaTextSmall
+        FreshTextTokens.metaTextSmall
     } else {
-        MaterialTheme.classppTextStyles.noteProperty.tabularNumbers()
+        MaterialTheme.freshTextStyles.noteProperty.tabularNumbers()
     }
     // 标题字号：整卡/竖排形态 16sp（与列表卡 NoteCard 同档）；瀑布流两列视图按设计稿
     // 收 14sp，窄卡里标题与属性行的层级不至于压过属性行
     val titleStyle = if (compact) {
-        ClassppTextTokens.masonryCardTitle
+        FreshTextTokens.masonryCardTitle
     } else {
-        MaterialTheme.classppTextStyles.fieldLabel
+        MaterialTheme.freshTextStyles.fieldLabel
     }
     // 行底留白：非末行是 2dp 行呼吸空间；末行只承载卡底留白（14dp），不叠行留白——
     // 卡底节奏与卡顶一致，行距只在行与行之间生效
@@ -375,7 +375,7 @@ private fun ChecklistRow(
                         TimeProperty(
                             icon = R.drawable.ic_clock,
                             text = item.time,
-                            tint = MaterialTheme.classppColors.secondaryText,
+                            tint = MaterialTheme.freshColors.secondaryText,
                             textStyle = propertyStyle,
                         )
                     }
@@ -448,7 +448,7 @@ private fun ChecklistRow(
  * 完成态优先于逾期态（两者都真时取完成灰，同 [NoteCard]）。
  *
  * 字号由调用方按形态传入：[baseStyle] 是整卡形态的 fieldLabel（16sp）或瀑布流紧凑形态的
- * [ClassppTextTokens.masonryCardTitle]（14sp），这里只换颜色、不改字号。
+ * [FreshTextTokens.masonryCardTitle]（14sp），这里只换颜色、不改字号。
  *
  * 与 [NoteCard] 的完成态同一套做法——不用 TextDecoration（只能整体开关、无动画），
  * 而是按 [TextLayoutResult] 的逐行基线与行宽从左向右揭示，取消完成反向擦除；多行标题
@@ -468,7 +468,7 @@ private fun InboxRowTitle(
     )
     val titleColor by animateColorAsState(
         targetValue = when {
-            completed -> MaterialTheme.classppColors.secondaryText
+            completed -> MaterialTheme.freshColors.secondaryText
             overdue -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.onSurface
         },

@@ -70,8 +70,8 @@ import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
@@ -178,7 +178,7 @@ private fun Rect.toIntRect(): IntRect = IntRect(
  * 玻璃材质：宿主按「更高级的玻璃材质」开关下发 [backdrop]（null = 普通材质）。非空时
  * 输入卡与发送圆球改 [glassSurface] 出底（通用 Pill 玻璃参数，染色 70%），圆球按压走
  * [glassPressFeedback]——玻璃 + API 31+ 为 pressScale Q 弹放大，否则维持 pressFeedback；
- * 主色圆球的内容色随之改用 [classppColors.onPrimaryGlass]（颜色规范）；发送圆球单独
+ * 主色圆球的内容色随之改用 [freshColors.onPrimaryGlass]（颜色规范）；发送圆球单独
  * 用更轻的玻璃外投影（[SendGlassShadow]），输入卡沿用库默认投影。null 时底材与
  * 按压反馈完全回退旧实现，[backdrop] 的采样层由宿主提供（OverlaySheet 钉底槽用
  * [LocalOverlayBottomGlassBackdrop]，与顶栏胶囊同源）。
@@ -252,11 +252,11 @@ fun AiChatInputBar(
     // 有字或有图都可发送：纯图无文字 = 图片即提问
     val canSend = enabled && !sending && (value.isNotBlank() || pendingImages.isNotEmpty())
     val actionEnabled = sending || canSend
-    val valueStyle = MaterialTheme.classppTextStyles.fieldValue
+    val valueStyle = MaterialTheme.freshTextStyles.fieldValue
     val hint = if (sending) sendingPlaceholder else placeholder
     // 主色玻璃按钮的内容色：玻璃模式用 onPrimaryGlass（颜色规范），普通材质仍 onPrimary
     val activeSendContentColor = if (backdrop != null) {
-        MaterialTheme.classppColors.onPrimaryGlass
+        MaterialTheme.freshColors.onPrimaryGlass
     } else {
         MaterialTheme.colorScheme.onPrimary
     }
@@ -402,7 +402,7 @@ fun AiChatInputBar(
                                 if (value.isEmpty() && !cardFocused && hint.isNotEmpty()) {
                                     Text(
                                         text = hint,
-                                        style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+                                        style = MaterialTheme.freshTextStyles.fieldPlaceholder,
                                     )
                                 }
                                 innerTextField()

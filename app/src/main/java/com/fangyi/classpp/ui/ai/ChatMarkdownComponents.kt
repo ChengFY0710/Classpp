@@ -22,8 +22,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.compose.LocalMarkdownColors
 import com.mikepenz.markdown.compose.LocalMarkdownDimens
@@ -122,7 +122,7 @@ internal fun rememberChatMarkdownComponents(mode: ChatMarkdownMode): MarkdownCom
 private fun ChatMarkdownBlockQuote(model: MarkdownComponentModel) {
     val colors = LocalMarkdownColors.current
     val quoteColors = DefaultMarkdownColors(
-        text = MaterialTheme.classppColors.secondaryText,
+        text = MaterialTheme.freshColors.secondaryText,
         codeBackground = colors.codeBackground,
         inlineCodeBackground = colors.inlineCodeBackground,
         dividerColor = colors.dividerColor,
@@ -137,7 +137,7 @@ private fun ChatMarkdownBlockQuote(model: MarkdownComponentModel) {
 }
 
 /**
- * 表格：正文走 [ClassppTextTokens.chatTable]，表头走 [ClassppTextTokens.chatTableHeader]。
+ * 表格：正文走 [FreshTextTokens.chatTable]，表头走 [FreshTextTokens.chatTableHeader]。
  *
  * 表头不能复用库的 `MarkdownTableHeader`（内部强制 Bold），这里按 CELL 自行排版；
  * 行仍复用 `MarkdownTableRow`，只把 `maxLines` 放宽到 3、垂直对齐改为顶部。
@@ -207,7 +207,7 @@ private fun ChatMarkdownTableHeader(
                 MarkdownTableBasicText(
                     content = content,
                     cell = cell,
-                    style = ClassppTextTokens.chatTableHeader.markdownSpacing(mode),
+                    style = FreshTextTokens.chatTableHeader.markdownSpacing(mode),
                     maxLines = MarkdownTableCellMaxLines,
                     overflow = TextOverflow.Ellipsis,
                     annotatorSettings = annotatorSettings(),

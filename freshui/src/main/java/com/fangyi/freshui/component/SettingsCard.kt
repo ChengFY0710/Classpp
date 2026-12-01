@@ -39,19 +39,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
-import com.fangyi.freshui.component.ClassppSlider
-import com.fangyi.freshui.component.ClassppSwitch
+import com.fangyi.freshui.component.FreshSlider
+import com.fangyi.freshui.component.FreshSwitch
 import com.fangyi.freshui.component.rememberImeVisible
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 import dev.chrisbanes.haze.HazeState
 
@@ -65,9 +65,9 @@ import dev.chrisbanes.haze.HazeState
 private const val MenuReopenGuardMillis = 200L
 
 /**
- * 设置卡条目：导航行（label + 主题色箭头）、开关行（label + [ClassppSwitch]）、
+ * 设置卡条目：导航行（label + 主题色箭头）、开关行（label + [FreshSwitch]）、
  * 选择行（label + 蓝色当前值 + 上下箭头，点行弹菜单）、滑块行（label + 右上当前值 +
- * 整宽 [ClassppSlider]）、滑块组（label + 多行「当前值 + 滑条」）或自定义行（前后槽位
+ * 整宽 [FreshSlider]）、滑块组（label + 多行「当前值 + 滑条」）或自定义行（前后槽位
  * 放任意控件、可选整行点击），均可带灰色描述文字（自动换行、行卡随之长高）。
  */
 sealed interface SettingsCardItem {
@@ -83,7 +83,7 @@ sealed interface SettingsCardItem {
     ) : SettingsCardItem
 
     /**
-     * 开关行：整行可点切换（按压反馈铺满整行），尾部 [ClassppSwitch] 只作视觉件。
+     * 开关行：整行可点切换（按压反馈铺满整行），尾部 [FreshSwitch] 只作视觉件。
      * [enabled] = false 时整行不可点、按压反馈一并消失（开关保持当前态，未激活轨道
      * 本身即置灰观感）——供「条件不满足、开关锁定」的场景（如无重复待办的截止随重复）。
      */
@@ -131,7 +131,7 @@ sealed interface SettingsCardItem {
     ) : SettingsCardItem
 
     /**
-     * 滑块行：label（+ 可选描述）与右上蓝色当前值 [valueText] 同行，下方整宽 [ClassppSlider]。
+     * 滑块行：label（+ 可选描述）与右上蓝色当前值 [valueText] 同行，下方整宽 [FreshSlider]。
      * 无整行点击，拖动滑条即改值；[defaultValue] 为吸附默认值（灰色标记球位置），
      * [valueText] 由调用方格式化（同 Nav/Select 的 value 惯例）。
      */
@@ -182,8 +182,8 @@ sealed interface SettingsCardItem {
  *   整卡内容不足时差额均摊给各行撑高（单行卡与旧「行高 min 60」规格渲染一致）；行内
  *   左右 16，内距画在交互区**内侧**；[SettingsCardItem.Custom] 行仍自带该下限兜底；
  * 颜色只取五处主题色：surface（卡底）、onSurface（label）、primary（箭头/开关轨道/行值，
- *   值经 fieldValue 角色）、classppColors.secondaryText（描述）、
- *   classppColors.secondaryGrey（纯文字行标题），深浅模式自动适配。
+ *   值经 fieldValue 角色）、freshColors.secondaryText（描述）、
+ *   freshColors.secondaryGrey（纯文字行标题），深浅模式自动适配。
  *
  * [hazeState] 是选择行弹出菜单的磨砂采样源：交给 [PopupMenuPopup] 做背景模糊，须与菜单背后
  * 那层内容同源——浮层内的卡片传浮层的共享采样源（滚动内容即其采样源），设置页传页面自己的，
@@ -336,13 +336,13 @@ private fun SettingsCardRow(item: SettingsCardItem, hazeState: HazeState?) {
         if (rowValue != null) {
             Text(
                 text = rowValue,
-                style = MaterialTheme.classppTextStyles.fieldValue,
+                style = MaterialTheme.freshTextStyles.fieldValue,
             )
             Spacer(Modifier.width(6.dp))
         }
         when (item) {
             is SettingsCardItem.Nav -> Chevron()
-            is SettingsCardItem.Toggle -> ClassppSwitch(
+            is SettingsCardItem.Toggle -> FreshSwitch(
                 checked = item.checked,
                 // 点击自理（整行 toggleable），开关只做指示；enabled=false 时整行不可点、开关同步置灰
                 onCheckedChange = null,
@@ -396,7 +396,7 @@ private fun CustomRow(item: SettingsCardItem.Custom, minHeight: Dp) {
                 modifier = Modifier.weight(1f),
                 fillWidth = item.trailing == null,
                 labelColor = if (pureTextRow) {
-                    MaterialTheme.classppColors.secondaryGrey
+                    MaterialTheme.freshColors.secondaryGrey
                 } else {
                     Color.Unspecified
                 },
@@ -422,11 +422,11 @@ private fun SliderRow(item: SettingsCardItem.Slider) {
             SettingsRowText(label = item.label, description = item.description, modifier = Modifier.weight(1f))
             Text(
                 text = item.valueText,
-                style = MaterialTheme.classppTextStyles.fieldValue,
+                style = MaterialTheme.freshTextStyles.fieldValue,
             )
         }
         Spacer(modifier = Modifier.height(14.dp))
-        ClassppSlider(
+        FreshSlider(
             value = item.value,
             onValueChange = item.onValueChange,
             valueRange = item.valueRange,
@@ -457,11 +457,11 @@ private fun SliderGroupRow(item: SettingsCardItem.SliderGroup) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = line.valueText,
-                    style = MaterialTheme.classppTextStyles.fieldValue,
+                    style = MaterialTheme.freshTextStyles.fieldValue,
                     modifier = Modifier.width(36.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                ClassppSlider(
+                FreshSlider(
                     value = line.value,
                     onValueChange = line.onValueChange,
                     valueRange = line.valueRange,
@@ -479,7 +479,7 @@ private fun SliderGroupRow(item: SettingsCardItem.SliderGroup) {
  * （供分组卡等上层组件同规格复用）。[fillWidth] = true 表示行右侧无控件（纯文字块）：
  * 描述不再预留尾部 10dp 避让间隙，文字撑满整行可用宽；默认 false 维持原避让规格。
  * [labelColor] 覆盖标题颜色（默认 Unspecified = 随 LocalContentColor onSurface）：
- * 纯文字说明行传 classppColors.secondaryGrey 弱化层级（见 [CustomRow]）。
+ * 纯文字说明行传 freshColors.secondaryGrey 弱化层级（见 [CustomRow]）。
  */
 @Composable
 fun SettingsRowText(
@@ -492,7 +492,7 @@ fun SettingsRowText(
     Column(modifier = modifier) {
         Text(
             text = label,
-            style = MaterialTheme.classppTextStyles.fieldLabel,
+            style = MaterialTheme.freshTextStyles.fieldLabel,
             color = labelColor,
         )
         if (description != null) {
@@ -500,8 +500,8 @@ fun SettingsRowText(
             Text(
                 text = description,
                 // 描述可能多行换行：20sp 行高，多行时行间节奏与 14sp 字号匹配
-                style = ClassppTextTokens.settingsDescription.copy(
-                    color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.settingsDescription.copy(
+                    color = MaterialTheme.freshColors.secondaryText,
                 ),
                 // 行右侧有控件时预留 10dp 避让间隙（换行不贴控件）；无控件时撑满可用宽
                 modifier = if (fillWidth) Modifier else Modifier.padding(end = 10.dp),

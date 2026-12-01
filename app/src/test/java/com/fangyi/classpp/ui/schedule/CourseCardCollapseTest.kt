@@ -1,6 +1,6 @@
 package com.fangyi.classpp.ui.schedule
 
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -90,8 +90,8 @@ class CourseCardCollapseTest {
     @Test
     fun `final floor allocates one line for name and location`() {
         val cellPadding = (CellPaddingTop + CellPadding).value
-        val nameLine = ClassppTextTokens.compactCardTitle.lineHeight.value
-        val locationLine = ClassppTextTokens.courseCardLocation.lineHeight.value
+        val nameLine = FreshTextTokens.compactCardTitle.lineHeight.value
+        val locationLine = FreshTextTokens.courseCardLocation.lineHeight.value
         listOf(true, false).forEach { showTeacher ->
             val cardHeight = minCardRowHeight(showTeacher, fontScale = 1f).value - cellPadding
             val bodyHeight = cardContentHeightDp(

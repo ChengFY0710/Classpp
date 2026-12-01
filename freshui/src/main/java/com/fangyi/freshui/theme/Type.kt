@@ -31,7 +31,7 @@ val Typography = Typography(
         lineHeight = 36.sp,
         letterSpacing = 0.sp
     ),
-    // 23sp：UI 最大常规档，与 ClassppTextTokens.pageTitle / detailTitle 对齐。
+    // 23sp：UI 最大常规档，与 FreshTextTokens.pageTitle / detailTitle 对齐。
     headlineLarge = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.SemiBold,
@@ -46,7 +46,7 @@ val Typography = Typography(
         lineHeight = 24.sp,
         letterSpacing = 0.sp
     ),
-    // 20sp：M3 AlertDialog 标题槽，与 ClassppTextTokens.dialogTitle / sheetTitle 同档。
+    // 20sp：M3 AlertDialog 标题槽，与 FreshTextTokens.dialogTitle / sheetTitle 同档。
     headlineSmall = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.SemiBold,
@@ -122,15 +122,15 @@ val Typography = Typography(
 /**
  * 角色化文字样式：app 内反复出现的「同一角色」文字收敛到这一处定义，
  * 设置页与浮层卡片组件只按角色取用，用法：
- * `Text(text = ..., style = MaterialTheme.classppTextStyles.fieldLabel)`。
+ * `Text(text = ..., style = MaterialTheme.freshTextStyles.fieldLabel)`。
  *
- * 字面值来自 [ClassppTextTokens]（唯一来源）；颜色取自当前主题
- * （onSurface / primary / secondaryText），随 [ClassppTheme] 深浅切换。
+ * 字面值来自 [FreshTextTokens]（唯一来源）；颜色取自当前主题
+ * （onSurface / primary / secondaryText），随 [FreshTheme] 深浅切换。
  * 行卡 label/value 不写行高，继承 [Typography.bodyLarge] 的 24sp / 0sp；
- * 分组标题的 20sp / 0sp 由 [ClassppTextTokens.sectionTitle] 自带。
+ * 分组标题的 20sp / 0sp 由 [FreshTextTokens.sectionTitle] 自带。
  */
 @Immutable
-class ClassppTextStyles(
+class FreshTextStyles(
     /** 顶栏居中标题：20sp SemiBold onSurface（设置页顶栏与浮层顶栏同款） */
     val topBarTitle: TextStyle,
     /** 分组标题（卡片外的次级灰字）：14sp Medium / 行高 20 secondaryText */
@@ -147,15 +147,15 @@ class ClassppTextStyles(
     val noteProperty: TextStyle,
 )
 
-/** 按当前 colorScheme 与自定义色构造一组角色化文字样式（由 [ClassppTheme] 提供） */
-fun classppTextStyles(colorScheme: ColorScheme, colors: ClassppColors) = ClassppTextStyles(
-    topBarTitle = ClassppTextTokens.sheetTitle.copy(color = colorScheme.onSurface),
-    sectionTitle = ClassppTextTokens.sectionTitle.copy(color = colors.secondaryText),
-    fieldLabel = ClassppTextTokens.fieldLabel.copy(color = colorScheme.onSurface),
-    fieldPlaceholder = ClassppTextTokens.placeholder.copy(color = colors.secondaryText),
-    fieldValue = ClassppTextTokens.bodyValue.copy(color = colorScheme.primary),
-    pillButton = ClassppTextTokens.buttonText,
-    noteProperty = ClassppTextTokens.secondaryText.copy(color = colors.secondaryText),
+/** 按当前 colorScheme 与自定义色构造一组角色化文字样式（由 [FreshTheme] 提供） */
+fun freshTextStyles(colorScheme: ColorScheme, colors: FreshColors) = FreshTextStyles(
+    topBarTitle = FreshTextTokens.sheetTitle.copy(color = colorScheme.onSurface),
+    sectionTitle = FreshTextTokens.sectionTitle.copy(color = colors.secondaryText),
+    fieldLabel = FreshTextTokens.fieldLabel.copy(color = colorScheme.onSurface),
+    fieldPlaceholder = FreshTextTokens.placeholder.copy(color = colors.secondaryText),
+    fieldValue = FreshTextTokens.bodyValue.copy(color = colorScheme.primary),
+    pillButton = FreshTextTokens.buttonText,
+    noteProperty = FreshTextTokens.secondaryText.copy(color = colors.secondaryText),
 )
 
 /**

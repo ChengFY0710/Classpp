@@ -51,7 +51,7 @@ import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import dev.chrisbanes.haze.rememberHazeState
 
 /**
@@ -851,7 +851,7 @@ private fun EditActionRow(
                 horizontalArrangement = Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally),
             ) {
                 // 置灰统一用 theme 的 negative（弱化规范色，非危险色）；可点时置顶蓝、删除红
-                val negative = MaterialTheme.classppColors.negative
+                val negative = MaterialTheme.freshColors.negative
                 val pinEnabled = params.pinAction != PinAction.Disabled
                 if (params.showPin) {
                     SheetPillButton(

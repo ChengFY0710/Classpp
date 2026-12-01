@@ -27,7 +27,7 @@ import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.motion.Expandable
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState
 import java.util.GregorianCalendar
@@ -294,7 +294,7 @@ internal fun IsoDate.toDeadlineDateText(): String {
 /** 截止日期设置浮层快速预览（Android Studio 中直接查看） */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 900)
 @Composable
-private fun DeadlineSettingsSheetPreview() = ClassppTheme {
+private fun DeadlineSettingsSheetPreview() = FreshTheme {
     // 预览没有真实待办可取规则：天数轮上限按「每周」的实际周期硬编码（真实调用方经
     // RepeatRule.cycleDays 按前两期实际间隔计算，见 NewTodoSheet 的取值处）
     DeadlineSettingsSheet(

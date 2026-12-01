@@ -41,8 +41,8 @@ import com.fangyi.freshui.component.SheetInfoEntry
 import com.fangyi.freshui.component.SheetPillButton
 import com.fangyi.freshui.component.SheetSearchFieldDefaultHeight
 import com.fangyi.freshui.component.SheetTopAction
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 浮层陈列（容器）：[OverlaySheet] 的全屏卡（含钉顶搜索条的真实接法）、底部选择卡、淡入浮层、确认框。
@@ -108,7 +108,7 @@ internal fun OverlaySheetGallery() {
                         SheetCard {
                             Text(
                                 text = "第 ${index + 1} 条课程",
-                                style = MaterialTheme.classppTextStyles.fieldLabel,
+                                style = MaterialTheme.freshTextStyles.fieldLabel,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -135,7 +135,7 @@ internal fun OverlaySheetGallery() {
                 BottomSelectCard {
                     Text(
                         text = "自定义内容放这里（BottomSelectCard 负责卡内行样式）",
-                        style = MaterialTheme.classppTextStyles.fieldValue,
+                        style = MaterialTheme.freshTextStyles.fieldValue,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -283,9 +283,9 @@ internal fun OverlayMenuGallery() {
                 confirmLabel = "确定",
                 colors = listOf(
                     MaterialTheme.colorScheme.primary,
-                    MaterialTheme.classppColors.urgentOrange,
-                    MaterialTheme.classppColors.urgentGreen,
-                    MaterialTheme.classppColors.urgentYellow,
+                    MaterialTheme.freshColors.urgentOrange,
+                    MaterialTheme.freshColors.urgentGreen,
+                    MaterialTheme.freshColors.urgentYellow,
                 ),
                 onConfirm = {},
             )

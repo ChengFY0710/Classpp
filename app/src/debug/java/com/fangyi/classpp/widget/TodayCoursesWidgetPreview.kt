@@ -8,8 +8,8 @@ import androidx.glance.preview.ExperimentalGlancePreviewApi
 import androidx.glance.preview.Preview
 import com.fangyi.classpp.data.model.CourseColor
 import com.fangyi.freshui.theme.ThemeAccent
-import com.fangyi.freshui.theme.buildClassppColorScheme
-import com.fangyi.freshui.theme.buildClassppColors
+import com.fangyi.freshui.theme.buildFreshColorScheme
+import com.fangyi.freshui.theme.buildFreshColors
 
 /**
  * 「今日课程」小组件的 IDE 预览（仅 debug 构建，release 源集不含本文件）。
@@ -75,8 +75,8 @@ private fun previewState(dark: Boolean, brightFresh: Boolean = false): TodayCour
 
 /** 与 resolveWidgetColors 同源（同一套 build 函数），但深浅固定、主题色固定为默认蓝。 */
 private fun previewWidgetColors(dark: Boolean, brightFresh: Boolean): WidgetColors {
-    val scheme = buildClassppColorScheme(dark, ThemeAccent.Blue)
-    val colors = buildClassppColors(dark, ThemeAccent.Blue)
+    val scheme = buildFreshColorScheme(dark, ThemeAccent.Blue)
+    val colors = buildFreshColors(dark, ThemeAccent.Blue)
     return WidgetColors(
         dark = dark,
         brightFresh = brightFresh,

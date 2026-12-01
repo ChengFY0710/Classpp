@@ -19,7 +19,7 @@ import com.fangyi.classpp.ui.components.NoteCard
 import com.fangyi.freshui.component.NoteCardSwipe
 import com.fangyi.freshui.component.SwipeAction
 import com.fangyi.freshui.component.SwipeCoordinator
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -50,7 +50,7 @@ class NoteCardSwipeHitTest {
         pinned = false
         clicked = false
         rule.setContent {
-            ClassppTheme {
+            FreshTheme {
                 Box(
                     Modifier
                         .fillMaxSize()

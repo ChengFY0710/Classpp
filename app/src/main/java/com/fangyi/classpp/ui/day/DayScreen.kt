@@ -169,7 +169,7 @@ import com.fangyi.classpp.ui.schedule.CourseColor
 import com.fangyi.classpp.ui.schedule.CourseDetailSheet
 import com.fangyi.classpp.ui.schedule.CourseTodoSheet
 import com.fangyi.classpp.ui.schedule.courseTagColors
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.DayCardShape
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
@@ -1372,7 +1372,7 @@ internal fun DayScreen(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = swipeHintText,
-                    style = ClassppTextTokens.secondaryTextLarge,
+                    style = FreshTextTokens.secondaryTextLarge,
                     color = Color.White,
                 )
             }
@@ -1446,9 +1446,9 @@ internal fun DayScreen(
                         text = dayMark ?: dayOfMonth.toString(),
                         // 中文节日/节气比日期数字略小，避免两字文案在视觉上过宽。
                         style = if (dayMark != null) {
-                            ClassppTextTokens.displayDateMark
+                            FreshTextTokens.displayDateMark
                         } else {
-                            ClassppTextTokens.displayDate
+                            FreshTextTokens.displayDate
                         },
                         color = Color.White,
                         modifier = Modifier.graphicsLayer {
@@ -1461,7 +1461,7 @@ internal fun DayScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = stringResource(R.string.date_title_format, yearMonth, weekday),
-                            style = ClassppTextTokens.calendarSubtitle,
+                            style = FreshTextTokens.calendarSubtitle,
                             color = Color.White,
                         )
                         Spacer(Modifier.weight(1f))
@@ -2369,7 +2369,7 @@ private fun DayTopBar(
             ) {
                 Text(
                     text = title,
-                    style = ClassppTextTokens.pageTitle,
+                    style = FreshTextTokens.pageTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )

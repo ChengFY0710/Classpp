@@ -29,9 +29,9 @@ import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.freshui.component.NumberWheel
 import com.fangyi.freshui.component.WheelState
 import com.fangyi.freshui.motion.pressClickable
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.HazeState
 import java.util.GregorianCalendar
 import com.fangyi.freshui.component.BottomSelectSheet
@@ -151,21 +151,21 @@ fun BottomDateSelectCard(
                 state = yearState,
                 format = { (yearRange.first + it).toString() },
                 modifier = Modifier.weight(1f),
-                fontSize = ClassppTextTokens.dateWheelNumber.fontSize,
+                fontSize = FreshTextTokens.dateWheelNumber.fontSize,
                 unit = stringResource(R.string.date_unit_year),
             )
             NumberWheel(
                 state = monthState,
                 format = { pad2(it + 1) },
                 modifier = Modifier.weight(1f),
-                fontSize = ClassppTextTokens.dateWheelNumber.fontSize,
+                fontSize = FreshTextTokens.dateWheelNumber.fontSize,
                 unit = stringResource(R.string.date_unit_month),
             )
             NumberWheel(
                 state = dayState,
                 format = { pad2(it + 1) },
                 modifier = Modifier.weight(1f),
-                fontSize = ClassppTextTokens.dateWheelNumber.fontSize,
+                fontSize = FreshTextTokens.dateWheelNumber.fontSize,
                 unit = stringResource(R.string.date_unit_day),
             )
         }
@@ -190,7 +190,7 @@ fun BottomDateSelectCard(
  * 正中，整行可点（按压反馈铺满整行、取代涟漪）。
  *
  * 规格与顶栏 [SheetPillButton] 一致——[PillShape] 形状、surface 底 onSurface 内容色、
- * [classppTextStyles.pillButton] 文字、图标 30dp、45dp 撑开的大柔影与 1.10f 按压放大；
+ * [freshTextStyles.pillButton] 文字、图标 30dp、45dp 撑开的大柔影与 1.10f 按压放大；
  * 差别只在排布：那一枚的宽度随内容自适应、内容靠起始侧，这一枚是整宽使用场景，故收在
  * 本组件内私有实现，不给共享组件开参数（该改动会波及所有顶栏胶囊）。
  *
@@ -233,7 +233,7 @@ private fun ClearPillButton(
         )
         Text(
             text = stringResource(R.string.deadline_card_clear),
-            style = MaterialTheme.classppTextStyles.pillButton,
+            style = MaterialTheme.freshTextStyles.pillButton,
             color = contentColor,
         )
     }

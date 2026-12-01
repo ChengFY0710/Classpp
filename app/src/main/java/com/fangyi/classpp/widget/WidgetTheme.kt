@@ -18,24 +18,24 @@ import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.ScheduleCardTintAlpha
 import com.fangyi.classpp.ui.schedule.ScheduleCardTitleDim
 import com.fangyi.classpp.ui.schedule.barColor
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.ThemeMode
 import com.fangyi.freshui.theme.ThemePreferences
-import com.fangyi.freshui.theme.buildClassppColorScheme
-import com.fangyi.freshui.theme.buildClassppColors
+import com.fangyi.freshui.theme.buildFreshColorScheme
+import com.fangyi.freshui.theme.buildFreshColors
 import com.fangyi.freshui.theme.darkened
 
 /**
  * 桌面小组件（Glance）的取色与文字样式：widget 侧不写色值。
  *
- * - 颜色：深浅与主题色经 [ThemePreferences] 解析后走 [buildClassppColorScheme] /
- *   [buildClassppColors]，与 App 内完全同源（主题色八档、深色 surface、次级文字灰都跟随）。
+ * - 颜色：深浅与主题色经 [ThemePreferences] 解析后走 [buildFreshColorScheme] /
+ *   [buildFreshColors]，与 App 内完全同源（主题色八档、深色 surface、次级文字灰都跟随）。
  * - 样式：[ScheduleCardStyle] 由小部件设置页的样式偏好解析后传入（跟随课表 = 课表页当前
  *   样式）。「简约高级」= 组件底 background、课程行白卡；「明快清新」= 组件底 surface、
  *   行卡与文字配色同课表页明快清新课程卡（[courseCard] / [courseTitle] / [courseMeta]）。
  * - 文字：组件专用字号与字重——顶部标题、日历图标与「今日 X 节」计数 14sp Medium（整行
  *   次级灰）、课程名 14sp Medium、时间·地点 12sp Medium、当前节倒计时「XX 分钟后」14sp
- *   Medium（课程色）、空态提示 14sp Medium（字号取 [ClassppTextTokens.emptyHint]）；
+ *   Medium（课程色）、空态提示 14sp Medium（字号取 [FreshTextTokens.emptyHint]）；
  *   层级只靠字号与颜色区分。
  *
  * 平台限制（Glance 1.2.0 + 小米字体映射，已登记到 docs/字体使用规范.md 第 14 节）：
@@ -121,8 +121,8 @@ internal fun resolveWidgetColors(
 ): WidgetColors {
     val dark = resolveWidgetDarkTheme(context)
     val accent = ThemePreferences.loadAccent(context)
-    val scheme = buildClassppColorScheme(dark, accent)
-    val colors = buildClassppColors(dark, accent)
+    val scheme = buildFreshColorScheme(dark, accent)
+    val colors = buildFreshColors(dark, accent)
     val brightFresh = scheduleStyle == ScheduleCardStyle.BrightFresh
     return WidgetColors(
         dark = dark,
@@ -168,7 +168,7 @@ internal fun widgetTextStyles(colors: WidgetColors): WidgetTextStyles = WidgetTe
         colors.secondaryText,
         fontFamily = WidgetMediumFamily,
     ),
-    empty = ClassppTextTokens.emptyHint.toWidgetStyle(
+    empty = FreshTextTokens.emptyHint.toWidgetStyle(
         colors.secondaryText,
         GlanceFontWeight.Normal,
         fontFamily = WidgetMediumFamily,

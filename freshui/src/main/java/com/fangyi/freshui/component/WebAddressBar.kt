@@ -52,8 +52,8 @@ import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
@@ -277,7 +277,7 @@ fun WebAddressBar(
                 Icon(
                     painter = painterResource(R.drawable.ic_globe),
                     contentDescription = null,
-                    tint = MaterialTheme.classppColors.secondaryText,
+                    tint = MaterialTheme.freshColors.secondaryText,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -287,7 +287,7 @@ fun WebAddressBar(
                 statusText != null -> {
                     Text(
                         text = statusText,
-                        style = MaterialTheme.classppTextStyles.fieldValue,
+                        style = MaterialTheme.freshTextStyles.fieldValue,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -298,9 +298,9 @@ fun WebAddressBar(
                     Text(
                         text = value.ifEmpty { placeholder },
                         style = if (value.isEmpty()) {
-                            MaterialTheme.classppTextStyles.fieldPlaceholder
+                            MaterialTheme.freshTextStyles.fieldPlaceholder
                         } else {
-                            MaterialTheme.classppTextStyles.fieldValue
+                            MaterialTheme.freshTextStyles.fieldValue
                         },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -312,7 +312,7 @@ fun WebAddressBar(
                         value = value,
                         // 键盘/粘贴带入的换行符一律滤掉：地址是逻辑单行
                         onValueChange = { onValueChange(it.filterNot { ch -> ch == '\n' || ch == '\r' }) },
-                        textStyle = MaterialTheme.classppTextStyles.fieldValue,
+                        textStyle = MaterialTheme.freshTextStyles.fieldValue,
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         singleLine = true,
                         interactionSource = textInteraction,
@@ -341,7 +341,7 @@ fun WebAddressBar(
                                 if (value.isEmpty() && placeholder.isNotEmpty()) {
                                     Text(
                                         text = placeholder,
-                                        style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+                                        style = MaterialTheme.freshTextStyles.fieldPlaceholder,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )

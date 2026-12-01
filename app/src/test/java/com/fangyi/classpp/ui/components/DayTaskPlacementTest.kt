@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.ui.schedule.CourseColor
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -513,7 +513,7 @@ class DayTaskPlacementTest {
         ).solveDayTaskLayout(regionWidth = regionWidth, hourSpacing = hourSpacing)
             .placements.single().height
 
-        val metaLine = ClassppTextTokens.metaText.lineHeight.value.dp
+        val metaLine = FreshTextTokens.metaText.lineHeight.value.dp
         val diff = verticalHeight("这是一条足够长的备注，用来触发第二行").value -
             verticalHeight(null).value
         assertTrue(diff > metaLine.value * 1.5f)

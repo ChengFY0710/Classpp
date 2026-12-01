@@ -22,9 +22,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.pressClickable
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 
 /** 空态图标尺寸：44dp。 */
 private val EmptyStateIconSize = 44.dp
@@ -90,14 +90,14 @@ fun EmptyState(
             Spacer(Modifier.height(iconTitleSpacing))
             Text(
                 text = title,
-                style = ClassppTextTokens.emptyTitle,
+                style = FreshTextTokens.emptyTitle,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(titleDescriptionSpacing))
             Text(
                 text = description,
-                style = ClassppTextTokens.emptyHint,
-                color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.emptyHint,
+                color = MaterialTheme.freshColors.secondaryText,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = EmptyStateDescriptionHorizontalPadding),
             )
@@ -136,7 +136,7 @@ fun EmptyStateActionButton(
     ) {
         Text(
             text = label,
-            style = ClassppTextTokens.buttonText,
+            style = FreshTextTokens.buttonText,
             color = contentColor,
         )
     }

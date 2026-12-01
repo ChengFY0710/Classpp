@@ -90,12 +90,12 @@ import com.fangyi.classpp.ui.note.repeatCardText
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.ChatCardShape
 import com.fangyi.freshui.theme.ChatImageShape
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 
 /**
@@ -108,7 +108,7 @@ import com.fangyi.freshui.theme.isDarkTheme
 /**
  * 一条消息气泡：user 右对齐（surface 底 / primary 字）/ assistant 左对齐（surface 底 / onSurface 字）。
  * 正文统一 16sp；assistant 内容按 GFM Markdown 渲染（见 [ChatMarkdown]），user 内容为纯文本，
- * 用 [ClassppTextTokens.chatUserBody]（0.3sp 正字距，与 Chat 模式 Markdown 正文一致）。
+ * 用 [FreshTextTokens.chatUserBody]（0.3sp 正字距，与 Chat 模式 Markdown 正文一致）。
  * assistant 气泡在页边距内撑满宽度，user 气泡按内容自适应（上限 320dp）。
  * 两种气泡的正文都支持长按选择与复制：每个气泡一个独立的 [SelectionContainer]，
  * 选区不跨气泡；选中高亮随气泡底材取色（见函数内的 [TextSelectionColors]）。
@@ -248,7 +248,7 @@ internal fun AiChatMessageBubble(
                                     // 占位阶段（流式首字未到 / 只有思考还没有正文）：明确提示正在思考
                                     Text(
                                         text = stringResource(R.string.ai_thinking_in_progress),
-                                        style = ClassppTextTokens.chatBody,
+                                        style = FreshTextTokens.chatBody,
                                     )
                                 }
                                 content.isEmpty() -> {
@@ -261,7 +261,7 @@ internal fun AiChatMessageBubble(
                                         Text(
                                             text = content,
                                             // 用户气泡正文比其他正文稍松，读起来更透气
-                                            style = ClassppTextTokens.chatUserBody,
+                                            style = FreshTextTokens.chatUserBody,
                                         )
                                     }
                                 }
@@ -293,7 +293,7 @@ internal fun AiChatMessageBubble(
                                         if (message.interrupted) R.string.ai_interrupted
                                         else R.string.ai_thinking_in_progress,
                                     ),
-                                    style = ClassppTextTokens.chatBody,
+                                    style = FreshTextTokens.chatBody,
                                 )
                             }
                             content.isEmpty() -> {
@@ -453,7 +453,7 @@ internal fun AiChatThinkingBlock(
     // 未手动切换时直接跟随思考阶段，不在 LaunchedEffect 里二次写状态：那会让正文首帧
     // 与自动收合差一帧（正文已出现、思考仍展开），气泡先冲高再缩回，读感是上下抖一下。
     val shownExpanded = if (userToggled) expanded else thinkingInProgress
-    val tint = MaterialTheme.classppColors.secondaryText
+    val tint = MaterialTheme.freshColors.secondaryText
     val scrollState = rememberScrollState()
     // 粘底状态：流式消息默认跟随；用户上滑置 false，回到底部（或松手停在底部）恢复
     var autoFollow by remember { mutableStateOf(streamingTail) }
@@ -525,7 +525,7 @@ internal fun AiChatThinkingBlock(
                     text = stringResource(
                         if (thinkingInProgress) R.string.ai_thinking_in_progress else R.string.ai_thinking_title,
                     ),
-                    style = ClassppTextTokens.sectionTitle,
+                    style = FreshTextTokens.sectionTitle,
                     color = tint,
                     modifier = Modifier.weight(1f),
                 )
@@ -551,7 +551,7 @@ internal fun AiChatThinkingBlock(
                 ) {
                     Text(
                         text = reasoning.trim(),
-                        style = ClassppTextTokens.secondaryTextSmall,
+                        style = FreshTextTokens.secondaryTextSmall,
                         color = tint,
                     )
                 }
@@ -651,7 +651,7 @@ private const val NotePreviewMaxLength = 40
  *
  * 规格：卡内距 [RowCardPaddingHorizontal] / [RowCardPaddingVertical]（16/14）；标题行前置
  * ic_checkmark_circle_regular（18dp，图标↔标题 6dp，同 AI 思考卡标题行），文字用
- * classppTextStyles.sectionTitle（分组小标题同款 14sp Medium / 20sp 行高 secondaryText，
+ * freshTextStyles.sectionTitle（分组小标题同款 14sp Medium / 20sp 行高 secondaryText，
  * 不带 CardSectionTitle 的 6dp 缩进，与变更行左对齐）；每条变更的名称走 fieldLabel
  * （16sp SemiBold onSurface），变更摘要与提示对齐 SettingsCard 描述
  * （settingsDescription 14sp / 20sp 行高 secondaryText），名称↔描述 3dp，多条摘要连排。
@@ -674,7 +674,7 @@ internal fun AiChatTodoChangeCard(
     modifier: Modifier = Modifier,
 ) {
     if (changes.isEmpty()) return
-    val tint = MaterialTheme.classppColors.secondaryText
+    val tint = MaterialTheme.freshColors.secondaryText
     val pending = changes.any { it.status == AiTodoChangeStatus.Pending }
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -704,7 +704,7 @@ internal fun AiChatTodoChangeCard(
                         text = stringResource(R.string.ai_todo_change_title),
                         // 与分组标题同款文字样式，但不带 CardSectionTitle 的 6dp 起始缩进：
                         // 卡内标题行与下方变更行左对齐
-                        style = MaterialTheme.classppTextStyles.sectionTitle,
+                        style = MaterialTheme.freshTextStyles.sectionTitle,
                     )
                 }
                 changes.forEach { change ->
@@ -714,7 +714,7 @@ internal fun AiChatTodoChangeCard(
             if (pending) {
                 HorizontalDivider(
                     thickness = 1.dp,
-                    color = MaterialTheme.classppColors.onSurfaceCard,
+                    color = MaterialTheme.freshColors.onSurfaceCard,
                     modifier = Modifier.padding(horizontal = RowCardPaddingHorizontal),
                 )
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -769,7 +769,7 @@ private fun AiChatTodoChangeAction(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.classppTextStyles.fieldLabel,
+            style = MaterialTheme.freshTextStyles.fieldLabel,
             color = color,
         )
     }
@@ -780,13 +780,13 @@ private fun AiChatTodoChangeRow(
     change: AiTodoChange,
     todosById: Map<String, Todo>,
 ) {
-    val tint = MaterialTheme.classppColors.secondaryText
+    val tint = MaterialTheme.freshColors.secondaryText
     val error = MaterialTheme.colorScheme.error
     val isDelete = change.kind == AiTodoChangeKind.Delete
     val target = todosById[change.todoId]
     val pending = change.status == AiTodoChangeStatus.Pending
     // 描述统一走 SettingsCard 行内描述样式：14sp Normal / 20sp 行高 / secondaryText
-    val descriptionStyle = ClassppTextTokens.settingsDescription.copy(color = tint)
+    val descriptionStyle = FreshTextTokens.settingsDescription.copy(color = tint)
     val lines = if (!isDelete && change.patch != null) {
         aiTodoChangeLines(change.patch)
     } else {
@@ -802,12 +802,12 @@ private fun AiChatTodoChangeRow(
                 text = stringResource(
                     if (isDelete) R.string.ai_todo_change_delete else R.string.ai_todo_change_update,
                 ),
-                style = ClassppTextTokens.sectionAction,
+                style = FreshTextTokens.sectionAction,
                 color = if (isDelete) error else MaterialTheme.colorScheme.primary,
             )
             Text(
                 text = change.todoName.ifBlank { "—" },
-                style = MaterialTheme.classppTextStyles.fieldLabel,
+                style = MaterialTheme.freshTextStyles.fieldLabel,
                 modifier = Modifier.weight(1f),
             )
             AiChatTodoChangeStatusLabel(change)
@@ -879,11 +879,11 @@ private fun AiChatTodoChangeStatusLabel(change: AiTodoChange) {
     }
     Text(
         text = stringResource(textRes),
-        style = ClassppTextTokens.secondaryTextSmall,
+        style = FreshTextTokens.secondaryTextSmall,
         color = if (change.status == AiTodoChangeStatus.Failed) {
             MaterialTheme.colorScheme.error
         } else {
-            MaterialTheme.classppColors.secondaryText
+            MaterialTheme.freshColors.secondaryText
         },
     )
 }
@@ -1087,7 +1087,7 @@ private fun AiChatTodoCompletionRow(
     val applied = completion.status == AiTodoCompletionStatus.Applied
     val actionColor = when {
         applied && completion.completed -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.classppColors.secondaryText
+        else -> MaterialTheme.freshColors.secondaryText
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1096,7 +1096,7 @@ private fun AiChatTodoCompletionRow(
     ) {
         Text(
             text = action,
-            style = ClassppTextTokens.secondaryTextSmall,
+            style = FreshTextTokens.secondaryTextSmall,
             color = actionColor,
             modifier = Modifier.weight(1f),
         )
@@ -1104,9 +1104,9 @@ private fun AiChatTodoCompletionRow(
             AiTodoCompletionStatus.Applied -> if (completion.changed) {
                 Text(
                     text = stringResource(R.string.ai_todo_completion_undo),
-                    style = ClassppTextTokens.sectionAction,
+                    style = FreshTextTokens.sectionAction,
                     color = if (undoing) {
-                        MaterialTheme.classppColors.secondaryText
+                        MaterialTheme.freshColors.secondaryText
                     } else {
                         MaterialTheme.colorScheme.primary
                     },
@@ -1118,18 +1118,18 @@ private fun AiChatTodoCompletionRow(
             } else {
                 Text(
                     text = stringResource(R.string.ai_todo_completion_already),
-                    style = ClassppTextTokens.secondaryTextSmall,
-                    color = MaterialTheme.classppColors.secondaryText,
+                    style = FreshTextTokens.secondaryTextSmall,
+                    color = MaterialTheme.freshColors.secondaryText,
                 )
             }
             AiTodoCompletionStatus.Undone -> Text(
                 text = stringResource(R.string.ai_todo_completion_undone),
-                style = ClassppTextTokens.secondaryTextSmall,
-                color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.secondaryTextSmall,
+                color = MaterialTheme.freshColors.secondaryText,
             )
             AiTodoCompletionStatus.Failed -> Text(
                 text = stringResource(todoActionFailureTextRes(completion.failure)),
-                style = ClassppTextTokens.secondaryTextSmall,
+                style = FreshTextTokens.secondaryTextSmall,
                 color = MaterialTheme.colorScheme.error,
             )
             AiTodoCompletionStatus.UndoFailed -> Text(
@@ -1137,7 +1137,7 @@ private fun AiChatTodoCompletionRow(
                     R.string.ai_todo_completion_undo_failed,
                     stringResource(todoActionFailureTextRes(completion.failure)),
                 ),
-                style = ClassppTextTokens.secondaryTextSmall,
+                style = FreshTextTokens.secondaryTextSmall,
                 color = MaterialTheme.colorScheme.error,
             )
         }
@@ -1198,7 +1198,7 @@ private fun AiChatTodoLifecycleRow(
     val actionColor = when {
         applied && lifecycle.action != AiTodoLifecycleAction.Archive ->
             MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.classppColors.secondaryText
+        else -> MaterialTheme.freshColors.secondaryText
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1207,7 +1207,7 @@ private fun AiChatTodoLifecycleRow(
     ) {
         Text(
             text = action,
-            style = ClassppTextTokens.secondaryTextSmall,
+            style = FreshTextTokens.secondaryTextSmall,
             color = actionColor,
             modifier = Modifier.weight(1f),
         )
@@ -1215,9 +1215,9 @@ private fun AiChatTodoLifecycleRow(
             AiTodoLifecycleStatus.Applied -> if (lifecycle.changed) {
                 Text(
                     text = stringResource(R.string.ai_todo_completion_undo),
-                    style = ClassppTextTokens.sectionAction,
+                    style = FreshTextTokens.sectionAction,
                     color = if (undoing) {
-                        MaterialTheme.classppColors.secondaryText
+                        MaterialTheme.freshColors.secondaryText
                     } else {
                         MaterialTheme.colorScheme.primary
                     },
@@ -1229,18 +1229,18 @@ private fun AiChatTodoLifecycleRow(
             } else {
                 Text(
                     text = stringResource(R.string.ai_todo_completion_already),
-                    style = ClassppTextTokens.secondaryTextSmall,
-                    color = MaterialTheme.classppColors.secondaryText,
+                    style = FreshTextTokens.secondaryTextSmall,
+                    color = MaterialTheme.freshColors.secondaryText,
                 )
             }
             AiTodoLifecycleStatus.Undone -> Text(
                 text = stringResource(R.string.ai_todo_completion_undone),
-                style = ClassppTextTokens.secondaryTextSmall,
-                color = MaterialTheme.classppColors.secondaryText,
+                style = FreshTextTokens.secondaryTextSmall,
+                color = MaterialTheme.freshColors.secondaryText,
             )
             AiTodoLifecycleStatus.Failed -> Text(
                 text = stringResource(todoActionFailureTextRes(lifecycle.failure)),
-                style = ClassppTextTokens.secondaryTextSmall,
+                style = FreshTextTokens.secondaryTextSmall,
                 color = MaterialTheme.colorScheme.error,
             )
             AiTodoLifecycleStatus.UndoFailed -> Text(
@@ -1248,7 +1248,7 @@ private fun AiChatTodoLifecycleRow(
                     R.string.ai_todo_completion_undo_failed,
                     stringResource(todoActionFailureTextRes(lifecycle.failure)),
                 ),
-                style = ClassppTextTokens.secondaryTextSmall,
+                style = FreshTextTokens.secondaryTextSmall,
                 color = MaterialTheme.colorScheme.error,
             )
         }
@@ -1270,14 +1270,14 @@ private fun AiChatTruncatedHint(onRetry: (() -> Unit)?) {
     ) {
         Text(
             text = stringResource(R.string.ai_reply_truncated),
-            style = ClassppTextTokens.secondaryTextSmall,
+            style = FreshTextTokens.secondaryTextSmall,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.weight(1f),
         )
         if (onRetry != null) {
             Text(
                 text = stringResource(R.string.ai_retry),
-                style = ClassppTextTokens.sectionAction,
+                style = FreshTextTokens.sectionAction,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clip(PillShape)
@@ -1325,7 +1325,7 @@ internal fun AiChatErrorBanner(
         )
         Text(
             text = messageText,
-            style = ClassppTextTokens.secondaryTextSmall,
+            style = FreshTextTokens.secondaryTextSmall,
             color = MaterialTheme.colorScheme.onErrorContainer,
             modifier = Modifier.weight(1f),
         )
@@ -1333,7 +1333,7 @@ internal fun AiChatErrorBanner(
         if (error != AiError.InputTooLong) {
             Text(
                 text = stringResource(R.string.ai_retry),
-                style = ClassppTextTokens.sectionAction,
+                style = FreshTextTokens.sectionAction,
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier
                     .clip(PillShape)

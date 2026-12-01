@@ -26,9 +26,9 @@ import com.fangyi.freshui.R
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.settingsRowMetrics
 import com.kyant.shapes.RoundedRectangle
 
@@ -84,7 +84,7 @@ fun NoteCardSectionHeader(
         Text(
             text = title,
             modifier = Modifier.padding(start = 6.dp),
-            style = MaterialTheme.classppTextStyles.sectionTitle.settingsRowMetrics(),
+            style = MaterialTheme.freshTextStyles.sectionTitle.settingsRowMetrics(),
         )
         if (editMode && onSelectAllToggle != null) {
             // 编辑态：展开箭头换「全选/取消全选」文字按钮——高度钉在与箭头盒相同的 32dp
@@ -104,7 +104,7 @@ fun NoteCardSectionHeader(
                         if (allSelected) R.string.todo_edit_deselect_all else R.string.todo_edit_select_all,
                     ),
                     color = MaterialTheme.colorScheme.primary,
-                    style = ClassppTextTokens.sectionAction,
+                    style = FreshTextTokens.sectionAction,
                 )
             }
         } else {
@@ -132,7 +132,7 @@ private fun ChevronIcon(expanded: Boolean, rotation: State<Float>) {
         contentDescription = stringResource(
             if (expanded) R.string.cd_section_collapse else R.string.cd_section_expand,
         ),
-        tint = MaterialTheme.classppColors.secondaryText,
+        tint = MaterialTheme.freshColors.secondaryText,
         modifier = Modifier
             .size(24.dp)
             .graphicsLayer { rotationZ = rotation.value },

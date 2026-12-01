@@ -29,11 +29,11 @@ import com.fangyi.classpp.data.model.TimeText as TimeFormatter
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.classpp.ui.schedule.CourseColor
 import com.fangyi.classpp.ui.schedule.barColor
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.DayCardShape
 import com.fangyi.freshui.theme.DayCourseAlertTagShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.darkened
 import com.fangyi.freshui.theme.isDarkTheme
 import com.kyant.shapes.Capsule
@@ -63,7 +63,7 @@ import com.kyant.shapes.Capsule
  *       （教师/地点/备注即使传入也不显示），竖条与图标取 Primary。
  *
  * **标题语义色**：倒计时 ≤ 10 分钟红色（colorScheme.error）、≤ 15 分钟橙色
- * （classppColors.urgentOrange）、更早为 Primary 蓝；「上课中」「今日无课」「今日课已
+ * （freshColors.urgentOrange）、更早为 Primary 蓝；「上课中」「今日无课」「今日课已
  * 上完」同为 Primary 蓝。图标随状态切换：倒计时 ic_alert_urgent（铃铛+闪电），其余
  * ic_alert_snooze（铃铛+Zz）。倒计时标题不足 1 小时为「X分钟后」，达到 1 小时为
  * 「X小时Y分钟后」（整小时「X小时后」，见 [countdownTitle]）。
@@ -131,7 +131,7 @@ fun DayCourseAlert(
             titleText = countdownTitle(state.minutes)
             titleColor = when {
                 state.minutes <= UrgentThresholdMinutes -> colors.error
-                state.minutes <= WarnThresholdMinutes -> MaterialTheme.classppColors.urgentOrange
+                state.minutes <= WarnThresholdMinutes -> MaterialTheme.freshColors.urgentOrange
                 else -> colors.primary
             }
             iconRes = R.drawable.ic_alert_urgent
@@ -221,7 +221,7 @@ fun DayCourseAlert(
                     Text(
                         titleText,
                         color = titleColor,
-                        style = ClassppTextTokens.alertCardTitle,
+                        style = FreshTextTokens.alertCardTitle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -231,7 +231,7 @@ fun DayCourseAlert(
                         // 单行卡用它把右侧时间组推到行尾；≥2 行卡右端已让位，无需 weight
                         modifier = if (showInlineTimes) Modifier.weight(1f) else Modifier,
                         color = colors.onSurface,
-                        style = ClassppTextTokens.alertCardTitle,
+                        style = FreshTextTokens.alertCardTitle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -251,10 +251,10 @@ fun DayCourseAlert(
                 }
                 if (!titleOnlyCard) {
                     if (!teacher.isNullOrBlank()) {
-                        InfoText(teacher, MaterialTheme.classppColors.secondaryText)
+                        InfoText(teacher, MaterialTheme.freshColors.secondaryText)
                     }
                     if (!location.isNullOrBlank()) {
-                        InfoText(location, MaterialTheme.classppColors.secondaryText)
+                        InfoText(location, MaterialTheme.freshColors.secondaryText)
                     }
                     if (!note.isNullOrBlank()) {
                         InfoText("备注：$note", colors.primary)
@@ -354,7 +354,7 @@ private fun TagBox(
 private fun InfoText(text: String, color: Color) {
     Text(
         text,
-        style = ClassppTextTokens.metaText,
+        style = FreshTextTokens.metaText,
         color = color,
     )
 }
@@ -364,7 +364,7 @@ private fun InfoText(text: String, color: Color) {
 private fun TimeText(text: String, color: Color) {
     Text(
         text = TimeFormatter.normalize(text) ?: text,
-        style = ClassppTextTokens.metaTextSmall,
+        style = FreshTextTokens.metaTextSmall,
         color = color,
     )
 }
@@ -374,7 +374,7 @@ private fun TimeText(text: String, color: Color) {
 private fun TagText(text: String, color: Color) {
     Text(
         text,
-        style = ClassppTextTokens.tagText,
+        style = FreshTextTokens.tagText,
         color = color,
     )
 }
@@ -532,13 +532,13 @@ private fun DayCourseAlertPreviewContent() {
 /** 全部行数档位·浅色 */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390)
 @Composable
-private fun DayCourseAlertLightPreview() = ClassppTheme {
+private fun DayCourseAlertLightPreview() = FreshTheme {
     DayCourseAlertPreviewContent()
 }
 
 /** 全部行数档位·深色 */
 @Preview(showBackground = true, backgroundColor = 0xFF0F1114, widthDp = 390)
 @Composable
-private fun DayCourseAlertDarkPreview() = ClassppTheme(darkTheme = true) {
+private fun DayCourseAlertDarkPreview() = FreshTheme(darkTheme = true) {
     DayCourseAlertPreviewContent()
 }

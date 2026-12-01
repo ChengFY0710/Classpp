@@ -29,8 +29,8 @@ import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 import dev.chrisbanes.haze.HazeState
 
@@ -123,15 +123,15 @@ private fun CalendarAccountRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = account.displayName,
-                style = MaterialTheme.classppTextStyles.fieldLabel,
+                style = MaterialTheme.freshTextStyles.fieldLabel,
                 color = titleColor,
             )
             // 账户名副文本：与显示名相同（多为本地日历）时不重复展示
             if (account.accountName != account.displayName) {
                 Text(
                     text = account.accountName,
-                    style = MaterialTheme.classppTextStyles.noteProperty,
-                    color = MaterialTheme.classppColors.secondaryText,
+                    style = MaterialTheme.freshTextStyles.noteProperty,
+                    color = MaterialTheme.freshColors.secondaryText,
                 )
             }
         }

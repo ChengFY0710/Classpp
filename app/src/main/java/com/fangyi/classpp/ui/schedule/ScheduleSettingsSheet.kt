@@ -49,7 +49,7 @@ import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTextField
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.classpp.ui.settings.TermDatesCard
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
@@ -606,7 +606,7 @@ internal fun ScheduleError.toMessage(context: Context): String = when (this) {
 @Preview(showBackground = true, name = "课表设置内容")
 @Composable
 private fun SettingsContentPreview() {
-    ClassppTheme {
+    FreshTheme {
         SettingsContent(
             schedule = Schedule(
                 id = "preview",

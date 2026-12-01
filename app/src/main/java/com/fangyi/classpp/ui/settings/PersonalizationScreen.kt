@@ -62,7 +62,7 @@ import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.ThemeAccent
 import com.fangyi.freshui.theme.ThemeMode
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -698,7 +698,7 @@ private fun ThemeModeRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.classppTextStyles.fieldLabel,
+            style = MaterialTheme.freshTextStyles.fieldLabel,
             color = textColor,
             modifier = Modifier.weight(1f),
         )

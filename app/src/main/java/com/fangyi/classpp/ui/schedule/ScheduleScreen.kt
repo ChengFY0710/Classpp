@@ -106,7 +106,7 @@ import com.fangyi.classpp.ui.note.rememberAddToAlarm
 import com.fangyi.classpp.ui.note.rememberCalendarAddState
 import com.fangyi.classpp.ui.note.rememberTodoAttachmentOpener
 import com.fangyi.classpp.ui.note.todoAttachmentSources
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.isGlassStyleEnabled
@@ -2120,7 +2120,7 @@ private fun EmptyScheduleContent(
 @Preview(showBackground = true)
 @Composable
 private fun ScheduleScreenPreview() {
-    ClassppTheme {
+    FreshTheme {
         ScheduleScreen()
     }
 }

@@ -81,7 +81,7 @@ import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.PageHorizontalSpacing
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.theme.rememberGlassBackdrop
 import com.fangyi.classpp.ui.webview.WebDesktopUserAgent
@@ -439,7 +439,7 @@ internal fun AiWebImportSheet(
     val glassBackdrop = rememberGlassBackdrop(background)
     val buttonBackdrop = if (glassEnabled) glassBackdrop else null
     val confirmContentColor = if (glassEnabled) {
-        MaterialTheme.classppColors.onPrimaryGlass
+        MaterialTheme.freshColors.onPrimaryGlass
     } else {
         MaterialTheme.colorScheme.onPrimary
     }

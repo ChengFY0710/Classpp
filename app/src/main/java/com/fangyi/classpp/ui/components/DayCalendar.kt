@@ -66,10 +66,10 @@ import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.kyant.shapes.RoundedRectangle
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.DayCardShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import java.util.GregorianCalendar
 import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
@@ -391,7 +391,7 @@ fun DayCalendar(
             ) { (year, month) ->
                 Text(
                     text = stringResource(R.string.date_year_month_cn_format, year, month),
-                    style = ClassppTextTokens.cardTitle,
+                    style = FreshTextTokens.cardTitle,
                     color = colors.onSurface,
                 )
             }
@@ -425,7 +425,7 @@ fun DayCalendar(
                                 DayCalendarBackAction.CurrentMonth -> R.string.back_to_month
                             },
                         ),
-                        style = ClassppTextTokens.calendarAction,
+                        style = FreshTextTokens.calendarAction,
                         color = colors.primary,
                     )
                 }
@@ -594,7 +594,7 @@ private fun WeekdayHeader(
             ) {
                 Text(
                     text = label,
-                    style = ClassppTextTokens.calendarWeekday,
+                    style = FreshTextTokens.calendarWeekday,
                     color = if (highlightToday && index == todayColumn) colors.primary else colors.onSurface,
                 )
             }
@@ -629,7 +629,7 @@ private fun DayCell(
     //（Motion.FastMillis 先快后慢，与课程编辑的周数方格同一节奏）
     val ballColor by animateColorAsState(
         targetValue = when {
-            statusBall == DayCalendarDayStatus.Completed -> MaterialTheme.classppColors.urgentGreen
+            statusBall == DayCalendarDayStatus.Completed -> MaterialTheme.freshColors.urgentGreen
             statusBall == DayCalendarDayStatus.Overdue -> colors.error
             isSelected -> colors.primary
             isToday -> colors.primaryContainer
@@ -644,7 +644,7 @@ private fun DayCell(
             statusBall != null -> Color.White
             isSelected -> colors.onPrimary
             isToday -> colors.primary
-            !inMonth -> MaterialTheme.classppColors.secondaryText
+            !inMonth -> MaterialTheme.freshColors.secondaryText
             else -> colors.onSurface
         },
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
@@ -666,7 +666,7 @@ private fun DayCell(
         ) {
             Text(
                 text = date.dayOfMonth().toString(),
-                style = ClassppTextTokens.calendarDay,
+                style = FreshTextTokens.calendarDay,
                 color = labelColor,
             )
             if (marked) {
@@ -677,7 +677,7 @@ private fun DayCell(
                         .align(Alignment.BottomCenter)
                         .offset(y = DotDrop)
                         .size(DotSize)
-                        .background(MaterialTheme.classppColors.onSurfaceCard, CircleShape),
+                        .background(MaterialTheme.freshColors.onSurfaceCard, CircleShape),
                 )
             }
         }
@@ -864,7 +864,7 @@ private val PreviewMarkedDates: Set<IsoDate> = listOf(
 /** 月历展开·浅色（设计稿上图） */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390)
 @Composable
-private fun DayCalendarMonthLightPreview() = ClassppTheme {
+private fun DayCalendarMonthLightPreview() = FreshTheme {
     DayCalendar(
         markedDates = PreviewMarkedDates,
         today = PreviewToday,
@@ -875,7 +875,7 @@ private fun DayCalendarMonthLightPreview() = ClassppTheme {
 /** 月历展开·深色 */
 @Preview(showBackground = true, backgroundColor = 0xFF0F1114, widthDp = 390)
 @Composable
-private fun DayCalendarMonthDarkPreview() = ClassppTheme(darkTheme = true) {
+private fun DayCalendarMonthDarkPreview() = FreshTheme(darkTheme = true) {
     DayCalendar(
         markedDates = PreviewMarkedDates,
         today = PreviewToday,
@@ -886,7 +886,7 @@ private fun DayCalendarMonthDarkPreview() = ClassppTheme(darkTheme = true) {
 /** 折叠周视图·浅色（设计稿下图：单行周视图是月历的折叠形态） */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390)
 @Composable
-private fun DayCalendarWeekLightPreview() = ClassppTheme {
+private fun DayCalendarWeekLightPreview() = FreshTheme {
     DayCalendar(
         markedDates = PreviewMarkedDates,
         today = PreviewToday,
@@ -898,7 +898,7 @@ private fun DayCalendarWeekLightPreview() = ClassppTheme {
 /** 月历展开·选中非今天（今天淡底 + 「回到今天」按钮，浅色） */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390)
 @Composable
-private fun DayCalendarMonthSelectedPreview() = ClassppTheme {
+private fun DayCalendarMonthSelectedPreview() = FreshTheme {
     DayCalendar(
         selectedDate = PreviewToday + 5,
         markedDates = PreviewMarkedDates,

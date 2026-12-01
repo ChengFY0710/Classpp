@@ -20,7 +20,7 @@ import com.fangyi.classpp.data.model.RepeatType
 import com.fangyi.classpp.data.model.TodoUrgency
 import com.fangyi.freshui.component.RowChoiceCard
 import com.fangyi.freshui.component.SheetCard
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 
 /**
  * 业务卡片（C 档）预览：只留 `ui/components/` 里留在宿主侧的 4 个业务组件——
@@ -32,7 +32,7 @@ import com.fangyi.freshui.theme.ClassppTheme
  */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390)
 @Composable
-private fun TimeRangeChoicePreview() = ClassppTheme {
+private fun TimeRangeChoicePreview() = FreshTheme {
     // 「无 / 全天 / 时段」整卡可交互：选「时段」展开滑块（RowChoiceCard 展开插槽的实际用法）；
     // 下方两张静态卡对照设计稿：常规间距 8:00–18:00、贴靠态 17:59–18:00
     var choice by remember { mutableStateOf(2) }
@@ -80,7 +80,7 @@ private fun TimeRangeChoicePreview() = ClassppTheme {
 
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390)
 @Composable
-private fun UrgentFlagCardPreview() = ClassppTheme {
+private fun UrgentFlagCardPreview() = FreshTheme {
     // 设计稿五态：每张卡固定一个当前档位，右侧展示其余四档旗标
     Column(
         modifier = Modifier
@@ -96,7 +96,7 @@ private fun UrgentFlagCardPreview() = ClassppTheme {
 
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 640)
 @Composable
-private fun DateSelectionCardPreview() = ClassppTheme {
+private fun DateSelectionCardPreview() = FreshTheme {
     // 设计稿四态：无（值模式）/ 快捷选项（选项模式）/ 自定义+每周（静态）/ 自定义+每天（全交互，
     // 自定义日期行接真实的滚轮日期弹窗托管，代码同 NewTodoSheet）
     var interactiveValue by remember {
@@ -176,7 +176,7 @@ private fun DateSelectionCardPreview() = ClassppTheme {
 
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 500)
 @Composable
-private fun BottomDateSelectCardPreview() = ClassppTheme {
+private fun BottomDateSelectCardPreview() = FreshTheme {
     // 日期选择弹窗：日轮天数随年月联动（滚到 4 月看 30 天），确认回调 IsoDate
     BottomDateSelectCard(
         visible = true,

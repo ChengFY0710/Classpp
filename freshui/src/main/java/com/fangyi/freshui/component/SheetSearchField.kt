@@ -46,8 +46,8 @@ import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.glassSurface
 import com.kyant.backdrop.Backdrop
@@ -148,7 +148,7 @@ fun SheetSearchField(
         Icon(
             painter = painterResource(R.drawable.ic_search),
             contentDescription = null,
-            tint = MaterialTheme.classppColors.secondaryText,
+            tint = MaterialTheme.freshColors.secondaryText,
             modifier = Modifier.size(24.dp),
         )
         Spacer(Modifier.width(12.dp))
@@ -156,7 +156,7 @@ fun SheetSearchField(
             value = value,
             // 键盘/粘贴带入的换行符一律滤掉：搜索词是逻辑单行
             onValueChange = { onValueChange(it.filterNot { ch -> ch == '\n' || ch == '\r' }) },
-            textStyle = MaterialTheme.classppTextStyles.fieldValue,
+            textStyle = MaterialTheme.freshTextStyles.fieldValue,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             singleLine = true,
             interactionSource = interactionSource,
@@ -177,7 +177,7 @@ fun SheetSearchField(
                     if (value.isEmpty() && placeholder.isNotEmpty()) {
                         Text(
                             text = placeholder,
-                            style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+                            style = MaterialTheme.freshTextStyles.fieldPlaceholder,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -191,7 +191,7 @@ fun SheetSearchField(
             Icon(
                 painter = painterResource(R.drawable.ic_dismiss_circle),
                 contentDescription = clearContentDescription.ifEmpty { null },
-                tint = MaterialTheme.classppColors.secondaryText,
+                tint = MaterialTheme.freshColors.secondaryText,
                     // 按压反馈直接落在 24dp 图标圆上：玻璃 + API 31+ 走 pressScale Q弹，
                     // 否则回退 pressFeedback 硬节奏缩放提亮（glassPressFeedback 内部二选一）
                     modifier = Modifier

@@ -39,7 +39,7 @@ import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 import dev.chrisbanes.haze.HazeState
 import com.fangyi.freshui.component.MenuGravity
@@ -236,7 +236,7 @@ private fun SelectCardRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.classppTextStyles.fieldLabel,
+            style = MaterialTheme.freshTextStyles.fieldLabel,
             color = textColor,
             modifier = Modifier.weight(1f),
         )

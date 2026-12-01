@@ -31,11 +31,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.data.model.TimeText
 import com.fangyi.classpp.ui.schedule.CourseColor
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.DayTimelineNowChipShape
 import com.fangyi.freshui.theme.PageHorizontalSpacing
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import kotlin.math.abs
 
 /** 一天的整点数：刻度从 0:00 到次日 0:00 共 [HoursPerDay] + 1 个 */
@@ -54,7 +54,7 @@ private val TaskAreaStartGap = 12.dp
 private val GridLineWidth = 1.dp
 
 /** 当前时刻矩形规格：距屏幕左缘 [NowChipStartPadding]、定宽 [NowChipWidth]（横线自其
- *  右缘起画，左侧不外露）、高 [NowChipHeight]、时刻字号见 ClassppTextTokens.timelineNowChip */
+ *  右缘起画，左侧不外露）、高 [NowChipHeight]、时刻字号见 FreshTextTokens.timelineNowChip */
 private val NowChipStartPadding = 2.dp
 private val NowChipWidth = 36.dp
 private val NowChipHeight = 22.dp
@@ -119,7 +119,7 @@ internal fun DayTimeline(
     nowMinute: State<Int>? = null,
 ) {
     val outline = MaterialTheme.colorScheme.outline
-    val secondaryText = MaterialTheme.classppColors.secondaryText
+    val secondaryText = MaterialTheme.freshColors.secondaryText
     val density = LocalDensity.current
     val fontScale = density.fontScale
     val layoutDirection = LocalLayoutDirection.current
@@ -236,7 +236,7 @@ private fun DayTimelineBody(
     val visibleNowMinute = nowMinute?.value?.takeIf { it >= anchorMinute }
     val nowY = visibleNowMinute?.let { layout.yAt(it) }
     val labelHalfHeight = with(LocalDensity.current) {
-        ClassppTextTokens.timelineLabel.lineHeight.toDp()
+        FreshTextTokens.timelineLabel.lineHeight.toDp()
     } / 2
     val nowNearTickDistance = NowChipHeight / 2 + labelHalfHeight
     Box(
@@ -281,7 +281,7 @@ private fun DayTimelineBody(
                 if (!hiddenByNow) {
                     Text(
                         text = label,
-                        style = ClassppTextTokens.timelineLabel,
+                        style = FreshTextTokens.timelineLabel,
                         color = secondaryText,
                     )
                 }
@@ -331,7 +331,7 @@ private fun DayTimelineBody(
             ) {
                 Text(
                     text = TimeText.format(visibleNowMinute),
-                    style = ClassppTextTokens.timelineNowChip,
+                    style = FreshTextTokens.timelineNowChip,
                     color = onError,
                 )
             }
@@ -344,7 +344,7 @@ private fun DayTimelineBody(
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 900)
 @Composable
 private fun DayTimelinePreview() {
-    ClassppTheme {
+    FreshTheme {
         // 最早任务 8:00 → 锚点 8:00（轴顶即 8:00 刻度），指示器 9:00 压过首卡
         DayTimeline(
             tasks = listOf(

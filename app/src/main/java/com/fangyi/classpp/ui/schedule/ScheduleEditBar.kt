@@ -38,8 +38,8 @@ import com.fangyi.freshui.motion.PageOverlayTransitionState
 import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.transitionFreeze
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.EditActionBarHeight
 import com.fangyi.freshui.theme.EditActionIconSize
 import com.fangyi.freshui.theme.EditActionInnerPadding
@@ -197,7 +197,7 @@ fun ScheduleEditBar(
                     modifier = Modifier
                         .weight(1f)
                         .wrapContentWidth(Alignment.CenterHorizontally),
-                    style = ClassppTextTokens.calendarWeekday,
+                    style = FreshTextTokens.calendarWeekday,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -230,7 +230,7 @@ private fun EditAction(
         Text(
             text = text,
             color = color,
-            style = ClassppTextTokens.actionLabel,
+            style = FreshTextTokens.actionLabel,
         )
     }
 }
@@ -249,7 +249,7 @@ private fun EditActionIcon(@DrawableRes iconRes: Int, color: Color) {
 @Preview(showBackground = true, name = "编辑栏")
 @Composable
 private fun ScheduleEditBarPreview() {
-    ClassppTheme {
+    FreshTheme {
         ScheduleEditBar(
             onSave = {},
             onImport = {},

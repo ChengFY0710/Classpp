@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Color
 // 主题色八档色板见 ThemeAccent.kt；默认蓝档即复用本文件的 Primary 家族
 val Primary = Color(0xFF006FEF)
 val OnPrimary = Color(0xFFFFFFFF)
-// primary/error 染色玻璃上的前景色（装配见 Theme.kt 的 ClassppColors.onPrimaryGlass）
+// primary/error 染色玻璃上的前景色（装配见 Theme.kt 的 FreshColors.onPrimaryGlass）
 val OnPrimaryGlass = Color(0xFFFFFFFF)
 val PrimaryContainer = Color(0x1F006FEF)
 val OnPrimaryContainer = Color(0x1A000000)
@@ -58,10 +58,10 @@ val Scrim = Color(0x332A333C)
  */
 val Correct = Color(0xFF22B14C)
 
-// 开关（ClassppSwitch）不可点击时的置灰轨道色，无论 checked 取该值
+// 开关（FreshSwitch）不可点击时的置灰轨道色，无论 checked 取该值
 val SwitchDisabled = Color(0xFFEEEEEE)
 
-// ===== 紧急程度旗标（UrgentFlagCard）：红用 Error、灰用 classppColors.secondaryText，橙/黄/绿在此 =====
+// ===== 紧急程度旗标（UrgentFlagCard）：红用 Error、灰用 freshColors.secondaryText，橙/黄/绿在此 =====
 // 对齐设计稿马卡龙外一档的高饱和取色；深色按 DarkPrimary 的提亮惯例整体浅一档，保深卡对比
 val UrgentOrange = Color(0xFFF2921B)
 val UrgentYellow = Color(0xFFF2C11C)
@@ -77,7 +77,7 @@ val StorageCache = Color(0xFF4CC38A)
 // ===== AI 思考光场（AiThinkingAurora 专用，全 app 唯一多色装饰性渐变）=====
 // 四组配色按「蓝绿 → 蓝紫 → 红粉 → 橙黄」轮换（冷色相邻、暖色相邻），每组四色
 // 对应四颗光斑；浅色取设计稿实测的柔和色，不取高饱和原色——光场由多个光斑叠加
-// 后再经白玻璃提亮。只由 AiThinkingAurora 经 classppColors.aiAuroraPalettes 消费，
+// 后再经白玻璃提亮。只由 AiThinkingAurora 经 freshColors.aiAuroraPalettes 消费，
 // 不得挪作其它背景或强调色。
 //
 // 一组四色按光斑从左到右（或从下到上）的顺序取色；只在 AiThinkingAurora 内部按
@@ -121,7 +121,7 @@ val AiAuroraPaletteViolet = AiAuroraPalette(
     trailing = Color(0xFFDAC8FF), // 淡丁香
 )
 
-// ===== ClassppColors 扩展色的深浅取值（装配见 Theme.kt，语义注释也在装配处）=====
+// ===== FreshColors 扩展色的深浅取值（装配见 Theme.kt，语义注释也在装配处）=====
 
 /** 默认蓝档次级说明文字灰；其余主题色由 ThemeAccent.secondaryText() 按 HSL 派生（H 取主色，S/L 同本值） */
 val SecondaryText = Color(0xFFABAFB4)
@@ -145,7 +145,7 @@ val DarkHazeTint = Color.Black
 // 保证深底上文字/图标对比达标。
 val DarkPrimary = Color(0xFF479CFF)
 val DarkOnPrimary = Color(0xFF003062)
-// primary/error 染色玻璃上的前景色（装配见 Theme.kt 的 ClassppColors.onPrimaryGlass）
+// primary/error 染色玻璃上的前景色（装配见 Theme.kt 的 FreshColors.onPrimaryGlass）
 val DarkOnPrimaryGlass = Color(0xFFE4E7EA)
 val DarkPrimaryContainer = Color(0x45479CFF)
 val DarkOnPrimaryContainer = Color(0x339AA2AC)
@@ -214,5 +214,5 @@ val DarkAiAuroraPaletteViolet = AiAuroraPalette(
 // 默认蓝档深色压暗遮罩（alpha 固定 75%）；其余主题色在 ThemeAccent.kt
 val DarkScrim = Color(0xBF000000)
 
-// 开关（ClassppSwitch）不可点击时的置灰轨道色，无论 checked 取该值
+// 开关（FreshSwitch）不可点击时的置灰轨道色，无论 checked 取该值
 val DarkSwitchDisabled = Color(0xFF1F1F1F)

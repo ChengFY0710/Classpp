@@ -21,7 +21,7 @@ import java.io.File
  *    `FontWeight.Black` 只允许出现在 `ui/theme`。
  * 3. `fontFeatureSettings` 只允许作为等宽数字 token 的实现出现在 `TextTokens.kt`。
  *
- * 新增文字请使用 [ClassppTextTokens]、`MaterialTheme.classppTextStyles` 或
+ * 新增文字请使用 [FreshTextTokens]、`MaterialTheme.freshTextStyles` 或
  * `MaterialTheme.typography`；确需例外时，先更新规范文档与这里白名单。
  */
 class FontUsageRulesTest {
@@ -119,7 +119,7 @@ class FontUsageRulesTest {
             rules.flatMap { rule -> file.violations(rule.regex, rule.label) }
         }
         assertTrue(
-            "字体规范守卫失败，请改用 ClassppTextTokens / classppTextStyles：\n" +
+            "字体规范守卫失败，请改用 FreshTextTokens / freshTextStyles：\n" +
                 violations.joinToString("\n"),
             violations.isEmpty(),
         )

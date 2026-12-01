@@ -32,7 +32,7 @@ import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.CardSectionSpacing
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.rememberHazeState
 
 /**
@@ -144,7 +144,7 @@ private fun ModelPickerRow(
     ) {
         Text(
             text = model,
-            style = MaterialTheme.classppTextStyles.fieldLabel,
+            style = MaterialTheme.freshTextStyles.fieldLabel,
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

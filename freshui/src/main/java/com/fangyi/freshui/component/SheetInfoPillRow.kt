@@ -14,10 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.tabularNumbers
 
 /** 单枚信息胶囊的内距：水平 12dp、垂直 8dp——14sp/20sp 行高下胶囊高 36dp */
@@ -35,7 +35,7 @@ private val InfoPillRowStartInset = 3.dp
 /**
  * 浮层顶部信息胶囊行：把原来「当前：周X｜第X节｜XX:XX - XX:XX」的一整行灰字
  * 拆成若干枚独立胶囊（星期 / 节次 / 起止时间各一枚），白底 [PillShape] 全圆角、
- * 文字走 [ClassppTextTokens.secondaryTextLarge] + `classppColors.secondaryText`。
+ * 文字走 [FreshTextTokens.secondaryTextLarge] + `freshColors.secondaryText`。
  *
  * 横向边距：浮层滚动内容列已带 [PageHorizontalSpacing]，本行只补 [InfoPillRowStartInset]
  * 这一段——胶囊左缘因此比同列卡片再内缩 3dp（设计如此），调用方不要再传横向 padding。
@@ -56,7 +56,7 @@ fun SheetInfoPillRow(
             SheetPill(
                 text = value,
                 containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.classppColors.secondaryText,
+                contentColor = MaterialTheme.freshColors.secondaryText,
             )
         }
     }
@@ -84,7 +84,7 @@ fun SheetPillRow(
 
 /**
  * 单枚浮层胶囊：浮层顶部信息行的几何与字排——[PillShape] 全圆角、[InfoPillPadding] 内距、
- * [ClassppTextTokens.secondaryTextLarge] + 等宽数字（数字随编辑变化时胶囊宽度不抖动）。
+ * [FreshTextTokens.secondaryTextLarge] + 等宽数字（数字随编辑变化时胶囊宽度不抖动）。
  * 配色由调用方注入：信息行取白底 + secondaryText；待办详情的标签行取标签色 10% 底 +
  * 标签色文字（与 NoteCard 的 [TagChip] 同源配色），两处因此同形不同色。
  */
@@ -100,7 +100,7 @@ fun SheetPill(
             .clip(PillShape)
             .background(containerColor)
             .padding(InfoPillPadding),
-        style = ClassppTextTokens.secondaryTextLarge.tabularNumbers(),
+        style = FreshTextTokens.secondaryTextLarge.tabularNumbers(),
         color = contentColor,
     )
 }

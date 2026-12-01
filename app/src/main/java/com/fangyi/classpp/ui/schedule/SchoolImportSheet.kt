@@ -37,7 +37,7 @@ import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 「教务导入」浮层（校无关）：导入课表浮层的教务入口打开，叠在它之上（本浮层盖上来时
@@ -179,7 +179,7 @@ internal fun SchoolImportSheet(
                         ) {
                             Text(
                                 text = stringResource(R.string.sync_import_semesters_failed),
-                                style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+                                style = MaterialTheme.freshTextStyles.fieldPlaceholder,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -223,7 +223,7 @@ private fun ProgressRow(text: String) {
         Spacer(Modifier.width(12.dp))
         Text(
             text = text,
-            style = MaterialTheme.classppTextStyles.fieldPlaceholder,
+            style = MaterialTheme.freshTextStyles.fieldPlaceholder,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )

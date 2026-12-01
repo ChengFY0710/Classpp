@@ -19,8 +19,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.withChatMarkdownLetterSpacing
 import com.mikepenz.markdown.annotator.AnnotatorSettings
 import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
@@ -58,7 +58,7 @@ internal enum class ChatMarkdownMode { Chat, Document }
 /**
  * AI 回复 / 关于页文档的 Markdown 渲染（GFM）：解析与块级布局交给
  * [mikepenz/multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)，
- * 字号/字重全部映射到 [ClassppTextTokens]，颜色只取当前主题槽位。
+ * 字号/字重全部映射到 [FreshTextTokens]，颜色只取当前主题槽位。
  *
  * 流式适配：
  * - `retainState = true` 在增量重解析期间保留上一次成功结果，气泡不会先闪空再出字；
@@ -85,7 +85,7 @@ internal fun ChatMarkdown(
         text = LocalContentColor.current,
         codeBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
         inlineCodeBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
-        dividerColor = MaterialTheme.classppColors.onSurfaceCard,
+        dividerColor = MaterialTheme.freshColors.onSurfaceCard,
         tableBackground = Color.Transparent,
         // ==高亮== 的默认色是未装配的 secondaryContainer（M3 紫色基线），改用已装配槽位
         highlightText = LocalContentColor.current,
@@ -101,28 +101,28 @@ internal fun ChatMarkdown(
     // 中文长段落连排偏紧；Document 模式（更新日志）是长文档排版，保持 token 原值。
     // 行内代码与代码块不加，等宽字符本身已有固定步进。
     val typography = markdownTypography(
-        text = ClassppTextTokens.chatBody.markdownSpacing(mode),
-        code = ClassppTextTokens.chatCodeBlock,
-        inlineCode = ClassppTextTokens.chatInlineCode,
+        text = FreshTextTokens.chatBody.markdownSpacing(mode),
+        code = FreshTextTokens.chatCodeBlock,
+        inlineCode = FreshTextTokens.chatInlineCode,
         // 标题层级 23 / 20 / 16 / 14sp：两种模式共用同一套字号，只有块间距与字距不同
-        h1 = ClassppTextTokens.chatHeading1.markdownSpacing(mode),
-        h2 = ClassppTextTokens.chatHeading2.markdownSpacing(mode),
-        h3 = ClassppTextTokens.chatHeading3.markdownSpacing(mode),
-        h4 = ClassppTextTokens.chatHeading4.markdownSpacing(mode),
-        h5 = ClassppTextTokens.chatHeading4.markdownSpacing(mode),
-        h6 = ClassppTextTokens.chatHeading4.markdownSpacing(mode),
+        h1 = FreshTextTokens.chatHeading1.markdownSpacing(mode),
+        h2 = FreshTextTokens.chatHeading2.markdownSpacing(mode),
+        h3 = FreshTextTokens.chatHeading3.markdownSpacing(mode),
+        h4 = FreshTextTokens.chatHeading4.markdownSpacing(mode),
+        h5 = FreshTextTokens.chatHeading4.markdownSpacing(mode),
+        h6 = FreshTextTokens.chatHeading4.markdownSpacing(mode),
         // 库只用 quote.color 画引用 bar；引用正文由自定义 blockQuote 在子树内换成 secondaryText
-        quote = ClassppTextTokens.chatBody
-            .copy(color = MaterialTheme.classppColors.secondaryText)
+        quote = FreshTextTokens.chatBody
+            .copy(color = MaterialTheme.freshColors.secondaryText)
             .markdownSpacing(mode),
-        paragraph = ClassppTextTokens.chatBody.markdownSpacing(mode),
-        ordered = ClassppTextTokens.chatBody.markdownSpacing(mode),
-        bullet = ClassppTextTokens.chatBody.markdownSpacing(mode),
-        list = ClassppTextTokens.chatBody.markdownSpacing(mode),
-        table = ClassppTextTokens.chatTable.markdownSpacing(mode),
+        paragraph = FreshTextTokens.chatBody.markdownSpacing(mode),
+        ordered = FreshTextTokens.chatBody.markdownSpacing(mode),
+        bullet = FreshTextTokens.chatBody.markdownSpacing(mode),
+        list = FreshTextTokens.chatBody.markdownSpacing(mode),
+        table = FreshTextTokens.chatTable.markdownSpacing(mode),
         // 链接色不能进 token（token 不含颜色），在调用处按主题取 primary
         textLink = textLink,
-        alertTitle = ClassppTextTokens.chatHeading3.markdownSpacing(mode),
+        alertTitle = FreshTextTokens.chatHeading3.markdownSpacing(mode),
     )
     val padding = markdownPadding(
         block = when (mode) {
@@ -149,7 +149,7 @@ internal fun ChatMarkdown(
     val referenceLinks = remember { ReferenceLinkHandlerImpl() }
     val strongAnnotator = remember { StrongWeightAnnotator() }
     strongAnnotator.settings = chatMarkdownAnnotatorSettings(
-        inlineCodeStyle = ClassppTextTokens.chatInlineCode.toSpanStyle().copy(
+        inlineCodeStyle = FreshTextTokens.chatInlineCode.toSpanStyle().copy(
             background = MaterialTheme.colorScheme.surfaceContainerHigh,
             color = LocalContentColor.current,
         ),
@@ -191,7 +191,7 @@ internal fun ChatMarkdown(
             loading = { loadingModifier ->
                 Text(
                     text = markdownContent,
-                    style = ClassppTextTokens.chatBody.markdownSpacing(mode),
+                    style = FreshTextTokens.chatBody.markdownSpacing(mode),
                     modifier = loadingModifier,
                 )
             },
@@ -199,7 +199,7 @@ internal fun ChatMarkdown(
             error = { errorModifier ->
                 Text(
                     text = markdownContent,
-                    style = ClassppTextTokens.chatBody.markdownSpacing(mode),
+                    style = FreshTextTokens.chatBody.markdownSpacing(mode),
                     modifier = errorModifier,
                 )
             },
@@ -291,7 +291,7 @@ private val MarkdownTableCellPadding = 8.dp
 /**
  * STRONG（`**…**`）字重覆盖：库在行内注解里把 Bold 写死，项目禁用 Bold。
  *
- * 拦截 STRONG 节点：压入 [ClassppTextTokens.chatStrong]（SemiBold），再把子节点交回库的
+ * 拦截 STRONG 节点：压入 [FreshTextTokens.chatStrong]（SemiBold），再把子节点交回库的
  * 默认行内渲染；其余节点返回 false 走库的默认逻辑。[settings] 必须由调用方在构造后、
  * 首次解析前回填——annotator 与 AnnotatorSettings 互相引用（settings 持有 annotator，
  * annotator 递归子节点时又需要 settings）。
@@ -301,7 +301,7 @@ internal class StrongWeightAnnotator {
 
     val annotator: MarkdownAnnotator = markdownAnnotator(annotate = { markdown, node ->
         if (node.type == MarkdownElementTypes.STRONG) {
-            pushStyle(ClassppTextTokens.chatStrong.toSpanStyle())
+            pushStyle(FreshTextTokens.chatStrong.toSpanStyle())
             buildMarkdownAnnotatedString(markdown, node.children, settings)
             pop()
             true

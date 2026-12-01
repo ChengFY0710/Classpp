@@ -86,8 +86,8 @@ import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rememberPopupMotion
 import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.transitionFreeze
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.Correct
 import com.fangyi.freshui.theme.Error
 import com.fangyi.freshui.theme.LiquidGlassStyle
@@ -523,7 +523,7 @@ fun ScheduleHeader(
             ) {
                 Text(
                     text = dateTitle,
-                    style = ClassppTextTokens.pageTitle,
+                    style = FreshTextTokens.pageTitle,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.weight(1f))
@@ -584,7 +584,7 @@ fun ScheduleHeader(
                     Text(
                         text = weekdays[i],
                         modifier = Modifier.weight(1f),
-                        style = ClassppTextTokens.calendarWeekday,
+                        style = FreshTextTokens.calendarWeekday,
                         textAlign = TextAlign.Center,
                         // 学期起止日标记优先于「今天/查看日」高亮：与下方日期带的同日标记
                         // 同列同色（开始日绿、结束日红）；为今天时调用方已传 null，蓝字保留。
@@ -743,7 +743,7 @@ private fun BackToCurrentButton(
         Spacer(Modifier.width(6.dp))
         Text(
             text = stringResource(R.string.back_to_current_week),
-            style = ClassppTextTokens.calendarAction,
+            style = FreshTextTokens.calendarAction,
             color = MaterialTheme.colorScheme.primary,
             maxLines = 1,
         )
@@ -906,7 +906,7 @@ private fun WeekPill(
                 Text(
                     // 学期前有多页「第 0 周」（原始周号 ≤ 0：今周~开学前一周），胶囊一律显示「第 0 周」
                     text = stringResource(R.string.week_format, selectedWeek.coerceAtLeast(0)),
-                    style = ClassppTextTokens.weekPill,
+                    style = FreshTextTokens.weekPill,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
@@ -1039,7 +1039,7 @@ private fun WeekPickerCard(
     val cellShape = remember(geometry.cellCorner) { RoundedRectangle(geometry.cellCorner) }
     // 字号/行高仍只来自 token：等比缩放形态由 TextTokens 提供（业务代码不碰裸字号）
     val numberStyle = remember(geometry.visualScale) {
-        ClassppTextTokens.weekGridNumberScaled(geometry.visualScale)
+        FreshTextTokens.weekGridNumberScaled(geometry.visualScale)
     }
     // 矮到连可读下限都放不下时：卡片高度锁在预算内、网格内部滚动，绝不靠压缩底行硬塞
     val scrollModifier = if (geometry.scrollable) {
@@ -1204,7 +1204,7 @@ private fun WeekCell(
 @Preview(showBackground = true, name = "展开态")
 @Composable
 private fun ScheduleHeaderExpandedPreview() {
-    ClassppTheme {
+    FreshTheme {
         ScheduleHeader(
             collapseFraction = 0f,
             date = previewDate(),
@@ -1219,7 +1219,7 @@ private fun ScheduleHeaderExpandedPreview() {
 @Preview(showBackground = true, name = "折叠态")
 @Composable
 private fun ScheduleHeaderCollapsedPreview() {
-    ClassppTheme {
+    FreshTheme {
         ScheduleHeader(
             collapseFraction = 1f,
             date = previewDate(),
@@ -1235,7 +1235,7 @@ private fun ScheduleHeaderCollapsedPreview() {
 @Preview(showBackground = true, name = "展开态 · 7 天", widthDp = 411)
 @Composable
 private fun ScheduleHeaderSevenDayPreview() {
-    ClassppTheme {
+    FreshTheme {
         ScheduleHeader(
             collapseFraction = 0f,
             date = previewDate(),

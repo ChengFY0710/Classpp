@@ -46,7 +46,7 @@ import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.isDarkTheme
@@ -283,7 +283,7 @@ fun NotificationScreen(
                                     ) {
                                         Text(
                                             text = stringResource(R.string.notification_test_publish),
-                                            style = ClassppTextTokens.textButton,
+                                            style = FreshTextTokens.textButton,
                                             color = MaterialTheme.colorScheme.primary,
                                         )
                                     }

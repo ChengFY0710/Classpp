@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.CardSectionTitle
-import com.fangyi.freshui.component.ClassppSlider
-import com.fangyi.freshui.component.ClassppSwitch
+import com.fangyi.freshui.component.FreshSlider
+import com.fangyi.freshui.component.FreshSwitch
 import com.fangyi.freshui.component.ColorSwatchCard
 import com.fangyi.freshui.component.DialogPillButton
 import com.fangyi.freshui.component.EmptyState
@@ -41,8 +41,8 @@ import com.fangyi.freshui.component.SheetPillRow
 import com.fangyi.freshui.component.TimeProperty
 import com.fangyi.freshui.component.WheelState
 import com.fangyi.freshui.theme.CardSectionSpacing
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 基础控件陈列：开关、滑杆、滚动选择、色板、空态、胶囊、滚轮、信息气味条。
@@ -53,36 +53,36 @@ import com.fangyi.freshui.theme.classppTextStyles
  */
 @Composable
 internal fun BasicControlsGallery() {
-    ShowcaseSection("ClassppSwitch 开关") {
+    ShowcaseSection("FreshSwitch 开关") {
         ShowcaseCard {
             ShowcaseRow("已开启", trailing = {
-                ClassppSwitch(checked = true, onCheckedChange = {})
+                FreshSwitch(checked = true, onCheckedChange = {})
             })
             ShowcaseRow("已关闭", trailing = {
-                ClassppSwitch(checked = false, onCheckedChange = {})
+                FreshSwitch(checked = false, onCheckedChange = {})
             })
             ShowcaseRow("不可用（on）", description = "onCheckedChange = null", trailing = {
-                ClassppSwitch(checked = true, onCheckedChange = null, enabled = false)
+                FreshSwitch(checked = true, onCheckedChange = null, enabled = false)
             })
             ShowcaseRow("不可用（off）", trailing = {
-                ClassppSwitch(checked = false, onCheckedChange = null, enabled = false)
+                FreshSwitch(checked = false, onCheckedChange = null, enabled = false)
             })
         }
     }
 
-    ShowcaseSection("ClassppSlider 滑杆") {
+    ShowcaseSection("FreshSlider 滑杆") {
         var value by remember { mutableFloatStateOf(0.35f) }
         var second by remember { mutableFloatStateOf(0.8f) }
         ShowcaseCard {
             ShowcaseField("默认值 50%（灰色标记球未越过）") {
-                ClassppSlider(
+                FreshSlider(
                     value = value,
                     onValueChange = { value = it },
                     defaultValue = 0.5f,
                 )
             }
             ShowcaseField("默认值 50%（已越过，标记反白）") {
-                ClassppSlider(
+                FreshSlider(
                     value = second,
                     onValueChange = { second = it },
                     defaultValue = 0.5f,
@@ -112,9 +112,9 @@ internal fun BasicControlsGallery() {
         var index by remember { mutableIntStateOf(1) }
         val swatches = listOf(
             MaterialTheme.colorScheme.primary,
-            MaterialTheme.classppColors.urgentOrange,
-            MaterialTheme.classppColors.urgentGreen,
-            MaterialTheme.classppColors.urgentYellow,
+            MaterialTheme.freshColors.urgentOrange,
+            MaterialTheme.freshColors.urgentGreen,
+            MaterialTheme.freshColors.urgentYellow,
         )
         ShowcaseCard {
             ShowcaseField("四色单选") {
@@ -214,7 +214,7 @@ internal fun BasicControlsGallery() {
                     )
                     SheetPill(
                         text = "3 学分",
-                        containerColor = MaterialTheme.classppColors.secondaryGrey,
+                        containerColor = MaterialTheme.freshColors.secondaryGrey,
                         contentColor = MaterialTheme.colorScheme.surface,
                     )
                 }
@@ -228,7 +228,7 @@ internal fun BasicControlsGallery() {
                 TimeProperty(
                     icon = R.drawable.ic_clock,
                     text = "08:40 - 10:15",
-                    tint = MaterialTheme.classppColors.secondaryText,
+                    tint = MaterialTheme.freshColors.secondaryText,
                 )
                 TimeProperty(
                     icon = R.drawable.ic_clock_alarm,
@@ -238,7 +238,7 @@ internal fun BasicControlsGallery() {
                 TimeProperty(
                     icon = null,
                     text = "无图标时只剩文本（null 是合法入参）",
-                    tint = MaterialTheme.classppColors.secondaryText,
+                    tint = MaterialTheme.freshColors.secondaryText,
                 )
             }
         }
@@ -266,7 +266,7 @@ internal fun BasicControlsGallery() {
                     DialogPillButton(
                         label = "不可用",
                         containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.classppColors.negative,
+                        contentColor = MaterialTheme.freshColors.negative,
                         onClick = {},
                         enabled = false,
                     )
@@ -297,8 +297,8 @@ internal fun BasicControlsGallery() {
 
     ShowcaseSection("CardSection 卡片分组") {
         CardSection(title = "分组标题由 CardSection 统一给间距") {
-            ShowcaseCard { ShowcaseRow("第一张卡", trailing = { Text("v1", style = MaterialTheme.classppTextStyles.fieldValue) }) }
-            ShowcaseCard { ShowcaseRow("第二张卡", trailing = { Text("v2", style = MaterialTheme.classppTextStyles.fieldValue) }) }
+            ShowcaseCard { ShowcaseRow("第一张卡", trailing = { Text("v1", style = MaterialTheme.freshTextStyles.fieldValue) }) }
+            ShowcaseCard { ShowcaseRow("第二张卡", trailing = { Text("v2", style = MaterialTheme.freshTextStyles.fieldValue) }) }
         }
         Column(
             modifier = Modifier.padding(top = CardSectionSpacing),

@@ -57,8 +57,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.fangyi.freshui.motion.Motion
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.Correct
 import com.fangyi.freshui.theme.Error
 import com.fangyi.freshui.theme.PillShape
@@ -855,7 +855,7 @@ private fun DateBand(
                     } else {
                         Modifier
                     },
-                    style = ClassppTextTokens.courseGridDate.copy(
+                    style = FreshTextTokens.courseGridDate.copy(
                         fontWeight = if (highlighted || isTermStart || isTermEnd) {
                             FontWeight.SemiBold
                         } else {
@@ -1022,7 +1022,7 @@ private class BoundsHolder {
 @Preview(showBackground = true, name = "课表网格")
 @Composable
 private fun CourseGridPreview() {
-    ClassppTheme {
+    FreshTheme {
         CourseGrid(
             pagerState = rememberPagerState(initialPage = 1) { 20 },
             timeSlots = DefaultTimeSlots,
@@ -1046,7 +1046,7 @@ private fun CourseGridPreview() {
 @Preview(showBackground = true, name = "课表网格 · 7 天", widthDp = 411)
 @Composable
 private fun CourseGridSevenDayPreview() {
-    ClassppTheme {
+    FreshTheme {
         CourseGrid(
             pagerState = rememberPagerState(initialPage = 1) { 20 },
             timeSlots = DefaultTimeSlots,

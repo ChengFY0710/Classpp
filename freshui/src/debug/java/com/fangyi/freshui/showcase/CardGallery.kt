@@ -24,9 +24,9 @@ import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 
 /**
  * 卡片陈列：信息卡、校验横幅、待办清单卡、可滑卡壳、AI 输入条、通用行卡。
@@ -46,7 +46,7 @@ internal fun CardGallery() {
                         SheetInfoEntry(
                             label = "地点",
                             value = "A301",
-                            valueColor = MaterialTheme.classppColors.secondaryText,
+                            valueColor = MaterialTheme.freshColors.secondaryText,
                         ),
                     ),
                 )
@@ -138,7 +138,7 @@ internal fun CardGallery() {
                     SheetCard {
                         Text(
                             text = "滑动手势由调用方创建 NoteCardSwipe 后接入，此处是无手势形态",
-                            style = MaterialTheme.classppTextStyles.fieldValue,
+                            style = MaterialTheme.freshTextStyles.fieldValue,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -180,14 +180,14 @@ internal fun CardGallery() {
                 ) {
                     Text(
                         text = "左槽：图标或标题",
-                        style = MaterialTheme.classppTextStyles.fieldLabel,
+                        style = MaterialTheme.freshTextStyles.fieldLabel,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = "右槽",
-                        style = ClassppTextTokens.settingsDescription,
-                        color = MaterialTheme.classppColors.secondaryText,
+                        style = FreshTextTokens.settingsDescription,
+                        color = MaterialTheme.freshColors.secondaryText,
                     )
                 }
             }
@@ -200,7 +200,7 @@ internal fun CardGallery() {
                 ) {
                     Text(
                         text = "可点击形态（onClick 非空）",
-                        style = MaterialTheme.classppTextStyles.fieldLabel,
+                        style = MaterialTheme.freshTextStyles.fieldLabel,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }

@@ -33,7 +33,7 @@ import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.classpp.ui.components.rememberDayCalendarFoldState
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 
 /**
@@ -232,7 +232,7 @@ internal fun Todo.completionDayStates(today: IsoDate): Map<IsoDate, DayCalendarD
 /** 完成情况浮层预览：每日重复，已完成/漏期由示例数据现算（含今天与提前完成的一期） */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 900)
 @Composable
-private fun TodoCompletionSheetPreview() = ClassppTheme {
+private fun TodoCompletionSheetPreview() = FreshTheme {
     val today = IsoDate.today()
     TodoCompletionSheet(
         visible = true,

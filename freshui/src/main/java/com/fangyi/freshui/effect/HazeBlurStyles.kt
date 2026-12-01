@@ -7,7 +7,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeSourceRetention
@@ -59,7 +59,7 @@ fun hazeTopBarStyle(
     radius: Dp = 18.dp,
     opacity: State<Float>? = null,
 ): HazeBlurStyle {
-    val tint = MaterialTheme.classppColors.hazeTint
+    val tint = MaterialTheme.freshColors.hazeTint
     return remember(radius, tint, opacity) {
         HazeBlurStyle {
             blurRadius(radius)
@@ -91,7 +91,7 @@ fun hazeCardStyle(
     radius: Dp = 12.dp,
     tintAlpha: Float = 0.6f,
 ): HazeBlurStyle {
-    val tint = MaterialTheme.classppColors.hazeTint
+    val tint = MaterialTheme.freshColors.hazeTint
     return remember(radius, tintAlpha, tint) {
         HazeBlurStyle {
             blurRadius(radius)

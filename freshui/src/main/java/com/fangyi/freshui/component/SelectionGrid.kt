@@ -22,10 +22,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
-import com.fangyi.freshui.theme.ClassppTextTokens
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.WeekCellShape
-import com.fangyi.freshui.theme.classppColors
+import com.fangyi.freshui.theme.freshColors
 import kotlin.math.ceil
 
 /** 每行最少格数；均分后单格宽于上限就加列（末行补空位，保证每格同宽同高） */
@@ -33,7 +33,7 @@ private const val CellsPerRowMin = 6
 private val GridCellGap = 6.dp
 private val GridCellMaxWidth = 60.dp
 
-/** 是否含中文（CJK 统一表意文字），用于选择降字号（中文格子走 [ClassppTextTokens.weekCellChinese]） */
+/** 是否含中文（CJK 统一表意文字），用于选择降字号（中文格子走 [FreshTextTokens.weekCellChinese]） */
 private fun String.hasChinese(): Boolean = any { it in '\u4E00'..'\u9FFF' }
 
 /**
@@ -48,7 +48,7 @@ private fun String.hasChinese(): Boolean = any { it in '\u4E00'..'\u9FFF' }
  * onSurface 字拉开层级但保持同色系。
  *
  * [labels] 与 [values] 一一对应，为各格展示文字（周数方格即数字本身，重复设置的星期
- * 是「一/二/…」、月份是「N月」）；标签含中文时用 17sp 特殊展示字号（[ClassppTextTokens.weekCellChinese]），
+ * 是「一/二/…」、月份是「N月」）；标签含中文时用 17sp 特殊展示字号（[FreshTextTokens.weekCellChinese]），
  * 纯数字保持 20sp。布局：每行最少 [CellsPerRowMin] 格，按卡内可用宽均分、
  * 单格宽超 [GridCellMaxWidth] 就加列，末行补空位保证每格同宽同高。选中/取消走 150ms
  * 颜色渐变，背景与字色同步过渡（[Motion.FastMillis] 先快后慢）；按压反馈铺满格子
@@ -90,9 +90,9 @@ fun SelectionGrid(
                             val cellColor by animateColorAsState(
                                 targetValue = when {
                                     // 选中底用不透明实色：半透明 primaryContainer 在按压提亮/压暗时会透底变色
-                                    isSelected -> MaterialTheme.classppColors.primaryContainerSolid
+                                    isSelected -> MaterialTheme.freshColors.primaryContainerSolid
                                     // 禁用态：卡面细弱元素底，与普通格子的 background 底区分
-                                    isBlocked -> MaterialTheme.classppColors.onSurfaceCard
+                                    isBlocked -> MaterialTheme.freshColors.onSurfaceCard
 
                                     else -> MaterialTheme.colorScheme.background
                                 },
@@ -102,7 +102,7 @@ fun SelectionGrid(
                             val labelColor by animateColorAsState(
                                 targetValue = when {
                                     isSelected -> MaterialTheme.colorScheme.primary
-                                    isBlocked -> MaterialTheme.classppColors.secondaryText
+                                    isBlocked -> MaterialTheme.freshColors.secondaryText
                                     else -> MaterialTheme.colorScheme.onSurface
                                 },
                                 animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
@@ -122,9 +122,9 @@ fun SelectionGrid(
                                 val label = labels[index]
                                 // 中文比数字宽：两字中文（「N月」）按 20sp 会贴边，换 17sp 特殊展示字号
                                 val labelStyle = if (label.hasChinese()) {
-                                    ClassppTextTokens.weekCellChinese
+                                    FreshTextTokens.weekCellChinese
                                 } else {
-                                    ClassppTextTokens.weekCell
+                                    FreshTextTokens.weekCell
                                 }
                                 Text(
                                     text = label,

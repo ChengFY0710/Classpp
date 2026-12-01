@@ -44,7 +44,7 @@ import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.classpp.ui.note.DEFAULT_DEADLINE_MINUTE
 import com.fangyi.classpp.ui.note.currentMinuteOfDay
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -351,7 +351,7 @@ private enum class DeadlineMode { NextClass, Custom }
 /** 新建课程待办浮层快速预览（Android Studio 中直接查看） */
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 720)
 @Composable
-private fun CourseTodoSheetPreview() = ClassppTheme {
+private fun CourseTodoSheetPreview() = FreshTheme {
     CourseTodoSheet(
         visible = true,
         entry = CourseEntry(

@@ -49,9 +49,9 @@ import com.fangyi.freshui.motion.FreezeFrame
 import com.fangyi.freshui.motion.OffsetOverscrollEffect
 import com.fangyi.freshui.motion.transitionFreeze
 import com.fangyi.classpp.ui.schedule.totalWeeks
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalStatusBarInsets
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.glassSurface
 import com.fangyi.freshui.theme.isGlassStyleEnabled
@@ -68,7 +68,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
  * 旧版 SettingsCard / SettingRow 已随节次卡迁移删除。
  *
  * 配色约定：页面底 `colorScheme.background`、卡底 `Surface`、强调 `colorScheme.primary`、
- * 次级文字 `classppColors.secondaryText`。
+ * 次级文字 `freshColors.secondaryText`。
  */
 
 // ---- 顶栏返回按钮液态玻璃：参数与接线收在 ui.theme 的 LiquidGlass（默认 Pill 档）----
@@ -234,7 +234,7 @@ internal fun SettingsTopBar(
             title = {
                 Text(
                     text = title,
-                    style = MaterialTheme.classppTextStyles.topBarTitle,
+                    style = MaterialTheme.freshTextStyles.topBarTitle,
                     // 网页页标题可能是较长的学校名：强制单行省略，避免顶栏高度被撑破
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -465,7 +465,7 @@ internal fun TermDatesCard(
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, name = "设置页顶栏")
 @Composable
 private fun SettingsTopBarPreview() {
-    ClassppTheme {
+    FreshTheme {
         SettingsTopBar(
             title = stringResource(R.string.settings_title),
             onBack = {},
@@ -477,7 +477,7 @@ private fun SettingsTopBarPreview() {
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, name = "学期设置卡")
 @Composable
 private fun TermDatesCardPreview() {
-    ClassppTheme {
+    FreshTheme {
         Column(modifier = Modifier.padding(16.dp)) {
             TermDatesCard(
                 start = IsoDate.of(2026, 9, 7),

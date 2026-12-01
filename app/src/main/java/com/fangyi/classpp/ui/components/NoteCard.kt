@@ -66,15 +66,15 @@ import com.fangyi.classpp.data.model.TodoUrgency
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
-import com.fangyi.freshui.theme.ClassppTextTokens
-import com.fangyi.freshui.theme.ClassppTheme
+import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.NoteCardShape
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.classppColors
-import com.fangyi.freshui.theme.classppTextStyles
+import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.tabularNumbers
 import com.fangyi.freshui.component.TimeProperty
 import com.kyant.shapes.RoundedRectangle
@@ -108,8 +108,8 @@ private val TagChipVerticalPadding = 3.dp
 private val TitlePropertySpacing = 2.dp
 
 /**
- * 倒计时（[CountdownLabel]）：数字 [ClassppTextTokens.countdownNumber] 半粗突出，单位与「逾期」
- * 前缀 [ClassppTextTokens.countdownUnit] 收小；倒计时与右侧内容列相距 [CountdownEndSpacing]（沿用紧急旗后的节奏）。
+ * 倒计时（[CountdownLabel]）：数字 [FreshTextTokens.countdownNumber] 半粗突出，单位与「逾期」
+ * 前缀 [FreshTextTokens.countdownUnit] 收小；倒计时与右侧内容列相距 [CountdownEndSpacing]（沿用紧急旗后的节奏）。
  */
 private val CountdownEndSpacing = 12.dp
 
@@ -136,7 +136,7 @@ private val CheckInBarHeadRadius = 3.dp
 internal fun TagChip(tag: String, color: Color = MaterialTheme.colorScheme.primary) {
     Text(
         text = tag,
-        style = ClassppTextTokens.tagChip.copy(color = color),
+        style = FreshTextTokens.tagChip.copy(color = color),
         modifier = Modifier
             .clip(TagChipShape)
             .background(color.copy(alpha = 0.1f))
@@ -153,7 +153,7 @@ internal fun TagChip(tag: String, color: Color = MaterialTheme.colorScheme.prima
  */
 @Composable
 internal fun SourceBadge(label: String) {
-    val color = MaterialTheme.classppColors.secondaryText
+    val color = MaterialTheme.freshColors.secondaryText
     Row(
         modifier = Modifier
             .clip(TagChipShape)
@@ -167,7 +167,7 @@ internal fun SourceBadge(label: String) {
     ) {
         Text(
             text = label,
-            style = ClassppTextTokens.tagChip.copy(color = color),
+            style = FreshTextTokens.tagChip.copy(color = color),
         )
     }
 }
@@ -187,21 +187,21 @@ private fun CountdownLabel(
     val overduePrefix = if (days < 0) stringResource(R.string.todo_countdown_overdue) else ""
     val text = buildAnnotatedString {
         if (overduePrefix.isNotEmpty()) {
-            withStyle(SpanStyle(fontSize = ClassppTextTokens.countdownUnit.fontSize)) { append(overduePrefix) }
+            withStyle(SpanStyle(fontSize = FreshTextTokens.countdownUnit.fontSize)) { append(overduePrefix) }
         }
         withStyle(
             SpanStyle(
-                fontSize = ClassppTextTokens.countdownNumber.fontSize,
-                fontWeight = ClassppTextTokens.countdownNumber.fontWeight,
+                fontSize = FreshTextTokens.countdownNumber.fontSize,
+                fontWeight = FreshTextTokens.countdownNumber.fontWeight,
             ),
         ) {
             append(abs(days).toString())
         }
-        withStyle(SpanStyle(fontSize = ClassppTextTokens.countdownUnit.fontSize)) { append(dayUnit) }
+        withStyle(SpanStyle(fontSize = FreshTextTokens.countdownUnit.fontSize)) { append(dayUnit) }
     }
     Text(
         text = text,
-        style = MaterialTheme.classppTextStyles.noteProperty.copy(color = tint).tabularNumbers(),
+        style = MaterialTheme.freshTextStyles.noteProperty.copy(color = tint).tabularNumbers(),
         maxLines = 1,
     )
 }
@@ -244,8 +244,8 @@ private fun CountdownExitSlot(
 }
 
 /**
- * 左侧打卡进度：[percent] 0..100——数字 [ClassppTextTokens.countdownNumber] 半粗突出、
- * 「%」[ClassppTextTokens.countdownUnit] 收小，与 [CountdownLabel] 同一套混排字号与基线
+ * 左侧打卡进度：[percent] 0..100——数字 [FreshTextTokens.countdownNumber] 半粗突出、
+ * 「%」[FreshTextTokens.countdownUnit] 收小，与 [CountdownLabel] 同一套混排字号与基线
  * 口径（锁 1 行）。[tint] 取截止配色（见 [NoteCard.checkInPercent]），与卡底进度条同色。
  */
 @Composable
@@ -257,17 +257,17 @@ private fun CheckInPercentLabel(
     val text = buildAnnotatedString {
         withStyle(
             SpanStyle(
-                fontSize = ClassppTextTokens.countdownNumber.fontSize,
-                fontWeight = ClassppTextTokens.countdownNumber.fontWeight,
+                fontSize = FreshTextTokens.countdownNumber.fontSize,
+                fontWeight = FreshTextTokens.countdownNumber.fontWeight,
             ),
         ) {
             append(percent.toString())
         }
-        withStyle(SpanStyle(fontSize = ClassppTextTokens.countdownUnit.fontSize)) { append(percentUnit) }
+        withStyle(SpanStyle(fontSize = FreshTextTokens.countdownUnit.fontSize)) { append(percentUnit) }
     }
     Text(
         text = text,
-        style = MaterialTheme.classppTextStyles.noteProperty.copy(color = tint).tabularNumbers(),
+        style = MaterialTheme.freshTextStyles.noteProperty.copy(color = tint).tabularNumbers(),
         maxLines = 1,
     )
 }
@@ -422,14 +422,14 @@ fun NoteCard(
     )
     val titleColor by animateColorAsState(
         targetValue = when {
-            completed -> MaterialTheme.classppColors.secondaryText
+            completed -> MaterialTheme.freshColors.secondaryText
             overdue -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.onSurface
         },
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
         label = "noteCardTitleColor",
     )
-    val titleStyle = MaterialTheme.classppTextStyles.fieldLabel.copy(color = titleColor)
+    val titleStyle = MaterialTheme.freshTextStyles.fieldLabel.copy(color = titleColor)
     // 标题布局结果（onTextLayout 回传，随文本/宽度变化刷新）：删除线自绘要按行取
     // 基线与行宽，逐行揭示才能正确处理换行标题
     var titleLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -602,7 +602,7 @@ fun NoteCard(
                                 TimeProperty(
                                     icon = R.drawable.ic_clock,
                                     text = time,
-                                    tint = MaterialTheme.classppColors.secondaryText,
+                                    tint = MaterialTheme.freshColors.secondaryText,
                                     modifier = Modifier.padding(end = TimeItemEndPadding),
                                 )
                             }
@@ -725,7 +725,7 @@ fun NoteCard(
 @Preview(showBackground = true, widthDp = 412, heightDp = 900, name = "待办卡片全部形态")
 @Composable
 private fun NoteCardVariantsPreview() {
-    ClassppTheme {
+    FreshTheme {
         NoteCardShowcase()
     }
 }
@@ -733,7 +733,7 @@ private fun NoteCardVariantsPreview() {
 @Preview(showBackground = true, widthDp = 412, heightDp = 900, name = "待办卡片全部形态（深色）")
 @Composable
 private fun NoteCardVariantsDarkPreview() {
-    ClassppTheme(darkTheme = true) {
+    FreshTheme(darkTheme = true) {
         NoteCardShowcase()
     }
 }
@@ -804,13 +804,13 @@ private fun NoteCardShowcase() {
         NoteCard(
             title = "户口乔迁材料报送",
             deadline = "后天 8:00",
-            deadlineColor = MaterialTheme.classppColors.urgentYellow,
+            deadlineColor = MaterialTheme.freshColors.urgentYellow,
             onCheckedChange = {},
         )
         NoteCard(
             title = "户口乔迁材料报送",
             deadline = "明天 8:00",
-            deadlineColor = MaterialTheme.classppColors.urgentOrange,
+            deadlineColor = MaterialTheme.freshColors.urgentOrange,
             onCheckedChange = {},
         )
         NoteCard(
@@ -880,7 +880,7 @@ private fun NoteCardShowcase() {
             repeat = "打卡",
             checkInPercent = 45,
             deadline = "明天 8:00",
-            deadlineColor = MaterialTheme.classppColors.urgentOrange,
+            deadlineColor = MaterialTheme.freshColors.urgentOrange,
             onCheckedChange = {},
         )
         NoteCard(
@@ -897,7 +897,7 @@ private fun NoteCardShowcase() {
 @Preview(showBackground = true, widthDp = 412, heightDp = 700, name = "待办卡片倒计时形态")
 @Composable
 private fun NoteCardCountdownPreview() {
-    ClassppTheme {
+    FreshTheme {
         NoteCardCountdownShowcase()
     }
 }
@@ -905,7 +905,7 @@ private fun NoteCardCountdownPreview() {
 @Preview(showBackground = true, widthDp = 412, heightDp = 700, name = "待办卡片倒计时形态（深色）")
 @Composable
 private fun NoteCardCountdownDarkPreview() {
-    ClassppTheme(darkTheme = true) {
+    FreshTheme(darkTheme = true) {
         NoteCardCountdownShowcase()
     }
 }
@@ -951,7 +951,7 @@ private fun NoteCardCountdownShowcase() {
             title = "户口乔迁材料报送",
             time = "12:30",
             deadline = "后天 8:00",
-            deadlineColor = MaterialTheme.classppColors.urgentYellow,
+            deadlineColor = MaterialTheme.freshColors.urgentYellow,
             countdownDays = 2,
             onCheckedChange = {},
         )
@@ -960,7 +960,7 @@ private fun NoteCardCountdownShowcase() {
             title = "户口乔迁材料报送",
             time = "12:30",
             deadline = "明天 8:00",
-            deadlineColor = MaterialTheme.classppColors.urgentOrange,
+            deadlineColor = MaterialTheme.freshColors.urgentOrange,
             countdownDays = 1,
             onCheckedChange = {},
         )
