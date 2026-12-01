@@ -2,7 +2,7 @@
 
 > **状态**：当前生效（首批提供方 `:freshui`，消费方 `:app`）
 > **适用范围**：`freshui/src/main/java/com/fangyi/freshui/{component,effect,motion,theme}/**` 下新增或修改的 `public` API，以及宿主对它们的调用点
-> **自动守卫**：`ColorUsageRulesTest` / `FontUsageRulesTest`（令牌）+ `FreshBoundaryTest`（边界，2026-11-30 随 Phase 5 落地）
+> **自动守卫**：`ColorUsageRulesTest` / `FontUsageRulesTest`（令牌）+ `FreshBoundaryTest`（边界，2026-11-30 随 Phase 5 落地）+ `ShowcaseCoverageTest`（预览覆盖，2026-12-01 随批次 5 落地）
 > **相关**：`docs/AGENTS.md`、`docs/颜色使用规范.md`、`docs/字体使用规范.md`、`docs/间距使用规范.md`
 
 本规范只约束**库对外暴露的形状**。库内部实现（`internal` 函数、私有常量）按模块内习惯写，不受此限。
@@ -89,8 +89,14 @@ fun ExampleCard(
 - 规则：每个 `public` 组件至少在一页中出现一次，浅色 / 深色各渲染一遍；预览可用
   `remember`、假数据、裸色值（不在守卫扫描面内）；
 - 行为型 API 无视觉，不配预览：`Modifier.clearFocusOnTap`、`Modifier.fieldTapHotZone`、
-  `Modifier.menuOutsideTapDismiss`、`BackHandlerHidesKeyboard`、`groupInAlphabetOrder`；
-- `PopupMenuPopup` 是 `Popup` 窗口，静态预览不渲染窗口内容，视觉由 `PopupMenuContent` 代表。
+  `Modifier.menuOutsideTapDismiss`、`BackHandlerHidesKeyboard`、`groupInAlphabetOrder`、
+  `Modifier.imeFieldTracking`、`Modifier.menuScrollDismiss`、`rememberTailReservePx`、
+  `rememberImeVisible`、`rememberPopupActionGate`；
+- `PopupMenuPopup` 是 `Popup` 窗口，静态预览不渲染窗口内容，视觉由 `PopupMenuContent` 代表；
+- 以上规则由 `ShowcaseCoverageTest` 守住：`component/` 下每个 public `@Composable` 都必须
+  出现在 `src/debug` 的代码里（注释先剥掉，KDoc 里提一句不算），白名单只放上面登记的行为型
+  API；反向再查一条——`src/debug` 的 `com.fangyi.freshui.*` import 必须能在 `src/main`
+  找到同名声明，防止改名后预览变野指针。
 
 ### 1.8 命名
 
