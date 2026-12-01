@@ -2,10 +2,7 @@ package com.fangyi.freshui.motion
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -13,8 +10,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
 /**
- * 内容区展开/收起动画（可复用）：[content] 的高度在 [Motion.ExpandMillis] 内展开/收起，
- * 供「头部行可点、下方内容折叠」类组件（标签选择卡课程区等）复用。
+ * 内容区展开/收起动画（可复用）：[content] 的高度按 [Motion.expandSpring] 展开、
+ * 按 [Motion.collapseSpring] 收起，供「头部行可点、下方内容折叠」类组件（标签选择卡
+ * 课程区等）复用。iOS 风格：弹簧收尾轻微过冲，内容不加淡入淡出、全程实色窗帘式
+ * 揭示（同 iOS DisclosureGroup）。
  *
  * 两条关键机制（官方 expandVertically/AnimatedVisibility 的测量语义）：
  * - **兄弟组件实时让位**：动画期间节点向父布局上报的是「动画中的高度」，父布局每帧
@@ -24,9 +23,10 @@ import androidx.compose.ui.Modifier
  *   裁切显示（窗帘式揭示）——FlowRow 等换行布局在整个动画过程中排版稳定，
  *   动画只动外框、不逐帧挤压重排。
  *
- * 规格：进场 expand + fade 同走 [Motion.ExpandMillis] + [Motion.Decelerate]，
- * 退场 shrink + fade 同走 [Motion.ExpandMillis] + [Motion.Accelerate]（同族曲线对）；
- * 从上缘拉开（expandFrom = Top），与卡片内自上而下的展开方向一致。
+ * 规格：进场走 [Motion.expandSpring]（欠阻尼弹簧，尾部过冲约总高的 1.5%），退场走
+ * [Motion.collapseSpring]（临界阻尼、不过冲——向 0 收束欠冲到负高度有布局风险，
+ * 且被裁剪在 0 也看不见）；从上缘拉开（expandFrom = Top），与卡片内自上而下的
+ * 展开方向一致。
  *
  * [content] 拿到的是 [AnimatedVisibilityScope]，需要错峰/联动的子项可用
  * `animateEnterExit` 跟随展开进度。多个子项直接并列即可——AnimatedVisibility 的
@@ -46,13 +46,13 @@ fun Expandable(
         visible = expanded,
         modifier = modifier,
         enter = expandVertically(
-            animationSpec = tween(Motion.ExpandMillis, easing = Motion.Decelerate),
+            animationSpec = Motion.expandSpring(),
             expandFrom = Alignment.Top,
-        ) + fadeIn(tween(Motion.ExpandMillis, easing = Motion.Decelerate)),
+        ),
         exit = shrinkVertically(
-            animationSpec = tween(Motion.ExpandMillis, easing = Motion.Accelerate),
+            animationSpec = Motion.collapseSpring(),
             shrinkTowards = Alignment.Top,
-        ) + fadeOut(tween(Motion.ExpandMillis, easing = Motion.Accelerate)),
+        ),
     ) {
         Column { content() }
     }

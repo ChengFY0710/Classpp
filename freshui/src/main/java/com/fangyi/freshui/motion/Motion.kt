@@ -5,6 +5,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -210,11 +211,34 @@ object Motion {
     const val PopupEnterStartScale = 0.3f
 
     /**
-     * 内容区展开/收起时长（Expandable 高度动画）：与配套的淡入淡出、头部 chevron
-     * 旋转共用同一条时长，同一个展开开关翻转同帧启动、同帧收尾。
-     * 进场配合 [Decelerate]、退场配合 [Accelerate]。
+     * 容器高度/进出场 tween 的通用时长：待办顶栏特殊胶囊进出场、动作行让位、通知卡
+     * 与重复设置结束卡的内容高度过渡共用（进场配 [Decelerate]、退场配 [Accelerate]）。
+     * 内容区展开/收起（Expandable）已改用 iOS 风格弹簧，见 [expandSpring] /
+     * [collapseSpring]。
      */
     const val ExpandMillis = 300
+
+    /**
+     * 内容区展开弹簧（Expandable 高度动画，iOS 风格）：欠阻尼（ζ=0.8）中低刚度，
+     * 收尾过冲约总高的 1.5%（小内容区约 1~2dp）——卡片底缘先多撑一点再落定，
+     * 贴近 iOS 系统展开手感；感知时长约 0.4s，与旧 300ms tween 同档。
+     * 内容不加淡入淡出（窗帘式揭示、全程实色，同 iOS DisclosureGroup）。
+     * 配套变化（chevron 旋转、周边让位）必须同用本弹簧，同帧启动、同帧落定。
+     */
+    fun <T> expandSpring(): FiniteAnimationSpec<T> = spring(
+        dampingRatio = 0.8f,
+        stiffness = Spring.StiffnessMediumLow,
+    )
+
+    /**
+     * 内容区收起弹簧：临界阻尼（无过冲）——欠阻尼向 0 收束会过冲到负高度，被裁剪
+     * 在 0 反而突兀，且尺寸转负有布局风险；无过冲收束与 [expandSpring] 同族，
+     * 展开/收起观感一致。
+     */
+    fun <T> collapseSpring(): FiniteAnimationSpec<T> = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+    )
 
     /**
      * 拖拽重排时长：条目避让位移（长按拖拽排序时其余条目让位）、拖拽浮层落位与缩放

@@ -3,7 +3,6 @@ package com.fangyi.classpp.ui.settings
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -700,11 +699,11 @@ private fun UpdateReleaseCard(
     var expanded by rememberSaveable { mutableStateOf(defaultExpanded) }
     // 头部行按压反馈：白卡内浅色压暗 / 深色提亮（同 SettingsCard 行）
     val rowShade = if (MaterialTheme.isDarkTheme) PressShade.Brighten else PressShade.Darken
-    // chevron 旋转：固定一张 down 图转 180° 当 up 用，时长与 Expandable 高度动画同值
-    //（ExpandMillis），同帧启动、同帧收尾（TagChoosingCard 课程区同款）
+    // chevron 旋转：固定一张 down 图转 180° 当 up 用，与 Expandable 高度动画同一条
+    // 弹簧（expandSpring），同帧启动、同帧收尾（TagChoosingCard 课程区同款）
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(Motion.ExpandMillis, easing = Motion.Standard),
+        animationSpec = Motion.expandSpring(),
         label = "updateReleaseChevron",
     )
     SheetCard(

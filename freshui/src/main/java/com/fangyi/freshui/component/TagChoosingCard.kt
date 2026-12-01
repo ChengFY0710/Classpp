@@ -349,18 +349,18 @@ fun TagChoosingCard(
             // —— 课程标签区：头部行可点展开/收起；展开后 FlowRow 换行，颜色=课程卡片配色 ——
             if (courseTags.isNotEmpty()) {
                 // 头部行与标签行的间距（有标签行 14dp / 无 2dp）：标签行删空折叠时同规格
-                // （ExpandMillis + Accelerate，与 shrinkVertically 同步）动画过渡，头部行
+                // （expandSpring，与 shrinkVertically 同一条弹簧）动画过渡，头部行
                 // 平滑 riding 折叠、不出现瞬时跳位；首次添加标签时对称回扩
                 val courseHeaderTop by animateDpAsState(
                     targetValue = if (userTags.isEmpty()) 2.dp else 14.dp,
-                    animationSpec = tween(Motion.ExpandMillis, easing = Motion.Accelerate),
+                    animationSpec = Motion.expandSpring(),
                     label = "tagCardCourseHeaderTop",
                 )
-                // chevron 旋转：固定一张 down 图转 180° 当 up 用，时长与 Expandable 高度
-                // 动画同值（ExpandMillis），同帧启动、同帧收尾
+                // chevron 旋转：固定一张 down 图转 180° 当 up 用，与 Expandable 高度
+                // 动画同一条弹簧（expandSpring），同帧启动、同帧收尾
                 val chevronRotation by animateFloatAsState(
                     targetValue = if (courseExpanded) 180f else 0f,
-                    animationSpec = tween(Motion.ExpandMillis, easing = Motion.Standard),
+                    animationSpec = Motion.expandSpring(),
                     label = "tagCardChevron",
                 )
                 Row(
