@@ -43,7 +43,7 @@ import com.fangyi.classpp.data.model.cycleDays
 import com.fangyi.classpp.data.model.occurrencesBetween
 import com.fangyi.freshui.component.BackHandlerHidesKeyboard
 import com.fangyi.freshui.component.BottomColorSelectCard
-import com.fangyi.classpp.ui.components.BottomDateSelectCard
+import com.fangyi.freshui.component.BottomDateSelectCard
 import com.fangyi.freshui.component.BottomTextFieldCard
 import com.fangyi.freshui.component.BottomTimeSelectCard
 import com.fangyi.freshui.component.CardSection
@@ -608,6 +608,7 @@ internal fun NewTodoSheet(
 
     // 待办「自定义日期」滚轮弹窗：确认经 DateSelectionCard 的回调回写
     if (customDateMounted) {
+        val (initYear, initMonth, initDay) = customDateInitial.yearMonthDay()
         BottomDateSelectCard(
             visible = customDateVisible,
             onDismiss = { customDateVisible = false },
@@ -615,11 +616,15 @@ internal fun NewTodoSheet(
                 customDateMounted = false
                 customDateCallback = null
             },
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             hazeState = sheetHazeState,
-            initialDate = customDateInitial,
-            onConfirm = { date ->
+            initialYear = initYear,
+            initialMonth = initMonth,
+            initialDay = initDay,
+            onConfirm = { year, month, day ->
                 customDateVisible = false
-                customDateCallback?.invoke(date)
+                customDateCallback?.invoke(IsoDate.of(year, month, day))
                 customDateCallback = null
             },
         )

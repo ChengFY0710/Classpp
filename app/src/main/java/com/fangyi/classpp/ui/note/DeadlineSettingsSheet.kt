@@ -17,7 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.TimeText
-import com.fangyi.classpp.ui.components.BottomDateSelectCard
+import com.fangyi.freshui.component.BottomDateSelectCard
 import com.fangyi.freshui.component.BottomNumberSelectCard
 import com.fangyi.freshui.component.BottomTimeSelectCard
 import com.fangyi.freshui.component.CardSection
@@ -221,14 +221,19 @@ internal fun DeadlineSettingsSheet(
     // 日期滚轮弹卡画在本浮层之后（组合顺序即绘制顺序），确认回写草稿日期；开关即总闸，
     // 不再提供「清除」胶囊（同声明处）；取消/遮罩/返回只请求关闭，播完退场才卸载
     if (dateWheelMounted) {
+        val (initYear, initMonth, initDay) = date.yearMonthDay()
         BottomDateSelectCard(
             visible = dateWheelVisible,
             onDismiss = { dateWheelVisible = false },
             onDismissed = { dateWheelMounted = false },
-            initialDate = date,
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
+            initialYear = initYear,
+            initialMonth = initMonth,
+            initialDay = initDay,
             hazeState = sheetHazeState,
-            onConfirm = { picked ->
-                date = picked
+            onConfirm = { year, month, day ->
+                date = IsoDate.of(year, month, day)
                 dateWheelVisible = false
             },
         )

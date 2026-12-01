@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.freshui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,18 +23,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
-import com.fangyi.classpp.data.model.IsoDate
-import com.fangyi.freshui.component.NumberWheel
-import com.fangyi.freshui.component.WheelState
+import com.fangyi.freshui.R
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.HazeState
+import java.util.Calendar
 import java.util.GregorianCalendar
-import com.fangyi.freshui.component.BottomSelectSheet
 
 /** 「清除」宽胶囊的内距 8/13、图标 30dp、图文间距 6dp：同顶栏 [SheetPillButton] 的规格 */
 private val ClearPillVerticalPadding = 8.dp
@@ -58,22 +55,33 @@ private fun monthLength(year: Int, month: Int): Int = when (month) {
     else -> if (GregorianCalendar().isLeapYear(year)) 29 else 28
 }
 
-/** 年份轮默认范围：今年-1 ~ 今年+10（学期起止等大跨度场景用 [BottomDateSelectCard] 的 yearRange 调宽） */
+/** 今天的（年、月、日）：[initialYear] 等默认选中值与 [defaultYearRange] 的公共基准 */
+private fun todayFields(): Triple<Int, Int, Int> {
+    val cal = Calendar.getInstance()
+    return Triple(
+        cal.get(Calendar.YEAR),
+        cal.get(Calendar.MONTH) + 1,
+        cal.get(Calendar.DAY_OF_MONTH),
+    )
+}
+
+/** 年份轮默认范围：今年-1 ~ 今年+10（学期起止等大跨度场景用 yearRange 调宽） */
 private fun defaultYearRange(): IntRange =
-    IsoDate.today().yearMonthDay().first.let { (it - 1)..(it + 10) }
+    todayFields().first.let { (it - 1)..(it + 10) }
 
 /**
  * 日期选择弹窗（BottomSelectSheet 变体之二）：年/月/日三列滚轮，上下滑动选择，
  * 补零显示（2026 年 08 月 27 日）。滚轮视觉与手感同时间选择（共享积木 SelectWheel.kt）。
  *
  * 「日」轮格数随年月联动：年/月吸附跨过新值即按新月天数增减（[monthLength]），越界值
- * 就地折回（1 月 31 日 → 滚到 4 月变 30 日），确认值恒为合法日历日期（[IsoDate.of]
- * 对非法日期会抛异常，确认侧再做一次天数收敛兜底）。
+ * 就地折回（1 月 31 日 → 滚到 4 月变 30 日），确认值恒为合法日历日期——确认侧再做一次
+ * 天数收敛兜底，宿主拿到 (year, month, day) 后自行组装自己的日期类型。
  *
- * [onConfirm]（确认胶囊）回调当前吸附的 [IsoDate]；滚轮在弹窗保持组合期间记住上次
- * 选择，移出组合（[onDismissed] 之后）重建时回到 [initialDate]。[initialDate] 的年份
- * 落在 [yearRange] 之外时年轮停在最近边界。其余行为（两段式关闭、遮罩、卡片磨砂
- * [hazeState]、阴影参数 [shadowAlpha]）同 [BottomSelectSheet]。
+ * [onConfirm]（确认胶囊）回调当前吸附的年/月/日；滚轮在弹窗保持组合期间记住上次选择，
+ * 移出组合（[onDismissed] 之后）重建时回到 [initialYear] / [initialMonth] / [initialDay]。
+ * 初始年份落在 [yearRange] 之外时年轮停在最近边界。其余行为（两段式关闭、遮罩、卡片磨砂
+ * [hazeState]、阴影参数 [shadowAlpha]）同 [BottomSelectSheet]；[cancelLabel] /
+ * [confirmLabel] 同样由宿主给文案。
  *
  * [onClear] 非空时在滚轮下方多画一枚整宽的「清除」白胶囊（[ClearPillButton]，本组件私有）：
  * 点按只经它回调，清除后的回写与关闭都由宿主在回调里完成（清除是终态，不会接着弹时刻轮）；
@@ -83,35 +91,38 @@ private fun defaultYearRange(): IntRange =
 fun BottomDateSelectCard(
     visible: Boolean,
     onDismiss: () -> Unit,
+    cancelLabel: String,
+    confirmLabel: String,
     modifier: Modifier = Modifier,
     title: String = stringResource(R.string.date_select_title),
-    initialDate: IsoDate = IsoDate.today(),
+    initialYear: Int = todayFields().first,
+    initialMonth: Int = todayFields().second,
+    initialDay: Int = todayFields().third,
     yearRange: IntRange = defaultYearRange(),
     shadowAlpha: Float = 0.3f,
     hazeState: HazeState? = null,
     // 可选「清除」动作：非空时在滚轮下方渲染本组件私有的整宽白胶囊（见 [ClearPillButton]）
     onClear: (() -> Unit)? = null,
-    onConfirm: (date: IsoDate) -> Unit,
+    onConfirm: (year: Int, month: Int, day: Int) -> Unit,
     onDismissed: () -> Unit = {},
 ) {
-    val (initYear, initMonth, initDay) = initialDate.yearMonthDay()
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val yearState = remember(density, yearRange) {
         WheelState(
             count = yearRange.count(),
-            initialIndex = (initYear - yearRange.first).coerceIn(0, yearRange.count() - 1),
+            initialIndex = (initialYear - yearRange.first).coerceIn(0, yearRange.count() - 1),
             density = density,
             scope = scope,
         )
     }
     val monthState = remember(density) {
-        WheelState(count = 12, initialIndex = initMonth - 1, density = density, scope = scope)
+        WheelState(count = 12, initialIndex = initialMonth - 1, density = density, scope = scope)
     }
     val dayState = remember(density) {
         WheelState(
-            count = monthLength(initYear, initMonth),
-            initialIndex = initDay - 1,
+            count = monthLength(initialYear, initialMonth),
+            initialIndex = initialDay - 1,
             density = density,
             scope = scope,
         )
@@ -124,8 +135,8 @@ fun BottomDateSelectCard(
     LaunchedEffect(daysInMonth) { dayState.updateCount(daysInMonth) }
 
     BottomSelectSheet(
-        cancelLabel = stringResource(R.string.settings_cancel),
-        confirmLabel = stringResource(R.string.edit_confirm),
+        cancelLabel = cancelLabel,
+        confirmLabel = confirmLabel,
         title = title,
         visible = visible,
         onDismiss = onDismiss,
@@ -138,7 +149,7 @@ fun BottomDateSelectCard(
             val year = yearRange.first + yearState.selectedIndex
             val month = monthState.selectedIndex + 1
             val day = (dayState.selectedIndex + 1).coerceAtMost(monthLength(year, month))
-            onConfirm(IsoDate.of(year, month, day))
+            onConfirm(year, month, day)
         },
     ) {
         Row(
@@ -232,7 +243,7 @@ private fun ClearPillButton(
             modifier = Modifier.size(ClearPillIconSize),
         )
         Text(
-            text = stringResource(R.string.deadline_card_clear),
+            text = stringResource(R.string.date_select_clear),
             style = MaterialTheme.freshTextStyles.pillButton,
             color = contentColor,
         )

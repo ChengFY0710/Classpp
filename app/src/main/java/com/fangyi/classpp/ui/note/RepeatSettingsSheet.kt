@@ -27,7 +27,7 @@ import com.fangyi.classpp.data.model.RepeatType
 import com.fangyi.classpp.data.model.RepeatUnit
 import com.fangyi.classpp.data.model.markRange
 import com.fangyi.classpp.data.model.occurrencesBetween
-import com.fangyi.classpp.ui.components.BottomDateSelectCard
+import com.fangyi.freshui.component.BottomDateSelectCard
 import com.fangyi.freshui.component.BottomNumberSelectCard
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.OverlaySheet
@@ -343,15 +343,20 @@ internal fun RepeatSettingsSheet(
 
     // 结束日期滚轮弹卡：确认回写草稿的结束日期（当日不含，展开核心按「该日期前停止」口径消费）
     if (endDateMounted) {
+        val (initYear, initMonth, initDay) = (draft.endDate ?: anchorDate).yearMonthDay()
         BottomDateSelectCard(
             visible = endDateVisible,
             onDismiss = { endDateVisible = false },
             onDismissed = { endDateMounted = false },
             title = stringResource(R.string.repeat_end_date_row),
-            initialDate = draft.endDate ?: anchorDate,
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
+            initialYear = initYear,
+            initialMonth = initMonth,
+            initialDay = initDay,
             hazeState = sheetHazeState,
-            onConfirm = { picked ->
-                draft = draft.copy(endDate = picked)
+            onConfirm = { year, month, day ->
+                draft = draft.copy(endDate = IsoDate.of(year, month, day))
                 endDateVisible = false
             },
         )

@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.BottomColorSelectCard
+import com.fangyi.freshui.component.BottomDateSelectCard
 import com.fangyi.freshui.component.BottomNumberSelectCard
 import com.fangyi.freshui.component.BottomSelectCard
 import com.fangyi.freshui.component.BottomSelectSheet
@@ -266,6 +267,25 @@ internal fun OverlayMenuGallery() {
                 cancelLabel = "取消",
                 confirmLabel = "确定",
                 onConfirm = { _, _ -> },
+            )
+        }
+    }
+
+    ShowcaseSection("BottomDateSelectCard 日期选择卡") {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(460.dp),
+        ) {
+            BottomDateSelectCard(
+                visible = true,
+                onDismiss = {},
+                cancelLabel = "取消",
+                confirmLabel = "确定",
+                initialYear = 2026,
+                initialMonth = 8,
+                initialDay = 27,
+                onConfirm = { _, _, _ -> },
             )
         }
     }

@@ -16,7 +16,7 @@ import androidx.compose.ui.text.input.ImeAction
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.freshui.component.BackHandlerHidesKeyboard
-import com.fangyi.classpp.ui.components.BottomDateSelectCard
+import com.fangyi.freshui.component.BottomDateSelectCard
 import com.fangyi.freshui.component.BottomNumberSelectCard
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.OverlaySheet
@@ -173,6 +173,7 @@ internal fun NewScheduleSheet(
     // 开学日期滚轮弹窗画在浮层之后（组合顺序即绘制顺序）；确认沿用同一套联动：
     // 开始日任意一天可选、平移结束日保持学期长度；结束日同样任意一天都合法
     if (pickerMounted) {
+        val (initYear, initMonth, initDay) = pickerInitial.yearMonthDay()
         BottomDateSelectCard(
             visible = pickerVisible,
             onDismiss = { pickerVisible = false },
@@ -180,11 +181,15 @@ internal fun NewScheduleSheet(
                 pickerMounted = false
                 pickerCallback = null
             },
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
             hazeState = sheetHazeState,
-            initialDate = pickerInitial,
-            onConfirm = { picked ->
+            initialYear = initYear,
+            initialMonth = initMonth,
+            initialDay = initDay,
+            onConfirm = { year, month, day ->
                 pickerVisible = false
-                pickerCallback?.invoke(picked)
+                pickerCallback?.invoke(IsoDate.of(year, month, day))
                 pickerCallback = null
             },
         )

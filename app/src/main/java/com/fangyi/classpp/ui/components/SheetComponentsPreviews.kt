@@ -12,19 +12,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.RepeatRule
 import com.fangyi.classpp.data.model.RepeatType
 import com.fangyi.classpp.data.model.TodoUrgency
+import com.fangyi.freshui.component.BottomDateSelectCard
 import com.fangyi.freshui.component.RowChoiceCard
 import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.theme.FreshTheme
 
 /**
- * 业务卡片（C 档）预览：只留 `ui/components/` 里留在宿主侧的 4 个业务组件——
- * 时间范围滑块、紧急程度旗标、日期选择卡、日期滚轮弹卡。
+ * 业务卡片（C 档）预览：只留 `ui/components/` 里留在宿主侧的 3 个业务组件——
+ * 时间范围滑块、紧急程度旗标、日期选择卡（附交互演示用的日期滚轮弹窗）。
  *
  * 组件库通用组件的预览在 `:freshui` 的 `src/debug`（`com.fangyi.freshui.showcase.FreshShowcase`）：
  * 库内不再引用宿主的数据模型与文案，而这里能用的 [IsoDate] / [RepeatRule] / [TodoUrgency]
@@ -156,6 +159,7 @@ private fun DateSelectionCardPreview() = FreshTheme {
             )
         }
         if (dateMounted) {
+            val (initYear, initMonth, initDay) = dateInitial.yearMonthDay()
             BottomDateSelectCard(
                 visible = dateVisible,
                 onDismiss = { dateVisible = false },
@@ -163,10 +167,14 @@ private fun DateSelectionCardPreview() = FreshTheme {
                     dateMounted = false
                     dateCallback = null
                 },
-                initialDate = dateInitial,
-                onConfirm = { date ->
+                cancelLabel = stringResource(R.string.settings_cancel),
+                confirmLabel = stringResource(R.string.edit_confirm),
+                initialYear = initYear,
+                initialMonth = initMonth,
+                initialDay = initDay,
+                onConfirm = { year, month, day ->
                     dateVisible = false
-                    dateCallback?.invoke(date)
+                    dateCallback?.invoke(IsoDate.of(year, month, day))
                     dateCallback = null
                 },
             )
@@ -177,11 +185,15 @@ private fun DateSelectionCardPreview() = FreshTheme {
 @Preview(showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 500)
 @Composable
 private fun BottomDateSelectCardPreview() = FreshTheme {
-    // 日期选择弹窗：日轮天数随年月联动（滚到 4 月看 30 天），确认回调 IsoDate
+    // 日期选择弹窗：日轮天数随年月联动（滚到 4 月看 30 天），确认回调年/月/日
     BottomDateSelectCard(
         visible = true,
         onDismiss = {},
-        initialDate = IsoDate.of(2026, 8, 27),
-        onConfirm = { },
+        cancelLabel = stringResource(R.string.settings_cancel),
+        confirmLabel = stringResource(R.string.edit_confirm),
+        initialYear = 2026,
+        initialMonth = 8,
+        initialDay = 27,
+        onConfirm = { _, _, _ -> },
     )
 }

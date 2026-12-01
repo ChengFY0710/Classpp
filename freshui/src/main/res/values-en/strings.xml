@@ -34,5 +34,10 @@
     <string name="time_select_title">Select Time</string>
     <string name="time_unit_hour">Hour</string>
     <string name="time_unit_minute">Minute</string>
+    <string name="date_select_title">Select Date</string>
+    <string name="date_unit_year">Year</string>
+    <string name="date_unit_month">Month</string>
+    <string name="date_unit_day">Day</string>
+    <string name="date_select_clear">Clear</string>
     <string name="color_select_title">Choose Color</string>
 </resources>

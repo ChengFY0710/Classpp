@@ -971,7 +971,6 @@
     <string name="deadline_card_label">Deadline</string>
     <string name="deadline_card_none">None</string>
     <string name="deadline_card_time_title">Due Time</string>
-    <string name="deadline_card_clear">Clear</string>
     <!-- Deadline settings sheet (DeadlineSettingsSheet) -->
     <string name="deadline_sheet_enable">Set deadline</string>
     <string name="deadline_sheet_enable_desc">Apply this date to every cycle of the repeat</string>
@@ -984,14 +983,6 @@
     <string name="deadline_sheet_repeat_days_title">Days before start</string>
     <!-- Deadline display text following the repeat (entry row / detail row): fixed date replaced by per-cycle conversion -->
     <string name="deadline_before_repeat_value">%1$d days before the next repeat starts</string>
-
-    <!-- Time selection sheet (BottomTimeSelectCard): hour/minute wheels -->
-
-    <!-- Date selection sheet (BottomDateSelectCard): year/month/day wheels -->
-    <string name="date_select_title">Select Date</string>
-    <string name="date_unit_year">Year</string>
-    <string name="date_unit_month">Month</string>
-    <string name="date_unit_day">Day</string>
 
     <!-- Day screen (DayScreen): top hint & background-picker a11y -->
     <string name="day_swipe_hint">Swipe up to start a new day</string>
