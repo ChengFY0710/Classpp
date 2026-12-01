@@ -71,7 +71,8 @@ import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoUrgency
 import com.fangyi.freshui.component.EmptyState
 import com.fangyi.freshui.component.EmptyStateActionButton
-import com.fangyi.classpp.ui.components.NoteCard
+import com.fangyi.classpp.ui.components.flagColor
+import com.fangyi.freshui.component.NoteCard
 import com.fangyi.freshui.component.NoteCardSwipe
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SwipeAction
@@ -597,7 +598,7 @@ internal fun AiChatCreatedTodoList(
                 checkInPercent = todo.checkInPercent(),
                 tags = todo.tags,
                 tagColors = tagColors,
-                urgency = todo.urgency,
+                flagColor = todo.urgency.takeIf { it != TodoUrgency.None }?.flagColor(),
                 completed = todo.completed,
                 overdue = daysLeft != null && daysLeft < 0,
                 onClick = { onOpen(todo) },

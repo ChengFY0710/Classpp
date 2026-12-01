@@ -14,11 +14,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.AiChatInputBar
 import com.fangyi.freshui.component.ChecklistCard
 import com.fangyi.freshui.component.ChecklistItem
+import com.fangyi.freshui.component.NoteCard
 import com.fangyi.freshui.component.NoteCardSwipeLayer
 import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetInfoBanner
@@ -29,7 +31,7 @@ import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 
 /**
- * 卡片陈列：信息卡、校验横幅、待办清单卡、可滑卡壳、AI 输入条、通用行卡。
+ * 卡片陈列：信息卡、校验横幅、待办清单卡、可滑卡壳、待办卡片、AI 输入条、通用行卡。
  *
  * [NoteCardSwipeLayer] 只在有 [com.fangyi.freshui.component.NoteCardSwipe] 时暴露左滑动作；
  * 静态预览传 null，展示的就是无手势的纯卡壳。
@@ -144,6 +146,187 @@ internal fun CardGallery() {
                     }
                 }
             }
+        }
+    }
+
+    ShowcaseSection("NoteCard 待办卡片") {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // 基础与换行标题
+            NoteCard(title = "户口乔迁材料报送", time = "12:30", onCheckedChange = {})
+            NoteCard(title = "待办标题待办标题待办标题待办标题待办标题待办标题待办标题待办标题", time = "12:30", onCheckedChange = {})
+            // 标签配色（「复习」不在配色表里 → 回落主题 Primary）与多标签
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                tags = listOf("高等数学", "实验报告", "复习"),
+                tagColors = mapOf("实验报告" to Color(0xFFE5645C)),
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                tags = List(5) { "待办标签" },
+                onCheckedChange = {},
+            )
+            // 紧急旗标四档色（调用方按业务档位映射，null 不画旗）
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                tags = listOf("待办标签"),
+                flagColor = MaterialTheme.colorScheme.error,
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                tags = listOf("待办标签"),
+                flagColor = MaterialTheme.freshColors.urgentOrange,
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                tags = listOf("待办标签"),
+                flagColor = MaterialTheme.freshColors.urgentYellow,
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                tags = listOf("待办标签"),
+                flagColor = MaterialTheme.freshColors.urgentGreen,
+                onCheckedChange = {},
+            )
+            // 完成态与逾期态
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                tags = listOf("待办标签"),
+                completed = true,
+                onCheckedChange = {},
+            )
+            NoteCard(title = "户口乔迁材料报送", time = "6/18 14:30", overdue = true, onCheckedChange = {})
+            // 截止时间各色（调用方按剩余天数映射）
+            NoteCard(
+                title = "户口乔迁材料报送",
+                deadline = "后天 8:00",
+                deadlineColor = MaterialTheme.freshColors.urgentYellow,
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                deadline = "明天 8:00",
+                deadlineColor = MaterialTheme.freshColors.urgentOrange,
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                deadline = "今天 8:00",
+                deadlineColor = MaterialTheme.colorScheme.error,
+                onCheckedChange = {},
+            )
+            // 重复规则 + 来源徽标
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                repeat = "每天",
+                sourceLabel = "高等数学",
+                tags = listOf("待办标签"),
+                onCheckedChange = {},
+            )
+            // 已删除 / 已归档样式（右侧撤回/取消归档按钮）
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                tags = listOf("待办标签"),
+                deleted = true,
+                onRestore = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                tags = listOf("待办标签"),
+                archived = true,
+                onUnarchive = {},
+            )
+            // 编辑选中形态：选中（2dp Primary 蓝框）与未选中对照
+            NoteCard(title = "户口乔迁材料报送", time = "12:30", onCheckedChange = {}, selected = true)
+            NoteCard(title = "户口乔迁材料报送", time = "12:30", onCheckedChange = {}, selected = false)
+            // 打卡进度：左区「XX%」+ 卡底 6dp 进度条（与完成态无关，收口即 100%）
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "全天",
+                repeat = "打卡",
+                checkInPercent = 45,
+                deadline = "明天 8:00",
+                deadlineColor = MaterialTheme.freshColors.urgentOrange,
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "全天",
+                repeat = "打卡",
+                checkInPercent = 100,
+                completed = true,
+                onCheckedChange = {},
+            )
+        }
+    }
+
+    // 倒计时形态：取色与右侧截止时间同源；完成态退场（countdownDays 有值也不渲染）
+    ShowcaseSection("NoteCard 倒计时形态") {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                deadline = "3/12 6:00",
+                deadlineColor = MaterialTheme.colorScheme.primary,
+                countdownDays = 25,
+                tags = listOf("待办标签"),
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                deadline = "3/12 6:00",
+                deadlineColor = MaterialTheme.colorScheme.error,
+                countdownDays = -25,
+                tags = listOf("待办标签"),
+                overdue = true,
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                deadline = "明天 8:00",
+                deadlineColor = MaterialTheme.freshColors.urgentOrange,
+                countdownDays = 1,
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                deadline = "今天 8:00",
+                deadlineColor = MaterialTheme.colorScheme.error,
+                countdownDays = 0,
+                onCheckedChange = {},
+            )
+            NoteCard(
+                title = "户口乔迁材料报送",
+                time = "12:30",
+                deadline = "3/12 6:00",
+                deadlineColor = MaterialTheme.colorScheme.primary,
+                countdownDays = 25,
+                tags = listOf("待办标签"),
+                completed = true,
+                onCheckedChange = {},
+            )
         }
     }
 

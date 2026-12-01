@@ -20,6 +20,7 @@ import com.fangyi.classpp.data.model.TodoTimeKind
 import com.fangyi.classpp.data.model.TodoUrgency
 import com.fangyi.classpp.ui.note.repeatCardText
 import com.fangyi.classpp.ui.note.toCardDateLabel
+import com.fangyi.freshui.component.NoteCard
 import com.fangyi.freshui.theme.FreshTheme
 
 /** 全天卡行序：紧急度高在前，同档按截止近的在前（截止不上行，仅作稳定排序） */
@@ -128,7 +129,7 @@ private fun DayTaskAlldayAlertRowContent(
         checkInPercent = todo.checkInPercent(),
         tags = todo.tags,
         tagColors = tagColors,
-        urgency = todo.urgency,
+        flagColor = todo.urgency.takeIf { it != TodoUrgency.None }?.flagColor(),
         completed = completed,
         onCheckedChange = onCheckedChange,
         onClick = onClick,

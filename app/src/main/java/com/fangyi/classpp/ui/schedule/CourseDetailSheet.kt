@@ -27,7 +27,9 @@ import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.freshui.component.BackHandlerHidesKeyboard
 import com.fangyi.freshui.component.CardSection
-import com.fangyi.classpp.ui.components.NoteCard
+import com.fangyi.classpp.data.model.TodoUrgency
+import com.fangyi.classpp.ui.components.flagColor
+import com.fangyi.freshui.component.NoteCard
 import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
@@ -245,7 +247,7 @@ fun CourseDetailSheet(
                                 checkInPercent = todo.checkInPercent(),
                                 tags = todo.tags,
                                 tagColors = tagColors,
-                                urgency = todo.urgency,
+                                flagColor = todo.urgency.takeIf { it != TodoUrgency.None }?.flagColor(),
                                 completed = todo.completed,
                                 overdue = todo.isOverdue(today, nowMinute),
                                 onCheckedChange = { checked ->

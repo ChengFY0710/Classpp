@@ -1,4 +1,4 @@
-package com.fangyi.classpp.ui.components
+package com.fangyi.freshui.component
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -51,22 +51,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.R
-import com.fangyi.classpp.data.model.TodoUrgency
+import com.fangyi.freshui.R
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.FreshTextTokens
-import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.NoteCardShape
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
@@ -75,14 +71,11 @@ import com.fangyi.freshui.theme.SheetFieldHeight
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.tabularNumbers
-import com.fangyi.freshui.component.TimeProperty
 import com.kyant.shapes.RoundedRectangle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.fangyi.freshui.component.NoteCardSwipe
-import com.fangyi.freshui.component.NoteCardSwipeLayer
 
 /**
  * 属性行横向间距：时间项之间、时间项与首个标签之间取 [PropertySpacing]（12dp）；
@@ -127,7 +120,7 @@ private val CheckInBarHeadRadius = 3.dp
 
 /**
  * 单枚标签胶囊：标签色 10% 圆角底 + 标签名（文字取标签色）——无图标、纯文字胶囊。
- * 标签色由调用方按 [color] 注入（TagChoosingCard 挑选的颜色 / 课程卡配色；缺省主题 Primary）。
+ * 标签色由调用方按 [color] 注入（标签选择卡挑选的颜色 / 课程卡配色；缺省主题 Primary）。
  * 底加水平内距（8dp）与上下内距（3dp，计入布局高度、撑起所在行）。
  * 卡片属性行（[NoteCard]）与待办详情浮层共用同一形态；外层间距由调用方排布。
  */
@@ -173,17 +166,17 @@ internal fun SourceBadge(label: String) {
 
 /**
  * 左侧倒计时：[days] ≥ 0 显「N天」（今天即 0 天）；< 0 显「逾期N天」（数字取绝对值）。
- * 数字 [CountdownNumberFontSize] 半粗、单位与「逾期」前缀 [CountdownUnitFontSize]，三段同一个
- * [tint]（与右侧截止时间同色，见 [NoteCard.countdownDays]）；混排字号拼进同一个 Text，
- * 基线天然对齐（锁 1 行，避免单位被挤到下一行）。
+ * 数字半粗、单位与「逾期」前缀收小，三段同一个 [tint]（与右侧截止时间同色，见
+ * [NoteCard.countdownDays]）；混排字号拼进同一个 Text，基线天然对齐（锁 1 行，
+ * 避免单位被挤到下一行）。
  */
 @Composable
 private fun CountdownLabel(
     days: Long,
     tint: Color,
 ) {
-    val dayUnit = stringResource(R.string.todo_countdown_day_unit)
-    val overduePrefix = if (days < 0) stringResource(R.string.todo_countdown_overdue) else ""
+    val dayUnit = stringResource(R.string.note_countdown_day_unit)
+    val overduePrefix = if (days < 0) stringResource(R.string.note_countdown_overdue) else ""
     val text = buildAnnotatedString {
         if (overduePrefix.isNotEmpty()) {
             withStyle(SpanStyle(fontSize = FreshTextTokens.countdownUnit.fontSize)) { append(overduePrefix) }
@@ -209,7 +202,7 @@ private fun CountdownLabel(
  * 倒计时进出场槽位（编排见 [NoteCard] 内的注释块）：[slotProgress] 1→0 时槽位宽度从
  * 内容自然宽（标签 + [CountdownEndSpacing]）收缩到 0——右区内容列 weight(1f) 由布局
  * 自动跟随左移；内容本体按 [labelProgress] 向左漂移 [CountdownExitSlide] 并淡出。
- * 两个进度分开驱动，「标签先走、内容跟随」的错拍由调用方编排保证。测孩子放开 minWidth，
+ * 两个进度分开驱动，「标签先走、内容跟随」的错拍由调用方编排保证。放开 minWidth，
  * 混排 Text 才能在 Row 的约束下取到固有宽。
  */
 @Composable
@@ -243,16 +236,16 @@ private fun CountdownExitSlot(
 }
 
 /**
- * 左侧打卡进度：[percent] 0..100——数字 [FreshTextTokens.countdownNumber] 半粗突出、
- * 「%」[FreshTextTokens.countdownUnit] 收小，与 [CountdownLabel] 同一套混排字号与基线
- * 口径（锁 1 行）。[tint] 取截止配色（见 [NoteCard.checkInPercent]），与卡底进度条同色。
+ * 左侧打卡进度：[percent] 0..100——数字半粗突出、「%」收小，与 [CountdownLabel] 同一套
+ * 混排字号与基线口径（锁 1 行）。[tint] 取截止配色（见 [NoteCard.checkInPercent]），
+ * 与卡底进度条同色。
  */
 @Composable
 private fun CheckInPercentLabel(
     percent: Int,
     tint: Color,
 ) {
-    val percentUnit = stringResource(R.string.check_in_percent_unit)
+    val percentUnit = stringResource(R.string.note_countdown_percent_unit)
     val text = buildAnnotatedString {
         withStyle(
             SpanStyle(
@@ -311,11 +304,13 @@ private fun CheckInProgressBar(
 /**
  * 待办卡片：左侧倒计时（可选）+ 标题 + 属性行（待办时间、截止时间、标签，自动换行）+ 右侧紧急旗帜与勾选框。
  *
- * - 颜色全部取自主题：卡片底 surface，标题 fieldLabel（onSurface），旗帜按 [urgency]
- *   档位取色（[TodoUrgency.flagColor]，同 UrgentFlagCard），勾选框 primary；
+ * - 颜色全部取自主题：卡片底 surface，标题 fieldLabel（onSurface），旗帜色由调用方映射，
+ *   勾选框 primary；
+ * - [flagColor] 紧急旗标颜色：null 不画旗（默认），非空画 25dp 旗标——颜色由调用方按业务
+ *   档位映射（宿主的紧急程度枚举 → error / urgentOrange / urgentYellow / urgentGreen / secondaryText）；
  * - [tagColors] 标签配色表（标签名 → 颜色）：标签胶囊底取标签色 10% 透明、文字取
- *   标签色（TagChoosingCard 未选中胶囊同款）。配色由调用方从标签库解析（用户标签
- *   TagEntry.colorArgb；课程标签取与主题相反的课程卡配色）；表里没有的名字回落主题 Primary；
+ *   标签色（标签选择卡未选中胶囊同款）。配色由调用方从标签库解析（用户标签颜色Argb；
+ *   课程标签取与主题相反的课程卡配色）；表里没有的名字回落主题 Primary；
  * - [sourceLabel] 来源徽标（外部同步的待办，如课程中心的课程名）：与标签胶囊同构但取
  *   中性 secondaryText、无图标，排在重复规则之后、用户标签之前；null 不渲染；
  * - [time] 待办时间（已格式化文本，如 "12:30"、"明天 14:00-16:00"）：ic_clock 图标
@@ -330,7 +325,7 @@ private fun CheckInProgressBar(
  *   完成态（[completed] = true）同样不渲染、不占位——但不是瞬时增删：标记完成后标签
  *   「左移淡出」退场、槽位收拢让右区内容跟随左移，取消完成反向入场（见 CountdownExitSlot）；
  *   若 [countdownDays] 本身变 null（浮层里关掉开关）则维持旧口径直接收场，不走动画；
- * - [checkInPercent] 打卡模式完成进度（0..100，调用方取 `Todo.checkInPercent()`）：非 null
+ * - [checkInPercent] 打卡模式完成进度（0..100，调用方按自己的数据计算）：非 null
  *   时左区显示「XX%」（混排字号同倒计时：数字 23sp 半粗、单位 14sp）+ 卡底通栏 6dp 进度条，
  *   两者同取 [deadlineColor]（蓝 → 黄 → 橙 → 红，与截止倒计时同源）。打卡形态下倒计时让位
  *   不渲染（即使 [countdownDays] 有值）；进度与完成态无关——系列收口停在最后一期时照显
@@ -338,7 +333,6 @@ private fun CheckInProgressBar(
  * - 各时间项缺席时均不占位，属性行整体走 FlowRow，放不下自动换行；
  * - 行内横向间距：时间项之间、时间项与首个标签之间 12dp，标签之间 8dp（见 [PropertySpacing] /
  *   [TagSpacing]——FlowRow 行距统一取后者，时间项靠末位内距补差）；
- * - [urgency] 紧急档位：非 None 才画旗，None 不画（列表默认形态无旗）；
  * - [completed] 完成态：标题划线置灰（时间/标签/旗帜不变），勾选框选中——切换带过渡
  *   动画（颜色渐变 + 删除线按进度自绘「划过去」，取消完成反向擦除，见 titleStyle 处）；
  *   左区倒计时随完成「左移淡出」退场、右区内容跟随左移（即使 [countdownDays] 有值），
@@ -363,10 +357,10 @@ private fun CheckInProgressBar(
  *   从 pressClickable 换成 pressFeedback + combinedClickable 手动配对（长按需自建按压源）；
  *   null（默认）维持纯单击；
  * - [verticalPadding] 主体行上下内距：默认 [RowCardPaddingVertical]（整卡形态的 14dp 节奏）；
- *   多条待办合并一张外卡的形态（DayTodoAlert）传 12dp，行距按合并卡节奏收紧；
+ *   多条待办合并一张外卡的形态传 12dp，行距按合并卡节奏收紧；
  * - [shape] 卡片形状：按压提亮轮廓、背景/内容裁剪与选中描边共用；默认 [NoteCardShape]
  *   （整卡形态），合并卡形态传 RectangleShape——行与行之间的按压高亮取直角，外缘圆角
- *   由外层 DayCardShape 统一裁出（高亮随缩放溢出行界时也被外层 clip 收进卡片轮廓）；
+ *   由外层形状统一裁出（高亮随缩放溢出行界时也被外层 clip 收进卡片轮廓）；
  * - [modifier] 作用于侧滑层之外（整卡节点）：列表项级 animateItem 与卡间距内距由宿主
  *   挂在这里、不进卡内布局链——动作卡经 matchParentSize 撑满侧滑层实测尺寸，内距若进
  *   卡内 Row 会把动作卡一起撑高（比主体卡多出一份透明内距）。
@@ -383,11 +377,12 @@ fun NoteCard(
     // 打卡模式完成进度（0..100）：非 null 时左区显示「XX%」+ 卡底 6dp 进度条，整卡 +6dp
     checkInPercent: Int? = null,
     tags: List<String> = emptyList(),
-    // 标签配色表（标签名 → 颜色，与 TagChoosingCard 同源）：缺席的名字回落主题 Primary
+    // 标签配色表（标签名 → 颜色）：缺席的名字回落主题 Primary
     tagColors: Map<String, Color> = emptyMap(),
     // 来源徽标（外部同步的待办，如课程中心课程名）：null 不渲染，与用户标签视觉区分
     sourceLabel: String? = null,
-    urgency: TodoUrgency = TodoUrgency.None,
+    // 紧急旗标颜色：null 不画旗（默认），非空画旗——由调用方按业务档位映射
+    flagColor: Color? = null,
     completed: Boolean = false,
     overdue: Boolean = false,
     // 已删除样式（最近删除页）：右侧勾选框换成撤回按钮，点按回调 onRestore；
@@ -406,8 +401,8 @@ fun NoteCard(
     onLongClick: (() -> Unit)? = null,
     // 主体行上下内距：默认整卡节奏（RowCardPaddingVertical），合并卡形态传 12dp
     verticalPadding: Dp = RowCardPaddingVertical,
-    // 卡片形状：按压提亮轮廓、背景/内容裁剪与选中描边共用；合并卡形态（DayTodoAlert）
-    // 传 RectangleShape，行与行之间的按压高亮取直角
+    // 卡片形状：按压提亮轮廓、背景/内容裁剪与选中描边共用；合并卡形态传 RectangleShape，
+    // 行与行之间的按压高亮取直角
     shape: Shape = NoteCardShape,
     swipe: NoteCardSwipe? = null,
 ) {
@@ -630,11 +625,11 @@ fun NoteCard(
                         }
                     }
                 }
-                if (urgency != TodoUrgency.None) {
+                if (flagColor != null) {
                     Icon(
                         imageVector = FreshIcons.Flag,
                         contentDescription = null,
-                        tint = urgency.flagColor(),
+                        tint = flagColor,
                         modifier = Modifier.size(FlagIconSize),
                     )
                     Spacer(Modifier.width(16.dp))
@@ -661,7 +656,7 @@ fun NoteCard(
                             // 取消归档取 primary 蓝（正向出口），回收站撤回取 error 红（警示）；
                             // 同一「放回」图形，靠颜色与语境（所在页）区分语义
                             contentDescription = stringResource(
-                                if (archived) R.string.todo_unarchive else R.string.todo_restore,
+                                if (archived) R.string.cd_note_card_unarchive else R.string.cd_note_card_restore,
                             ),
                             tint = if (archived) {
                                 MaterialTheme.colorScheme.primary
@@ -718,272 +713,5 @@ fun NoteCard(
                 CheckInProgressBar(percent = checkInPercent, color = deadlineColor)
             }
         }
-    }
-}
-
-@Preview(showBackground = true, widthDp = 412, heightDp = 900, name = "待办卡片全部形态")
-@Composable
-private fun NoteCardVariantsPreview() {
-    FreshTheme {
-        NoteCardShowcase()
-    }
-}
-
-@Preview(showBackground = true, widthDp = 412, heightDp = 900, name = "待办卡片全部形态（深色）")
-@Composable
-private fun NoteCardVariantsDarkPreview() {
-    FreshTheme(darkTheme = true) {
-        NoteCardShowcase()
-    }
-}
-
-/** 预览内容：设计稿的全部形态（基础、换行、标签、多标签、红旗、完成、补位、最小高、日期形态与截止各色、重复） */
-@Composable
-private fun NoteCardShowcase() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 15.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        NoteCard(title = "户口乔迁材料报送", time = "12:30", onCheckedChange = {})
-        NoteCard(
-            title = "待办标题待办标题待办标题待办标题待办标题待办标题待办标题待办标题",
-            time = "12:30",
-            onCheckedChange = {},
-        )
-        // 标签配色：底 = 标签色 10%、文字 = 标签色（TagChoosingCard 挑选的颜色 /
-        // 课程卡配色，调用方经 tagColors 注入）；「复习」不在配色表里 → 回落主题 Primary
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            tags = listOf("高等数学", "实验报告", "复习"),
-            tagColors = mapOf(
-                "实验报告" to Color(0xFFE5645C),
-            ),
-            onCheckedChange = {},
-        )
-        // 无配色表：标签回落主题 Primary
-        NoteCard(title = "户口乔迁材料报送", time = "12:30", tags = listOf("待办标签"), onCheckedChange = {})
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            tags = List(5) { "待办标签" },
-            onCheckedChange = {},
-        )
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            tags = listOf("待办标签"),
-            urgency = TodoUrgency.High,
-            onCheckedChange = {},
-        )
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            tags = listOf("待办标签"),
-            urgency = TodoUrgency.Critical,
-            completed = true,
-            onCheckedChange = {},
-        )
-        NoteCard(title = "户口乔迁材料报送", tags = listOf("待办标签"), urgency = TodoUrgency.Medium, onCheckedChange = {})
-        NoteCard(title = "户口乔迁材料报送", urgency = TodoUrgency.Low, onCheckedChange = {})
-        NoteCard(title = "户口乔迁材料报送", time = "6/18 14:30", onCheckedChange = {})
-        NoteCard(title = "户口乔迁材料报送", time = "6/18 14:30", overdue = true, onCheckedChange = {})
-        // 待办时间 + 截止时间同排：截止按剩余天数取色（>2 天 primary）
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            deadline = "2027/3/12 6:00",
-            deadlineColor = MaterialTheme.colorScheme.primary,
-            onCheckedChange = {},
-        )
-        NoteCard(title = "户口乔迁材料报送", time = "12:30", deadline = "3/12 6:00", onCheckedChange = {})
-        NoteCard(
-            title = "户口乔迁材料报送",
-            deadline = "后天 8:00",
-            deadlineColor = MaterialTheme.freshColors.urgentYellow,
-            onCheckedChange = {},
-        )
-        NoteCard(
-            title = "户口乔迁材料报送",
-            deadline = "明天 8:00",
-            deadlineColor = MaterialTheme.freshColors.urgentOrange,
-            onCheckedChange = {},
-        )
-        NoteCard(
-            title = "户口乔迁材料报送",
-            deadline = "今天 8:00",
-            deadlineColor = MaterialTheme.colorScheme.error,
-            onCheckedChange = {},
-        )
-        NoteCard(
-            title = "户口乔迁材料报送",
-            deadline = "昨天 8:00",
-            deadlineColor = MaterialTheme.colorScheme.error,
-            overdue = true,
-            onCheckedChange = {},
-        )
-        NoteCard(
-            title = "户口乔迁材料报送",
-            deadline = "前天 8:00",
-            deadlineColor = MaterialTheme.colorScheme.error,
-            overdue = true,
-            onCheckedChange = {},
-        )
-        // 重复规则：primary 蓝图标+文字，排在待办时间、截止时间之后、标签之前（自定义只显「自定义」）
-        NoteCard(title = "户口乔迁材料报送", time = "12:30", repeat = "每天", onCheckedChange = {})
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            deadline = "3/12 6:00",
-            deadlineColor = MaterialTheme.colorScheme.primary,
-            repeat = "自定义",
-            tags = listOf("待办标签"),
-            onCheckedChange = {},
-        )
-        // 已删除样式（最近删除页）：右侧勾选框换成红色撤回按钮，其余样式与普通卡完全一致
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            tags = listOf("待办标签"),
-            deleted = true,
-            onRestore = {},
-        )
-        // 编辑选中形态对照：选中（2dp Primary 蓝框）与未选中（进入编辑形态、无蓝框）——
-        // 勾选框转纯展示（保留完成态视觉），整卡单击切换选中
-        NoteCard(title = "户口乔迁材料报送", time = "12:30", onCheckedChange = {}, selected = true)
-        NoteCard(title = "户口乔迁材料报送", time = "12:30", onCheckedChange = {}, selected = false)
-        // 选中与完成态叠加：蓝框 + 划线置灰标题 + 勾选框选中
-        NoteCard(title = "户口乔迁材料报送", time = "12:30", completed = true, onCheckedChange = {}, selected = true)
-        // 打卡模式：左区「XX%」+ 卡底 6dp 进度条（同取截止配色，无截止即 primary 蓝）；
-        // 进度与完成态无关——系列收口停在最后一期时照显 100%
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "全天",
-            repeat = "打卡",
-            checkInPercent = 0,
-            onCheckedChange = {},
-        )
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "全天",
-            repeat = "打卡",
-            checkInPercent = 45,
-            onCheckedChange = {},
-        )
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "全天",
-            repeat = "打卡",
-            checkInPercent = 45,
-            deadline = "明天 8:00",
-            deadlineColor = MaterialTheme.freshColors.urgentOrange,
-            onCheckedChange = {},
-        )
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "全天",
-            repeat = "打卡",
-            checkInPercent = 100,
-            completed = true,
-            onCheckedChange = {},
-        )
-    }
-}
-
-@Preview(showBackground = true, widthDp = 412, heightDp = 700, name = "待办卡片倒计时形态")
-@Composable
-private fun NoteCardCountdownPreview() {
-    FreshTheme {
-        NoteCardCountdownShowcase()
-    }
-}
-
-@Preview(showBackground = true, widthDp = 412, heightDp = 700, name = "待办卡片倒计时形态（深色）")
-@Composable
-private fun NoteCardCountdownDarkPreview() {
-    FreshTheme(darkTheme = true) {
-        NoteCardCountdownShowcase()
-    }
-}
-
-/**
- * 预览内容：倒计时开关打开的形态（数字 23sp、单位与「逾期」前缀 14sp；取色与右侧截止时间
- * 同源——>2 天 primary、剩 2 天 urgentYellow、剩 1 天 urgentOrange、当天与逾期 error），
- * 倒数第二张是完成态对照（countdownDays 有值也不渲染——标记完成后倒计时退场），
- * 末尾一张是关闭态对照（countdownDays 缺席，与既有形态完全一致）。
- */
-@Composable
-private fun NoteCardCountdownShowcase() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 15.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // 未逾期 25 天（>2 天 primary）：时间、截止、标签齐全——设计稿第一张
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            deadline = "3/12 6:00",
-            deadlineColor = MaterialTheme.colorScheme.primary,
-            countdownDays = 25,
-            tags = listOf("待办标签"),
-            onCheckedChange = {},
-        )
-        // 逾期 25 天（error）：字面「逾期25天」+ 标题标红——设计稿第二张
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            deadline = "3/12 6:00",
-            deadlineColor = MaterialTheme.colorScheme.error,
-            countdownDays = -25,
-            tags = listOf("待办标签"),
-            overdue = true,
-            onCheckedChange = {},
-        )
-        // 剩 2 天：urgentYellow
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            deadline = "后天 8:00",
-            deadlineColor = MaterialTheme.freshColors.urgentYellow,
-            countdownDays = 2,
-            onCheckedChange = {},
-        )
-        // 剩 1 天：urgentOrange
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            deadline = "明天 8:00",
-            deadlineColor = MaterialTheme.freshColors.urgentOrange,
-            countdownDays = 1,
-            onCheckedChange = {},
-        )
-        // 当天（未逾期，显「0天」）：error
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            deadline = "今天 8:00",
-            deadlineColor = MaterialTheme.colorScheme.error,
-            countdownDays = 0,
-            onCheckedChange = {},
-        )
-        // 完成态对照：倒计时开关开着（countdownDays 有值）也不渲染、不占位——标记完成后退场
-        NoteCard(
-            title = "户口乔迁材料报送",
-            time = "12:30",
-            deadline = "3/12 6:00",
-            deadlineColor = MaterialTheme.colorScheme.primary,
-            countdownDays = 25,
-            tags = listOf("待办标签"),
-            completed = true,
-            onCheckedChange = {},
-        )
-        // 关闭态对照：不传天数，倒计时不渲染、不占位
-        NoteCard(title = "户口乔迁材料报送", time = "12:30", tags = listOf("待办标签"), onCheckedChange = {})
     }
 }

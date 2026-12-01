@@ -15,11 +15,13 @@ import com.fangyi.classpp.data.isOverdue
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoTimeKind
+import com.fangyi.classpp.data.model.TodoUrgency
 import com.fangyi.classpp.data.sortedFor
 import com.fangyi.classpp.ui.note.cardTimeText
 import com.fangyi.classpp.ui.note.deadlineCardText
 import com.fangyi.classpp.ui.note.deadlineColor
 import com.fangyi.classpp.ui.note.repeatCardText
+import com.fangyi.freshui.component.NoteCard
 import com.fangyi.freshui.theme.FreshTheme
 
 /**
@@ -166,7 +168,7 @@ private fun DayTodoAlertRowContent(
         checkInPercent = todo.checkInPercent(),
         tags = todo.tags,
         tagColors = tagColors,
-        urgency = todo.urgency,
+        flagColor = todo.urgency.takeIf { it != TodoUrgency.None }?.flagColor(),
         completed = completed,
         // 标题逾期标红与倒计时的「逾期N天」同源：截止早于锚定日期即标红；今天卡额外按
         // 真实时刻判定当天已过点的（isOverdue）。对表 State 只在这一支读取：非今天卡

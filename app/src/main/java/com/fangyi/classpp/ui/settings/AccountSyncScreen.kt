@@ -64,7 +64,9 @@ import com.fangyi.freshui.component.ConfirmDialogCard
 import com.fangyi.freshui.component.DialogPillButton
 import com.fangyi.freshui.component.FadeOverlayDialog
 import com.fangyi.freshui.component.LoadingCard
-import com.fangyi.classpp.ui.components.NoteCard
+import com.fangyi.classpp.data.model.TodoUrgency
+import com.fangyi.classpp.ui.components.flagColor
+import com.fangyi.freshui.component.NoteCard
 import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
@@ -1384,7 +1386,7 @@ private fun SyncPreviewSheet(
                             tags = item.todo.tags,
                             sourceLabel = item.todo.sourceDetail?.takeIf { it.isNotBlank() }
                                 ?: fallbackGroupLabel,
-                            urgency = item.todo.urgency,
+                            flagColor = item.todo.urgency.takeIf { it != TodoUrgency.None }?.flagColor(),
                             completed = true,
                             // 只读展示：勾选框纯展示，不接完成切换
                             selected = false,

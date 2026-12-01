@@ -822,10 +822,6 @@
     <!-- Add to alarm: result toasts -->
     <string name="alarm_add_success_toast">Added to alarm</string>
     <string name="alarm_add_failed_toast">"Couldn't add to alarm"</string>
-    <!-- NoteCard left countdown: unit and "overdue" prefix. Quoted values keep the spaces
-         English needs around the number; the Chinese strings carry no space instead. -->
-    <string name="todo_countdown_overdue">"Overdue "</string>
-    <string name="todo_countdown_day_unit">" days"</string>
     <string name="todo_detail_time_label">Time</string>
     <!-- Todo details sheet: more info section -->
     <string name="todo_section_more_info">More info</string>
@@ -836,8 +832,6 @@
     <string name="todo_detail_completion">Completion</string>
     <string name="todo_completion_rate">Completion rate</string>
     <string name="todo_completion_percent">%1$d%%</string>
-    <!-- NoteCard check-in progress: only the "%" unit, the number is concatenated in code -->
-    <string name="check_in_percent_unit" formatted="false">%</string>
     <string name="todo_detail_completed_count">Completed</string>
     <string name="todo_detail_overdue_count">Missed</string>
     <string name="todo_count_times">%1$d times</string>
@@ -864,11 +858,8 @@
     <string name="todo_swipe_delete">Delete</string>
     <string name="todo_swipe_pin">Pin</string>
     <string name="todo_swipe_unpin">Unpin</string>
-    <!-- NoteCard deleted style (Recently Deleted): right-side restore button; swipe left to purge -->
-    <string name="todo_restore">Restore</string>
+    <!-- Recently Deleted / Archived pages: swipe left to purge -->
     <string name="todo_swipe_purge">Delete permanently</string>
-    <!-- NoteCard archived style (Archived page): right-side unarchive button (the only way out) -->
-    <string name="todo_unarchive">Unarchive</string>
     <string name="toast_todo_deleted">Deleted</string>
     <string name="toast_todo_restored">Restored</string>
     <string name="toast_todo_purged">Permanently deleted</string>

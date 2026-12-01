@@ -99,7 +99,9 @@ import com.fangyi.classpp.ui.schools.schoolText
 import com.fangyi.classpp.ui.components.BottomFadeScrim
 import com.fangyi.freshui.component.EmptyState
 import com.fangyi.freshui.component.LoadingOverlay
-import com.fangyi.classpp.ui.components.NoteCard
+import com.fangyi.classpp.data.model.TodoUrgency
+import com.fangyi.classpp.ui.components.flagColor
+import com.fangyi.freshui.component.NoteCard
 import com.fangyi.freshui.component.NoteCardSectionHeader
 import com.fangyi.freshui.component.NoteCardSwipe
 import com.fangyi.freshui.component.PopupMenuItem
@@ -2917,7 +2919,7 @@ private fun TodoCard(
         tags = todo.tags,
         tagColors = tagColors,
         sourceLabel = todo.sourceLabel(),
-        urgency = todo.urgency,
+        flagColor = todo.urgency.takeIf { it != TodoUrgency.None }?.flagColor(),
         completed = completed,
         overdue = overdue,
         onClick = onClick,
@@ -2985,7 +2987,7 @@ private fun TrashedTodoCard(
         tags = todo.tags,
         tagColors = tagColors,
         sourceLabel = todo.sourceLabel(),
-        urgency = todo.urgency,
+        flagColor = todo.urgency.takeIf { it != TodoUrgency.None }?.flagColor(),
         completed = todo.completed,
         deleted = true,
         onRestore = onRestore,
@@ -3034,7 +3036,7 @@ private fun ArchivedTodoCard(
         tags = todo.tags,
         tagColors = tagColors,
         sourceLabel = todo.sourceLabel(),
-        urgency = todo.urgency,
+        flagColor = todo.urgency.takeIf { it != TodoUrgency.None }?.flagColor(),
         completed = todo.completed,
         archived = true,
         onUnarchive = onUnarchive,

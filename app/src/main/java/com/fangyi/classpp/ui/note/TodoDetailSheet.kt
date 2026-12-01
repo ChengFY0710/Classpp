@@ -50,7 +50,7 @@ import com.fangyi.freshui.component.BottomTextFieldCard
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.MenuGravity
 import com.fangyi.freshui.component.MenuPlacement
-import com.fangyi.classpp.ui.components.NoteCard
+import com.fangyi.freshui.component.NoteCard
 import com.fangyi.freshui.component.NoteCardSwipe
 import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.PopupMenuItem
@@ -104,7 +104,7 @@ private val TitleMenuGap = 12.dp
  * （[SheetInfoCard]：截止日期 / 紧急程度 / 待办时间 / 待办地点，四行常显，
  * 空值显灰「无」）、备注输入（[SheetTextArea]）、「步骤」分组（列表走 [NoteCard]
  * 右侧勾选框、支持向右滑呼出删除动作卡（双阈值手势见
- * [com.fangyi.classpp.ui.components.NoteCardSwipeLayer]），其下是等高的
+ * [com.fangyi.freshui.component.NoteCardSwipeLayer]），其下是等高的
  * 「添加步骤」行卡 [AddItemCard]）、条件渲染的
  * 「重复」分组（[SheetInfoCard] 只读信息行：
  * 重复类型 /（自定义时）重复规则 / 结束，其下一张 [SettingsCard] 的「完成情况」导航行
@@ -740,7 +740,7 @@ private fun todoAttachmentIcon(attachment: TodoAttachment): ImageVector {
 
 /** 信息行图标：24dp、onSurface 着色（[SheetInfoCard] 图标槽规格，同
  *  [com.fangyi.classpp.ui.components.SettingsCardwithIcon]）；资源对齐
- *  [com.fangyi.classpp.ui.components.NoteCard] 各属性行（闹钟 = 截止、时钟 = 待办时间）。 */
+ *  [com.fangyi.freshui.component.NoteCard] 各属性行（闹钟 = 截止、时钟 = 待办时间）。 */
 @Composable
 private fun InfoRowIcon(icon: ImageVector) {
     Icon(

@@ -40,4 +40,9 @@
     <string name="date_unit_day">Day</string>
     <string name="date_select_clear">Clear</string>
     <string name="color_select_title">Choose Color</string>
+    <string name="note_countdown_overdue">"Overdue "</string>
+    <string name="note_countdown_day_unit">" days"</string>
+    <string name="note_countdown_percent_unit" formatted="false">%</string>
+    <string name="cd_note_card_restore">Restore</string>
+    <string name="cd_note_card_unarchive">Unarchive</string>
 </resources>

@@ -18,7 +18,7 @@
     <string name="appearance_accent_pink">粉色</string>
     <string name="appearance_accent_sdu_red">山大红</string>
     <string name="cd_popup_menu">菜单</string>
-    <!-- 组件内固定文案（AI 输入栏 / 地址栏 / 分组标题 / 时间、日期与颜色选择卡） -->
+    <!-- 组件内固定文案（AI 输入栏 / 地址栏 / 分组标题 / 时间、日期与颜色选择卡 / 待办卡片） -->
     <string name="ai_add_image">添加图片</string>
     <string name="ai_take_photo">拍照</string>
     <string name="cd_ai_add_attachment">添加附件</string>
@@ -45,4 +45,9 @@
     <string name="date_unit_day">日</string>
     <string name="date_select_clear">清除</string>
     <string name="color_select_title">选择颜色</string>
+    <string name="note_countdown_overdue">逾期</string>
+    <string name="note_countdown_day_unit">天</string>
+    <string name="note_countdown_percent_unit" formatted="false">%</string>
+    <string name="cd_note_card_restore">恢复</string>
+    <string name="cd_note_card_unarchive">取消归档</string>
 </resources>
