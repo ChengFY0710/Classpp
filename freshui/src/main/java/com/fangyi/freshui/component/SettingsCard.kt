@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ import com.fangyi.freshui.component.FreshSlider
 import com.fangyi.freshui.component.FreshSwitch
 import com.fangyi.freshui.component.rememberImeVisible
 import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
@@ -181,6 +183,9 @@ sealed interface SettingsCardItem {
  * - 间距：行高下限 [rowMinHeight]（默认 60dp = [SheetFieldHeight]）判在**整卡**而非单行，
  *   整卡内容不足时差额均摊给各行撑高（单行卡与旧「行高 min 60」规格渲染一致）；行内
  *   左右 16，内距画在交互区**内侧**；[SettingsCardItem.Custom] 行仍自带该下限兜底；
+ * - 动效：Nav / Select 行值改写时走 [BlurText] 交叉模糊（旧字模糊淡出、新字从模糊中
+ *   聚焦），右缘钉住（textAlign End）、过渡期宽度只向左让位，尾部箭头不漂；首帧只算
+ *   「出现」不播动效，API 31 以下退化为直接换字；
  * 颜色只取五处主题色：surface（卡底）、onSurface（label）、primary（箭头/开关轨道/行值，
  *   值经 fieldValue 角色）、freshColors.secondaryText（描述）、
  *   freshColors.secondaryGrey（纯文字行标题），深浅模式自动适配。
@@ -334,10 +339,15 @@ private fun SettingsCardRow(item: SettingsCardItem, hazeState: HazeState?) {
     ) {
         SettingsRowText(label = item.label, description = item.description, modifier = Modifier.weight(1f))
         if (rowValue != null) {
-            Text(
-                text = rowValue,
-                style = MaterialTheme.freshTextStyles.fieldValue,
-            )
+            // 值改写时交叉模糊（旧字模糊淡出、新字从模糊中聚焦）。右缘钉住（End 对齐）：
+            // 过渡态容器取新旧较宽者，但宽度只向左让位，文字右缘与尾部箭头全程不动
+            BlurText(text = rowValue, textAlign = TextAlign.End) { value, valueModifier ->
+                Text(
+                    text = value,
+                    modifier = valueModifier,
+                    style = MaterialTheme.freshTextStyles.fieldValue,
+                )
+            }
             Spacer(Modifier.width(6.dp))
         }
         when (item) {

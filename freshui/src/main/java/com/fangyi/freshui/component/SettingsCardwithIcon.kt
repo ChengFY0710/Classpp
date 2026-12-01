@@ -26,9 +26,11 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
@@ -73,6 +75,8 @@ data class SettingsCardwithIconItem(
  * - 字体：label 走 fieldLabel（16sp SemiBold onSurface），描述走 fieldPlaceholder
  *   （14sp/20sp 行高 Normal secondaryText），行值走 fieldValue；
  * - 图标：24dp onSurface（随深浅色模式），与文字间距 12dp；
+ * - 动效：行值改写时走 [BlurText] 交叉模糊（同 [SettingsCard]），右缘钉住（textAlign End）、
+ *   过渡期宽度只向左让位，尾部图标不漂；首帧只算「出现」不播动效，API 31 以下直接换字；
  * - 间距：行高下限 [rowMinHeight]（默认 60dp = [SheetFieldHeight]）判在**整卡**而非单行，
  *   整卡内容不足时差额均摊给各行撑高（单行卡与旧「行高 min 60」规格渲染一致）；行内
  *   左右 16，内距画在交互区**内侧**；
@@ -183,11 +187,17 @@ private fun SettingsCardwithIconRow(item: SettingsCardwithIconItem) {
         )
         Spacer(Modifier.width(12.dp))
         SettingsRowText(label = item.label, description = item.description, modifier = Modifier.weight(1f))
-        if (item.value != null) {
-            Text(
-                text = item.value,
-                style = MaterialTheme.freshTextStyles.fieldValue,
-            )
+        val value = item.value
+        if (value != null) {
+            // 值改写时交叉模糊（旧字模糊淡出、新字从模糊中聚焦）。右缘钉住（End 对齐）：
+            // 过渡态容器取新旧较宽者，但宽度只向左让位，文字右缘与尾部图标全程不动
+            BlurText(text = value, textAlign = TextAlign.End) { text, textModifier ->
+                Text(
+                    text = text,
+                    modifier = textModifier,
+                    style = MaterialTheme.freshTextStyles.fieldValue,
+                )
+            }
             Spacer(Modifier.width(6.dp))
         }
         if (item.trailingIcon != null) {
