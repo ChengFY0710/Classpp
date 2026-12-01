@@ -124,6 +124,8 @@ import com.fangyi.freshui.motion.ProvideOverscroll
 import com.fangyi.freshui.motion.RubberBandLazyColumn
 import com.fangyi.freshui.motion.RubberBandLazyVerticalStaggeredGrid
 import com.fangyi.freshui.motion.TabTransitionState
+import com.fangyi.freshui.motion.blurRevealLayer
+import com.fangyi.freshui.motion.rememberBlurRevealState
 import com.fangyi.classpp.ui.schedule.courseTagColors
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
@@ -931,6 +933,11 @@ fun TodoScreen(
     // 清理：Ok 才清（条目已离场，防残留影响下次完成判定），Err 保留（卡片留在已完成
     // 组，key 必须维持原样）
     var flyDoneKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 完成方向的模糊退场登记（列表项 key 集，TodoList 据此给卡片铺 BlurReveal 退场图层）：
+    // 完成一张卡后，划线动画（与倒计时退场）播完先模糊谢幕，退场播完才落库——落库回流
+    // 移除条目时卡已不可见，其余卡片直接滑合缺口（见 TodoList 的模糊退场移除帧判定）。
+    // 取消完成随时撤销登记，卡片从当前进度重新浮现
+    var leavingDoneKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     val toggleTodoCompleted: (Todo, Boolean, Boolean) -> Unit = { todo, completed, flyIntoDone ->
         val date = todo.dates.firstOrNull()
         // 重复待办但展不开分期日期（无 dates 的异常形态）：与旧行为一致不结算，
@@ -944,9 +951,13 @@ fun TodoScreen(
             // 一次性生效，之后不随重组重算（key 帧间稳定）
             if (completed) {
                 flyDoneKeys = if (flyIntoDone) flyDoneKeys + flyKey else flyDoneKeys - flyKey
+            } else {
+                // 撤销在途的模糊退场（完成后又快速取消）：卡片从当前进度浮现回场
+                leavingDoneKeys = leavingDoneKeys - echoKey
             }
             completionEcho = completionEcho + (echoKey to completed)
             scope.launch {
+                // 停一拍：普通待办等勾选与划线播完，倒计时待办多等倒计时退场与内容跟随
                 delay(
                     if (todo.countdown) {
                         Motion.TodoCountdownCompleteSettleMillis
@@ -954,6 +965,19 @@ fun TodoScreen(
                         Motion.TodoCardCompleteSettleMillis
                     }.toLong(),
                 )
+                // 完成方向且不是同 key 飞入的卡：划线播完先模糊谢幕，播完再落库；
+                // 飞入的卡没有「消失」可言，随落库位移到已完成组即可
+                val blurOut = completed && !flyIntoDone && completionEcho[echoKey] == true
+                if (blurOut) {
+                    leavingDoneKeys = leavingDoneKeys + echoKey
+                    delay(Motion.BlurRevealExitMillis.toLong() + TodoCompleteBlurGraceMillis)
+                }
+                // 期间被反向点击覆盖：本次结算作废，由反向写入自己结算——模糊退场把本次
+                // 结算拉长了两百多毫秒，旧值若此刻落库会晚于反向写入到达，最终态被写反
+                if (completionEcho[echoKey] != completed) {
+                    leavingDoneKeys = leavingDoneKeys - echoKey
+                    return@launch
+                }
                 val result = if (todo.repeat.type != RepeatType.None && date != null) {
                     repository.setOccurrenceCompleted(todo.id, date, completed)
                 } else {
@@ -965,6 +989,7 @@ fun TodoScreen(
                 if (completionEcho[echoKey] == completed) {
                     completionEcho = completionEcho - echoKey
                 }
+                leavingDoneKeys = leavingDoneKeys - echoKey
                 if (!completed && result is TodoOpResult.Ok) {
                     flyDoneKeys = flyDoneKeys - flyKey
                 }
@@ -1204,6 +1229,8 @@ fun TodoScreen(
                         completionEcho = completionEcho,
                         // 「飞入已完成组」登记（见上方 flyDoneKeys）：命中的完成副本同 key 位移
                         flyDoneKeys = flyDoneKeys,
+                        // 完成方向的模糊退场登记：划线播完后卡片模糊谢幕，退场播完才落库
+                        leavingDoneKeys = leavingDoneKeys,
                         onEnterEdit = enterTodoEdit,
                         onToggleSelect = toggleTodoSelect,
                         onToggleSelectAll = toggleTodoSelectAll,
@@ -2250,6 +2277,12 @@ private val TodoListFadeOutSpec: FiniteAnimationSpec<Float> =
     tween(durationMillis = Motion.TodoCardExitMillis, easing = Motion.Accelerate)
 
 /**
+ * 模糊退场播完后多等一帧再落库：保证最后一帧 alpha = 0 已经画出，落库帧移除条目时
+ * 卡片不会残留半透明残影（口径同 BlurReveal 内部的摘节点宽限）。
+ */
+private const val TodoCompleteBlurGraceMillis = 32L
+
+/**
  * 上一次组合渲染的列表条目 key 集（[TodoList] 的退场帧判定读它）。用普通对象而不是快照
  * 状态：它只服务本帧的动画规格选择，写它不该也不必触发重组——若用快照状态，每帧都会因
  * 自己的写入再排一轮重组，反而把动画起步拖后。
@@ -2570,6 +2603,10 @@ private fun TodoList(
     // 「飞入已完成组」的完成副本登记（基础 key 集，宿主持有）：命中的完成副本渲染原
     // key 走同 key 位移「飞入」，其余带 #done 段走退场+入场（见 [Todo.listItemKey]）
     flyDoneKeys: Set<String> = emptySet(),
+    // 完成方向的模糊退场登记（列表项 key 集，宿主持有）：命中的卡按 BlurReveal 退场
+    // （划线播完后才置入），期间节点仍在组合里、alpha 钉 0 保占位——落库回流移除条目时
+    // 卡已不可见，其余卡片直接滑合（见下方的模糊退场移除帧判定）
+    leavingDoneKeys: Set<String> = emptySet(),
     // 长按卡片进编辑（可用性闸门在宿主回调内：特殊分组页关断）；编辑态下卡片长按不触发
     onEnterEdit: (String) -> Unit = {},
     // 编辑态单卡选中切换
@@ -2638,7 +2675,9 @@ private fun TodoList(
     // 折叠、分类菜单显隐、退出编辑收回折叠卡这些「条数不变但有卡退场」的帧同样算数。退场
     // 卡要按 [TodoListFadeOutSpec] 谢幕 TodoCardExitMillis，若其余条目同帧滑合，淡出中的卡
     // 与上移的邻居整段交叠（旧实现只比条数，漏判的正是后一类帧）——延迟规格让退场先谢幕、
-    // 余卡再靠拢。key 清单与 [TodoListKeysMemory] 见 [todoListItemKeys]
+    // 余卡再靠拢。例外：缺失的条目都在模糊退场登记里（勾选完成的卡已播完 BlurReveal
+    // 谢幕、alpha 钉在 0），fadeOut 无从谢幕，余卡直接滑合。key 清单与 [TodoListKeysMemory]
+    // 见 [todoListItemKeys]
     val itemKeys = todoListItemKeys(
         todos = todos,
         sections = sections,
@@ -2651,8 +2690,17 @@ private fun TodoList(
     )
     val keySet = itemKeys.toHashSet()
     val lastItemKeys = remember { TodoListKeysMemory(keySet) }
-    val removalFrame = lastItemKeys.keys.any { it !in keySet }
+    // 本帧新增/移除的条目 key（对比上一帧）：新增的卡播模糊浮现（首帧与滚动进入不播）；
+    // 移除的卡若上一帧都在宿主的模糊退场登记里，说明它们已播完 BlurReveal 谢幕、
+    // 落库只是走形式——不算退场帧，余卡直接滑合，不再空等 fadeOut 的谢幕拍
+    val addedKeys = keySet - lastItemKeys.keys
+    val removedKeys = lastItemKeys.keys - keySet
+    val lastLeavingKeys = remember { TodoListKeysMemory(emptySet()) }
+    val blurredRemoval = removedKeys.isNotEmpty() &&
+        removedKeys.all { it in lastLeavingKeys.keys }
+    val removalFrame = removedKeys.isNotEmpty() && !blurredRemoval
     lastItemKeys.keys = keySet
+    lastLeavingKeys.keys = leavingDoneKeys
     // 本帧列表项共用的避让规格：退场帧延迟启动；其余（新增 / 排序 / 跨组移动 / 同 key 飞入
     // 已完成组——key 集不变、无条目退场）维持同帧起步，立即反馈的位移不拖后一拍
     val placeSpec: FiniteAnimationSpec<IntOffset> =
@@ -2822,20 +2870,12 @@ private fun TodoList(
                 if (editing || section !in collapsedSections) {
                     group.forEachIndexed { cardIndex, todo ->
                         item(key = todo.listItemKey(flyDoneKeys)) {
-                            TodoCard(
-                                todo = todo,
-                                // 完成态先经乐观回显覆盖（见 TodoScreen 的 completionEcho）
-                                completed = completionEcho[todo.listItemKey(flyDoneKeys)] ?: todo.completed,
-                                tagColors = tagColors,
-                                overdue = section == TodoSection.Overdue,
-                                editing = editing,
-                                selected = todo.id in selectedTodoIds,
-                                swipeCoordinator = swipeCoordinator,
-                                onDelete = { onDeleteTodo(todo.id) },
-                                onTogglePinned = { onTogglePinned(todo.id, !todo.pinned) },
-                                // 编辑态点卡片（任意位置）切换选中，常规态拉起详情浮层
-                                onClick = { if (editing) onToggleSelect(todo.id) else onTodoClick(todo) },
-                                onLongClick = { onEnterEdit(todo.id) },
+                            val itemKey = todo.listItemKey(flyDoneKeys)
+                            // 模糊浮现/退场图层（见 TodoCardBlurReveal）：运行期补位的卡
+                            // 模糊浮现，完成方向的卡划线播完后模糊谢幕
+                            TodoCardBlurReveal(
+                                leaving = itemKey in leavingDoneKeys,
+                                entering = itemKey in addedKeys,
                                 modifier = Modifier
                                     .animateItem(
                                         fadeInSpec = TodoListFadeInSpec,
@@ -2845,7 +2885,25 @@ private fun TodoList(
                                     .padding(
                                         bottom = if (cardIndex < group.lastIndex) CardSectionSpacing else 0.dp,
                                     ),
-                            ) { onCardToggleCompleted(todo, it) }
+                            ) {
+                                TodoCard(
+                                    todo = todo,
+                                    // 完成态先经乐观回显覆盖（见 TodoScreen 的 completionEcho）
+                                    completed = completionEcho[itemKey] ?: todo.completed,
+                                    tagColors = tagColors,
+                                    overdue = section == TodoSection.Overdue,
+                                    editing = editing,
+                                    selected = todo.id in selectedTodoIds,
+                                    swipeCoordinator = swipeCoordinator,
+                                    onDelete = { onDeleteTodo(todo.id) },
+                                    onTogglePinned = { onTogglePinned(todo.id, !todo.pinned) },
+                                    // 编辑态点卡片（任意位置）切换选中，常规态拉起详情浮层
+                                    onClick = {
+                                        if (editing) onToggleSelect(todo.id) else onTodoClick(todo)
+                                    },
+                                    onLongClick = { onEnterEdit(todo.id) },
+                                ) { onCardToggleCompleted(todo, it) }
+                            }
                         }
                     }
                 }
@@ -2866,6 +2924,41 @@ private fun Todo.sourceLabel(): String? {
     val badge = LocalTodoSourceBadges.current[source] ?: return null
     return (sourceDetail?.takeIf { it.isNotBlank() } ?: schoolText(badge))
         .takeIf { it !in tags }
+}
+
+/**
+ * 列表卡的模糊浮现 / 模糊退场图层（BlurReveal 的图层入口：rememberBlurRevealState +
+ * Modifier.blurRevealLayer）：透明度、上浮、缩放、散焦四合一，与全项目元素浮现同一口径。
+ *
+ * 与 [BlurReveal] 包装器的分工：条目在退场播完后仍留在组合里（alpha 钉 0 保占位），
+ * 等落库回流把 LazyColumn 条目整体移除——占位与节点的释放交给列表，不会「节点先撤、
+ * 占位先塌」。入场停稳后图层撤走（稳态零代价）。
+ *
+ * - 浮现（[entering]）：运行期新增的卡（新建待办 / 取消完成回场 / 展开折叠组等）首次
+ *   组合即模糊浮现；首帧（打开页面）与滚动进入不播（BlurReveal「首次组合只是出现
+ *   不是变化」）；
+ * - 退场（[leaving]）：完成方向划线（与倒计时退场）播完后由宿主置位，卡片播
+ *   BlurReveal 退场；快速取消完成时翻回，动画从当前进度重新浮现。
+ *
+ * @param leaving 是否正在模糊退场（宿主登记，见 TodoScreen 的 leavingDoneKeys）
+ * @param entering 首次组合是否播入场（宿主按本帧新增的条目 key 下发）
+ * @param modifier 落在外层 Box 上（animateItem 与卡间距内距由调用点组装）
+ */
+@Composable
+private fun TodoCardBlurReveal(
+    leaving: Boolean,
+    entering: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val reveal = rememberBlurRevealState(visible = !leaving, animateEnter = entering)
+    Box(
+        modifier = modifier.then(
+            if (reveal.isAnimating) Modifier.blurRevealLayer(reveal) else Modifier,
+        ),
+    ) {
+        content()
+    }
 }
 
 /**
