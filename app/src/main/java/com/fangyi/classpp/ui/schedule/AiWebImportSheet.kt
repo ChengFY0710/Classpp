@@ -212,9 +212,10 @@ internal fun AiWebImportSheet(
 
     // 冻结 / 读取 / 识别共用同一条「页面不可交互」判定：标题、地址栏锁定与底部提示都看它
     val busy = cardVisible || extracting || recognizing
-    // 模型 / 思考强度胶囊：与 AI 对话浮层同一显隐条件（多模型 / 多推理等级才出现）
+    // 模型 / 思考强度胶囊：与 AI 对话浮层同一显隐条件（模型胶囊有模型就出现，单模型也显示；
+    // 思考强度胶囊多推理等级才出现）
     val modelOptions = activeAiConnection.modelOptions
-    val showModelChip = aiConfigured && modelOptions.size > 1
+    val showModelChip = aiConfigured && modelOptions.isNotEmpty()
     val reasoningConfig = activeAiConnection.modelConfig(activeAiConnection.model)
     val reasoningLevels = reasoningConfig.reasoningLevels
     val showReasoningChip = aiConfigured && reasoningLevels.size > 1

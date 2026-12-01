@@ -974,10 +974,11 @@ fun AiChatOverlay(
                 } else {
                     null
                 }
-            // 模型胶囊只在本方案保存了多个模型时出现：单模型保持原输入栏布局；
-            // 思考强度胶囊只在该模型配置了多个推理等级时出现，与模型胶囊同排
+            // 模型胶囊只要有可展示的模型就出现（单模型也显示，点开菜单只有一个已选项），
+            // 让「当前用的哪个模型」始终可见；思考强度胶囊仍只在该模型配置了多个推理等级
+            // 时出现，与模型胶囊同排
             val modelOptions = activeConnection.modelOptions
-            val showModelChip = configured && modelOptions.size > 1
+            val showModelChip = configured && modelOptions.isNotEmpty()
             val reasoningConfig = activeConnection.modelConfig(activeConnection.model)
             val reasoningLevels = reasoningConfig.reasoningLevels
             val showReasoningChip = configured && reasoningLevels.size > 1
