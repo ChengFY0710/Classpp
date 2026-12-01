@@ -18,6 +18,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -51,9 +52,9 @@ import com.fangyi.classpp.data.model.TimeText
  * 明日课程（标题周次 / 星期与「明日 N 节」计数都取明日，课行不带倒计时）；明日也没课 → 留在
  * 今天：上完了走「今日课程已结束」，本来没课走「今天没有课」。
  *
- * 版式：行卡按可用高度显式均分等高（首末行贴边、不留底部空条）、色条通高胶囊、行间距
- * [RowGap] = 8dp 折进行槽位顶部内缩（不占列的子元素名额，见 [CourseSlot]）、不画 1dp
- * 描边壳。上完的课立即隐藏，窗口从当前节 / 下一节开始（[visibleRows]）；剩余课程少于
+ * 版式：行卡按权重弹性铺满（不留底部空条）、色条通高胶囊、行间距 [RowGap] = 8dp 均分到
+ * 行槽位上下内缩（首行不留顶、末行不留底，不占列的子元素名额，见 [CourseSlot]）、不画
+ * 1dp 描边壳。上完的课立即隐藏，窗口从当前节 / 下一节开始（[visibleRows]）；剩余课程少于
  * 可见行时用补白卡补满，所有行卡等高。
  * 标题行首是 17dp 日历图标（`ic_calendar_regular`，按 onSurface tint，含无课表态），居 20dp
  * 行高内、与标题留 5dp——不改变标题行高度和标题↔首卡间距。
@@ -71,13 +72,10 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
     val insetTop = state.insetTopDp.dp
     val insetBottom = state.insetBottomDp.dp
     // 行数按「扣掉适应布局内缩后的可用高度」计算（200dp 起启用 3 行，低于 200dp 最多 2 行）
-    val contentHeight = LocalSize.current.height - insetTop - insetBottom
-    val maxRows = maxRowsForHeight(contentHeight)
+    val maxRows = maxRowsForHeight(LocalSize.current.height - insetTop - insetBottom)
     // 今天：隐藏上完的课；明日模式：明日课程全部展示。
     // 今天无课可上且明日也没课 → 空列表 → 空态
     val rows = state.visibleRows(maxRows)
-    // 行卡显式等高：等权铺满时首行槽没有行距内缩，首张卡会比其余卡高一个 RowGap
-    val rowHeight = rowHeightFor(contentHeight, maxRows)
     val openApp = actionStartActivity(
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
@@ -167,7 +165,7 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                     // 剩余课程先渲染，不足的可见行用补白卡补满：行高始终均分，单行不拉伸
                     val placeholderCount = (maxRows - rows.size).coerceAtLeast(0)
                     rows.forEachIndexed { index, entry ->
-                        CourseSlot(topGap = index > 0, rowHeight = rowHeight) {
+                        CourseSlot(index = index, slots = maxRows) {
                             CourseRow(
                                 entry = entry,
                                 nowMinute = state.nowMinute,
@@ -175,8 +173,8 @@ internal fun TodayCoursesWidgetContent(state: TodayCoursesWidgetState) {
                             )
                         }
                     }
-                    repeat(placeholderCount) {
-                        CourseSlot(topGap = true, rowHeight = rowHeight) {
+                    repeat(placeholderCount) { slotIndex ->
+                        CourseSlot(index = rows.size + slotIndex, slots = maxRows) {
                             CoursePlaceholder(
                                 colors = colors,
                                 modifier = GlanceModifier.fillMaxSize(),
@@ -299,31 +297,44 @@ private fun CoursePlaceholder(
 }
 
 /**
- * 行槽位：显式高度 = 行卡高度 + 行距，行距折成槽位顶部内缩（首行不留），内层卡填满槽位，
- * 所有行卡等高、首末行分别贴住标题下间距与卡底内距。
+ * 行槽位：权重铺满剩余高度，行间距 [RowGap] 均分到槽位的上下内缩，内层卡填满槽位。
  *
- * 不能用等权铺满：权重均分的是「槽位」而不是「卡」，首行槽没有行距内缩，首张卡会比其余
- * 卡高一个 [RowGap]，卡片高度就不一致了。
+ * 行距不能只做在「非首行」槽位的顶部内缩：权重均分的是槽位而不是卡，首行槽没有内缩时
+ * 首张卡会比其余卡高一个 [RowGap]。改为槽 i 顶缩 = 8i/n、底缩 = 8(n-1-i)/n 后，每张卡 =
+ * 槽高 - 顶缩 - 底缩（顶缩 + 底缩 恒为 8(n-1)/n）→ 所有卡等高；相邻卡间距 = 上槽底缩 +
+ * 下槽顶缩 = 恒 8dp；首槽顶缩 0、末槽底缩 0 → 首卡贴标题下间距、末卡贴卡底内距。
  *
- * 行距必须做在槽位内缩而不是用独立 Spacer 子元素：Glance 容器最多 10 个子元素，超出部分
+ * 也不能改成按 LocalSize 算显式高度：桌面实际给的像素区与 LocalSize 不保证严格相等，
+ * 固定高度总和略超出就会被裁切；权重始终按实际剩余空间分配，不会溢出。
+ *
+ * 间距必须做在槽位内缩而不是用独立 Spacer 子元素：Glance 容器最多 10 个子元素，超出部分
  * 会被静默截断。独立 Spacer 时 5 行档凑出 2 + 5 + 4 = 11 个，末行被丢掉且最后一个保留的
  * 子元素恰好是行距 Spacer，底部留白变成 12 + 8dp。
  */
 @Composable
-private fun CourseSlot(
-    topGap: Boolean,
-    rowHeight: Dp,
+private fun ColumnScope.CourseSlot(
+    index: Int,
+    slots: Int,
     content: @Composable () -> Unit,
 ) {
     Box(
         modifier = GlanceModifier
+            .defaultWeight()
             .fillMaxWidth()
-            .height(rowHeight + if (topGap) RowGap else 0.dp)
-            .padding(top = if (topGap) RowGap else 0.dp),
+            .padding(
+                top = slotTopGap(index, slots),
+                bottom = slotBottomGap(index, slots),
+            ),
     ) {
         content()
     }
 }
+
+/** 槽位顶缩：第 [index] 槽 = 8×index/slots，首槽为 0。 */
+internal fun slotTopGap(index: Int, slots: Int): Dp = RowGap * index / slots
+
+/** 槽位底缩：第 [index] 槽 = 8×(slots-1-index)/slots，末槽为 0。 */
+internal fun slotBottomGap(index: Int, slots: Int): Dp = RowGap * (slots - 1 - index) / slots
 
 /** 3 行档的最小组件高度（扣掉适应布局内缩后）：低于它最多 2 行。 */
 private val ThreeRowMinHeight = 200.dp
@@ -343,20 +354,10 @@ internal fun maxRowsForHeight(height: Dp): Int {
     return (3 + extraRows).coerceAtMost(MaxRows)
 }
 
-/**
- * 行卡实际高度：可用行区（组件高 - 卡内距 - 标题行 - 标题下间距）扣掉行距合计后按 [rows]
- * 均分。行距折在槽位顶部内缩（见 [CourseSlot]），首末行贴边，所有行卡等高。
- */
-internal fun rowHeightFor(height: Dp, rows: Int): Dp {
-    if (rows <= 0) return 0.dp
-    val usable = height - CardPaddingTop - CardPaddingBottom - HeaderHeight - HeaderGap
-    return (usable - RowGap * (rows - 1)) / rows
-}
-
 // ---- 几何（卡面左右 12 / 上 10 / 下 12、标题↔首卡 6、卡片间距 8；
 // 14sp+12sp 两行约 31.5dp：4×2 基准 157dp（真机实测 2 格高度）内容区 109dp 放 2 行；
 // 200dp 起启用 3 行） ----
-// 行卡显式等高：[MinRowHeight] 只用于按高度数行数，实际行高由 [rowHeightFor] 按可用高度均分。
+// 行卡等高由行距均分到槽位上下内缩实现（见 [CourseSlot]），实际行高由 weight 均分。
 // 适应布局档位（WidgetLayoutMode）的上下内缩在内容里扣除后再算行数。
 // HyperOS（小米系）桌面组件按系统规范用 24dp 外框圆角，其余 20dp。
 // 注：Glance 的 cornerRadius 只在 Android 12+ 生效，更低版本回退直角；这是平台限制，

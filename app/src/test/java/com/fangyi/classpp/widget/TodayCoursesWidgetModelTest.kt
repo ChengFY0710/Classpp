@@ -163,25 +163,29 @@ class TodayCoursesWidgetModelTest {
     }
 
     @Test
-    fun rowHeightDividesUsableHeightEqually() {
-        // 行区 = 组件高 - 卡内距 22 - 标题行 20 - 标题下间距 6；行距 8×（行数-1）折进槽位
-        // 157dp、2 行：行区 109 → (109 - 8) / 2 = 50.5dp
-        assertEquals(50.5f, rowHeightFor(157.dp, rows = 2).value, 0.01f)
-        // 200dp、3 行：行区 152 → (152 - 16) / 3 ≈ 45.33dp
-        assertEquals(45.333f, rowHeightFor(200.dp, rows = 3).value, 0.01f)
-        // 无行可放时不产生高度
-        assertEquals(0f, rowHeightFor(157.dp, rows = 0).value, 0.01f)
-    }
-
-    @Test
-    fun explicitRowHeightsPreserveTotalHeight() {
-        // 回归（首张卡高一个 RowGap）：等高行卡 × 行数 + 行距合计必须恰好铺满行区，
-        // 即首末行贴边、总高与行距都不变，只有每张卡高度变得一致
-        listOf(110.dp, 140.dp, 157.dp, 200.dp, 260.dp, 400.dp).forEach { height ->
-            val rows = maxRowsForHeight(height)
-            val total = rowHeightFor(height, rows) * rows + 8.dp * (rows - 1)
-            assertEquals((height - 48.dp).value, total.value, 0.01f)
+    fun slotInsetsKeepCardsEqualAndGapsConstant() {
+        // 回归 1（首张卡高一个 RowGap）：顶缩 + 底缩恒等 → 权重均分下所有卡等高
+        // 回归 2（显式高度被裁切）：槽位全部走权重，不依赖 LocalSize 与实际高度严格一致
+        val slots = 5
+        val insetTotal = 8f * (slots - 1) / slots
+        (0 until slots).forEach { index ->
+            assertEquals(
+                insetTotal,
+                (slotTopGap(index, slots) + slotBottomGap(index, slots)).value,
+                0.001f,
+            )
+            if (index < slots - 1) {
+                // 相邻卡间距 = 本槽底缩 + 下槽顶缩 = 恒 8dp
+                assertEquals(
+                    8f,
+                    (slotBottomGap(index, slots) + slotTopGap(index + 1, slots)).value,
+                    0.001f,
+                )
+            }
         }
+        // 首槽不留顶缩、末槽不留底缩：首末卡分别贴住标题下间距与卡底内距
+        assertEquals(0f, slotTopGap(0, slots).value, 0.001f)
+        assertEquals(0f, slotBottomGap(slots - 1, slots).value, 0.001f)
     }
 
     @Test
