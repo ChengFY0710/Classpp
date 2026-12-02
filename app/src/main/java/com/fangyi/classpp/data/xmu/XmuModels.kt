@@ -19,7 +19,10 @@ data class XmuTodoListDto(
     @SerialName("todo_list") val todoList: List<XmuTodoDto>,
 )
 
-/** `/api/todos` 的单条待办；`type` 实测只有 "homework"，其他取值未知、解析保持容错 */
+/**
+ * `/api/todos` 的单条待办；`type` 实测有 "homework" 与 "exam"（测验，end_time 可为 null），
+ * 其他取值未知、解析保持容错
+ */
 @Serializable
 data class XmuTodoDto(
     val id: Long = 0,

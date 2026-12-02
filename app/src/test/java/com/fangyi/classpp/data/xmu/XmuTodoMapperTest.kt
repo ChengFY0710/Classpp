@@ -84,6 +84,26 @@ class XmuTodoMapperTest {
     }
 
     @Test
+    fun `实测响应夹具 - 无截止测验导入且备注走 exam 路由`() {
+        val list = decodeFixture("todos-2026-12-02.json").todoList
+        val exam = list.first { it.id == 46476L }
+
+        val todo = (XmuTodoMapper.map(exam, now) as XmuMapOutcome.Mapped).todo
+        assertEquals("xmu-109547-46476", todo.id)
+        assertEquals("期末选择题练习", todo.name)
+        assertEquals(TodoTimeKind.None, todo.timeKind)
+        assertNull(todo.deadlineDate)
+        assertNull(todo.deadlineMinute)
+        assertFalse(todo.countdown)
+        assertEquals(XmuTodoMapper.AUTO_GROUP_KEY_QUIZ, XmuTodoMapper.autoGroupKey(exam.type))
+        assertTrue(
+            todo.note.contains(
+                "https://lnt.xmu.edu.cn/course/109547/learning-activity#/exam/46476",
+            ),
+        )
+    }
+
+    @Test
     fun `已锁定条目 includeClosedOrOverdue 时放行`() {
         val locked = decodeFixture("todos-edge.json").todoList.first { it.id == 2003L }
         assertTrue(XmuTodoMapper.map(locked, now) is XmuMapOutcome.Skipped)
@@ -119,6 +139,19 @@ class XmuTodoMapperTest {
             SkipReason.NoDeadline,
             (XmuTodoMapper.map(base.copy(endTime = "  "), now) as XmuMapOutcome.Skipped).reason,
         )
+
+        // 测验（exam）无截止照常导入：只设课程备注与链接，不设截止
+        val exam = base.copy(type = "exam")
+        assertTrue(XmuTodoMapper.map(exam.copy(endTime = null), now) is XmuMapOutcome.Mapped)
+        assertTrue(XmuTodoMapper.map(exam.copy(endTime = "  "), now) is XmuMapOutcome.Mapped)
+        // 非空但解析不了仍是接口形态变化信号，测验也不静默导入
+        assertEquals(
+            SkipReason.DeadlineUnparseable,
+            (XmuTodoMapper.map(
+                exam.copy(endTime = "2026-11-04T18:30:00+08:00"),
+                now,
+            ) as XmuMapOutcome.Skipped).reason,
+        )
     }
 
     @Test
@@ -132,9 +165,11 @@ class XmuTodoMapperTest {
             XmuTodoMapper.autoGroupKey("  HOMEWORK  "),
         )
         assertEquals(XmuTodoMapper.AUTO_GROUP_KEY_QUIZ, XmuTodoMapper.autoGroupKey("quiz"))
-        assertNull(XmuTodoMapper.autoGroupKey("exam"))
+        assertEquals(XmuTodoMapper.AUTO_GROUP_KEY_QUIZ, XmuTodoMapper.autoGroupKey("exam"))
+        assertEquals(XmuTodoMapper.AUTO_GROUP_KEY_QUIZ, XmuTodoMapper.autoGroupKey("  EXAM  "))
         assertNull(XmuTodoMapper.autoGroupKey(""))
         assertNull(XmuTodoMapper.autoGroupKey("   "))
+        assertNull(XmuTodoMapper.autoGroupKey("material"))
     }
 
     @Test

@@ -12,8 +12,9 @@ sealed interface XmuMapOutcome {
 
 /**
  * 跳过原因（预览摘要聚合展示；InvalidId/NotStudent 属接口异常形态，计入「无效」）。
- * [NoDeadline]（end_time 为空）是合法业务形态；[DeadlineUnparseable]（非空但解析失败）
- * 是接口形态变化的信号，UI 单独提示，不能混在「无截止」里静默跳过。
+ * [NoDeadline]（end_time 为空）是合法业务形态——作业类无截止不导入，测验（exam/quiz）
+ * 无截止照常导入；[DeadlineUnparseable]（非空但解析失败）是接口形态变化的信号，
+ * UI 单独提示，不能混在「无截止」里静默跳过。
  */
 enum class SkipReason {
     NotStudent, InvalidId, BlankTitle, NoDeadline, DeadlineUnparseable, Locked, Overdue,
@@ -24,7 +25,8 @@ enum class SkipReason {
  *
  * 本地 id 取确定性 `xmu-{courseId}-{activityId}`：重复同步天然幂等——再次导入只会撞
  * [com.fangyi.classpp.data.TodoError.DuplicateId]，不会产生重复待办。只设截止
- * （timeKind=None + deadline 成对）、不设时段/日期；只增不改，不写回远端。
+ * （timeKind=None + deadline 成对，无截止的测验则两者皆空）、不设时段/日期；只增不改，
+ * 不写回远端。
  */
 object XmuTodoMapper {
 
@@ -39,14 +41,18 @@ object XmuTodoMapper {
     val AUTO_GROUP_KEY_ORDER = listOf(AUTO_GROUP_KEY_HOMEWORK, AUTO_GROUP_KEY_QUIZ)
 
     /**
-     * 远端 `type` → 自动分组键；大小写/首尾空白容错。只映射已确认的 `homework`/`quiz`，
-     * 其他取值（含空串）返回 null——未知类型不猜、保持未分组。
+     * 远端 `type` → 自动分组键；大小写/首尾空白容错。`homework` 归作业组，
+     * `exam`（平台实测的测验类型，如「期末选择题练习」）/`quiz` 归测验组，其他取值
+     * （含空串）返回 null——未知类型不猜、保持未分组。
      */
     fun autoGroupKey(type: String): String? = when (type.trim().lowercase()) {
         "homework" -> AUTO_GROUP_KEY_HOMEWORK
-        "quiz" -> AUTO_GROUP_KEY_QUIZ
+        "exam", "quiz" -> AUTO_GROUP_KEY_QUIZ
         else -> null
     }
+
+    /** 是否测验类条目（exam/quiz）：无截止照常导入的判定口径 */
+    fun isQuizType(type: String): Boolean = autoGroupKey(type) == AUTO_GROUP_KEY_QUIZ
 
     /**
      * 远端唯一键（课程 + activity id）：buildPlan 去重与 entries 映射（内存/落盘）的统一键。
@@ -85,15 +91,23 @@ object XmuTodoMapper {
             null
         }
 
-    /** 跳转链接：页面现有路由格式（推导自站内链接；平台改版则退化为课程主页，见指导 §2.4） */
-    fun activityUrl(dto: XmuTodoDto): String =
-        "https://lnt.xmu.edu.cn/course/${dto.courseId}/learning-activity#/${dto.id}"
+    /** 跳转链接：作业走活动路由 `#/{id}`，测验（exam）走测验路由 `#/exam/{id}`（实测 2026-12-02） */
+    fun activityUrl(dto: XmuTodoDto): String {
+        val route = if (dto.type.trim().equals("exam", ignoreCase = true)) {
+            "#/exam/${dto.id}"
+        } else {
+            "#/${dto.id}"
+        }
+        return "https://lnt.xmu.edu.cn/course/${dto.courseId}/learning-activity$route"
+    }
 
     /**
      * 映射一条远端待办；不满足导入条件返回 Skipped（原因见 [SkipReason]）：
      * 非学生 / id 非法 / 标题空白 / 截止缺失或解析失败，以及默认滤掉的已锁定与已过期
      * （[includeClosedOrOverdue]=true 时后两类放行，预留给设置开关）。
      * 截止为空与「非空但解析不了」分开计数：后者是接口形态变化的信号。
+     * 无截止的测验（exam/quiz）照常导入（只设课程备注与链接、不设截止），
+     * 其他类型无截止仍按 [SkipReason.NoDeadline] 跳过。
      */
     fun map(
         dto: XmuTodoDto,
@@ -106,11 +120,18 @@ object XmuTodoMapper {
         if (name.isEmpty()) return XmuMapOutcome.Skipped(SkipReason.BlankTitle)
         val end = dto.endTime
         val deadline = XmuTime.parseDeadline(end)
-            ?: return XmuMapOutcome.Skipped(
-                if (end.isNullOrBlank()) SkipReason.NoDeadline else SkipReason.DeadlineUnparseable,
-            )
+        if (deadline == null) {
+            if (!end.isNullOrBlank()) {
+                return XmuMapOutcome.Skipped(SkipReason.DeadlineUnparseable)
+            }
+            if (!isQuizType(dto.type)) {
+                return XmuMapOutcome.Skipped(SkipReason.NoDeadline)
+            }
+        }
         if (dto.isLocked && !includeClosedOrOverdue) return XmuMapOutcome.Skipped(SkipReason.Locked)
-        if (!includeClosedOrOverdue && XmuTime.isOverdue(deadline, nowMillis)) {
+        if (deadline != null && !includeClosedOrOverdue &&
+            XmuTime.isOverdue(deadline, nowMillis)
+        ) {
             return XmuMapOutcome.Skipped(SkipReason.Overdue)
         }
         return XmuMapOutcome.Mapped(
@@ -118,9 +139,9 @@ object XmuTodoMapper {
                 id = localId(dto),
                 name = name,
                 timeKind = TodoTimeKind.None,
-                deadlineDate = deadline.date,
-                deadlineMinute = deadline.minute,
-                countdown = true,
+                deadlineDate = deadline?.date,
+                deadlineMinute = deadline?.minute,
+                countdown = deadline != null,
                 note = buildNote(dto),
                 source = SOURCE_XMU,
                 sourceDetail = dto.courseName.trim().ifEmpty { null },

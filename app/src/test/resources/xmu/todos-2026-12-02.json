@@ -1,0 +1,56 @@
+{
+  "todo_list": [
+    {
+      "course_code": "20262027113013001020201",
+      "course_id": 105713,
+      "course_name": "计算机科学与技术导论",
+      "course_type": 1,
+      "end_time": "2026-12-07T15:59:00Z",
+      "id": 1048428,
+      "is_locked": false,
+      "is_student": true,
+      "prerequisites": [],
+      "title": "Talk12",
+      "type": "homework"
+    },
+    {
+      "course_code": "202620271U1030160000657",
+      "course_id": 109547,
+      "course_name": "毛泽东思想和中国特色社会主义理论体系概论",
+      "course_type": 1,
+      "end_time": null,
+      "id": 46476,
+      "is_locked": false,
+      "is_student": true,
+      "prerequisites": [],
+      "title": "期末选择题练习",
+      "type": "exam"
+    },
+    {
+      "course_code": "202620271U1030800001502",
+      "course_id": 111149,
+      "course_name": "视觉传达设计与应用",
+      "course_type": 1,
+      "end_time": "2026-12-31T15:59:00Z",
+      "id": 1025592,
+      "is_locked": false,
+      "is_student": true,
+      "prerequisites": [],
+      "title": "单元形繁殖构成",
+      "type": "homework"
+    },
+    {
+      "course_code": "202620271U1030800001502",
+      "course_id": 111149,
+      "course_name": "视觉传达设计与应用",
+      "course_type": 1,
+      "end_time": "2027-01-15T02:00:00Z",
+      "id": 1046814,
+      "is_locked": false,
+      "is_student": true,
+      "prerequisites": [],
+      "title": "色彩提取作业",
+      "type": "homework"
+    }
+  ]
+}
