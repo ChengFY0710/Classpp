@@ -571,7 +571,6 @@
     <string name="adjust_list_empty">暂无调课记录，在课表中长按课程即可添加调课</string>
     <string name="adjust_section_source">原课次</string>
     <string name="adjust_section_target">调到</string>
-    <string name="adjust_source_week_hint">选择要调整的周次，灰显为这门课不上课的周</string>
     <string name="adjust_target_week">调到第几周</string>
     <string name="adjust_target_day">调到星期几</string>
     <string name="adjust_target_slot">调到第几节</string>
@@ -579,6 +578,7 @@
     <string name="adjust_slot_value">第 %1$d 节</string>
     <string name="adjust_slot_with_time">第 %1$d 节 · %2$s</string>
     <string name="adjust_source_summary">第 %1$d 周 %2$s %3$s</string>
+    <string name="adjust_occurrence_date_time">%1$s | %2$s</string>
     <string name="adjust_target_summary">第 %1$d 周 %2$s %3$s</string>
     <string name="adjust_summary_arrow">%1$s → %2$s</string>
     <string name="adjust_weekend_hidden">当前为 5 天课表，周末列不显示，需要切换到 7 天视图查看这节课</string>

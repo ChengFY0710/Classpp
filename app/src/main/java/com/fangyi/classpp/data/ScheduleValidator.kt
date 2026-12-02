@@ -5,6 +5,7 @@ import com.fangyi.classpp.data.model.MAX_SLOT_DURATION
 import com.fangyi.classpp.data.model.MIN_SLOT_DURATION
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.TimeText
+import com.fangyi.classpp.data.model.changesAppearance
 
 /**
  * 课表纯函数校验（R2–R15）。无 I/O、不修改输入，返回**全部**错误而非 fail-fast，
@@ -290,7 +291,9 @@ object ScheduleValidator {
                 if (adj.toWeek == adj.fromWeek &&
                     adj.toDayOfWeek == course.dayOfWeek &&
                     adj.toStartSlot == course.startSlot &&
-                    adj.toSpan == course.span
+                    adj.toSpan == course.span &&
+                    // 位置不变但换了教师/地点仍是有效调课（临时换老师/教室）
+                    !adj.changesAppearance(course)
                 ) {
                     errors += ScheduleError.AdjustmentUnchanged(adj.id, course.name)
                     targetUsable = false

@@ -320,7 +320,7 @@ object AiPromptBuilder {
         } else {
             "第${occurrence.startSlot}-${occurrence.endSlot}节"
         }
-        val location = occurrence.course.location.takeIf { it.isNotBlank() }?.let { " @$it" } ?: ""
+        val location = occurrence.location.takeIf { it.isNotBlank() }?.let { " @$it" } ?: ""
         return "- $range ${start.startTime}-${end.endTime} ${occurrence.course.name}$location"
     }
 

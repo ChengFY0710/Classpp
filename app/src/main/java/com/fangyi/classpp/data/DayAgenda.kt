@@ -36,7 +36,7 @@ fun Schedule.agendaOn(date: IsoDate): List<DayAgendaEntry> =
         DayAgendaEntry(
             courseId = occurrence.course.id,
             name = occurrence.course.name,
-            location = occurrence.course.location,
+            location = occurrence.location,
             color = occurrence.course.color,
             startMinute = startMinute,
             endMinute = endMinute,

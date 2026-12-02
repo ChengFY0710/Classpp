@@ -208,7 +208,7 @@ internal fun DayAdjustSheet(
                             course = occurrence.course,
                             detail = listOfNotNull(
                                 slotRangeText(occurrence.startSlot, occurrence.span),
-                                occurrence.course.location.takeIf { it.isNotBlank() },
+                                occurrence.location.takeIf { it.isNotBlank() },
                             ).joinToString(" · "),
                         )
                     }

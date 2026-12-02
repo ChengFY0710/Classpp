@@ -2,6 +2,7 @@ package com.fangyi.classpp.data
 
 import com.fangyi.classpp.data.model.CourseAdjustment
 import com.fangyi.classpp.data.model.Schedule
+import com.fangyi.classpp.data.model.changesAppearance
 import com.fangyi.classpp.data.model.newUuid
 
 /**
@@ -72,10 +73,12 @@ fun buildDayMovePlan(
             )
         } else {
             // 调课卡：跟着当天整体平移，只改目标周/星期；回到课程原位置时直接撤销记录
+            // （只换了教师/地点的记录回原位仍有效，不能撤销）
             val returnsHome = targetWeek == existing.fromWeek &&
                 targetDay == course.dayOfWeek &&
                 existing.toStartSlot == course.startSlot &&
-                existing.toSpan == course.span
+                existing.toSpan == course.span &&
+                !existing.changesAppearance(course)
             when {
                 returnsHome -> removals += existing.id
                 existing.toWeek == targetWeek && existing.toDayOfWeek == targetDay -> Unit

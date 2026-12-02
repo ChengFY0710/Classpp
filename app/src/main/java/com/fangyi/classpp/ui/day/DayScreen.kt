@@ -2567,7 +2567,8 @@ private data class TodayCourse(
  *
  * 调课口径统一走 [occurrencesOn]：源课次在源日期消失，调课卡在目标日期以目标节次出现。
  * 返回的 [TodayCourse.entry] 已把 dayOfWeek/startSlot/span 改写成当天有效值——下游
- * （上课提醒卡、时间轴）只认这三个字段；调课 id 一并带出，点进详情显示目标位置。
+ * （上课提醒卡、时间轴）只认这些字段；教师/地点同样取有效值（调课可单独改）；
+ * 调课 id 一并带出，点进详情显示目标位置。
  *
  * 上课提醒卡（[dayCourseAlertData]）与时间轴任务卡（[dayTasks]）共用同一取课口径。
  */
@@ -2578,6 +2579,8 @@ private fun todayCourses(schedule: Schedule, today: IsoDate): List<TodayCourse> 
                 dayOfWeek = occurrence.dayOfWeek,
                 startSlot = occurrence.startSlot,
                 span = occurrence.span,
+                teacher = occurrence.teacher,
+                location = occurrence.location,
             ),
             adjustmentId = occurrence.adjustment?.id,
         )

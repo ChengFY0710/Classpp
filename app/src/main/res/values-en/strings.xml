@@ -449,7 +449,6 @@
     <string name="adjust_list_empty">No rescheduled classes. Long-press a course in the schedule to add one.</string>
     <string name="adjust_section_source">Original class</string>
     <string name="adjust_section_target">Move to</string>
-    <string name="adjust_source_week_hint">Pick the week to move; gray weeks have no class.</string>
     <string name="adjust_target_week">Target week</string>
     <string name="adjust_target_day">Weekday</string>
     <string name="adjust_target_slot">Starting period</string>
@@ -457,6 +456,7 @@
     <string name="adjust_slot_value">Period %1$d</string>
     <string name="adjust_slot_with_time">Period %1$d · %2$s</string>
     <string name="adjust_source_summary">Week %1$d %2$s %3$s</string>
+    <string name="adjust_occurrence_date_time">%1$s | %2$s</string>
     <string name="adjust_target_summary">Week %1$d %2$s %3$s</string>
     <string name="adjust_summary_arrow">%1$s → %2$s</string>
     <string name="adjust_weekend_hidden">This is a 5-day schedule; weekend columns are hidden. Switch to the 7-day view to see this class.</string>

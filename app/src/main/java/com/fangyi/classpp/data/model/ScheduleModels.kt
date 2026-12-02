@@ -136,7 +136,8 @@ data class CourseEntry(
 
 /**
  * 一次「单次课次调课」：把 [courseId] 在第 [fromWeek] 周的那一次课，移到
- * 第 [toWeek] 周的星期 [toDayOfWeek] 第 [toStartSlot] 节开始（占 [toSpan] 节）。
+ * 第 [toWeek] 周的星期 [toDayOfWeek] 第 [toStartSlot] 节开始（占 [toSpan] 节），
+ * 并可单独更换这次课次的 [teacher]/[location]（null = 沿用课程原值）。
  *
  * 只描述**一次课次**，不改课程本身的周期规律；[courseId] + [fromWeek] 唯一标识原课次
  * （一门课每周至多一次，由 [CourseEntry] 的单个 dayOfWeek 决定）。[toSpan] 建单时取
@@ -159,7 +160,19 @@ data class CourseAdjustment(
     val toStartSlot: Int,
     /** 调到后占用节数，默认沿用原课程 span */
     val toSpan: Int,
+    /** 本次课次改用的教师；null = 沿用课程原值 */
+    val teacher: String? = null,
+    /** 本次课次改用的地点；null = 沿用课程原值 */
+    val location: String? = null,
 )
+
+/**
+ * 是否改了这次课次的「外观」：教师或地点与原课程不同。
+ * 位置不变时，仅靠它来区分「无意义的原地调课」与「只换教师/地点」。
+ */
+fun CourseAdjustment.changesAppearance(course: CourseEntry): Boolean =
+    (teacher != null && teacher != course.teacher) ||
+        (location != null && location != course.location)
 
 /**
  * 一份课表 = 学期 + 作息 + 课程 + 单次调课 + 显示开关（每份课表各带一套设置）。

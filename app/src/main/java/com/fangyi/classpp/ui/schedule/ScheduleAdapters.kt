@@ -23,7 +23,8 @@ import java.util.Date
  * 编辑态的草稿直接喂 [CourseEntry]，与仓库路径共用同一个映射。
  *
  * [dayOfWeek]/[slotId]/[span] 默认取原条目；调课卡传入目标值，原值另存进
- * `adjustedFrom*` 供角标/详情显示。
+ * `adjustedFrom*` 供角标/详情显示。[teacher]/[location] 同理：调课可单独改，
+ * 默认沿用原条目。
  */
 internal fun CourseEntry.toUiCourse(
     active: Boolean,
@@ -31,6 +32,8 @@ internal fun CourseEntry.toUiCourse(
     slotId: Int = startSlot,
     span: Int = this.span,
     adjustmentId: String? = null,
+    teacher: String = this.teacher,
+    location: String = this.location,
 ): Course = Course(
     name = name,
     teacher = teacher,
@@ -50,7 +53,8 @@ internal fun CourseEntry.toUiCourse(
 /**
  * 课程呈现 → 渲染课程：跨节次课程只在起始格命中，故 [Course.slotId] 取有效起始节；
  * [CourseColor] 两枚举同名同值，经 name 直转；[CourseOccurrence.active] 随行作置灰标志。
- * 调课卡的有效位置取 [CourseOccurrence.dayOfWeek]/[startSlot]/[span]，原位置进 `adjustedFrom*`。
+ * 调课卡的有效位置取 [CourseOccurrence.dayOfWeek]/[startSlot]/[span]，原位置进 `adjustedFrom*`；
+ * 教师/地点取呈现上的有效值（调课可单独改）。
  */
 internal fun CourseOccurrence.toUiCourse(): Course = course.toUiCourse(
     active = active,
@@ -58,6 +62,8 @@ internal fun CourseOccurrence.toUiCourse(): Course = course.toUiCourse(
     slotId = startSlot,
     span = span,
     adjustmentId = adjustment?.id,
+    teacher = teacher,
+    location = location,
 )
 
 /**

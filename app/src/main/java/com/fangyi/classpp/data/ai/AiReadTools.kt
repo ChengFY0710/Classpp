@@ -301,11 +301,12 @@ internal object AiReadTools {
                 put("name", occurrence.course.name)
                 put("startTime", displayTime(start.startTime))
                 put("endTime", displayTime(end.endTime))
-                if (occurrence.course.location.isNotBlank()) {
-                    put("location", occurrence.course.location)
+                // 教师/地点取有效值：调课卡可单独更换
+                if (occurrence.location.isNotBlank()) {
+                    put("location", occurrence.location)
                 }
-                if (occurrence.course.teacher.isNotBlank()) {
-                    put("teacher", occurrence.course.teacher)
+                if (occurrence.teacher.isNotBlank()) {
+                    put("teacher", occurrence.teacher)
                 }
             }
         }

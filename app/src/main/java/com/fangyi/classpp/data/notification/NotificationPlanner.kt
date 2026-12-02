@@ -142,16 +142,17 @@ object NotificationPlanner {
                 val trigger = localMillis(date, startMinute - leadMinutes)
                 if (eventAt <= nowMillis) continue
                 val timeRange = TimeText.format(startMinute) + "-" + TimeText.format(endMinute)
-                val text = if (course.location.isBlank()) {
+                val location = occurrence.location
+                val text = if (location.isBlank()) {
                     texts.courseTextNoLocation.format(timeRange)
                 } else {
-                    texts.courseText.format(timeRange, course.location)
+                    texts.courseText.format(timeRange, location)
                 }
                 // chip 文字口径：上课地点（地点为空回退课程名）/ 课程名
                 val chipText = if (settings.liveInfo == NotificationSettings.LIVE_INFO_LOCATION &&
-                    course.location.isNotBlank()
+                    location.isNotBlank()
                 ) {
-                    course.location
+                    location
                 } else {
                     course.name
                 }

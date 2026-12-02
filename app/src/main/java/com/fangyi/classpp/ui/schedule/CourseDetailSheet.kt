@@ -123,7 +123,10 @@ fun CourseDetailSheet(
 
     // 位置信息胶囊行：与 AddCoursePanel 的构造同源（星期数组 + 节次 + 起止时间）。
     // 从调课卡进来时显示**目标**位置；[entry] 保持原课程，备注保存仍写回原条目。
+    // 教师/地点同样取调课卡的有效值（单次课次可单独更换）。
     val weekdays = stringArrayResource(R.array.weekdays)
+    val displayTeacher = adjustment?.teacher ?: entry.teacher
+    val displayLocation = adjustment?.location ?: entry.location
     val displayDay = adjustment?.toDayOfWeek ?: entry.dayOfWeek
     val displayStart = adjustment?.toStartSlot ?: entry.startSlot
     val displaySpan = adjustment?.toSpan ?: entry.span
@@ -173,11 +176,11 @@ fun CourseDetailSheet(
             SheetInfoPillRow(values = listOf(weekdayName, slotLabel, timeRange))
             // 教师 / 地点留空的字段不显示假数据；两者全空且无周数时不出现
             val infoEntries = buildList {
-                if (entry.teacher.isNotBlank()) {
-                    add(SheetInfoEntry(stringResource(R.string.detail_teacher), entry.teacher))
+                if (displayTeacher.isNotBlank()) {
+                    add(SheetInfoEntry(stringResource(R.string.detail_teacher), displayTeacher))
                 }
-                if (entry.location.isNotBlank()) {
-                    add(SheetInfoEntry(stringResource(R.string.detail_location), entry.location))
+                if (displayLocation.isNotBlank()) {
+                    add(SheetInfoEntry(stringResource(R.string.detail_location), displayLocation))
                 }
                 // 上课周数：文案与编辑面板的周数摘要同款（weeksSummary，如「第 1-16 周」）
                 add(SheetInfoEntry(stringResource(R.string.edit_course_weeks), weeksSummary(entry.weeks)))

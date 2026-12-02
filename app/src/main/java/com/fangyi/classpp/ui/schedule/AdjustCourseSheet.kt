@@ -10,9 +10,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ScheduleError
@@ -28,6 +31,8 @@ import com.fangyi.freshui.component.SelectionGrid
 import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SheetInfoBanner
+import com.fangyi.freshui.component.SheetTextFieldGroup
+import com.fangyi.freshui.component.SheetTextFieldItem
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
@@ -97,6 +102,13 @@ internal fun AdjustCourseSheet(
     }
     // 新建时初值 = 原课次（还没改就是 no-op），只有用户动过或编辑已有记录才显示校验错误
     var touched by rememberSaveable(courseId, existingId) { mutableStateOf(false) }
+    // 本次课次可单独更换教师/地点：默认原值，null 记录 = 未修改（跟随课程原值）
+    var teacherText by rememberSaveable(courseId, existingId) {
+        mutableStateOf(existing?.teacher ?: course.teacher)
+    }
+    var locationText by rememberSaveable(courseId, existingId) {
+        mutableStateOf(existing?.location ?: course.location)
+    }
 
     val adjustmentId = remember(courseId, existingId) { existing?.id ?: newUuid() }
     val candidate = CourseAdjustment(
@@ -107,9 +119,12 @@ internal fun AdjustCourseSheet(
         toDayOfWeek = targetDay,
         toStartSlot = targetStartSlot,
         toSpan = span,
+        teacher = teacherText.trim().takeIf { it != course.teacher },
+        location = locationText.trim().takeIf { it != course.location },
     )
 
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val weekdayNames = stringArrayResource(R.array.weekdays)
     val validationError = remember(candidate, schedule) {
         findAdjustmentError(schedule, candidate)
@@ -169,27 +184,27 @@ internal fun AdjustCourseSheet(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(SheetSectionSpacingBetween)) {
             // 课程信息卡与调休浮层的当天课程行共用同一组件：色条 + 课名 + 教师 · 地点。
-            // 原课次（周/星期/节次）由下方「原课次」分组承载，这里只交代课程身份。
+            // 教师/地点取**草稿值**（本次课次可单独改，默认原值），编辑输入框在「调到」分组内。
             CourseInfoCard(
                 course = course,
                 detail = listOfNotNull(
-                    course.teacher.takeIf { it.isNotBlank() },
-                    course.location.takeIf { it.isNotBlank() },
+                    teacherText.trim().takeIf { it.isNotBlank() },
+                    locationText.trim().takeIf { it.isNotBlank() },
                 ).joinToString(" · "),
             )
 
             CardSection(title = stringResource(R.string.adjust_section_source)) {
-                SettingsCard(
-                    items = listOf(
-                        SettingsCardItem.Custom(
-                            label = stringResource(
-                                R.string.adjust_source_summary,
-                                sourceWeek,
-                                weekdayNames.getOrElse(course.dayOfWeek - 1) { "" },
-                                slotRangeText(course.startSlot, course.span),
-                            ),
-                            description = stringResource(R.string.adjust_source_week_hint),
-                        ),
+                OccurrenceHintCard(
+                    schedule = schedule,
+                    week = sourceWeek,
+                    dayOfWeek = course.dayOfWeek,
+                    startSlot = course.startSlot,
+                    span = course.span,
+                    label = stringResource(
+                        R.string.adjust_source_summary,
+                        sourceWeek,
+                        weekdayNames.getOrElse(course.dayOfWeek - 1) { "" },
+                        slotRangeText(course.startSlot, course.span),
                     ),
                 )
                 if (activeWeeks.isEmpty()) {
@@ -214,6 +229,19 @@ internal fun AdjustCourseSheet(
             }
 
             CardSection(title = stringResource(R.string.adjust_section_target)) {
+                OccurrenceHintCard(
+                    schedule = schedule,
+                    week = targetWeek,
+                    dayOfWeek = targetDay,
+                    startSlot = targetStartSlot,
+                    span = span,
+                    label = stringResource(
+                        R.string.adjust_target_summary,
+                        targetWeek,
+                        weekdayNames.getOrElse(targetDay - 1) { "" },
+                        slotRangeText(targetStartSlot, span),
+                    ),
+                )
                 SettingsCard(
                     hazeState = sheetHazeState,
                     items = listOf(
@@ -245,30 +273,31 @@ internal fun AdjustCourseSheet(
                         ),
                     ),
                 )
-                SheetInfoBanner(
-                    text = stringResource(
-                        R.string.adjust_summary_arrow,
-                        stringResource(
-                            R.string.adjust_source_summary,
-                            sourceWeek,
-                            weekdayNames.getOrElse(course.dayOfWeek - 1) { "" },
-                            slotRangeText(course.startSlot, course.span),
+                // 教师/地点：课程编辑同款两行合并卡；默认原值，仅改这次课次不动课程本身
+                SheetTextFieldGroup(
+                    fields = listOf(
+                        SheetTextFieldItem(
+                            label = stringResource(R.string.edit_course_teacher),
+                            value = teacherText,
+                            onValueChange = { teacherText = it },
+                            placeholder = stringResource(R.string.edit_course_teacher_ph),
+                            imeAction = ImeAction.Next,
+                            onImeAction = { focusManager.moveFocus(FocusDirection.Down) },
                         ),
-                        stringResource(
-                            R.string.adjust_target_summary,
-                            targetWeek,
-                            weekdayNames.getOrElse(targetDay - 1) { "" },
-                            slotRangeText(targetStartSlot, span),
+                        SheetTextFieldItem(
+                            label = stringResource(R.string.edit_course_location),
+                            value = locationText,
+                            onValueChange = { locationText = it },
+                            placeholder = stringResource(R.string.edit_course_location_ph),
+                            imeAction = ImeAction.Done,
+                            onImeAction = { focusManager.clearFocus() },
                         ),
                     ),
                 )
                 if (targetDay > schedule.daysPerWeek) {
                     SheetInfoBanner(text = stringResource(R.string.adjust_weekend_hidden))
                 }
-            }
-
-            errorText?.let { message ->
-                CardSection {
+                errorText?.let { message ->
                     SheetInfoBanner(text = message, isError = true)
                 }
             }
@@ -340,6 +369,47 @@ private fun findAdjustmentError(
             else -> false
         }
     }
+}
+
+/**
+ * 课次提示卡：上半行「第 N 周 周X 第 a-b 节」，下半行「YYYY/M/D | 起-止时间」。
+ * 原课次与「调到」分组顶部共用同一形态，分别传入源/目标课次的周次与日期。
+ */
+@Composable
+private fun OccurrenceHintCard(
+    schedule: Schedule,
+    week: Int,
+    dayOfWeek: Int,
+    startSlot: Int,
+    span: Int,
+    label: String,
+) {
+    // 当天真实日期：第 N 周周一 + 星期偏移（与 occurrencesForWeek 同口径）
+    val date = remember(week, dayOfWeek, schedule.termStart) {
+        schedule.termStart.mondayOfWeek() + (week - 1) * 7 + (dayOfWeek - 1)
+    }
+    val (year, month, day) = remember(date) { date.yearMonthDay() }
+    val dateText = stringResource(R.string.date_slash_format, year, month, day)
+    // 节次时间：起节开始 → 末节结束；节次数据缺失时只显示日期
+    val start = schedule.slots.getOrNull(startSlot - 1)
+    val end = schedule.slots.getOrNull(startSlot + span - 2)
+    val timeRange = if (start != null && end != null) {
+        stringResource(R.string.time_range_format, start.startTime, end.endTime)
+    } else {
+        null
+    }
+    SettingsCard(
+        items = listOf(
+            SettingsCardItem.Custom(
+                label = label,
+                description = if (timeRange == null) {
+                    dateText
+                } else {
+                    stringResource(R.string.adjust_occurrence_date_time, dateText, timeRange)
+                },
+            ),
+        ),
+    )
 }
 
 /** 「第 a-b 节」/「第 a 节」：列表与编辑面板共用 */

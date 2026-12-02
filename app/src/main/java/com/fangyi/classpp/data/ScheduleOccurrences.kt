@@ -30,6 +30,12 @@ data class CourseOccurrence(
     val endSlot: Int get() = startSlot + span - 1
 
     val adjusted: Boolean get() = adjustment != null
+
+    /** 有效教师：调课可单独改，null 沿用原课程 */
+    val teacher: String get() = adjustment?.teacher ?: course.teacher
+
+    /** 有效地点：调课可单独改，null 沿用原课程 */
+    val location: String get() = adjustment?.location ?: course.location
 }
 
 /**
