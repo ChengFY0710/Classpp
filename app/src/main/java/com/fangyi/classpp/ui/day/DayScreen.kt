@@ -1454,28 +1454,53 @@ internal fun DayScreen(
                             scaleY = frame.dateScale
                         },
                 ) {
-                    Text(
-                        text = dayMark ?: dayOfMonth.toString(),
-                        // 中文节日/节气比日期数字略小，避免两字文案在视觉上过宽。
-                        style = if (dayMark != null) {
-                            FreshTextTokens.displayDateMark
-                        } else {
-                            FreshTextTokens.displayDate
-                        },
-                        color = Color.White,
+                    // 换日时大数字交叉模糊：旧字模糊淡出、新字从模糊中聚焦（仅模糊，不上浮）。
+                    // 数字（64sp）与节日/节气（52sp）字盒高度不同，槽位必须按数字字盒恒高：
+                    // 否则过渡期容器取两条的较大高、收尾切回单条 Text 的瞬间骤缩，字块会
+                    // 向下猛跳一下
+                    BlurText(
+                        text = dayMark to dayOfMonth.toString(),
                         modifier = Modifier.graphicsLayer {
                             // 设计稿实测 01/02 的“21”等大；组级缩放之外仍保留这个 token。
                             transformOrigin = TransformOrigin(0f, 1f)
                             scaleX = DayDateNumberScale
                             scaleY = DayDateNumberScale
                         },
-                    )
+                    ) { (mark, day), textModifier ->
+                        Box(modifier = textModifier) {
+                            // 透明占位把槽位高度钉在数字字盒上（不参与无障碍树）
+                            Text(
+                                text = "0",
+                                style = FreshTextTokens.displayDate,
+                                color = Color.Transparent,
+                                modifier = Modifier.clearAndSetSemantics { },
+                            )
+                            Text(
+                                text = mark ?: day,
+                                // 文字贴底：节庆字盒较矮时仍与数字共用同一条底边（对日期行）
+                                modifier = Modifier.align(Alignment.BottomStart),
+                                // 中文节日/节气比日期数字略小，避免两字文案在视觉上过宽
+                                style = if (mark != null) {
+                                    FreshTextTokens.displayDateMark
+                                } else {
+                                    FreshTextTokens.displayDate
+                                },
+                                color = Color.White,
+                            )
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
+                        // 换日时日期行交叉模糊：与大数字、顶栏标题同一节奏
+                        BlurText(
                             text = stringResource(R.string.date_title_format, yearMonth, weekday),
-                            style = FreshTextTokens.calendarSubtitle,
-                            color = Color.White,
-                        )
+                        ) { text, textModifier ->
+                            Text(
+                                text = text,
+                                modifier = textModifier,
+                                style = FreshTextTokens.calendarSubtitle,
+                                color = Color.White,
+                            )
+                        }
                         Spacer(Modifier.weight(1f))
                         Icon(
                             imageVector = FreshIcons.Image,
