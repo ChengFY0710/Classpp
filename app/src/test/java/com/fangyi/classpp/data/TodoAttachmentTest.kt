@@ -20,11 +20,17 @@ class TodoAttachmentTest {
     private val attachmentRoot by lazy { folder.newFolder("todo_attachments") }
     private val attachmentStore by lazy { TodoAttachmentStore(attachmentRoot) }
 
-    private suspend fun repo() = TodoRepository.create(
-        store = FileTodoStore(folder.root),
-        nowMillis = now,
-        attachmentStore = attachmentStore,
-    )
+    private val openedRepos = mutableListOf<TodoRepository>()
+
+    private suspend fun repo(): TodoRepository {
+        // 内存先发 + 后台合并落盘：重开仓库前把此前所有实例的在途写都冲刷完
+        openedRepos.forEach { it.flush() }
+        return TodoRepository.create(
+            store = FileTodoStore(folder.root),
+            nowMillis = now,
+            attachmentStore = attachmentStore,
+        ).also { openedRepos += it }
+    }
 
     private fun source(name: String, mime: String, text: String) = TodoAttachmentSource(name, mime) {
         ByteArrayInputStream(text.toByteArray())

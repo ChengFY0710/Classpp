@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.schedule
 
 import android.content.Context
+import com.fangyi.classpp.data.preferences.UiPrefs
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -32,19 +33,18 @@ enum class ScheduleCardStyle(
  * 升级用户默认保持原样式观感。
  */
 object ScheduleCardStylePreferences {
-    private const val FILE_NAME = "schedule_card_style_prefs"
     private const val KEY_STYLE = "schedule_card_style"
 
     /** 读取样式；无记录或记录无法识别时回退原样式 */
     fun load(context: Context): ScheduleCardStyle =
         scheduleCardStyleFromStorage(
-            context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+            UiPrefs.file(context)
                 .getString(KEY_STYLE, null),
         )
 
     /** 保存样式（apply 异步落盘，不阻塞点击） */
     fun save(context: Context, style: ScheduleCardStyle) {
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .edit()
             .putString(KEY_STYLE, style.name)
             .apply()

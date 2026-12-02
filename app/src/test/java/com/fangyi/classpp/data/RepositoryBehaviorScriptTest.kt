@@ -26,7 +26,15 @@ class RepositoryBehaviorScriptTest {
 
     private val clock = FakeClock(IsoDate.parse("2026-03-02"))
 
-    private suspend fun open() = ScheduleRepository.create(FileScheduleStore(folder.root), clock)
+    private val openedRepos = mutableListOf<ScheduleRepository>()
+
+    private suspend fun open(): ScheduleRepository {
+        // 内存先发 + 后台合并落盘：重开仓库前把此前所有实例的在途写都冲刷完
+        //（用例可能继续操作更早的实例，不能只盯最后一个）
+        openedRepos.forEach { it.flush() }
+        return ScheduleRepository.create(FileScheduleStore(folder.root), clock)
+            .also { openedRepos += it }
+    }
 
     private fun <T> ReadResult<T>.ok(): T {
         assertTrue("expected Ok, got ${(this as? ReadResult.Err)?.error?.message}", this is ReadResult.Ok)
@@ -126,6 +134,8 @@ class RepositoryBehaviorScriptTest {
         // 9. 存储损坏降级
         val main = java.io.File(folder.root, FileScheduleStore.MAIN_NAME)
         val bak = java.io.File(folder.root, FileScheduleStore.BAK_NAME)
+        // 内存先发 + 后台合并落盘：先等写入落定再做人工损坏，否则在途写会把损坏内容覆盖回去
+        repo.flush()
         main.writeText("corrupted manually ~~~")
 
         repo = open()

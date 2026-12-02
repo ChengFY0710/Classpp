@@ -18,6 +18,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
 import androidx.glance.currentState
 import com.fangyi.classpp.R
+import java.util.concurrent.atomic.AtomicReference
 import com.fangyi.classpp.data.model.CourseColor
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -167,8 +168,20 @@ class TodayCoursesWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 /**
+ * 上一次成功写入所有实例的编码快照（进程内）。
+ *
+ * 边界闹钟每分钟触发一次，上课期间「XX 分钟后」每分钟都在变、必须重绘；但系统事件
+ * （BOOT_COMPLETED / TIME_SET 等）与 App 内不影响今日可见内容的变更触发时，算出来的
+ * 快照往往与上一版逐字节相同——此时跳过逐实例状态写入与 updateAll 的整机重绘。
+ * 只在成功写入后更新，失败（含实例已移除）下次照常重试；进程重启后为空，首次必刷。
+ */
+private val lastRefreshedSnapshot = AtomicReference<String?>(null)
+
+/**
  * 把现场快照写入所有组件实例的 Glance 状态并触发重绘（无实例时为空操作）。
  * App 内数据 / 主题变化、边界闹钟、系统事件都走这一条路径。
+ * 读取现场走 [loadTodayCoursesWidgetState]：容器已装配时直接用仓库内存态投影
+ * （`AppContainer.peek()`），不重读整库。
  */
 internal suspend fun refreshTodayCoursesWidget(context: Context) {
     val appContext = context.applicationContext
@@ -177,6 +190,8 @@ internal suspend fun refreshTodayCoursesWidget(context: Context) {
     val encoded = withContext(Dispatchers.IO) {
         encodeWidgetState(loadTodayCoursesWidgetState(appContext))
     }
+    // 内容与上一版完全一致：状态写入 + updateAll 整机重绘都省掉
+    if (lastRefreshedSnapshot.get() == encoded) return
     runCatching {
         ids.forEach { id ->
             updateAppWidgetState(appContext, id) { prefs ->
@@ -184,6 +199,8 @@ internal suspend fun refreshTodayCoursesWidget(context: Context) {
             }
         }
         TodayCoursesWidget().updateAll(appContext)
+    }.onSuccess {
+        lastRefreshedSnapshot.set(encoded)
     }
 }
 

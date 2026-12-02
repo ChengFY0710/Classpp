@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.fangyi.classpp.appVersionCode
 import com.fangyi.classpp.data.AppContainer
+import com.fangyi.classpp.data.PersistFailureBus
 import com.fangyi.classpp.data.LoadState
 import com.fangyi.classpp.data.ai.AiChatRepository
 import com.fangyi.classpp.data.ai.AiImageStore
@@ -262,6 +263,20 @@ class MainActivity : ComponentActivity() {
             prompt = state.getString(AiShareStatePrompt).orEmpty(),
             images = state.getStringArrayList(AiShareStateImages).orEmpty(),
         )
+    }
+
+    /**
+     * 退后台时补一次冲刷：内存先发的写盘在后台合并落盘，这里把「进程被杀丢最后几笔」
+     * 的窗口缩到最短。不阻塞主线程，写盘在仓库的写协程里完成。
+     */
+    override fun onStop() {
+        super.onStop()
+        val container = AppContainer.peek() ?: return
+        lifecycleScope.launch {
+            container.scheduleRepository.flush()
+            container.todoRepository.flush()
+            container.tagRepository.flush()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -702,6 +717,18 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // 后台落盘失败提示：内存先发后写盘失败发生在后台（仓库已回滚到磁盘一致的
+                    // 状态），这里统一提示一次，避免静默丢改动
+                    LaunchedEffect(Unit) {
+                        PersistFailureBus.details.collect {
+                            Toast.makeText(
+                                this@MainActivity,
+                                R.string.error_persist_failed,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+
                     // 通知续排：课表/待办数据首次加载完成与每次变化（编辑课程、增删改待办等）
                     // 都整体重排提醒闹钟（首条 emit 即冷启动排闹）；通知设置的变化由通知页自己
                     // 触发重排，不经过这里。debounce 合并连发的数据变更，只重排一次；
@@ -713,6 +740,9 @@ class MainActivity : ComponentActivity() {
                         combine(scheduleRepository.activeSchedule, todoRepository.todos) { _, _ -> }
                             .debounce(500)
                             .collect {
+                                // 内存先发后磁盘可能还在合并落盘：排期读盘前先冲刷，避免按旧数据排
+                                scheduleRepository.flush()
+                                todoRepository.flush()
                                 NotificationScheduler.reschedule(this@MainActivity.applicationContext)
                             }
                     }

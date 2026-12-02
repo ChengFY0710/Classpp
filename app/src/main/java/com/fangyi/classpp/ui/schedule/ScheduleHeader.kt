@@ -647,7 +647,9 @@ fun ScheduleHeader(
                     Modifier.hazeBlur(
                         input = hazeSources(hazeState),
                         style = hazeTopBarStyle(radius = 25.dp, opacity = blurProgress),
-                        performanceMode = HazePerformanceMode.Quality,
+                        // 被采样源是滚动的课表列：Quality 关降采样等于每帧全分辨率多趟重采样，
+                        // Balanced（库默认档）采样量减半、半径仍是 25dp，观感不变
+                        performanceMode = HazePerformanceMode.Balanced,
                     )
                 } else {
                     Modifier

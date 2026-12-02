@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.settings
 
 import android.content.Context
+import com.fangyi.classpp.data.preferences.UiPrefs
 import androidx.annotation.StringRes
 import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.navigation.AppTab
@@ -32,19 +33,18 @@ enum class DefaultHomePage(
  * 只影响下一次冷启动 `rememberTabPagerState` 的初始 tab；改选即落盘，无需去抖。
  */
 object DefaultHomePagePreferences {
-    private const val FILE_NAME = "default_home_prefs"
     private const val KEY_PAGE = "default_home_page"
 
     /** 读取默认首页；无记录或记录无法识别时回退课表（历史默认落页） */
     fun load(context: Context): DefaultHomePage {
-        val saved = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        val saved = UiPrefs.file(context)
             .getString(KEY_PAGE, null) ?: return DefaultHomePage.Timetable
         return DefaultHomePage.entries.firstOrNull { it.name == saved } ?: DefaultHomePage.Timetable
     }
 
     /** 保存默认首页（apply 异步落盘；UI 状态由调用方同步更新，不等落盘） */
     fun save(context: Context, page: DefaultHomePage) {
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .edit()
             .putString(KEY_PAGE, page.name)
             .apply()

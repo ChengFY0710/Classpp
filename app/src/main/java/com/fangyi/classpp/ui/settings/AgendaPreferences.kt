@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.settings
 
 import android.content.Context
+import com.fangyi.classpp.data.preferences.UiPrefs
 
 /**
  * 日程页提醒卡「其他日期显示逾期待办」开关持久化：SharedPreferences 单键存储
@@ -13,17 +14,16 @@ import android.content.Context
  * 让位口径同步变化，同一期不会在两卡重复。
  */
 object AgendaPreferences {
-    private const val FILE_NAME = "agenda_prefs"
     private const val KEY_SHOW_OVERDUE_TODOS = "show_overdue_todos"
 
     /** 读取「其他日期显示逾期待办」开关；无记录时回退关闭（逾期不跨日期常驻） */
     fun loadShowOverdueTodos(context: Context): Boolean =
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .getBoolean(KEY_SHOW_OVERDUE_TODOS, false)
 
     /** 保存「其他日期显示逾期待办」开关（apply 异步落盘；UI 状态由调用方同步更新） */
     fun saveShowOverdueTodos(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .edit()
             .putBoolean(KEY_SHOW_OVERDUE_TODOS, enabled)
             .apply()

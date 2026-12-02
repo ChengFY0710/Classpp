@@ -21,15 +21,17 @@ import com.fangyi.classpp.data.model.cycleDays
 import com.fangyi.classpp.data.model.isDeleted
 import com.fangyi.classpp.data.model.isArchived
 import com.fangyi.classpp.data.model.newUuid
+import com.fangyi.classpp.data.store.CoalescingWriter
 import com.fangyi.classpp.data.store.LoadIssue
 import com.fangyi.classpp.data.store.LoadOutcome
-import com.fangyi.classpp.data.store.StoreResult
 import com.fangyi.classpp.data.store.TodoAttachmentStore
 import com.fangyi.classpp.data.store.TodoStore
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,8 +71,10 @@ data class SyncCompletionCounts(val completed: Int, val reopened: Int)
  * 列表侧滑、批量供外部同步的退出清理），软删不清归档标记——回收站恢复后仍回已归档页。
  *
  * - 读：StateFlow 直接 collect，无 I/O；
- * - 写：Mutex 串行化，流程 = 归一化 → 校验 → `store.save` → 成功才发布到 StateFlow
- *   （落盘先行，失败即内存零变更，天然无回滚问题）。
+ * - 写：Mutex 串行化状态推进，内存先发 + 后台合并落盘（[CoalescingWriter]）——交互
+ *   不再等一次整库序列化 + fsync；连续快速编辑合并为一次写。落盘失败时回滚到上次
+ *   成功落盘的状态并经 [PersistFailureBus] 提示；
+ * - [flush] 等全部入队快照落盘：备份导出、恢复重载等直接读盘的旁路前必须调用。
  *
  * 构造：测试用 [create] 注入 fake store / 时钟；应用内经 [AppContainer] 装配（进程级单例）。
  */
@@ -83,6 +87,28 @@ class TodoRepository internal constructor(
     private val remoteAttachmentFetcher: RemoteAttachmentFetcher? = null,
 ) {
     private val mutex = Mutex()
+
+    // 合并落盘：内存先发后由单条写协程串行落盘（失败/回滚语义见 CoalescingWriter）
+    private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    // 声明与初始化分开：onPersistFailed 回调内引用 writer 自身（判断代际），
+    // 直接写在属性初始化器里会让类型推断自引用（TYPECHECKER_HAS_RUN_INTO_RECURSIVE_PROBLEM）
+    private val writer: CoalescingWriter<TodoFile>
+
+    init {
+        writer = CoalescingWriter(
+            initial = TodoFile(),
+            scope = writeScope,
+            save = { withContext(Dispatchers.IO) { store.save(it) } },
+            onPersistFailed = { failure ->
+                mutex.withLock {
+                    // 失败后没有更新的变更在途才回滚；判断与发布同在这把锁内（enqueue 也只在锁内发生）
+                    if (writer.isCurrent(failure.generation)) publish(failure.lastPersisted)
+                }
+                PersistFailureBus.report(failure.detail)
+            },
+        )
+    }
 
     // canonical in-memory file state（mutex 守护下写入；读走 StateFlow）
     private val fileState = MutableStateFlow(TodoFile())
@@ -122,13 +148,15 @@ class TodoRepository internal constructor(
         }
         val expiredIds = loaded.expiredDeletedIds(nowMillis())
         // 过期条目不再进内存也不写回磁盘：内存立即隐藏（保留期是硬约束），落盘失败
-        // 只影响下次装载时再清一遍——与写路径「落盘先行」相反是有意的例外
+        // 只影响下次装载时再清一遍
         val purged = if (expiredIds.isEmpty()) {
             loaded
         } else {
             loaded.copy(todos = loaded.todos.filterNot { it.id in expiredIds })
         }
         publish(purged)
+        // 装载出的状态即「已落盘」锚点：此后任何写失败都回滚到它，不会回滚成空库
+        writer.markPersisted(purged)
         withContext(Dispatchers.IO) {
             if (expiredIds.isNotEmpty()) store.save(purged)
             // 清扫崩溃 / 备份回退留下的孤儿附件目录；参照集取内存真源（含回收站与归档）。
@@ -157,6 +185,8 @@ class TodoRepository internal constructor(
      * mutex 串行化保证不与在途写入交叉。恢复在设置页内触发，此时没有编辑操作。
      */
     suspend fun reloadFromDisk() {
+        // 先冲刷在途写：否则挂起的旧快照可能在恢复后落盘、覆盖刚导入的数据
+        writer.flush()
         mutex.withLock { bootstrap() }
     }
 
@@ -171,16 +201,16 @@ class TodoRepository internal constructor(
         _groups.value = file.groups
     }
 
-    /** 落盘成功才发布内存态 */
-    private suspend fun commit(next: TodoFile): TodoOpResult {
-        val result = withContext(Dispatchers.IO) { store.save(next) }
-        return when (result) {
-            StoreResult.Ok -> {
-                publish(next)
-                TodoOpResult.Ok
-            }
-            is StoreResult.Failed -> TodoOpResult.Err(TodoError.PersistFailed(result.detail))
-        }
+    /** 内存先发：发布后立即返回，整库写合并进后台落盘器；失败回滚见 [writer] 的回调 */
+    private fun commit(next: TodoFile): TodoOpResult {
+        publish(next)
+        writer.enqueue(next)
+        return TodoOpResult.Ok
+    }
+
+    /** 等待全部入队快照落盘（备份导出 / 恢复重载等直接读盘的旁路前调用） */
+    suspend fun flush() {
+        writer.flush()
     }
 
     /** 活跃待办按 id 反查（已进回收站或已归档的条目对常规写路径不可见，返回 null） */

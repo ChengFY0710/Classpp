@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.settings
 
 import android.content.Context
+import com.fangyi.classpp.data.preferences.UiPrefs
 
 /**
  * 「更高级的玻璃材质」开关持久化：SharedPreferences 单键存储（模式同 ThemePreferences）。
@@ -18,17 +19,16 @@ import android.content.Context
 object GlassPreferences {
     // 文件/键名沿用初版（nav_ 前缀是当时只管导航栏的遗留）：改名会让已存档的
     // 开关状态静默丢失，存储标识保持稳定，语义由类名与本注释承载
-    private const val FILE_NAME = "nav_glass_prefs"
     private const val KEY_GLASS_STYLE = "glass_style"
 
     /** 读取玻璃样式开关；无记录时回退开启（玻璃材质为默认观感） */
     fun load(context: Context): Boolean =
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .getBoolean(KEY_GLASS_STYLE, true)
 
     /** 保存玻璃样式开关（apply 异步落盘；UI 状态由调用方同步更新，不等落盘） */
     fun save(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .edit()
             .putBoolean(KEY_GLASS_STYLE, enabled)
             .apply()

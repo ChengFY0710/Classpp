@@ -15,7 +15,13 @@ class TagRepositoryTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private suspend fun open() = TagRepository.create(FileTagStore(folder.root))
+    private val openedRepos = mutableListOf<TagRepository>()
+
+    private suspend fun open(): TagRepository {
+        // 内存先发 + 后台合并落盘：重开仓库前把此前所有实例的在途写都冲刷完
+        openedRepos.forEach { it.flush() }
+        return TagRepository.create(FileTagStore(folder.root)).also { openedRepos += it }
+    }
 
     private fun TagOpResult.okOrThrow() {
         assertTrue("expected Ok, got ${(this as? TagOpResult.Err)?.error?.message}", this is TagOpResult.Ok)

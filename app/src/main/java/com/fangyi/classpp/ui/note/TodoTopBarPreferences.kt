@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.note
 
 import android.content.Context
+import com.fangyi.classpp.data.preferences.UiPrefs
 import com.fangyi.classpp.data.TodoSort
 
 /**
@@ -36,7 +37,6 @@ import com.fangyi.classpp.data.TodoSort
  *   记录回落「全部」；特殊分组页与标签页独立保存，不写这个键。
  */
 object TodoTopBarPreferences {
-    private const val FILE_NAME = "todo_top_bar_prefs"
     private const val KEY_SORT = "sort"
     private const val KEY_SORT_DESCENDING = "sort_descending"
     private const val KEY_SORT_RULES = "sort_rules"
@@ -48,7 +48,7 @@ object TodoTopBarPreferences {
     private const val LEGACY_INBOX_FILE_NAME = "todo_inbox_prefs"
 
     private fun prefs(context: Context) =
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
 
     /** 读取排序键；无记录或枚举名失效回退 [TodoSort.Deadline]（默认截止日期） */
     fun loadSort(context: Context): TodoSort {

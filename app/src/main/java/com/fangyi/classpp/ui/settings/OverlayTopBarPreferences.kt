@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.settings
 
 import android.content.Context
+import com.fangyi.classpp.data.preferences.UiPrefs
 
 /**
  * 「浮层顶栏模糊」开关持久化：SharedPreferences 单键存储（模式同 [GlassPreferences]）。
@@ -11,17 +12,16 @@ import android.content.Context
  * OverlaySheet 顶栏在叶子内读取；此处只管持久化。
  */
 object OverlayTopBarPreferences {
-    private const val FILE_NAME = "overlay_topbar_prefs"
     private const val KEY_TOPBAR_BLUR = "topbar_blur"
 
     /** 读取浮层顶栏模糊开关；无记录时回退关闭（渐变遮罩） */
     fun load(context: Context): Boolean =
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .getBoolean(KEY_TOPBAR_BLUR, false)
 
     /** 保存浮层顶栏模糊开关（apply 异步落盘；UI 状态由调用方同步更新，不等落盘） */
     fun save(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .edit()
             .putBoolean(KEY_TOPBAR_BLUR, enabled)
             .apply()

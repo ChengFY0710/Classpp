@@ -124,7 +124,8 @@ fun ScheduleEditBar(
                     Modifier.hazeBlur(
                         input = hazeSources(hazeState),
                         style = hazeTopBarStyle(radius = 25.dp, opacity = blurProgress),
-                        performanceMode = HazePerformanceMode.Quality,
+                        // 同 ScheduleHeader：Balanced 采样量减半，半径 25dp 观感不变
+                        performanceMode = HazePerformanceMode.Balanced,
                     )
                 } else {
                     Modifier

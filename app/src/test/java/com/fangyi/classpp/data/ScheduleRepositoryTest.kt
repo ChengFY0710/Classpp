@@ -35,8 +35,13 @@ class ScheduleRepositoryTest {
 
     private val clock = FakeClock(IsoDate.parse("2026-03-02"))
 
-    private suspend fun repo(store: ScheduleStore = com.fangyi.classpp.data.store.FileScheduleStore(folder.root)) =
-        ScheduleRepository.create(store, clock)
+    private val openedRepos = mutableListOf<ScheduleRepository>()
+
+    private suspend fun repo(store: ScheduleStore = com.fangyi.classpp.data.store.FileScheduleStore(folder.root)): ScheduleRepository {
+        // 内存先发 + 后台合并落盘：重开仓库前把此前所有实例的在途写都冲刷完
+        openedRepos.forEach { it.flush() }
+        return ScheduleRepository.create(store, clock).also { openedRepos += it }
+    }
 
     private suspend fun ReadResult<String>.okId(): String {
         assertTrue("expected Ok, got ${(this as? ReadResult.Err)?.error?.message}", this is ReadResult.Ok)
@@ -115,7 +120,7 @@ class ScheduleRepositoryTest {
     }
 
     @Test
-    fun `persist failure returns PersistFailed and leaves memory untouched`() = runBlocking {
+    fun `persist failure rolls memory back to last persisted state`() = runBlocking {
         val good = com.fangyi.classpp.data.store.FileScheduleStore(folder.root)
         val r = ScheduleRepository.create(good, clock)
         val id = r.createSchedule("A", TestTermStart, TestTermEnd).okId()
@@ -130,11 +135,13 @@ class ScheduleRepositoryTest {
                 StoreResult.Failed("disk full")
         }
         val r2 = ScheduleRepository.create(failing, clock)
-        // r2 载入空库；尝试写入失败
-        val err = r2.createSchedule("B", TestTermStart, TestTermEnd)
-        assertTrue(err is ReadResult.Err)
-        assertTrue((err as ReadResult.Err).error is ScheduleError.PersistFailed)
-        assertTrue("失败后内存不得出现新课表", r2.schedules.value.isEmpty())
+        // r2 载入空库；内存先发：调用成功、界面立即回显
+        assertTrue(r2.createSchedule("B", TestTermStart, TestTermEnd) is ReadResult.Ok)
+        assertEquals(1, r2.schedules.value.size)
+
+        // 等后台落盘失败 + 回滚到「已落盘」锚点（装载出的空库）
+        r2.flush()
+        assertTrue("失败后回滚为磁盘一致状态", r2.schedules.value.isEmpty())
 
         // r 自身内存不受影响
         assertEquals(id, r.activeScheduleId.value)

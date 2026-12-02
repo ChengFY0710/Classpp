@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.note
 
 import android.content.Context
+import com.fangyi.classpp.data.preferences.UiPrefs
 
 /**
  * 待办收集箱布局偏好：SharedPreferences 单文件单键存储（同
@@ -16,17 +17,16 @@ import android.content.Context
  * 的 `inbox_view` 键，由那边读取时兼容迁移）。
  */
 object TodoInboxPreferences {
-    private const val FILE_NAME = "todo_inbox_prefs"
     private const val KEY_MASONRY_VIEW = "masonry_view"
 
     /** 读取瀑布流视图开关；无记录回退 true（默认开启，与既有收集箱布局一致） */
     fun loadMasonryView(context: Context): Boolean =
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .getBoolean(KEY_MASONRY_VIEW, true)
 
     /** 保存瀑布流视图开关（apply 异步落盘，不阻塞点击） */
     fun saveMasonryView(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .edit()
             .putBoolean(KEY_MASONRY_VIEW, enabled)
             .apply()

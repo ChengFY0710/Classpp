@@ -209,6 +209,10 @@ fun DataManagementScreen(
         scope.launch {
             beginBusy(BackupBusy.Export)
             try {
+                // 内存先发后磁盘可能还在合并落盘：导出直读文件，先把在途写冲刷干净
+                scheduleRepository?.flush()
+                todoRepository?.flush()
+                tagRepository?.flush()
                 when (backupManager.exportTo(uri)) {
                     is BackupResult.Ok -> {
                         usageEpoch++
@@ -246,6 +250,10 @@ fun DataManagementScreen(
         scope.launch {
             beginBusy(BackupBusy.Import)
             try {
+                // 导入直写文件：先冲刷在途写，避免挂起的旧快照在替换后落盘、覆盖导入数据
+                scheduleRepository?.flush()
+                todoRepository?.flush()
+                tagRepository?.flush()
                 when (val result = backupManager.importFrom(uri)) {
                     is BackupResult.Ok -> {
                         // 整库直接替换后重载内存态：顺序无关，各域互相独立

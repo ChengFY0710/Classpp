@@ -14,11 +14,13 @@ import com.fangyi.classpp.data.model.TimeSlotDef
 import com.fangyi.classpp.data.model.TimeText
 import com.fangyi.classpp.data.model.activeSchedule
 import com.fangyi.classpp.data.model.newUuid
+import com.fangyi.classpp.data.store.CoalescingWriter
 import com.fangyi.classpp.data.store.LoadIssue
 import com.fangyi.classpp.data.store.LoadOutcome
 import com.fangyi.classpp.data.store.ScheduleStore
-import com.fangyi.classpp.data.store.StoreResult
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,8 +32,10 @@ import kotlinx.coroutines.withContext
  * 课表仓库：内存真源（StateFlow）+ 磁盘持久化（[ScheduleStore]）。
  *
  * - 读：StateFlow 直接 collect，无 I/O；
- * - 写：Mutex 串行化，流程 = 校验 → `store.save` → 成功才发布到 StateFlow
- *   （落盘先行，失败即内存零变更，天然无回滚问题）；
+ * - 写：Mutex 串行化状态推进，内存先发 + 后台合并落盘（[CoalescingWriter]）——编辑
+ *   不再等一次整库序列化 + fsync；连续快速编辑合并为一次写。落盘失败时回滚到上次
+ *   成功落盘的状态并经 [PersistFailureBus] 提示；
+ * - [flush] 等全部入队快照落盘：备份导出、恢复重载等直接读盘的旁路前必须调用；
  * - 设置变更若波及已有课程：整体拒绝返回 [ScheduleError.CoursesOutOfRange]，绝不静默删课。
  *
  * 构造：测试用 [create] 注入 fake store / FakeClock；应用内经 [AppContainer] 装配（进程级单例）。
@@ -41,6 +45,28 @@ class ScheduleRepository internal constructor(
     private val clock: Clock = Clock.system,
 ) {
     private val mutex = Mutex()
+
+    // 合并落盘：内存先发后由单条写协程串行落盘（失败/回滚语义见 CoalescingWriter）
+    private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    // 声明与初始化分开：onPersistFailed 回调内引用 writer 自身（判断代际），
+    // 直接写在属性初始化器里会让类型推断自引用（TYPECHECKER_HAS_RUN_INTO_RECURSIVE_PROBLEM）
+    private val writer: CoalescingWriter<ScheduleFile>
+
+    init {
+        writer = CoalescingWriter(
+            initial = ScheduleFile(),
+            scope = writeScope,
+            save = { withContext(Dispatchers.IO) { store.save(it) } },
+            onPersistFailed = { failure ->
+                mutex.withLock {
+                    // 失败后没有更新的变更在途才回滚；判断与发布同在这把锁内（enqueue 也只在锁内发生）
+                    if (writer.isCurrent(failure.generation)) publish(failure.lastPersisted)
+                }
+                PersistFailureBus.report(failure.detail)
+            },
+        )
+    }
 
     // canonical in-memory file state（mutex 守护下写入；读走 StateFlow）
     private val fileState = MutableStateFlow(ScheduleFile())
@@ -78,13 +104,14 @@ class ScheduleRepository internal constructor(
         }
         val activeExists = file.activeScheduleId != null &&
             file.schedules.any { it.id == file.activeScheduleId }
-        publish(
-            if (file.activeScheduleId != null && !activeExists) {
-                file.copy(activeScheduleId = file.schedules.firstOrNull()?.id)
-            } else {
-                file
-            },
-        )
+        val repaired = if (file.activeScheduleId != null && !activeExists) {
+            file.copy(activeScheduleId = file.schedules.firstOrNull()?.id)
+        } else {
+            file
+        }
+        publish(repaired)
+        // 装载出的状态即「已落盘」锚点：此后任何写失败都回滚到它，不会回滚成空库
+        writer.markPersisted(repaired)
     }
 
     /**
@@ -92,6 +119,8 @@ class ScheduleRepository internal constructor(
      * 不与在途写入交叉。恢复在设置页内触发，此时没有编辑操作。
      */
     suspend fun reloadFromDisk() {
+        // 先冲刷在途写：否则挂起的旧快照可能在恢复后落盘、覆盖刚导入的数据
+        writer.flush()
         mutex.withLock { bootstrap() }
     }
 
@@ -105,16 +134,16 @@ class ScheduleRepository internal constructor(
         _timeSchemes.value = file.timeSchemes
     }
 
-    /** 落盘成功才发布内存态 */
-    private suspend fun commit(next: ScheduleFile): OpResult {
-        val result = withContext(Dispatchers.IO) { store.save(next) }
-        return when (result) {
-            StoreResult.Ok -> {
-                publish(next)
-                OpResult.Ok
-            }
-            is StoreResult.Failed -> OpResult.Err(ScheduleError.PersistFailed(result.detail))
-        }
+    /** 内存先发：发布后立即返回，整库写合并进后台落盘器；失败回滚见 [writer] 的回调 */
+    private fun commit(next: ScheduleFile): OpResult {
+        publish(next)
+        writer.enqueue(next)
+        return OpResult.Ok
+    }
+
+    /** 等待全部入队快照落盘（备份导出 / 恢复重载等直接读盘的旁路前调用） */
+    suspend fun flush() {
+        writer.flush()
     }
 
     private fun scheduleOrNull(id: String): Schedule? =

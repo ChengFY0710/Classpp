@@ -35,14 +35,21 @@ class TodoRepositoryTest {
 
     private val now = FakeNow()
 
+    private val openedRepos = mutableListOf<TodoRepository>()
+
     private suspend fun repo(
         store: TodoStore = com.fangyi.classpp.data.store.FileTodoStore(folder.root),
-    ) = TodoRepository.create(store, now)
+    ): TodoRepository {
+        // 内存先发 + 后台合并落盘：重开仓库前把此前所有实例的在途写都冲刷完
+        openedRepos.forEach { it.flush() }
+        return TodoRepository.create(store, now).also { openedRepos += it }
+    }
 
     /** 带附件目录/远端下载器的仓库：返回仓库与附件根目录，供同步附件用例检查文件 */
     private suspend fun repoWithAttachments(
         fetcher: RemoteAttachmentFetcher? = null,
     ): Pair<TodoRepository, TodoAttachmentStore> {
+        openedRepos.forEach { it.flush() }
         val attachmentStore = TodoAttachmentStore(folder.newFolder("todo_attachments"))
         val repository = TodoRepository.create(
             store = com.fangyi.classpp.data.store.FileTodoStore(folder.root),
@@ -50,6 +57,7 @@ class TodoRepositoryTest {
             attachmentStore = attachmentStore,
             remoteAttachmentFetcher = fetcher,
         )
+        openedRepos += repository
         return repository to attachmentStore
     }
 
@@ -319,6 +327,7 @@ class TodoRepositoryTest {
             testTodo(name = "作业", note = "旧备注", completed = true),
         ).okId()
         val other = r.addTodo(testTodo(name = "另一条", note = "保持不变")).okId()
+        r.flush()
         val savesBefore = store.saves
 
         r.updateTodoNotes(mapOf(target to "新备注", "ghost" to "忽略")).assertOk()
@@ -328,9 +337,11 @@ class TodoRepositoryTest {
         assertEquals("作业", updated.name)
         assertTrue(updated.completed)
         assertEquals("保持不变", r.todos.value.single { it.id == other }.note)
+        r.flush()
         assertEquals("批量备注更新只落盘一次", savesBefore + 1, store.saves)
 
         r.updateTodoNotes(mapOf(target to "新备注")).assertOk()
+        r.flush()
         assertEquals("文本无变化不落盘", savesBefore + 1, store.saves)
     }
 
@@ -418,10 +429,12 @@ class TodoRepositoryTest {
         val b = r.addTodo(testTodo(name = "B")).okId()
         val c = r.addTodo(testTodo(name = "C")).okId()
         r.removeTodos(listOf(b, c)).assertOk()
+        r.flush()
 
         // 活跃 id（a）与未知 id 宽容忽略：批量语义只删回收站里的 b
         saves = 0
         r.purgeTodos(listOf(a, b, "unknown")).assertOk()
+        r.flush()
         assertEquals("批量彻底删除只落盘一次", 1, saves)
         assertEquals(listOf("A"), r.todos.value.map { it.name })
         assertEquals(listOf(c), r.deletedTodos.value.map { it.id })
@@ -1150,6 +1163,7 @@ class TodoRepositoryTest {
         val store = CountingTodoStore(com.fangyi.classpp.data.store.FileTodoStore(folder.root))
         val r = repo(store)
         r.setGroups(listOf(TodoGroup("作业", autoKey = "xmu:homework"))).assertOk()
+        r.flush()
         val savesAfterSetup = store.saves
 
         r.applyGroupAssignments(
@@ -1295,7 +1309,7 @@ class TodoRepositoryTest {
     // ---------- 持久化失败 ----------
 
     @Test
-    fun `persist failure returns PersistFailed and leaves memory untouched`() = runBlocking {
+    fun `persist failure rolls memory back to last persisted state`() = runBlocking {
         val failing = object : TodoStore {
             override fun load() = com.fangyi.classpp.data.store.LoadOutcome.Fresh(
                 com.fangyi.classpp.data.model.TodoFile(),
@@ -1306,8 +1320,13 @@ class TodoRepositoryTest {
         }
         val r = repo(failing)
 
-        assertTrue(r.addTodo(testTodo(name = "A")).readErr() is TodoError.PersistFailed)
-        assertTrue("失败后内存不得出现新待办", r.todos.value.isEmpty())
+        // 内存先发：调用本身成功、界面立即回显
+        r.addTodo(testTodo(name = "A")).okId()
+        assertEquals(1, r.todos.value.size)
+
+        // 等后台落盘失败 + 回滚到「已落盘」锚点（装载出的空库）
+        r.flush()
+        assertTrue("失败后回滚为磁盘一致状态", r.todos.value.isEmpty())
     }
 
     // ---------- 同步附件 ----------

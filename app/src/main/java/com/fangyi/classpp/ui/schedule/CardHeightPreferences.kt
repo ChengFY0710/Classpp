@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.schedule
 
 import android.content.Context
+import com.fangyi.classpp.data.preferences.UiPrefs
 import kotlin.math.roundToInt
 
 /**
@@ -27,7 +28,6 @@ data class CardHeightScales(
  * 并清掉旧键，此后不再走换算。
  */
 object CardHeightPreferences {
-    private const val FILE_NAME = "card_height_prefs"
     private const val KEY_SCALE_5 = "card_scale_5"
     private const val KEY_SCALE_7 = "card_scale_7"
 
@@ -48,7 +48,7 @@ object CardHeightPreferences {
 
     /** 读取两个模式的倍率；新键优先，无新键时从旧 dp 值迁移，均无回退默认值 */
     fun load(context: Context): CardHeightScales {
-        val prefs = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        val prefs = UiPrefs.file(context)
         return CardHeightScales(
             five = loadScale(prefs, KEY_SCALE_5, LEGACY_KEY_HEIGHT_5, GridRowHeight.value),
             seven = loadScale(prefs, KEY_SCALE_7, LEGACY_KEY_HEIGHT_7, gridRowHeight(7).value),
@@ -57,7 +57,7 @@ object CardHeightPreferences {
 
     /** 保存两个模式的倍率（apply 异步落盘，不阻塞拖动），顺带清掉旧版 dp 键完成迁移 */
     fun save(context: Context, scales: CardHeightScales) {
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        UiPrefs.file(context)
             .edit()
             .putFloat(KEY_SCALE_5, scales.five)
             .putFloat(KEY_SCALE_7, scales.seven)
