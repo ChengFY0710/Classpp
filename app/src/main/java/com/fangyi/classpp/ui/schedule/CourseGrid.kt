@@ -162,6 +162,12 @@ private val GridLineWidth = 1.dp
  */
 private val TrailingScrollSpace = 120.dp
 
+/**
+ * 「无内距」的共享实例：默认参数每次调用都新建 PaddingValues，新实例会把下游 LazyColumn
+ * 及其整列卡片判成参数变化而重排，故提到文件级常量。
+ */
+private val NoContentPadding = PaddingValues(0.dp)
+
 /** 日期带渐隐速率：值越大消失越快；1.0f 为原始速度（滚完自身高度才消失） */
 private const val DateBandFadeSpeed = 3.0f
 
@@ -245,7 +251,7 @@ fun CourseGrid(
     // 网格层（LazyColumn）的修饰符：只放跟内容移动/滚动相关的装饰（转场位移、嵌套滚动）
     gridModifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
-    contentPadding: PaddingValues = PaddingValues(0.dp),
+    contentPadding: PaddingValues = NoContentPadding,
     editMode: Boolean = false,
     // 编辑转场进度（0 = 浏览、1 = 编辑）：顶部留白、日期带高度、页高与加号卡浮现
     // 全部由这一条进度派生。用 State 实例传递：值在本组件组合内读取，
@@ -347,12 +353,22 @@ fun CourseGrid(
     val layoutDirection = LocalLayoutDirection.current
     val contentStartPadding = contentPadding.calculateStartPadding(layoutDirection)
     val contentEndPadding = contentPadding.calculateEndPadding(layoutDirection)
-    val resolvedPadding = PaddingValues(
-        start = contentStartPadding,
-        top = topPadding,
-        end = contentEndPadding,
-        bottom = contentPadding.calculateBottomPadding(),
-    )
+    val contentBottomPadding = contentPadding.calculateBottomPadding()
+    // 内距实例记忆化：稳态（editFraction 恒 0/1）下四边都不变 → 同一实例，LazyColumn 不会
+    // 把每帧重组读作留白变化而重排整页；编辑转场期间 topPadding 逐帧变，仍按帧换实例
+    val resolvedPadding = remember(
+        topPadding,
+        contentStartPadding,
+        contentEndPadding,
+        contentBottomPadding,
+    ) {
+        PaddingValues(
+            start = contentStartPadding,
+            top = topPadding,
+            end = contentEndPadding,
+            bottom = contentBottomPadding,
+        )
+    }
     // 网格整体 + 跨多周跳转的旧周定格层：快照先画（下），移动中的 Pager 网格后画（上），
     // 与底部导航切页「新页盖住旧页」的层级一致
     Box(modifier = modifier.fillMaxSize()) {

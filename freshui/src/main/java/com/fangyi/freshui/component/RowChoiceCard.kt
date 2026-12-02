@@ -37,6 +37,9 @@ import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.R
 
+/** 行选择卡的白卡内距（6dp，对齐设计稿的紧凑行）：提为常量，避免每次组合新建实例 */
+private val RowChoiceCardContentPadding = PaddingValues(6.dp)
+
 /**
  * 行选择卡片：白卡片内一行均分的选项（如 全选 / 单周 / 双周）。
  *
@@ -82,7 +85,7 @@ fun RowChoiceCard(
     var lastExpandContent by remember { mutableStateOf(expandContent) }
     if (expandContent != null) lastExpandContent = expandContent
 
-    SheetCard(modifier = modifier, contentPadding = PaddingValues(6.dp)) {
+    SheetCard(modifier = modifier, contentPadding = RowChoiceCardContentPadding) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 // 滑动蓝底：宽度恒为 1/选项数，按选中索引平移；透明度与位移是两条独立动画——

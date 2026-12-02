@@ -41,6 +41,12 @@ android {
 // build/compose_compiler（*-composables.txt / *-classes.txt / *-module.json），
 // 用于核对 SettingsHomePage / WeekPage / DayDateContent / CourseCard 等的 skippable 与稳定性
 composeCompiler {
+    // 数据层模型的稳定性声明（compose-stability.conf，一行一个 FQCN 模式，格式不允许注释）：
+    // Todo / CourseEntry / Schedule 等全是纯 val 的 data class，集合只整体替换不原地改，
+    // 但编译器对 List 字段一律判 Uncertain，卡片作用域只能按引用比较、数据一动就整列重排。
+    // 走配置文件而不是给 data/model 加 @Immutable，数据层才能继续零 androidx 依赖
+    //（分层口径见 docs/AGENTS.md）。条目失效守卫见 ArchitectureGuardTest。
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
     if (providers.gradleProperty("composeCompilerReports").isPresent) {
         reportsDestination.set(layout.buildDirectory.dir("compose_compiler"))
         metricsDestination.set(layout.buildDirectory.dir("compose_compiler"))

@@ -2162,16 +2162,20 @@ private fun TodoInboxContent(
     // 时间/截止/重复；特殊分组页的单卡同理）；三个分区起由「瀑布流视图」开关决定：
     // 开启（默认）走两列瀑布流，关闭则同样整宽竖排
     val fullWidthCards = sections.size <= 2 || !masonryView.value
-    RubberBandLazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(2),
-        state = gridState,
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
+    // 内距记忆化，口径同 [TodoList] 的 listContentPadding
+    val inboxContentPadding = remember(topInset, bottomInset, topBarExtraSpace) {
+        PaddingValues(
             top = topInset + TopBarRowSpace + ListTopSpacing + topBarExtraSpace,
             bottom = bottomInset + ListBottomSlack,
             start = PageHorizontalSpacing,
             end = PageHorizontalSpacing,
-        ),
+        )
+    }
+    RubberBandLazyVerticalStaggeredGrid(
+        columns = StaggeredGridCells.Fixed(2),
+        state = gridState,
+        modifier = modifier.fillMaxSize(),
+        contentPadding = inboxContentPadding,
         horizontalArrangement = Arrangement.spacedBy(InboxCardSpacing),
         verticalItemSpacing = InboxCardSpacing,
         onPullRelease = onPullRelease,
@@ -2570,6 +2574,18 @@ internal fun filterTodosByTag(todos: List<Todo>, tag: String): List<Todo> =
  * 增删 [selectedTodoIds]，重复待办的分期卡同享一个 id，整系列同选同撤），卡片项强制
  * 下发——渲染条件叠加而不写回折叠集，退出编辑恢复原折叠选择；侧滑与完成勾选停用。
  */
+/**
+ * [TodoList] 条目的复用桶（LazyColumn contentType）：卡片、分区头、提示条、空态占位的
+ * 测量与组合结构完全不同，不分桶时节点会跨形态回收，复用即整棵重编（key 只保证同一条目
+ * 的位置稳定，管不了跨类型复用）。按形态分桶、不参与视觉与动画。
+ */
+private const val TodoListTypeCard = "card"
+private const val TodoListTypeTrashedCard = "trashedCard"
+private const val TodoListTypeArchivedCard = "archivedCard"
+private const val TodoListTypeSectionHeader = "sectionHeader"
+private const val TodoListTypeBanner = "banner"
+private const val TodoListTypeEmpty = "empty"
+
 @Composable
 private fun TodoList(
     todos: List<Todo>,
@@ -2654,6 +2670,21 @@ private fun TodoList(
     // 列表状态提升到本组件（RubberBandLazyColumn 本有默认参数，显式传入）：勾选路由要读
     // layoutInfo 判定「飞入已完成组」的落点可见性（见 onCardToggleCompleted）
     val listState = rememberLazyListState()
+    // 列表内距记忆化：状态栏/导航栏 inset 与顶栏、编辑条让位量都没变的帧（勾选、折叠、
+    // 数据刷新）保持同一实例，滚动容器与其中所有卡片才判得出「参数没变」，不必整列重排
+    val listContentPadding = remember(
+        topInset,
+        bottomInset,
+        topBarExtraSpace,
+        editBarExtraSpace,
+    ) {
+        PaddingValues(
+            top = topInset + TopBarRowSpace + ListTopSpacing + topBarExtraSpace + editBarExtraSpace,
+            bottom = bottomInset + ListBottomSlack,
+            start = PageHorizontalSpacing,
+            end = PageHorizontalSpacing,
+        )
+    }
     // 勾选路由包装：完成方向先按当前布局一次性判定落点可见性（快照经回调交给宿主记入
     // flyDoneKeys，key 方案见 [Todo.listItemKey]），再交宿主落库；已完成组收起时无落点
     // 可言、直接不飞。取消完成不判定——飞回与否由完成时的登记决定（见 TodoScreen
@@ -2708,12 +2739,7 @@ private fun TodoList(
     RubberBandLazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(
-            top = topInset + TopBarRowSpace + ListTopSpacing + topBarExtraSpace + editBarExtraSpace,
-            bottom = bottomInset + ListBottomSlack,
-            start = PageHorizontalSpacing,
-            end = PageHorizontalSpacing,
-        ),
+        contentPadding = listContentPadding,
         onPullRelease = onPullRelease,
         pullProgress = pullProgress,
     ) {
@@ -2725,7 +2751,7 @@ private fun TodoList(
             // 居中，不因提示条把整页撑出可滚动的一屏）。撤回/彻底删除后卡片走 animateItem
             // 退场，其余卡片等它谢幕完再避让收拢（退场帧的延迟规格）
             if (todos.isEmpty()) {
-                item(key = "trashEmptyState") {
+                item(key = "trashEmptyState", contentType = TodoListTypeEmpty) {
                     Column(Modifier.fillParentMaxSize()) {
                         SheetInfoBanner(
                             text = stringResource(R.string.todo_trash_retention_hint, TRASH_RETENTION_DAYS),
@@ -2747,14 +2773,17 @@ private fun TodoList(
                     }
                 }
             } else {
-                item(key = "trashRetentionBanner") {
+                item(key = "trashRetentionBanner", contentType = TodoListTypeBanner) {
                     SheetInfoBanner(
                         text = stringResource(R.string.todo_trash_retention_hint, TRASH_RETENTION_DAYS),
                         modifier = Modifier.padding(bottom = CardSectionSpacing),
                     )
                 }
                 todos.forEachIndexed { index, todo ->
-                    item(key = todo.listItemKey(flyDoneKeys)) {
+                    item(
+                        key = todo.listItemKey(flyDoneKeys),
+                        contentType = TodoListTypeTrashedCard,
+                    ) {
                         TrashedTodoCard(
                             todo = todo,
                             tagColors = tagColors,
@@ -2782,7 +2811,7 @@ private fun TodoList(
             // 给居中占位文案（与特殊分组页共用 emptyHint）
             if (todos.isEmpty()) {
                 if (emptyHint != null) {
-                    item(key = "archivedEmptyState") {
+                    item(key = "archivedEmptyState", contentType = TodoListTypeEmpty) {
                         Box(
                             Modifier.fillParentMaxSize(),
                             contentAlignment = Alignment.Center,
@@ -2797,7 +2826,10 @@ private fun TodoList(
                 }
             } else {
                 todos.forEachIndexed { index, todo ->
-                    item(key = todo.listItemKey(flyDoneKeys)) {
+                    item(
+                        key = todo.listItemKey(flyDoneKeys),
+                        contentType = TodoListTypeArchivedCard,
+                    ) {
                         ArchivedTodoCard(
                             todo = todo,
                             tagColors = tagColors,
@@ -2821,7 +2853,7 @@ private fun TodoList(
             // 空列表占位：特殊分组页过滤结果为空时给居中文案；
             // 常规列表不传 emptyHint，全组被分类菜单隐藏时维持原空白行为
             if (sections.isEmpty() && emptyHint != null) {
-                item(key = "emptyHint") {
+                item(key = "emptyHint", contentType = TodoListTypeEmpty) {
                     Box(
                         Modifier.fillParentMaxSize(),
                         contentAlignment = Alignment.Center,
@@ -2838,7 +2870,7 @@ private fun TodoList(
                 // 分区头独立成 item：整组清空时头与余卡一起走 animateItem 退场（淡出 +
                 // 邻组避让收拢），不再瞬时消失。组间距给首组之外的每组：首组贴列表起点，
                 // 再加间距会比下面的组低一截
-                item(key = "header_" + section.name) {
+                item(key = "header_" + section.name, contentType = TodoListTypeSectionHeader) {
                     // 分组头「全选/取消全选」的口径：组内待办 id 集（分期卡同享 id，整系列同选同撤）
                     val sectionIds = remember(group) { group.map { it.id }.toSet() }
                     val allSelected = sectionIds.isNotEmpty() && sectionIds.all { it in selectedTodoIds }
@@ -2869,7 +2901,10 @@ private fun TodoList(
                 // 随增删变化时的差值由避让动画顺滑带过
                 if (editing || section !in collapsedSections) {
                     group.forEachIndexed { cardIndex, todo ->
-                        item(key = todo.listItemKey(flyDoneKeys)) {
+                        item(
+                            key = todo.listItemKey(flyDoneKeys),
+                            contentType = TodoListTypeCard,
+                        ) {
                             val itemKey = todo.listItemKey(flyDoneKeys)
                             // 模糊浮现/退场图层（见 TodoCardBlurReveal）：运行期补位的卡
                             // 模糊浮现，完成方向的卡划线播完后模糊谢幕

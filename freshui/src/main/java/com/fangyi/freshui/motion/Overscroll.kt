@@ -118,6 +118,12 @@ object ProgressConverter {
 
 private val NoOpLayerBlock: GraphicsLayerScope.() -> Unit = {}
 
+/**
+ * 「无内距」的共享实例，供下方两个 Lazy 包装作默认参数：默认参数每次调用都新建
+ * PaddingValues，新实例会让列表把该帧判成内距变化而整列重排。
+ */
+private val NoContentPadding = PaddingValues(0.dp)
+
 private class SimplePlacementScope(
     override val parentWidth: Int,
     override val parentLayoutDirection: LayoutDirection,
@@ -873,7 +879,7 @@ fun Modifier.rubberBandHorizontalScroll(state: ScrollState): Modifier {
 fun RubberBandLazyColumn(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
-    contentPadding: PaddingValues = PaddingValues(0.dp),
+    contentPadding: PaddingValues = NoContentPadding,
     reverseLayout: Boolean = false,
     verticalArrangement: Arrangement.Vertical =
         if (!reverseLayout) Arrangement.Top else Arrangement.Bottom,
@@ -981,7 +987,7 @@ fun RubberBandLazyVerticalStaggeredGrid(
     columns: StaggeredGridCells,
     modifier: Modifier = Modifier,
     state: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
-    contentPadding: PaddingValues = PaddingValues(0.dp),
+    contentPadding: PaddingValues = NoContentPadding,
     reverseLayout: Boolean = false,
     verticalItemSpacing: Dp = 0.dp,
     horizontalArrangement: Arrangement.Horizontal =

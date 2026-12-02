@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -32,6 +33,10 @@ import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.DefaultMarkdownAnimation
 import com.mikepenz.markdown.model.MarkdownA11yLabels
 import com.mikepenz.markdown.model.MarkdownAnnotator
+import com.mikepenz.markdown.model.MarkdownColors
+import com.mikepenz.markdown.model.MarkdownDimens
+import com.mikepenz.markdown.model.MarkdownPadding
+import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.ReferenceLinkHandler
 import com.mikepenz.markdown.model.ReferenceLinkHandlerImpl
 import com.mikepenz.markdown.model.markdownAnnotator
@@ -80,62 +85,78 @@ internal fun ChatMarkdown(
     // 解析器会把 CRLF 的空白行拆成「EOL + 空 PARAGRAPH + EOL」，空段落按段落行高渲染出
     // 一整行空白（标题与列表之间因此出现大段空隙）；先规范为 LF 再解析。
     val markdownContent = remember(content) { content.normalizedLineEndings() }
-    val colors = markdownColor(
-        // AI 气泡 Surface 的内容色 = onSurface，行内文字/表格/引用统一跟它走
-        text = LocalContentColor.current,
-        codeBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
-        inlineCodeBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
-        dividerColor = MaterialTheme.freshColors.onSurfaceCard,
-        tableBackground = Color.Transparent,
-        // ==高亮== 的默认色是未装配的 secondaryContainer（M3 紫色基线），改用已装配槽位
-        highlightText = LocalContentColor.current,
-        highlightBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
-    )
-    val textLink = TextLinkStyles(
-        style = SpanStyle(
-            color = MaterialTheme.colorScheme.primary,
-            textDecoration = TextDecoration.Underline,
-        ),
-    )
-    // Chat 模式的自然语言文本补统一正字距（见 [withChatMarkdownLetterSpacing]）：对话气泡里的
-    // 中文长段落连排偏紧；Document 模式（更新日志）是长文档排版，保持 token 原值。
-    // 行内代码与代码块不加，等宽字符本身已有固定步进。
-    val typography = markdownTypography(
-        text = FreshTextTokens.chatBody.markdownSpacing(mode),
-        code = FreshTextTokens.chatCodeBlock,
-        inlineCode = FreshTextTokens.chatInlineCode,
-        // 标题层级 23 / 20 / 16 / 14sp：两种模式共用同一套字号，只有块间距与字距不同
-        h1 = FreshTextTokens.chatHeading1.markdownSpacing(mode),
-        h2 = FreshTextTokens.chatHeading2.markdownSpacing(mode),
-        h3 = FreshTextTokens.chatHeading3.markdownSpacing(mode),
-        h4 = FreshTextTokens.chatHeading4.markdownSpacing(mode),
-        h5 = FreshTextTokens.chatHeading4.markdownSpacing(mode),
-        h6 = FreshTextTokens.chatHeading4.markdownSpacing(mode),
-        // 库只用 quote.color 画引用 bar；引用正文由自定义 blockQuote 在子树内换成 secondaryText
-        quote = FreshTextTokens.chatBody
-            .copy(color = MaterialTheme.freshColors.secondaryText)
-            .markdownSpacing(mode),
-        paragraph = FreshTextTokens.chatBody.markdownSpacing(mode),
-        ordered = FreshTextTokens.chatBody.markdownSpacing(mode),
-        bullet = FreshTextTokens.chatBody.markdownSpacing(mode),
-        list = FreshTextTokens.chatBody.markdownSpacing(mode),
-        table = FreshTextTokens.chatTable.markdownSpacing(mode),
-        // 链接色不能进 token（token 不含颜色），在调用处按主题取 primary
-        textLink = textLink,
-        alertTitle = FreshTextTokens.chatHeading3.markdownSpacing(mode),
-    )
-    val padding = markdownPadding(
-        block = when (mode) {
-            ChatMarkdownMode.Chat -> MarkdownChatBlockSpacing
-            ChatMarkdownMode.Document -> MarkdownDocumentBlockSpacing
-        },
-        listIndent = MarkdownListIndent,
-    )
-    val dimens = markdownDimens(
-        blockQuoteThickness = MarkdownQuoteBarThickness,
-        tableCellWidth = MarkdownTableCellWidth,
-        tableCellPadding = MarkdownTableCellPadding,
-    )
+    // 样式组的输入指纹：主题档位与模式是全部样式对象的唯一变量（字号全取静态 token）。
+    // 不记忆就是流式每批增量重建一套 MarkdownColors / MarkdownTypography（含十余次
+    // TextStyle.copy）/ Padding / Dimens，新实例还会让 Markdown 整棵子树跟着重排——
+    // 长回复越写越卡（库构造器是 @Composable，remember 用不了，见 [ChatMarkdownStyles]）。
+    val colorScheme = MaterialTheme.colorScheme
+    val freshColors = MaterialTheme.freshColors
+    val contentColor = LocalContentColor.current
+    val density = LocalDensity.current
+    val styles = remember { ChatMarkdownStyles() }
+    if (styles.needsRebuild(listOf(contentColor, colorScheme, freshColors, density, mode))) {
+        styles.colors = markdownColor(
+            // AI 气泡 Surface 的内容色 = onSurface，行内文字/表格/引用统一跟它走
+            text = contentColor,
+            codeBackground = colorScheme.surfaceContainerHigh,
+            inlineCodeBackground = colorScheme.surfaceContainerHigh,
+            dividerColor = freshColors.onSurfaceCard,
+            tableBackground = Color.Transparent,
+            // ==高亮== 的默认色是未装配的 secondaryContainer（M3 紫色基线），改用已装配槽位
+            highlightText = contentColor,
+            highlightBackground = colorScheme.surfaceContainerHigh,
+        )
+        styles.textLink = TextLinkStyles(
+            style = SpanStyle(
+                color = colorScheme.primary,
+                textDecoration = TextDecoration.Underline,
+            ),
+        )
+        // Chat 模式的自然语言文本补统一正字距（见 [withChatMarkdownLetterSpacing]）：对话气泡里的
+        // 中文长段落连排偏紧；Document 模式（更新日志）是长文档排版，保持 token 原值。
+        // 行内代码与代码块不加，等宽字符本身已有固定步进。
+        styles.typography = markdownTypography(
+            text = FreshTextTokens.chatBody.markdownSpacing(mode),
+            code = FreshTextTokens.chatCodeBlock,
+            inlineCode = FreshTextTokens.chatInlineCode,
+            // 标题层级 23 / 20 / 16 / 14sp：两种模式共用同一套字号，只有块间距与字距不同
+            h1 = FreshTextTokens.chatHeading1.markdownSpacing(mode),
+            h2 = FreshTextTokens.chatHeading2.markdownSpacing(mode),
+            h3 = FreshTextTokens.chatHeading3.markdownSpacing(mode),
+            h4 = FreshTextTokens.chatHeading4.markdownSpacing(mode),
+            h5 = FreshTextTokens.chatHeading4.markdownSpacing(mode),
+            h6 = FreshTextTokens.chatHeading4.markdownSpacing(mode),
+            // 库只用 quote.color 画引用 bar；引用正文由自定义 blockQuote 在子树内换成 secondaryText
+            quote = FreshTextTokens.chatBody
+                .copy(color = freshColors.secondaryText)
+                .markdownSpacing(mode),
+            paragraph = FreshTextTokens.chatBody.markdownSpacing(mode),
+            ordered = FreshTextTokens.chatBody.markdownSpacing(mode),
+            bullet = FreshTextTokens.chatBody.markdownSpacing(mode),
+            list = FreshTextTokens.chatBody.markdownSpacing(mode),
+            table = FreshTextTokens.chatTable.markdownSpacing(mode),
+            // 链接色不能进 token（token 不含颜色），在调用处按主题取 primary
+            textLink = styles.textLink,
+            alertTitle = FreshTextTokens.chatHeading3.markdownSpacing(mode),
+        )
+        styles.padding = markdownPadding(
+            block = when (mode) {
+                ChatMarkdownMode.Chat -> MarkdownChatBlockSpacing
+                ChatMarkdownMode.Document -> MarkdownDocumentBlockSpacing
+            },
+            listIndent = MarkdownListIndent,
+        )
+        styles.dimens = markdownDimens(
+            blockQuoteThickness = MarkdownQuoteBarThickness,
+            tableCellWidth = MarkdownTableCellWidth,
+            tableCellPadding = MarkdownTableCellPadding,
+        )
+    }
+    val colors = styles.colors
+    val textLink = styles.textLink
+    val typography = styles.typography
+    val padding = styles.padding
+    val dimens = styles.dimens
     val components = rememberChatMarkdownComponents(mode)
 
     // 库把 **…**（STRONG）的字重硬编码为 Bold，项目禁用该档：
@@ -148,27 +169,39 @@ internal fun ChatMarkdown(
     // **…[ref]** 这类“粗体内部的引用式链接”会解析不到。
     val referenceLinks = remember { ReferenceLinkHandlerImpl() }
     val strongAnnotator = remember { StrongWeightAnnotator() }
-    strongAnnotator.settings = chatMarkdownAnnotatorSettings(
-        inlineCodeStyle = FreshTextTokens.chatInlineCode.toSpanStyle().copy(
-            background = MaterialTheme.colorScheme.surfaceContainerHigh,
-            color = LocalContentColor.current,
-        ),
-        linkTextStyle = textLink,
+    val inlineCodeStyle = remember(contentColor, colorScheme) {
+        FreshTextTokens.chatInlineCode.toSpanStyle().copy(
+            background = colorScheme.surfaceContainerHigh,
+            color = contentColor,
+        )
+    }
+    val highlightStyle = remember(colors) {
         // 普通 ==…== 由库默认 annotatorSettings() 处理；这里补上 STRONG 内部嵌套高亮的背景
-        highlightStyle = SpanStyle(
-            color = colors.highlightText,
-            background = colors.highlightBackground,
-        ),
-        annotator = strongAnnotator.annotator,
-        referenceLinkHandler = referenceLinks,
-        linkInteractionListener = remember(uriHandler) {
-            LinkInteractionListener { link ->
-                val url = (link as? LinkAnnotation.Url)?.url
-                if (url != null) runCatching { uriHandler.openUri(url) }
-            }
-        },
-    )
-    CompositionLocalProvider(LocalMarkdownA11yLabels provides markdownA11yLabels()) {
+        SpanStyle(color = colors.highlightText, background = colors.highlightBackground)
+    }
+    val linkInteractionListener = remember(uriHandler) {
+        LinkInteractionListener { link ->
+            val url = (link as? LinkAnnotation.Url)?.url
+            if (url != null) runCatching { uriHandler.openUri(url) }
+        }
+    }
+    strongAnnotator.settings = remember(
+        inlineCodeStyle,
+        highlightStyle,
+        textLink,
+        linkInteractionListener,
+    ) {
+        chatMarkdownAnnotatorSettings(
+            inlineCodeStyle = inlineCodeStyle,
+            linkTextStyle = textLink,
+            highlightStyle = highlightStyle,
+            annotator = strongAnnotator.annotator,
+            referenceLinkHandler = referenceLinks,
+            linkInteractionListener = linkInteractionListener,
+        )
+    }
+    val a11yLabels = markdownA11yLabels()
+    CompositionLocalProvider(LocalMarkdownA11yLabels provides a11yLabels) {
         Markdown(
             markdownState = rememberMarkdownState(
                 content = markdownContent,
@@ -208,27 +241,62 @@ internal fun ChatMarkdown(
 }
 
 /**
+ * [ChatMarkdown] 的一组样式缓存（颜色 / 链接样式 / 排版 / 内距 / 尺寸）。
+ *
+ * 不用 `remember` 而用「输入指纹不变就不重建」：库的 markdownColor / markdownTypography /
+ * markdownPadding / markdownDimens 都标了 `@Composable`（默认值要读 MaterialTheme 与
+ * LocalDensity），remember 的算子处在非组合上下文、调不到它们。样式实例参与 Markdown
+ * 子树的跳过判定，流式每批换一套新实例等于把已渲染的文本整棵重排，长回复越写越卡。
+ *
+ * 指纹所需的主题值在组合期无条件读取，因此换主题、换深色档、换模式都会触发重建；
+ * 库构造器内部另读的局部量（如 LocalDensity）随同一批输入一起进指纹。
+ */
+private class ChatMarkdownStyles {
+    lateinit var colors: MarkdownColors
+    lateinit var textLink: TextLinkStyles
+    lateinit var typography: MarkdownTypography
+    lateinit var padding: MarkdownPadding
+    lateinit var dimens: MarkdownDimens
+
+    private var fingerprint: List<Any?>? = null
+
+    /** 传入本轮输入；返回 true 表示已换代，调用方需重建上面五个对象 */
+    fun needsRebuild(inputs: List<Any?>): Boolean {
+        if (fingerprint == inputs) return false
+        fingerprint = inputs
+        return true
+    }
+}
+
+/**
  * Markdown 无障碍标签中文化：库默认是英文（读屏会中英混读）。
  *
  * [MarkdownA11yLabels] 的函数字段不是 `@Composable`，所以先取 `Context.resources`，
- * 再在 lambda 里 `getString`；字符串标签直接走 `stringResource` 参与配置变更重建。
+ * 再在 lambda 里 `getString`；字符串标签走 `stringResource` 参与配置变更重建，整组对象
+ * 只在文案/资源实例变化时重建（流式每批增量不重新组装）。
  *
  * 已知限制：M3 Checkbox 的 “Checked/Unchecked” 是库内硬编码，无法通过本组标签覆盖。
  */
 @Composable
 private fun markdownA11yLabels(): MarkdownA11yLabels {
     val resources = LocalContext.current.resources
-    return MarkdownA11yLabels(
-        blockquote = stringResource(R.string.markdown_a11y_quote),
-        codeBlock = stringResource(R.string.markdown_a11y_code_block),
-        codeBlockWithLanguage = {
-            resources.getString(R.string.markdown_a11y_code_block_with_language, it)
-        },
-        codeLanguage = { resources.getString(R.string.markdown_a11y_code_language, it) },
-        codeFallbackLanguage = stringResource(R.string.markdown_a11y_code_fallback),
-        copyCode = stringResource(R.string.markdown_a11y_copy_code),
-        alert = { resources.getString(R.string.markdown_a11y_alert, it) },
-    )
+    val blockquote = stringResource(R.string.markdown_a11y_quote)
+    val codeBlock = stringResource(R.string.markdown_a11y_code_block)
+    val codeFallbackLanguage = stringResource(R.string.markdown_a11y_code_fallback)
+    val copyCode = stringResource(R.string.markdown_a11y_copy_code)
+    return remember(resources, blockquote, codeBlock, codeFallbackLanguage, copyCode) {
+        MarkdownA11yLabels(
+            blockquote = blockquote,
+            codeBlock = codeBlock,
+            codeBlockWithLanguage = {
+                resources.getString(R.string.markdown_a11y_code_block_with_language, it)
+            },
+            codeLanguage = { resources.getString(R.string.markdown_a11y_code_language, it) },
+            codeFallbackLanguage = codeFallbackLanguage,
+            copyCode = copyCode,
+            alert = { resources.getString(R.string.markdown_a11y_alert, it) },
+        )
+    }
 }
 
 /**

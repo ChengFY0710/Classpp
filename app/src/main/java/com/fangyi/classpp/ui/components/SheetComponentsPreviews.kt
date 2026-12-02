@@ -25,6 +25,9 @@ import com.fangyi.freshui.component.RowChoiceCard
 import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.theme.FreshTheme
 
+/** 预览卡的紧凑内距：与 RowChoiceCard 内同款 6dp，提为常量供两张对照卡共用 */
+private val PreviewCardPadding = PaddingValues(6.dp)
+
 /**
  * 业务卡片（C 档）预览：只留 `ui/components/` 里留在宿主侧的 3 个业务组件——
  * 时间范围滑块、紧急程度旗标、日期选择卡（附交互演示用的日期滚轮弹窗）。
@@ -62,7 +65,7 @@ private fun TimeRangeChoicePreview() = FreshTheme {
                 null
             },
         )
-        SheetCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(6.dp)) {
+        SheetCard(modifier = Modifier.fillMaxWidth(), contentPadding = PreviewCardPadding) {
             TimeRangeSlider(
                 startMinutes = 480,
                 endMinutes = 1080,
@@ -70,7 +73,7 @@ private fun TimeRangeChoicePreview() = FreshTheme {
                 modifier = Modifier.weight(1f),
             )
         }
-        SheetCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(6.dp)) {
+        SheetCard(modifier = Modifier.fillMaxWidth(), contentPadding = PreviewCardPadding) {
             TimeRangeSlider(
                 startMinutes = 1079,
                 endMinutes = 1080,

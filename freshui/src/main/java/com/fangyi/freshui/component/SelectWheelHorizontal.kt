@@ -67,7 +67,8 @@ fun HorizontalNumberWheel(
     val dragState = rememberDraggableState { delta ->
         state.dragBy(delta)
     }
-    val textMeasurer = rememberTextMeasurer()
+    // 缓存口径同竖向 [NumberWheel]：可见格 + 左右各一格过渡带 × 两种字重，再留单位一格
+    val textMeasurer = rememberTextMeasurer(cacheSize = (HorizontalVisibleItems + 2) * 2 + 1)
     val onSurface = MaterialTheme.colorScheme.onSurface
     val sideColor = MaterialTheme.freshColors.secondaryText
     // 数字样式不设色：颜色随离中心的距离在 draw 期逐帧混出（onSurface→secondaryText）；

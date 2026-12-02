@@ -104,6 +104,9 @@ internal data class AboutUpdateRequest(
 private val UpdateProgressTextGap = 8.dp
 private val UpdateProgressSizeGap = 6.dp
 
+/** 卡壳退为纯白底时的零内距共享实例（每次新建会把卡内内容判成内距变化） */
+private val NoCardContentPadding = PaddingValues(0.dp)
+
 /**
  * lazy 内容模式（[OverlaySheet] 的 lazyContent）的 item key：各状态一个固定 key，更新日志
  * 的版本卡按 versionCode 派生（唯一且稳定，展开态经 rememberSaveable 随 item 存取）。
@@ -709,7 +712,7 @@ private fun UpdateReleaseCard(
     SheetCard(
         modifier = modifier.fillMaxWidth(),
         // 卡内自排版：头部行与说明内容各管内距，卡壳退为纯白底圆角
-        contentPadding = PaddingValues(0.dp),
+        contentPadding = NoCardContentPadding,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(

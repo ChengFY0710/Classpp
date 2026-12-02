@@ -828,13 +828,21 @@ fun OverlaySheet(
                                                 // 点空白（卡片间隙/留白/尾部余量）取消聚焦收起键盘
                                                 .clearFocusOnTap(),
                                             state = lazyListState,
-                                            contentPadding = PaddingValues(
-                                                start = PageHorizontalSpacing,
-                                                end = PageHorizontalSpacing,
-                                                top = TopBarHeight,
-                                                bottom = bottomInsetDp + SheetBottomSlack +
-                                                    with(density) { tailReservePx.toDp() },
-                                            ),
+                                            // 内距实例记忆化：inset 与键盘余量不变时保持同一
+                                            // 实例，浮层重组不把整列内容判成留白变化而重排
+                                            contentPadding = remember(
+                                                bottomInsetDp,
+                                                tailReservePx,
+                                                density,
+                                            ) {
+                                                PaddingValues(
+                                                    start = PageHorizontalSpacing,
+                                                    end = PageHorizontalSpacing,
+                                                    top = TopBarHeight,
+                                                    bottom = bottomInsetDp + SheetBottomSlack +
+                                                        with(density) { tailReservePx.toDp() },
+                                                )
+                                            },
                                             content = lazyContent,
                                         )
                                         // 内容覆盖槽：滚动容器之后、顶栏之前（同 Box 内），

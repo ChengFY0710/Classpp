@@ -1014,6 +1014,14 @@ fun ScheduleScreen(
             // 编辑态的返回键 = 取消：整库恢复进入编辑前的快照（同取消按钮），再退出编辑态
             BackHandler(enabled = editSession != null) { cancelEdit() }
 
+            // 网格内距的记忆化实例：滚动到底时最后一行可停在导航栏胶囊上方，网格背景仍铺满
+            // 屏幕底缘。顶部留白不在这里给：由 CourseGrid 按 editProgress 在下方两个高度间
+            // 插值（State 在网格内部读取，逐帧重组不外溢到本屏）
+            val navBarHeight = LocalNavigationBarHeight.current
+            val gridContentPadding = remember(navBarHeight) {
+                PaddingValues(bottom = navBarHeight + NavReserve)
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1028,12 +1036,7 @@ fun ScheduleScreen(
                     timeSlots = timeSlots,
                     contentForPage = displayedContentForPage,
                     state = listState,
-                    // 滚动到底时最后一行可停在导航栏胶囊上方，网格背景仍铺满屏幕底缘。
-                    // 顶部留白不在这里给：由 CourseGrid 按 editProgress 在下方两个高度间
-                    // 插值（State 在网格内部读取，逐帧重组不外溢到本屏）
-                    contentPadding = PaddingValues(
-                        bottom = LocalNavigationBarHeight.current + NavReserve,
-                    ),
+                    contentPadding = gridContentPadding,
                     editMode = editSession != null,
                     // 编辑进度：网格收拢、日期带折叠、加号卡浮现共用这一条进度
                     editProgress = editContentState,

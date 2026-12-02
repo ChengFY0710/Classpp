@@ -228,6 +228,15 @@ private val TimelineTopSpacing = 10.dp
 private val TrailingScrollSpace = 120.dp
 
 /**
+ * 内容列表条目的复用桶（LazyColumn contentType）：占位 Spacer、日历卡、横滑内容组三种
+ * 形态的结构与测量差异极大，不分桶时节点跨形态回收、复用即整棵重编。只影响回收归类，
+ * 不参与视觉与转场。
+ */
+private const val DayListTypeSpacer = "spacer"
+private const val DayListTypeCalendar = "calendar"
+private const val DayListTypeContent = "content"
+
+/**
  * 日程页（AppTab.Agenda）：手势驱动的台历三态页面。
  *
  * 真实状态只有 01 台历（[DayStage.Calendar]）、02 台历缩小态（[DayStage.Compact]）、
@@ -1519,8 +1528,11 @@ internal fun DayScreen(
                             state = listState,
                             userScrollEnabled = contentUserScrollEnabled,
                             // 滚动余量与课表页同口径：滚动到底时时间轴末线停在导航栏胶囊上方，
-                            // 底部渐变遮罩之下不露内容断茬。
-                            contentPadding = PaddingValues(bottom = navBarDp.dp + NavReserve),
+                            // 底部渐变遮罩之下不露内容断茬。内距只在导航栏高度变化时换实例，
+                            // 转场逐帧的 offset 重绘不连带把整列内容判成变化。
+                            contentPadding = remember(navBarDp) {
+                                PaddingValues(bottom = navBarDp.dp + NavReserve)
+                            },
                             modifier = Modifier
                                 .fillMaxSize()
                                 .offset {
@@ -1538,7 +1550,7 @@ internal fun DayScreen(
                             // 若 spacer 高 0，LazyList 会把这个 0 高的 firstVisibleItem 规范化
                             // 跳过（firstVisibleItemIndex 推进到日历、占位被永久丢弃），之后
                             // 02→04 落位时日历贴屏幕顶、内容整体上移一个顶栏高度。
-                            item(key = "contentTopSpacer") {
+                            item(key = "contentTopSpacer", contentType = DayListTypeSpacer) {
                                 Spacer(
                                     Modifier.height(metrics.contentTopSchedule().dp),
                                 )
@@ -1547,7 +1559,7 @@ internal fun DayScreen(
                             // 卡壳与 DayCardShape，高度随月/周折叠形态自适应）；折叠进度由根级
                             // 转场手势统一驱动（calendarFold），组件内不自挂手势。后续日程条目
                             // 继续 item { } 追加。
-                            item(key = "dayCard") {
+                            item(key = "dayCard", contentType = DayListTypeCalendar) {
                                 DayCalendar(
                                     selectedDate = selectedDate,
                                     markedDates = todoMarkedDates,
@@ -1584,7 +1596,7 @@ internal fun DayScreen(
                             // 日历卡本身不在滑轨内，横滑只认日历下方的这块内容；竖向滚动与
                             // 日历折叠仍归根级手势/LazyColumn，互不干扰。三页各按自己的日期
                             // 现算提醒与时间轴，横滑途中相邻日实时滑入。
-                            item(key = "dayContent") {
+                            item(key = "dayContent", contentType = DayListTypeContent) {
                                 DayContentSwipe(
                                     selectedDate = selectedDate,
                                     onDateChange = { selectedDate = it },
@@ -1617,7 +1629,7 @@ internal fun DayScreen(
                             }
                             // 第六条 = 尾部留白（TrailingScrollSpace）：纯占位，扩大可滚动
                             // 范围，与课表页末行之后的留白同构。
-                            item(key = "trailingScrollSpace") {
+                            item(key = "trailingScrollSpace", contentType = DayListTypeSpacer) {
                                 Spacer(Modifier.height(TrailingScrollSpace))
                             }
                         }

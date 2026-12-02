@@ -23,6 +23,17 @@ android {
     }
 }
 
+// 与 :app 同一口径的组合性能诊断开关：默认不生成报告（零额外构建开销），需要时
+// ./gradlew :freshui:compileDebugKotlin -PcomposeCompilerReports 输出到
+// build/compose_compiler。库内的 OverlaySheet / motion / 滚轮是每帧成本最高的地方，
+// 此前从未被测过（见《优化指导-流畅度复查与增量优化-2026-12-01》§2.1 验收口径）
+composeCompiler {
+    if (providers.gradleProperty("composeCompilerReports").isPresent) {
+        reportsDestination.set(layout.buildDirectory.dir("compose_compiler"))
+        metricsDestination.set(layout.buildDirectory.dir("compose_compiler"))
+    }
+}
+
 dependencies {
     // 组件签名会暴露 Compose 类型（Modifier / Color / @Composable），必须 api：
     // 宿主拿到的是库的公开 API，implementation 会让宿主编译期取不到这些类型。

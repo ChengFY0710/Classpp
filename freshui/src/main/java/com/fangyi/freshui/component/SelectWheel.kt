@@ -293,7 +293,10 @@ fun NumberWheel(
     val dragState = rememberDraggableState { delta ->
         state.dragBy(delta)
     }
-    val textMeasurer = rememberTextMeasurer()
+    // 数字集固定小，开 LRU 缓存：容量按「可见格 + 上下各一格过渡带」× 两种字重再留单位
+    // 一格。默认 cacheSize = 0 等于无缓存，拖动时每帧把每个数字重排一遍（文本排版是
+    // 主线程最贵的操作之一），表现为滚轮跟不上手指。
+    val textMeasurer = rememberTextMeasurer(cacheSize = (WheelVisibleItems + 2) * 2 + 1)
     val onSurface = MaterialTheme.colorScheme.onSurface
     val sideColor = MaterialTheme.freshColors.secondaryText
     // 数字样式不设色：颜色随离中心的距离在 draw 期逐帧混出（onSurface→secondaryText）。

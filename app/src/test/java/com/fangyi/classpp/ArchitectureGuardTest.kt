@@ -11,7 +11,9 @@ import org.junit.Test
  * 1. UI / 宿主层的泛化文件不得 import 任何学校实现（`data.xmu`）——学校能力只经
  *    `data.sync` 契约与 `schools/<id>` 适配层进入；
  * 2. 通用层 `data/sync` 不得引用学校实现、不得 import `schools.*`、不得出现学校 id
- *    字符串字面量或 `R.string.xmu_*` 资源键（资源 id 只能由 spec 从学校适配层提供）。
+ *    字符串字面量或 `R.string.xmu_*` 资源键（资源 id 只能由 spec 从学校适配层提供）；
+ * 3. `app/compose-stability.conf` 的每条稳定性声明仍对得上真实类声明，且仍接在
+ *    `composeCompiler` 上（否则模型层静默失配，卡片作用域退回永不 skip）。
  *
  * 只查源码文本（import 行与字符串字面量），不解析 Kotlin AST：约束本身就是「不要写」，
  * 注释里提到旧键名（反引号包裹）不算违规。
@@ -170,7 +172,54 @@ class ArchitectureGuardTest {
         }
     }
 
+    // ---------- 3. 编译器稳定性声明不悬空 ----------
+
+    /**
+     * `compose-stability.conf` 让编译器把命中的类当作 `@Stable`：类改名或删掉后，通配条目
+     * 会静默失配，卡片作用域悄悄退回「永不 skip」，而编译与运行都不报错。这里逐条回查
+     * 源码里还有没有对应的类声明，并确认 build 脚本仍把配置文件接进 composeCompiler。
+     */
+    @Test
+    fun `compose stability config entries point at real declarations`() {
+        val conf = stabilityConfigFile()
+        // 一行一个 FQCN 模式；编译器解析器不接受任何注释行（写了直接 COMPOSE_CONFIGURATION_ERROR）
+        val patterns = conf.readText(Charsets.UTF_8).lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+        assertTrue("compose-stability.conf declares no patterns", patterns.isNotEmpty())
+        // 接线断言：删掉 stabilityConfigurationFiles 后条目同样静默失效
+        val gradle = File(conf.parentFile, "build.gradle.kts")
+        assertTrue(
+            "compose-stability.conf must be wired into composeCompiler of build.gradle.kts",
+            gradle.isFile && gradle.readText(Charsets.UTF_8)
+                .contains("stabilityConfigurationFiles"),
+        )
+        for (pattern in patterns) {
+            val pkg = pattern.substringBeforeLast('.')
+            val simple = pattern.substringAfterLast('.').trimEnd('*')
+            val dir = File(sourceRoot(), pkg.replace('.', '/'))
+            assertTrue("$pattern: source package not found (${dir.path})", dir.isDirectory)
+            val sources = dir.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+            assertTrue("$pattern: no Kotlin sources under ${dir.path}", sources.isNotEmpty())
+            val hit = if (simple.isEmpty()) {
+                // 整包通配（`包名.*`）：包里还有任何类即算命中
+                sources.any { ANY_CLASS_DECL.containsMatchIn(it.readText(Charsets.UTF_8)) }
+            } else {
+                val decl = Regex(String.format(CLASS_DECL_TEMPLATE, Regex.escape(simple)))
+                sources.any { decl.containsMatchIn(it.readText(Charsets.UTF_8)) }
+            }
+            assertTrue("$pattern matches no class declaration under ${dir.path}", hit)
+        }
+    }
+
     // ---------- 源码定位 ----------
+
+    /** `app/compose-stability.conf`：单元测试工作目录通常是模块目录（app/），兼容仓库根 */
+    private fun stabilityConfigFile(): File =
+        listOf(File("compose-stability.conf"), File("app/compose-stability.conf"))
+            .firstOrNull { it.isFile }
+            ?: error("compose-stability.conf not found (working dir = ${File(".").absolutePath})")
 
     /** 单元测试工作目录通常是模块目录（app/）；兼容从仓库根运行 */
     private fun sourceRoot(): File =
@@ -193,5 +242,14 @@ class ArchitectureGuardTest {
         )
         /** 学校 id 出现在任何字符串字面量里（`"xmu"`、`"xmu:homework"` 等） */
         val SCHOOL_ID_LITERAL = Regex(""""xmu[:"\-]""")
+
+        /** 类声明（允许注解与 `data`/`internal` 等前缀），`%s` 填简单类名 */
+        val CLASS_DECL_TEMPLATE =
+            "(?m)^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:\\w+\\s+)*class\\s+%s\\b"
+
+        /** 同上的无名字版本，用于校验整包通配条目至少还有类 */
+        val ANY_CLASS_DECL = Regex(
+            "(?m)^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:\\w+\\s+)*class\\s+\\w+",
+        )
     }
 }
