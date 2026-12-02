@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
@@ -30,12 +31,11 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import com.fangyi.classpp.data.model.IsoDate
-import com.fangyi.freshui.motion.CrossPage
-import com.fangyi.freshui.motion.CrossPageSpec
 import com.fangyi.freshui.motion.DragDirection
 import com.fangyi.freshui.motion.DragDirectionLock
 import com.fangyi.freshui.motion.Motion
@@ -51,6 +51,18 @@ private val DaySwipeFlingVelocity = 400.dp
 
 /** 松手提交所需的位移占比：与课表页 Pager「过半翻页」同口径 */
 private const val DaySwipeCommitFraction = 0.5f
+
+/**
+ * 非相邻日跳转「先退后进」的时序（日程页单独调参，不牵动课表页跨周跳转）：
+ * 旧日先缩小淡出 [DayJumpExitMillis]，淡出走到约八成时目标日再起步整页滑入
+ * [DayJumpEnterMillis]——观感是旧日先淡净、新日随后从方向侧进来。
+ * 退场淡出走 [Motion.Standard]（普通缓动、全程可见）：`Motion.Overlay` 前重后轻，
+ * 放到 180ms 这种短时长上前几帧就把透明度吃光，淡出看起来像被吞掉；进场滑入
+ * 仍用 [Motion.Overlay]（前重后轻正合「快速到位、长尾落稳」的滑入手感）。
+ */
+private const val DayJumpExitMillis = 180
+private const val DayJumpEnterDelayMillis = 150
+private const val DayJumpEnterMillis = 380
 
 /**
  * 日程页 04 态日历下方内容（上课提醒卡 + 待办提醒卡 + 时间轴/DayTaskCard）的按日横滑容器：
@@ -83,20 +95,19 @@ private const val DaySwipeCommitFraction = 0.5f
  * 按日距分流：目标在指令到达时已确定，两条路径都先提交换日（顶栏/背景图/日历球与动画
  * 同帧联动，不再等落位才换日）。相邻日回放手势式滑动——提交后三页整体平移一格，位移
  * 按新参照系回补一整页后，再以与松手收束相同的 [Motion.Settle] 滑回 0，旧页视觉位置
- * 不变、观感与手势同轨；非相邻日走 CrossPage 层级交叉（复用 ui.motion 的 CrossPage）——
- * 被离开的日期进退场层原位沉退，内容本体落位到目标日、再延迟浮入。
- * 三页结构只有相邻日，非相邻日的内容本体只能瞬移落位、靠进出场动画补足层次。指令路径
- * 不受 [enabled] 手势闸影响：02 态横滑关闭，点选跳日仍按同一套动画执行。
+ * 不变、观感与手势同轨；非相邻日与课表页跨多周跳转同源（旧日垫底原地缩小淡出、
+ * [Motion.TabShrinkScale] 同倍率，目标日从相对方向整页滑入），但节奏先退后进——
+ * 旧日先淡出，淡出接近尾声目标日才进场（时序为日程页单独调参，见 [DayJumpExitMillis]
+ * 等常量，不牵动课表页）。指令路径不受 [enabled] 手势闸影响：02 态横滑关闭，点选跳日
+ * 仍按同一套动画执行。
  *
  * @param selectedDate 当前选中日（宿主状态）
- * @param onDateChange 换日提交回调（手势松手判定提交 / 日历相邻日跳日起步）；点日历球等
+ * @param onDateChange 换日提交回调（手势松手判定提交 / 日历跳日起步）；点日历球等
  *   其它外部换日不会经过这里
  * @param enabled 仅 04 态内容可滚时开启（与内容竖向滚动同一把闸）
  * @param jumpTargetDate 日历点选跳日指令：本轮要跳到的日期，null = 无指令（其余换日
  *   路径不经此）。会话内消费一次；宿主回到 01 台历页时置 null 作废残留
  * @param jumpSession 跳日指令会话号：宿主每次点选自增，作本组件驱动 key
- * @param jumpCrossSpec 非相邻日跳转的 CrossPage 时序（与待办页顶栏分组切换共用
- *   Motion.PageJumpCross）
  * @param page 单页内容；第二个参数 revision 在每次换日提交时自增，宿主可用它作为有状态
  *   内容（如提醒卡 DayTodoAlert / DayTaskAlldayAlert 的行镜）的重置键——提交瞬间内容须
  *   从新日期的完整行集起画，而不是复用旧日期的实例重播「跨日行增减」动画
@@ -108,7 +119,6 @@ internal fun DayContentSwipe(
     enabled: Boolean,
     jumpTargetDate: IsoDate? = null,
     jumpSession: Int = 0,
-    jumpCrossSpec: CrossPageSpec = CrossPageSpec(),
     modifier: Modifier = Modifier,
     page: @Composable (viewDate: IsoDate, revision: Int) -> Unit,
 ) {
@@ -122,17 +132,22 @@ internal fun DayContentSwipe(
     // 内部提交标记：滑轨自身的换日（手势落位 / 相邻日跳日起步）自行管理位移，随后的
     // selectedDate 变化不能再按「外部换日」清零位移（会把刚摆好的滑动起点抹掉）
     var internalCommitDate by remember { mutableStateOf<IsoDate?>(null) }
-    // ——— 日历点选跳日的 CrossPage 转场（非相邻日路径）———
-    // 退场层日期 = 被离开的那一天（连续跨日跳转必不相同，作 key 直接重建）；进场侧的
-    // 淡入/放大挂在滑轨 Layout 的图层上，静止恒为全可见，手势横滑不受影响
+    // ——— 日历点选跳日的整页滑入转场（非相邻日路径）———
+    // 退场层日期 = 被离开的那一天（连续跨日跳转必不相同，作 key 直接重建）。与课表页
+    // 跨周同源、但节奏先退后进（先后时序见文件顶部的 DayJump* 常量）：jumpExit 1→0
+    // 驱动旧日居中缩小淡出，淡出接近尾声 jumpEnter 0→1 驱动滑轨从 ±一页宽滑回原位
+    //（目标日滑入）；jumpGeneration 让连选后旧会话的延迟进场失效，不发陈旧的动画
     var jumpOverlayDate by remember { mutableStateOf<IsoDate?>(null) }
-    val jumpEnterAlpha = remember { Animatable(1f) }
-    val jumpEnterScale = remember { Animatable(1f) }
+    val jumpExit = remember { Animatable(1f) }
+    val jumpEnter = remember { Animatable(1f) }
+    var jumpDir by remember { mutableFloatStateOf(0f) }
+    var jumpGeneration by remember { mutableIntStateOf(0) }
     // ——— 容器高度过渡（消除换日的几何硬切）———
     // 当前页实测高度由 Layout 内的 onSizeChanged 回灌；换日提交后容器高度（裁剪边界与
     // item 占位）用短动画从旧页高度过渡到新页高度——否则旧内容底部会被新页高度立即
-    // 裁掉、item 高度瞬变，混在交叉淡入淡出里非常突兀。时长与交叉段的进场完成对齐
-    //（延迟 100 + 淡入 200 = 300ms），新内容完全显现的同一刻几何也刚好落定
+    // 裁掉、item 高度瞬变，混在换日动画里非常突兀。300ms 落在跳日进场（延迟 150 +
+    // 滑入 380）的前中段：新内容滑进视口完全可见时几何已基本落定，横滑换日的旧页
+    // 送出视口前也留足过渡时间
     var measuredPageHeight by remember { mutableIntStateOf(0) }
     val containerHeight = remember { Animatable(0f) }
     LaunchedEffect(measuredPageHeight) {
@@ -169,15 +184,17 @@ internal fun DayContentSwipe(
     }
 
     // 内容区横滑不可用（离开 04 / 浮层压住 / 转场动画期间）时停掉在途吸附并归零，避免
-    // 带着半页位移进下一态；跳日转场的半程状态一并收敛（清退场层、恢复全可见）。
-    // 只响应 enabled 翻转：02 态常驻 false，不影响该态点选跳日的指令动画
+    // 带着半页位移进下一态；跳日转场的半程状态一并收敛（退场层卸载、两条进度落定——
+    // 滑轨归位与邻页恢复都由进度派生）。只响应 enabled 翻转：02 态常驻 false，
+    // 不影响该态点选跳日的指令动画
     LaunchedEffect(enabled) {
         if (!enabled) {
             stopSettle()
             offset = 0f
+            jumpGeneration += 1
             jumpOverlayDate = null
-            jumpEnterAlpha.snapTo(1f)
-            jumpEnterScale.snapTo(1f)
+            jumpExit.snapTo(1f)
+            jumpEnter.snapTo(1f)
         }
     }
 
@@ -228,19 +245,21 @@ internal fun DayContentSwipe(
         // 指令到达时已确定，两条路径都先提交换日（顶栏/背景图/日历球即时联动）再播动画，
         // 不再等落位才换日。相邻日回放手势式滑动——提交后三页整体平移一格，位移按新参照
         // 系回补一整页（旧页停在原视觉位置），再用与松手收束相同的 [Motion.Settle] 滑回 0；
-        // 非相邻日走 CrossPage 层级交叉——被离开的日期进退场层原位沉退，内容本体落位到
-        // 目标日后延迟浮入，时序读 [jumpCrossSpec]。进场动画挂 scope 上而非本 effect 协程：
-        // 会话重启（转场中再点选）不连带取消在途进场；相邻分支重启时先恢复全可见、非相邻
-        // 分支重播，无半程残留
+        // 非相邻日与课表页跨周同源但节奏先退后进——旧日先缩小淡出，淡出接近尾声目标日
+        // 才从相对方向整页滑入（先后时序见文件顶部 DayJump* 常量，日程页单独调参）。
+        // 滑入动画挂 scope 上而非本 effect 协程：会话重启（转场中再点选）不连带取消在途
+        // 动画，值只被下一次 snapTo 接管；generation 让旧会话在延迟窗里醒来的进场失效，
+        // 相邻/非相邻分支重启时都先把上一段落定并清退场层，无半程残留
         LaunchedEffect(jumpSession) {
             val target = jumpTargetDate ?: return@LaunchedEffect
             val current = latestSelectedDate
             if (target == current) return@LaunchedEffect
             stopSettle()
             if (target == current - 1 || target == current + 1) {
+                jumpGeneration += 1
                 jumpOverlayDate = null
-                jumpEnterAlpha.snapTo(1f)
-                jumpEnterScale.snapTo(1f)
+                jumpExit.snapTo(1f)
+                jumpEnter.snapTo(1f)
                 // 先提交再滑：日期/背景图/日历球与动画同帧联动，动画本身仍从旧页位置
                 // 滑向目标页——提交后三页整体平移一格，位移按新参照系回补一整页
                 //（offset_new = offset_old − targetOffset），旧页视觉位置不变
@@ -258,33 +277,63 @@ internal fun DayContentSwipe(
                     settleJob = null
                 }
             } else {
+                // 先作废旧会话：上一段跨日转场可能还在淡出或延迟窗里，旧协程醒来
+                // 会因 generation 失配直接放弃，不会在新转场上再插一段进场
+                val generation = ++jumpGeneration
+                // 上一段转场还在画面上（快速连选）：先让它落定并卸载退场层，
+                // 等一帧让落定画面合成，再开始新转场——与课表页跨周连点同款
+                if (jumpOverlayDate != null) {
+                    jumpOverlayDate = null
+                    jumpExit.snapTo(1f)
+                    jumpEnter.snapTo(1f)
+                    withFrameNanos { }
+                }
+                // 新日期在前（往后翻）从右滑入，往前翻镜像
+                jumpDir = if (target.epochDay > current.epochDay) 1f else -1f
                 jumpOverlayDate = current
+                // 两条进度先摆到起点再提交换日：换日触发的重组从第一帧起就带着
+                //「旧日完整、滑轨停在方向侧一页宽外、邻页隐藏」，不闪目标日原位帧
+                jumpExit.snapTo(1f)
+                jumpEnter.snapTo(0f)
                 // 非相邻日同样是一次换日提交：revision 同步自增（同横滑提交纪律），
                 // 待办提醒卡（行镜以 revision 为 key）按新日期的完整行集起画——
                 // 不自增的话同一实例拿到新日期数据会重播「跨日行增减」动画，
-                // 行动画叠在淡入半透明层上，新内容看起来就是闪现出来的
+                // 行动画叠在滑入层上，新内容看起来就是闪现出来的
                 revision += 1
                 latestOnDateChange(target)
-                // snapTo 会打断上一次未完成的进场，连续跳转收敛到最后一次
+                // 先退后进：退场淡出接近尾声（DayJumpEnterDelayMillis）目标日才起步
+                // 滑入；淡出归零即卸载退场层，旧日内容的组合尽早退出。被重启接管时
+                // 由接管方清理，本协程停在任意一步都不会再动画面
                 scope.launch {
-                    jumpEnterAlpha.snapTo(0f)
-                    jumpEnterScale.snapTo(jumpCrossSpec.hiddenScale)
-                    delay(jumpCrossSpec.enterDelayMillis.toLong())
                     coroutineScope {
                         launch {
-                            jumpEnterAlpha.animateTo(
-                                1f,
-                                tween(durationMillis = jumpCrossSpec.enterAlphaMillis),
+                            // 首帧留给退场层合成与排版（跳转起手帧最重的一帧），动画
+                            // 从完整的旧日起步——否则挂载卡顿正好吃掉开头的淡出帧，
+                            // 淡出看起来像被吞掉（课表页跨周跳转同一纪律）
+                            withFrameNanos { }
+                            if (generation != jumpGeneration) return@launch
+                            jumpExit.animateTo(
+                                0f,
+                                tween(
+                                    durationMillis = DayJumpExitMillis,
+                                    easing = Motion.Standard,
+                                ),
                             )
+                            if (generation == jumpGeneration) jumpOverlayDate = null
                         }
-                        jumpEnterScale.animateTo(
+                        delay(DayJumpEnterDelayMillis.toLong())
+                        if (generation != jumpGeneration) return@coroutineScope
+                        jumpEnter.animateTo(
                             1f,
                             tween(
-                                durationMillis = jumpCrossSpec.enterScaleMillis,
-                                easing = jumpCrossSpec.enterEasing,
+                                durationMillis = DayJumpEnterMillis,
+                                easing = Motion.Overlay,
                             ),
                         )
                     }
+                    if (generation != jumpGeneration) return@launch
+                    // 收尾把退场进度还给空闲值（退场层已卸载，只影响下一次跳转的起点）
+                    jumpExit.snapTo(1f)
                 }
             }
         }
@@ -348,9 +397,44 @@ internal fun DayContentSwipe(
                     },
                 ),
         ) {
+            // 非相邻日跳转的退场层：被离开的日期内容垫在滑轨下方（新页盖旧页，与课表页
+            // 跨周跳转同层级），随退场进度 jumpExit 居中缩小淡出（Motion.TabShrinkScale，
+            // 淡出先于目标日进场独立走完——先退后进），alpha 归零即不可见、播完由驱动
+            // 协程卸载。matchParentSize 不撑大容器（容器高度必须只跟随当前页），旧页
+            // 超出部分与手势中的邻页一样被外层 clipToBounds 裁掉；连续跨日跳转被离开
+            // 的日期必不相同，key 用日期即可直接重建
+            jumpOverlayDate?.let { overlayDate ->
+                key(overlayDate) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            // 纯展示层：转场期间无障碍不把旧日内容与目标日重复暴露
+                            .clearAndSetSemantics { }
+                            .graphicsLayer {
+                                val fraction = 1f - jumpExit.value
+                                alpha = jumpExit.value
+                                val shrink = 1f - (1f - Motion.TabShrinkScale) * fraction
+                                scaleX = shrink
+                                scaleY = shrink
+                            },
+                    ) {
+                        page(overlayDate, revision)
+                    }
+                }
+            }
             Layout(
                 content = {
-                    Box(Modifier.width(pageWidth)) { page(prevDate, revision) }
+                    // 邻页在跳日期间隐藏（jumpEnter 未落定 = 跳转在场）：滑轨横移会经过
+                    // 邻页的落位，不隐藏的话进入边缘露出的是目标日另一侧的相邻日内容；
+                    // 隐藏后退场层/页面底色成为衬底，滑入的进入边缘始终是目标日本身
+                    //（与课表页跳周「新页整页滑入」同观感）。值只在图层内读取，不重组
+                    Box(
+                        Modifier
+                            .width(pageWidth)
+                            .graphicsLayer {
+                                alpha = if (jumpEnter.value < 1f) 0f else 1f
+                            },
+                    ) { page(prevDate, revision) }
                     // 当前页实测高度回灌：换日提交后容器高度平滑过渡的动画目标
                     //（见 DayContentSwipe 顶部的 containerHeight）
                     Box(
@@ -358,18 +442,22 @@ internal fun DayContentSwipe(
                             .width(pageWidth)
                             .onSizeChanged { measuredPageHeight = it.height },
                     ) { page(selectedDate, revision) }
-                    Box(Modifier.width(pageWidth)) { page(nextDate, revision) }
+                    Box(
+                        Modifier
+                            .width(pageWidth)
+                            .graphicsLayer {
+                                alpha = if (jumpEnter.value < 1f) 0f else 1f
+                            },
+                    ) { page(nextDate, revision) }
                 },
                 modifier = Modifier
                     .width(pageWidth)
-                    // 位移只写图层，拖动全程不重组、不重排三页内容；跨日跳转的进场侧
-                    //（非相邻日：延迟后淡入 + 从 hiddenScale 放大回 1）同层延迟读取，
-                    // 静止恒为 1f，手势横滑不受影响
+                    // 位移只写图层，拖动全程不重组、不重排三页内容；跳日进场进度
+                    // jumpEnter 同层延迟读取——淡出结束后滑轨从方向侧一页宽外滑回
+                    // 原位、目标日整页滑入，静止恒为 0，手势横滑不受影响
                     .graphicsLayer {
-                        translationX = offset - pageWidthPx
-                        alpha = jumpEnterAlpha.value
-                        scaleX = jumpEnterScale.value
-                        scaleY = jumpEnterScale.value
+                        translationX = offset - pageWidthPx +
+                            jumpDir * (1f - jumpEnter.value) * pageWidthPx
                     },
             ) { measurables, constraints ->
                 val width = constraints.maxWidth
@@ -388,26 +476,6 @@ internal fun DayContentSwipe(
                 layout(width, height) {
                     placeables.forEachIndexed { index, placeable ->
                         placeable.placeRelative(index * width, 0)
-                    }
-                }
-            }
-
-            // 非相邻日跳转的退场层：被离开的日期内容叠在滑轨正上方，由 CrossPage 播退场——
-            // 原位淡出 + 缩到 hiddenScale 沉下去，alpha 归零内容自行卸载。首组合即全可见
-            //（CrossPage 对初始可见不播进场，正合「旧页原位就位再沉退」），挂载后立即翻
-            // visible 启动退场。matchParentSize 不撑大容器（容器高度必须只跟随当前页），
-            // 旧页超出部分与手势中的邻页一样被外层 clipToBounds 裁掉；连续跨日跳转被离开
-            // 的日期必不相同，key 用日期即可直接重建
-            jumpOverlayDate?.let { overlayDate ->
-                key(overlayDate) {
-                    var overlayExiting by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) { overlayExiting = true }
-                    CrossPage(
-                        visible = !overlayExiting,
-                        modifier = Modifier.matchParentSize(),
-                        spec = jumpCrossSpec,
-                    ) {
-                        page(overlayDate, revision)
                     }
                 }
             }

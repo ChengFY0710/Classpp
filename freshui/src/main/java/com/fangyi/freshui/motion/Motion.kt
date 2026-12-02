@@ -424,8 +424,7 @@ object Motion {
 
     /**
      * 页面切换的层级交叉时序（[CrossPageSpec]）：「旧页原位沉退、新页延迟后浮入」的
-     * 整页换内容，日程页非相邻日跳日（DayScreen/DayContentSwipe）与待办页顶栏分组切换
-     *（TodoScreen 的 [CrossPages]）共用——两处必须同节奏，调参只改这一处。
+     * 整页换内容，用于待办页顶栏分组切换（TodoScreen 的 [CrossPages]）。
      * 取值即 [CrossPageSpec] 默认值（Cresto 原版调参）：进场延迟 100（旧页先退出
      * 一小段再让位）、淡入 200 + 放大 400（EaseOutExpo 快收）、退场淡出 200 + 缩小 600
      *（alpha 归零即卸载，缩小长尾在隐形中收完）、幅度端点 0.95。

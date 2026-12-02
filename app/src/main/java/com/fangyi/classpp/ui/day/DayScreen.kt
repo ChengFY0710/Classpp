@@ -298,9 +298,10 @@ internal fun DayScreen(
     // 时间轴任务全部按它取
     var selectedDate by remember(today) { mutableStateOf(today) }
     // 日历点选跳日指令（02/04 态下发——内容区可见的两个形态）：目标日 + 递增会话号
-    //（DayContentSwipe 的驱动 key）。相邻日回放手势式滑动、非相邻日走 CrossPage 层级交叉；
-    // 两条路径都在转场起步时先提交日期（日历球/图片卡日期/背景图与动画同帧联动，不等
-    // 落位）。01 台历页点击（内容不在视野内）与跨天重置不经此路径，照旧直接换日
+    //（DayContentSwipe 的驱动 key）。相邻日回放手势式滑动、非相邻日走「先退后进」的
+    // 整页滑入（旧日先缩小淡出，淡出接近尾声目标日再从方向侧滑入）；两条路径都在
+    // 转场起步时先提交日期（日历球/图片卡日期/背景图与动画同帧联动，不等落位）。
+    // 01 台历页点击（内容不在视野内）与跨天重置不经此路径，照旧直接换日
     var jumpTargetDate by remember { mutableStateOf<IsoDate?>(null) }
     var jumpSession by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -1589,8 +1590,9 @@ internal fun DayScreen(
                                     selectedDate = selectedDate,
                                     markedDates = todoMarkedDates,
                                     // 02/04 态点选/回到今天走跳日指令（相邻日回放手势滑动、
-                                    // 非相邻日走 CrossPage），日期在转场起步时提交；
-                                    // 01 台历页照旧直接换日（内容不在视野内，无需动画）
+                                    // 非相邻日整页滑入，与课表页跨多周跳转同款），日期在
+                                    // 转场起步时提交；01 台历页照旧直接换日（内容不在
+                                    // 视野内，无需动画）
                                     onDateClick = { date ->
                                         if (transition.stage != DayStage.Calendar && date != selectedDate) {
                                             jumpSession += 1
@@ -1626,11 +1628,11 @@ internal fun DayScreen(
                                     selectedDate = selectedDate,
                                     onDateChange = { selectedDate = it },
                                     enabled = contentUserScrollEnabled,
-                                    // 日历点选跳日指令：相邻日回放手势滑动、非相邻日走
-                                    // CrossPage（时序见 Motion.PageJumpCross）
+                                    // 日历点选跳日指令：相邻日回放手势滑动、非相邻日先退后进
+                                    // 的整页滑入（旧日先淡出，淡出尾声新日再滑入，时序见
+                                    // DayContentSwipe 的 DayJump* 常量）
                                     jumpTargetDate = jumpTargetDate,
                                     jumpSession = jumpSession,
-                                    jumpCrossSpec = Motion.PageJumpCross,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { viewDate, revision ->
                                     DayDateContent(
