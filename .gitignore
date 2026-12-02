@@ -37,6 +37,10 @@ local.properties
 /.idea/misc.xml
 /.idea/runConfigurations.xml
 
+# Gradle 模块列表由 IDE 同步自动生成（模块真源是 settings.gradle.kts），
+# 跟踪只会让每次 Sync/增删模块产生无意义 diff
+/.idea/gradle.xml
+
 # 构建产物：release APK / 混淆映射 / 元数据，不入库（本地保留）
 /app/release/
 
