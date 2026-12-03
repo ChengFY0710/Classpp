@@ -1053,6 +1053,8 @@ private fun GridRow(
                     course == null && addCardsMounted && !covered -> AddCourseCard(
                         slot = slot,
                         onClick = add ?: {},
+                        // 背景图在场：添加卡与课程卡同样磨砂
+                        hazeState = cardHazeState,
                         // 长按粘贴菜单的锚点取添加卡片自身窗口坐标（填满格 = 格坐标）；
                         // 回调仅在编辑态传入（同下方课程卡），菜单是否弹出由调用方按剪贴板决定
                         modifier = Modifier

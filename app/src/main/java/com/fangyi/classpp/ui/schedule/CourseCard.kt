@@ -71,6 +71,9 @@ private val CardFrostBlurRadius = 14.dp
 /** 磨砂卡的白/黑纱浓度（叠在模糊之上，压一档照片对比） */
 private const val CardFrostTintAlpha = 0.18f
 
+/** 「明快清新」磨砂卡的课程色纱浓度：纱色换成课程色后需更浓一档，照片上才辨得出课程颜色 */
+private const val CardFrostCourseTintAlpha = 0.35f
+
 /** 「明快清新」卡底混色比例：课程色 15% 预混到页面底色，预混结果为不透明色（网格线不透出） */
 internal const val ScheduleCardTintAlpha = 0.15f
 
@@ -295,6 +298,8 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
  *
  * [hazeState] 非空 = 课表页背景图在场：卡面改磨砂——卡下先画一层该采样源（只含背景图）的
  * 模糊，再叠半透明卡底（原卡色 ×[CardFrostAlpha]）；模糊层在卡底之下，文字/竖条仍是实色。
+ * 纱色：「简约高级」沿用主题白/黑纱（18%）；「明快清新」改取当前板课程色（置灰卡随
+ * [barColor] 变灰纱），浓度加深一档（[CardFrostCourseTintAlpha]）。
  */
 @Composable
 fun CourseCard(
@@ -346,9 +351,15 @@ fun CourseCard(
     }
     val primaryColor = MaterialTheme.colorScheme.primary
     // 磨砂卡（背景图在场）：模糊层采背景图专用源，卡底沿用原卡色但只留 CardFrostAlpha，
-    // 模糊从半透明卡底下透出来；无背景图时卡底仍是原来的不透明实色
+    // 模糊从半透明卡底下透出来；无背景图时卡底仍是原来的不透明实色。
+    // 纱色：明快清新改取当前板课程色（置灰卡随 barColor 变灰纱）并加深一档，
+    // 简约高级沿用主题白/黑纱
     val frostStyle = if (hazeState != null) {
-        hazeCardStyle(radius = CardFrostBlurRadius, tintAlpha = CardFrostTintAlpha)
+        hazeCardStyle(
+            radius = CardFrostBlurRadius,
+            tintAlpha = if (freshStyle) CardFrostCourseTintAlpha else CardFrostTintAlpha,
+            tint = if (freshStyle) barColor else MaterialTheme.freshColors.hazeTint,
+        )
     } else {
         null
     }
@@ -618,6 +629,10 @@ internal fun addCardContentHeightDp(
  *
  * [onLongClick] 仅编辑态且剪贴板有课时会传（长按出"粘贴课程"菜单，见 ScheduleScreen）；
  * 与 [CourseCard] 同源：长按与点击都在 clip 之内（圆角外的点击被裁掉），按压反馈共用按压源。
+ *
+ * [hazeState] 非空 = 课表页背景图在场：与 [CourseCard] 同配方磨砂——卡下先画背景图专用源
+ * 的模糊，半透明卡底（`surface` ×[CardFrostAlpha]）+ 主题白/黑纱（[CardFrostTintAlpha]）；
+ * 添加卡没有课程色，两种课表样式都用中性纱色。
  */
 @Composable
 fun AddCourseCard(
@@ -625,6 +640,7 @@ fun AddCourseCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    hazeState: HazeState? = null,
 ) {
     // 按压与点击同源共用按压源（涟漪由按压反馈取代）
     val pressInteraction = remember { MutableInteractionSource() }
@@ -642,6 +658,17 @@ fun AddCourseCard(
             onClick = onClick,
         )
     }
+    // 磨砂卡（背景图在场）：与课程卡同一模糊半径与白/黑纱；无背景图时保持不透明实色
+    val frostStyle = if (hazeState != null) {
+        hazeCardStyle(radius = CardFrostBlurRadius, tintAlpha = CardFrostTintAlpha)
+    } else {
+        null
+    }
+    val cardSurface = if (hazeState != null) {
+        MaterialTheme.colorScheme.surface.copy(alpha = CardFrostAlpha)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
     BoxWithConstraints(
         modifier = modifier
             // 按压反馈接在 clip 之前：缩放连圆角裁剪一起放大，提亮范围与 CardShape 对齐
@@ -650,7 +677,18 @@ fun AddCourseCard(
                 shape = CardShape,
             )
             .clip(CardShape)
-            .background(MaterialTheme.colorScheme.surface)
+            .then(
+                if (hazeState != null) {
+                    Modifier.hazeBlur(
+                        input = hazeSources(hazeState),
+                        style = checkNotNull(frostStyle),
+                        performanceMode = HazePerformanceMode.Balanced,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .background(cardSurface)
             .then(clickModifier),
     ) {
         // 与课程卡片同一收起规则：完整内容放不下先收结束时间，再收开始时间

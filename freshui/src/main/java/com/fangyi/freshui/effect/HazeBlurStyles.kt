@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.theme.freshColors
@@ -85,6 +86,8 @@ fun hazeTopBarStyle(
  * [radius] 由调用方给出：白卡 12dp，底部选择卡用自己的 CardBlurRadius。
  * [tintAlpha] 染色浓度（0~1）：越大玻璃越「实」、背景越淡；调用点可单独覆盖，
  * 默认 60% 与既有观感一致。
+ * [tint] 纱色：默认跟随主题 `hazeTint`（浅色白提亮、深色黑压暗）；课表「明快清新」+
+ * 背景图时传课程色，让磨砂卡保留课程色身份。
  *
  * 同 [hazeTopBarStyle]：2.1 的 Style 按 identity 比较，必须 remember，否则每次重组
  * （含 [PopupGlassCard] 默认参数求值）都会新建实例并让效果失效一次。
@@ -93,8 +96,8 @@ fun hazeTopBarStyle(
 fun hazeCardStyle(
     radius: Dp = 12.dp,
     tintAlpha: Float = 0.6f,
+    tint: Color = MaterialTheme.freshColors.hazeTint,
 ): HazeBlurStyle {
-    val tint = MaterialTheme.freshColors.hazeTint
     return remember(radius, tintAlpha, tint) {
         HazeBlurStyle {
             blurRadius(radius)
