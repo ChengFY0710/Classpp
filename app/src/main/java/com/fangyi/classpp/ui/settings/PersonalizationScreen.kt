@@ -394,7 +394,7 @@ private fun GeneralSection(
  * 滑条与开关卡、样式卡各占一张独立卡片（CardSection 卡间距分隔）。滑条调节**用户倍率**
  * （可存储范围 [CardHeightPreferences.Range]，0.1–1.5，默认 1.0 = 基准行高）：网格行高
  * 随每节课实际时长伸缩（见 [com.fangyi.classpp.ui.schedule.slotRowHeight]），倍率整体缩放。
- * 可调下限由当前课表最短一节与「显示教师」开关决定（[cardHeightMinScale]）：它是让卡片高度
+ * 可调下限由当前课表最短一节、「显示教师」与「显示网格线」开关共同决定（[cardHeightMinScale]）：它是让卡片高度
  * 刚好触发当前最低高度的倍率，再低只会让短节被行高下限钳住、更长节继续缩小而破坏时间比例。
  * 显示值与网格渲染都不低于该下限；自动抬高不写库，课表变长/短节移除后自动回落。
  * 值等于 100% 时右上显示「默认」，否则显示百分比。5 天 / 7 天模式各存一份倍率
@@ -459,14 +459,15 @@ private fun ScheduleSection(
             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
         )
     }
-    // 当前课表下卡片触发最低高度所需的倍率 = 滑条可调下限；最低高度随教师开关变
+    // 当前课表下卡片触发最低高度所需的倍率 = 滑条可调下限；最低高度随教师/网格线开关变
     val fontScale = LocalDensity.current.fontScale
-    val minScale = remember(slots, daysPerWeek, fontScale, showTeacherOnCard) {
+    val minScale = remember(slots, daysPerWeek, fontScale, showTeacherOnCard, showGridLinesOnGrid) {
         cardHeightMinScale(
             shortestDurationMinutes = slots.shortestDurationMinutes(),
             daysPerWeek = daysPerWeek,
             fontScale = fontScale,
             showTeacher = showTeacherOnCard,
+            showGridLines = showGridLinesOnGrid,
         )
     }
     val valueRange = minScale..CardHeightPreferences.Range.endInclusive

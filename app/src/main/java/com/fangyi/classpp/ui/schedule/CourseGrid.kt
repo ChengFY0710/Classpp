@@ -96,7 +96,8 @@ internal fun gridRowHeight(daysPerWeek: Int): Dp =
 
 /**
  * 通用行高下限（纯函数默认值）：48dp 保证极短节次仍有基本触控/可读面积。
- * 课表网格的实际下限由卡片内容实算（见 [minCardRowHeight]），会随教师开关与字号变化。
+ * 课表网格的实际下限由卡片内容实算（见 [minCardRowHeight]），会随教师开关、
+ * 网格线开关与字号变化。
  */
 internal val MinRowHeight = 48.dp
 
@@ -117,16 +118,23 @@ internal fun slotRowHeight(
 
 /**
  * 卡片内容驱动的行高下限：收起起止时间后仍要放下课程名、教师（可选）、地点各 1 行。
- * 默认字号下显示教师 61dp、关闭教师 44dp，系统字体放大时同步增长；
+ * 默认字号下显示教师 61dp、关闭教师 44dp（关闭网格线时竖向单元内距收窄 1dp，
+ * 对应 60/43dp），系统字体放大时同步增长；
  * 网格用它作为实际下限，卡片不会再缩到内容被裁切。
  */
-internal fun minCardRowHeight(showTeacher: Boolean, fontScale: Float): Dp =
-    (cardContentHeightDp(
+internal fun minCardRowHeight(
+    showTeacher: Boolean,
+    fontScale: Float,
+    showGridLines: Boolean = true,
+): Dp {
+    val paddings = cellPaddings(showGridLines)
+    return (cardContentHeightDp(
         fontScale = fontScale,
         showTeacher = showTeacher,
         showStartTime = false,
         showEndTime = false,
-    ) + (CellPaddingTop + CellPadding).value).dp
+    ) + (paddings.top + paddings.bottom).value).dp
+}
 
 /**
  * 当前课表下「卡片高度触发最低高度」的倍率：最短一节按比例恰好降到 [minCardRowHeight] 时的倍率，
@@ -139,9 +147,10 @@ internal fun cardHeightMinScale(
     daysPerWeek: Int,
     fontScale: Float,
     showTeacher: Boolean,
+    showGridLines: Boolean = true,
 ): Float {
     val duration = shortestDurationMinutes.coerceAtLeast(1)
-    val minRowDp = minCardRowHeight(showTeacher, fontScale).value
+    val minRowDp = minCardRowHeight(showTeacher, fontScale, showGridLines).value
     val baseRowDp = gridRowHeight(daysPerWeek).value * duration / BaseSlotMinutes
     // 加极小量再向下取整：避免整除时浮点误差少进一档
     val stepped = floor(minRowDp / baseRowDp * 100f + 1e-3f) / 100f
@@ -151,9 +160,31 @@ internal fun cardHeightMinScale(
     )
 }
 
-/** 单元格内边距，卡片间形成网格沟槽（@Preview 与网格保持一致） */
+/**
+ * 单元格内边距，卡片间形成网格沟槽（@Preview 与开线网格保持一致）。
+ * 网格线显示时左右/下 3dp、上 2dp——顶部少 1dp 用于平衡线宽的视觉偏差；
+ * 关闭网格线后沟槽不再需要给线让位，整套改用 [CellPaddingCompact]（见 [cellPaddings]）。
+ */
 internal val CellPadding = 3.dp
-internal val CellPaddingTop = 2.dp //用于平衡网格线带来的视觉偏差
+internal val CellPaddingTop = 2.dp
+
+/** 关闭网格线时的统一单元格内距：四边 2dp，横竖卡距由约 6dp 收到 4dp，空间让给卡片 */
+private val CellPaddingCompact = 2.dp
+
+/** 单元格四边内距（左右 [side] 与上下 [top]/[bottom]）：随网格线开关整套切换 */
+internal data class CellPaddings(val side: Dp, val top: Dp, val bottom: Dp)
+
+private val CellPaddingsWithLines =
+    CellPaddings(side = CellPadding, top = CellPaddingTop, bottom = CellPadding)
+private val CellPaddingsNoLines = CellPaddings(
+    side = CellPaddingCompact,
+    top = CellPaddingCompact,
+    bottom = CellPaddingCompact,
+)
+
+/** 当前网格线开关下的单元格内距：卡片布局、跨节卡高度与行高下限共用这一真源 */
+internal fun cellPaddings(showGridLines: Boolean): CellPaddings =
+    if (showGridLines) CellPaddingsWithLines else CellPaddingsNoLines
 
 /** 网格线笔宽 */
 private val GridLineWidth = 1.dp
@@ -325,18 +356,19 @@ fun CourseGrid(
     val cardStyleOnCard = cardStyle.value
     // 页面底：简约高级 background、明快清新 surface（与展开态顶栏带互换）
     val pageBackground = cardStyleOnCard.pageBackground()
-    // 内容下限随教师开关与系统字号变；页高/跨节卡高度自动跟随
+    // 内容下限随教师开关、系统字号与网格线开关变；页高/跨节卡高度自动跟随
     val fontScale = LocalDensity.current.fontScale
-    val minRowHeight = remember(showTeacherOnCard, fontScale) {
-        minCardRowHeight(showTeacherOnCard, fontScale)
+    val minRowHeight = remember(showTeacherOnCard, showGridLinesOnGrid, fontScale) {
+        minCardRowHeight(showTeacherOnCard, fontScale, showGridLinesOnGrid)
     }
-    // 滑条下限同源：最短节触发当前最低高度（随教师开关）的倍率；只影响渲染，不写回偏好
-    val minScale = remember(timeSlots, days, fontScale, showTeacherOnCard) {
+    // 滑条下限同源：最短节触发当前最低高度（随教师/网格线开关）的倍率；只影响渲染，不写回偏好
+    val minScale = remember(timeSlots, days, fontScale, showTeacherOnCard, showGridLinesOnGrid) {
         cardHeightMinScale(
             shortestDurationMinutes = timeSlots.shortestDurationMinutes(),
             daysPerWeek = days,
             fontScale = fontScale,
             showTeacher = showTeacherOnCard,
+            showGridLines = showGridLinesOnGrid,
         )
     }
     val scale = maxOf(if (days > 5) scales.seven else scales.five, minScale)
@@ -628,8 +660,9 @@ private fun WeekExitLayer(
  * （日期带 + 各行卡片）的指令重录一遍，翻周时就掉帧；有图层后每帧只更新"这一层画在哪"，
  * 页面内容的指令表保持缓存（与 tab 页转场层同一手法，见 MainActivity.tabLayer）。
  *
- * **跨节卡叠加层**：[Box] 内第二层镜像复刻行/列结构（同 weight 分列、同行高、同 CellPadding），
- * 后绘制故不透明卡片压过行分界网格线；空节点无 pointerInput，点击穿透回底层网格。
+ * **跨节卡叠加层**：[Box] 内第二层镜像复刻行/列结构（同 weight 分列、同行高、同一份
+ * 单元格内距，见 [cellPaddings]），后绘制故不透明卡片压过行分界网格线；
+ * 空节点无 pointerInput，点击穿透回底层网格。
  * 编辑态跨节卡整卡可点（含续格覆盖区域）→ 编辑该课；长按 → 交替课程菜单。
  * 底层 [GridRow] 对起始格与续格留空（见其注释），两层分工不重叠。
  *
@@ -671,6 +704,8 @@ private fun WeekPage(
     val bandPx = with(density) { dateBandHeight.toPx() }
     val trailingPx = with(density) { TrailingScrollSpace.toPx() }
     val outline = cardStyle.gridLineColor(overImage = backgroundImageVisible)
+    // 单元格内距随网格线开关整套切换：主行与跨节卡叠加层用同一份，两层才能逐格对齐
+    val cell = cellPaddings(showGridLines)
     Box(
         modifier = modifier
             .graphicsLayer { }
@@ -748,10 +783,10 @@ private fun WeekPage(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .padding(
-                                    start = CellPadding,
-                                    end = CellPadding,
-                                    top = CellPaddingTop,
-                                    bottom = CellPadding,
+                                    start = cell.side,
+                                    end = cell.side,
+                                    top = cell.top,
+                                    bottom = cell.bottom,
                                 ),
                         ) {
                             if (course != null && course.span > 1) {
@@ -777,7 +812,7 @@ private fun WeekPage(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .wrapContentHeight(align = Alignment.Top, unbounded = true)
-                                        .requiredHeight(spanHeight - CellPaddingTop - CellPadding)
+                                        .requiredHeight(spanHeight - cell.top - cell.bottom)
                                         // 长按菜单的锚点取卡片自身窗口坐标（溢出部分按整卡算）
                                         .onGloballyPositioned { cardBounds.coordinates = it },
                                     // 整张跨节卡可点（含续格覆盖区域）→ 编辑态开编辑面板、
@@ -979,6 +1014,8 @@ private fun GridRow(
     onSlotLongClick: ((day: Int, slot: TimeSlot, anchor: Rect) -> Unit)?,
 ) {
     val outline = cardStyle.gridLineColor(overImage = backgroundImageVisible)
+    // 内距与 WeekPage 跨节卡叠加层同源（见 cellPaddings）：关线时沟槽收到 4dp，卡片更大
+    val cell = cellPaddings(showGridLines)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1010,7 +1047,7 @@ private fun GridRow(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(start = CellPadding, end = CellPadding, bottom = CellPadding, top = CellPaddingTop),
+                    .padding(start = cell.side, end = cell.side, bottom = cell.bottom, top = cell.top),
             ) {
                 when {
                     course == null && addCardsMounted && !covered -> AddCourseCard(

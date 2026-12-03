@@ -88,30 +88,74 @@ class CourseCardCollapseTest {
     }
 
     @Test
+    fun `grid line toggle only changes the vertical cell padding`() {
+        val withLines = cellPaddings(showGridLines = true)
+        assertEquals(3f, withLines.side.value, 0.001f)
+        assertEquals(2f, withLines.top.value, 0.001f)
+        assertEquals(3f, withLines.bottom.value, 0.001f)
+        // 关线后四边统一 2dp：横竖卡距都收到 4dp，沟槽均匀且卡片更大
+        val noLines = cellPaddings(showGridLines = false)
+        assertEquals(2f, noLines.side.value, 0.001f)
+        assertEquals(2f, noLines.top.value, 0.001f)
+        assertEquals(2f, noLines.bottom.value, 0.001f)
+    }
+
+    @Test
+    fun `row height floor drops one dp when grid lines are off`() {
+        assertEquals(
+            60f,
+            minCardRowHeight(showTeacher = true, fontScale = 1f, showGridLines = false).value,
+            0.001f,
+        )
+        assertEquals(
+            43f,
+            minCardRowHeight(showTeacher = false, fontScale = 1f, showGridLines = false).value,
+            0.001f,
+        )
+        assertEquals(
+            74.4f,
+            minCardRowHeight(showTeacher = true, fontScale = 1.3f, showGridLines = false).value,
+            0.001f,
+        )
+        assertEquals(
+            52.6f,
+            minCardRowHeight(showTeacher = false, fontScale = 1.3f, showGridLines = false).value,
+            0.001f,
+        )
+    }
+
+    @Test
     fun `final floor allocates one line for name and location`() {
-        val cellPadding = (CellPaddingTop + CellPadding).value
         val nameLine = FreshTextTokens.compactCardTitle.lineHeight.value
         val locationLine = FreshTextTokens.courseCardLocation.lineHeight.value
         listOf(true, false).forEach { showTeacher ->
-            val cardHeight = minCardRowHeight(showTeacher, fontScale = 1f).value - cellPadding
-            val bodyHeight = cardContentHeightDp(
-                fontScale = 1f,
-                showTeacher = showTeacher,
-                showStartTime = false,
-                showEndTime = false,
-            )
-            assertEquals(bodyHeight, cardHeight, 0.001f)
-            val fixed = bodyHeight - nameLine - locationLine
-            assertEquals(
-                CardLines(1, 1),
-                allocateCardLines(
-                    budgetPx = cardHeight - fixed,
-                    nameLinePx = nameLine,
-                    locationLinePx = locationLine,
-                    wantedName = 6,
-                    wantedLocation = 6,
-                ),
-            )
+            listOf(true, false).forEach { showGridLines ->
+                val paddings = cellPaddings(showGridLines)
+                val cellPadding = (paddings.top + paddings.bottom).value
+                val cardHeight = minCardRowHeight(
+                    showTeacher,
+                    fontScale = 1f,
+                    showGridLines = showGridLines,
+                ).value - cellPadding
+                val bodyHeight = cardContentHeightDp(
+                    fontScale = 1f,
+                    showTeacher = showTeacher,
+                    showStartTime = false,
+                    showEndTime = false,
+                )
+                assertEquals(bodyHeight, cardHeight, 0.001f)
+                val fixed = bodyHeight - nameLine - locationLine
+                assertEquals(
+                    CardLines(1, 1),
+                    allocateCardLines(
+                        budgetPx = cardHeight - fixed,
+                        nameLinePx = nameLine,
+                        locationLinePx = locationLine,
+                        wantedName = 6,
+                        wantedLocation = 6,
+                    ),
+                )
+            }
         }
     }
 

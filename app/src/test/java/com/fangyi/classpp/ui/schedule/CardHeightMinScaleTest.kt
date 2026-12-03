@@ -63,32 +63,70 @@ class CardHeightMinScaleTest {
     }
 
     @Test
-    fun `rendering at the minimum scale lands exactly on the row floor`() {
-        data class Case(val duration: Int, val days: Int, val fontScale: Float, val teacher: Boolean)
-        val cases = listOf(
-            Case(100, 5, 1f, true),
-            Case(100, 5, 1f, false),
-            Case(100, 7, 1f, true),
-            Case(100, 7, 1f, false),
-            Case(45, 5, 1f, true),
-            Case(45, 5, 1f, false),
-            Case(30, 5, 1f, true),
-            Case(30, 5, 1f, false),
-            Case(20, 5, 1f, true),
-            Case(20, 5, 1f, false),
-            Case(10, 5, 1f, true),
-            Case(10, 5, 1f, false),
-            Case(200, 7, 1f, true),
-            Case(200, 7, 1f, false),
-            Case(100, 5, 1.3f, true),
-            Case(100, 5, 1.3f, false),
+    fun `grid line toggle lowers the floor by one dp worth of scale`() {
+        // 关闭网格线：竖向单元内距收窄 1dp，行高下限 61→60 / 44→43，下限倍率同步微降
+        assertEquals(
+            0.40f,
+            cardHeightMinScale(100, 5, 1f, showTeacher = true, showGridLines = false),
+            0.0001f,
         )
-        for ((duration, days, fontScale, teacher) in cases) {
-            val floor = minCardRowHeight(teacher, fontScale)
-            val scale = cardHeightMinScale(duration, days, fontScale, teacher)
+        assertEquals(
+            0.37f,
+            cardHeightMinScale(100, 7, 1f, showTeacher = true, showGridLines = false),
+            0.0001f,
+        )
+        assertEquals(
+            0.28f,
+            cardHeightMinScale(100, 5, 1f, showTeacher = false, showGridLines = false),
+            0.0001f,
+        )
+        assertEquals(
+            0.26f,
+            cardHeightMinScale(100, 7, 1f, showTeacher = false, showGridLines = false),
+            0.0001f,
+        )
+    }
+
+    @Test
+    fun `rendering at the minimum scale lands exactly on the row floor`() {
+        data class Case(
+            val duration: Int,
+            val days: Int,
+            val fontScale: Float,
+            val teacher: Boolean,
+            val gridLines: Boolean,
+        )
+        val cases = listOf(
+            Case(100, 5, 1f, true, true),
+            Case(100, 5, 1f, false, true),
+            Case(100, 7, 1f, true, true),
+            Case(100, 7, 1f, false, true),
+            Case(45, 5, 1f, true, true),
+            Case(45, 5, 1f, false, true),
+            Case(30, 5, 1f, true, true),
+            Case(30, 5, 1f, false, true),
+            Case(20, 5, 1f, true, true),
+            Case(20, 5, 1f, false, true),
+            Case(10, 5, 1f, true, true),
+            Case(10, 5, 1f, false, true),
+            Case(200, 7, 1f, true, true),
+            Case(200, 7, 1f, false, true),
+            Case(100, 5, 1.3f, true, true),
+            Case(100, 5, 1.3f, false, true),
+            Case(100, 5, 1f, true, false),
+            Case(100, 5, 1f, false, false),
+            Case(100, 7, 1f, true, false),
+            Case(100, 7, 1f, false, false),
+            Case(30, 5, 1f, true, false),
+            Case(30, 5, 1f, false, false),
+        )
+        for ((duration, days, fontScale, teacher, gridLines) in cases) {
+            val floor = minCardRowHeight(teacher, fontScale, gridLines)
+            val scale = cardHeightMinScale(duration, days, fontScale, teacher, gridLines)
             val row = slotRowHeight(duration, days, scale, floor).value
             assertEquals(
-                "duration=$duration days=$days fontScale=$fontScale teacher=$teacher scale=$scale",
+                "duration=$duration days=$days fontScale=$fontScale " +
+                    "teacher=$teacher gridLines=$gridLines scale=$scale",
                 floor.value,
                 row,
                 0.05f,
