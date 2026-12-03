@@ -22,6 +22,7 @@ import androidx.compose.ui.res.painterResource
 import coil3.compose.AsyncImage
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
+import com.fangyi.classpp.data.preferences.UiPrefs
 import com.fangyi.classpp.data.store.BackgroundImageImporter
 import com.fangyi.classpp.ui.day.DayImageStore
 import com.fangyi.classpp.ui.day.pickRandomDayImage
@@ -47,15 +48,17 @@ data class ScheduleBackgroundSettings(
 )
 
 /**
- * 课表页背景设置持久化：SharedPreferences 单文件（模式同 DayImageStore /
- * ScheduleCardStylePreferences：apply 异步落盘，UI 状态由调用方同步更新）。自定义图片
- * 导入时拷贝进 [imageDir]——Photo Picker 的 URI 是临时授权，跨重启失效，持久化只记
- * 文件名；换图时旧副本由调用方清理（见 MainActivity 的落盘回调）。
+ * 课表页背景设置持久化：与其它 UI 偏好同存统一文件 [UiPrefs]（冷启动随 `ui_prefs`
+ * 合并读盘，不再单开 prefs 文件；apply 异步落盘，UI 状态由调用方同步更新）。自定义
+ * 图片导入时拷贝进 [imageDir]——Photo Picker 的 URI 是临时授权，跨重启失效，持久化
+ * 只记文件名；换图时旧副本由调用方清理（见 MainActivity 的落盘回调）。
+ *
+ * 键名带 `schedule_background_` 前缀：`ui_prefs` 是全局共享文件，裸 `mode` / `image`
+ * 会与其它偏好语义撞车。
  */
 object ScheduleBackgroundStore {
-    private const val FILE_NAME = "schedule_background_prefs"
-    private const val KEY_MODE = "mode"
-    private const val KEY_IMAGE = "image"
+    private const val KEY_MODE = "schedule_background_mode"
+    private const val KEY_IMAGE = "schedule_background_image"
     private const val DIR_NAME = "schedule_background_images"
 
     fun imageDir(context: Context): File = File(context.filesDir, DIR_NAME)
@@ -92,8 +95,7 @@ object ScheduleBackgroundStore {
         imageFile(context, name).delete()
     }
 
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = UiPrefs.file(context)
 }
 
 /** 存储名 → 枚举（load 与单测共用的纯映射；null/未知回退 [ScheduleBackgroundMode.None]） */
