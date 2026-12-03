@@ -17,16 +17,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 壁纸明暗判定（课表页背景图 / 日程页台历图共用）：解码缩略图求平均感知亮度
- * （Rec.601 加权），低于 [DarkThreshold] 记为暗色壁纸。返回 null = 图片不可读/解码失败。
+ * 壁纸明暗判定（课表页背景图 / 日程页台历图共用）：解码缩略图统计「很白很亮」像素
+ * 占比——感知亮度（Rec.601 加权）≥ [BrightLuma] 的像素不足 [BrightShareForLight]
+ * 时判为暗色壁纸。浅色只留给大片泛白的照片：偏亮但泛白不足的中灰照片一律按深色
+ * 适配，保证照片上的课表与导航栏可读。返回 null = 图片不可读/解码失败。
  * 涉及位图解码，必须在 IO 线程调用。
  */
 internal object WallpaperTone {
-    /** 缩略图采样目标边长：平均亮度不需要细节，48px 足够且采样极快 */
+    /** 缩略图采样目标边长：明暗统计不需要细节，48px 足够且采样极快 */
     private const val SampleTargetPx = 48
 
-    /** 平均亮度低于该值判为暗色壁纸（0.5 ≈ 中灰） */
-    private const val DarkThreshold = 0.5f
+    /** 「很白很亮」的像素亮度下限（0–1，Rec.601 感知亮度） */
+    internal const val BrightLuma = 0.85f
+
+    /** 判浅色所需的亮像素占比：过半泛白才判浅色，否则判暗 */
+    internal const val BrightShareForLight = 0.5f
 
     fun darkOf(file: File): Boolean? =
         decodeSampled { options -> BitmapFactory.decodeFile(file.path, options) }
@@ -34,7 +39,10 @@ internal object WallpaperTone {
     fun darkOf(context: Context, @DrawableRes resId: Int): Boolean? =
         decodeSampled { options -> BitmapFactory.decodeResource(context.resources, resId, options) }
 
-    /** 先读尺寸算 2 的幂采样率（JPEG 可 DCT 缩放，解码开销极低），再取平均亮度 */
+    /** 亮像素占比 → 明暗（纯计算，单测直接覆盖）：不足 [BrightShareForLight] 记为暗色壁纸 */
+    internal fun isDark(brightShare: Float): Boolean = brightShare < BrightShareForLight
+
+    /** 先读尺寸算 2 的幂采样率（JPEG 可 DCT 缩放，解码开销极低），再统计亮像素占比 */
     private fun decodeSampled(decode: (BitmapFactory.Options) -> Bitmap?): Boolean? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         decode(bounds)
@@ -57,14 +65,14 @@ internal object WallpaperTone {
         if (width <= 0 || height <= 0) return false
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-        var luma = 0.0
+        var bright = 0
         for (pixel in pixels) {
             val r = (pixel shr 16 and 0xFF) / 255f
             val g = (pixel shr 8 and 0xFF) / 255f
             val b = (pixel and 0xFF) / 255f
-            luma += 0.299f * r + 0.587f * g + 0.114f * b
+            if (0.299f * r + 0.587f * g + 0.114f * b >= BrightLuma) bright++
         }
-        return luma / pixels.size < DarkThreshold
+        return isDark(bright.toFloat() / pixels.size)
     }
 }
 

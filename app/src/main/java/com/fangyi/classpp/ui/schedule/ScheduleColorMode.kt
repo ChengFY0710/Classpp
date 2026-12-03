@@ -17,8 +17,9 @@ import kotlinx.coroutines.withContext
 /**
  * 课表页颜色模式（个性化页「课表」分组的「课表颜色模式」选择行，有背景图时出现）：
  * 课表页与底部导航栏（仅课表页选中时）的深浅覆盖，其余页面与全局颜色模式不受影响。
- * 默认 [FollowWallpaper]——按当前背景壁纸的明暗自动适配（暗壁纸 → 深色、亮壁纸 →
- * 浅色）；[Light] / [Dark] 手动指定。
+ * 默认 [FollowWallpaper]——按当前背景壁纸的明暗自动适配（判定口径见
+ * [com.fangyi.classpp.ui.WallpaperTone]：大片泛白的壁纸才判浅色，其余按深色适配）；
+ * [Light] / [Dark] 手动指定。
  */
 enum class ScheduleColorMode(@StringRes val labelRes: Int) {
     FollowWallpaper(R.string.schedule_color_mode_follow_wallpaper),
