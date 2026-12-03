@@ -83,7 +83,10 @@ import com.fangyi.classpp.ui.note.TodoInboxPreferences
 import com.fangyi.classpp.ui.note.TodoScreen
 import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
+import com.fangyi.classpp.ui.schedule.DayImageSnapshot
 import com.fangyi.classpp.ui.schedule.GridLinePreferences
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.ScheduleCardStylePreferences
 import com.fangyi.classpp.ui.schedule.ScheduleScreen
@@ -309,6 +312,8 @@ class MainActivity : ComponentActivity() {
         val savedShowGridLines = GridLinePreferences.load(this)
         // 课表样式（简约高级 / 明快清新）：同为 SharedPreferences 真源，冷启动读一次
         val savedScheduleCardStyle = ScheduleCardStylePreferences.load(this)
+        // 课表页背景设置（无背景 / 自定义图片 / 跟随日程页台历图）：同为 prefs 真源，读一次
+        val savedScheduleBackground = ScheduleBackgroundStore.load(this)
         // 玻璃材质开关（更高级的玻璃材质）：同为 SharedPreferences 真源，冷启动读一次
         val savedGlassStyle = GlassPreferences.load(this)
         // 待办收集箱「瀑布流视图」开关：同为 SharedPreferences 真源，冷启动读一次
@@ -392,6 +397,9 @@ class MainActivity : ComponentActivity() {
             // 课表样式状态：同 showTeacher（prefs 真源、回调即时落盘）；
             // State 实例同时喂课表页渲染与个性化页选择行
             val scheduleCardStyleState = remember { mutableStateOf(savedScheduleCardStyle) }
+            // 课表页背景设置状态：同 scheduleCardStyle（prefs 真源、回调即时落盘）；
+            // State 实例同时喂课表页渲染与个性化页「课表背景图」选择行
+            val scheduleBackgroundState = remember { mutableStateOf(savedScheduleBackground) }
             // 玻璃材质开关状态：同 showTeacher（prefs 真源、回调即时落盘）
             val glassStyleState = remember { mutableStateOf(savedGlassStyle) }
             // 待办收集箱「瀑布流视图」开关状态：同 showTeacher（prefs 真源、回调即时落盘）；
@@ -506,6 +514,18 @@ class MainActivity : ComponentActivity() {
                                 .getOrDefault(DayInitialData())
                         }
                     }
+                    // 课表页「跟随台历图片」的首帧快照：从日程页快照投影，数据类等值稳定，
+                    // 其余无关重组不会连带课表页重绘；之后图库变更由课表页自行监听 prefs
+                    val dayImageSnapshot = remember(dayInitial) {
+                        dayInitial?.let {
+                            DayImageSnapshot(
+                                images = it.images,
+                                selected = it.selectedImage,
+                                randomEnabled = it.randomEnabled,
+                                randomPick = it.randomPick,
+                            )
+                        }
+                    }
 
                     // 回调记忆化：ScheduleScreen 的其余入参都稳定（repository 单例、editing 仅
                     // 编辑翻转才变），回调若每次重组都是新实例，切 tab 改 selectedTab 就会连带
@@ -615,6 +635,25 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    // 课表背景设置：只改内存即时生效 + 即时落盘（离散切换，无需去抖）；
+                    // 换自定义图片后异步清理旧副本，避免反复换图累积孤儿文件
+                    val onSettingsScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit =
+                        remember {
+                            { settings: ScheduleBackgroundSettings ->
+                                val previous = scheduleBackgroundState.value
+                                scheduleBackgroundState.value = settings
+                                ScheduleBackgroundStore.save(this@MainActivity, settings)
+                                val replaced = previous.image?.takeIf { it != settings.image }
+                                if (replaced != null) {
+                                    lifecycleScope.launch(Dispatchers.IO) {
+                                        ScheduleBackgroundStore.deleteImage(
+                                            this@MainActivity.applicationContext,
+                                            replaced,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     val onSettingsGlassStyleChange = remember {
                         { enabled: Boolean ->
                             glassStyleState.value = enabled
@@ -992,6 +1031,10 @@ class MainActivity : ComponentActivity() {
                                                 showGridLines = showGridLinesState,
                                                 // 课表样式（个性化页选择行写入）：顶栏与课程卡配色
                                                 cardStyle = scheduleCardStyleState,
+                                                // 课表页背景图（个性化页「课表背景图」写入）
+                                                scheduleBackground = scheduleBackgroundState,
+                                                // 跟随台历图片的首帧快照（日程页快照投影）
+                                                dayImage = dayImageSnapshot,
                                             )
                                             AppTab.Todo -> CompositionLocalProvider(
                                                 LocalTodoSourceBadges provides todoSourceBadges,
@@ -1131,6 +1174,10 @@ class MainActivity : ComponentActivity() {
                                 scheduleCardStyle = scheduleCardStyleState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
                                 onScheduleCardStyleChange = onSettingsScheduleCardStyleChange,
+                                scheduleBackground = scheduleBackgroundState,
+                                // 只改内存即时生效 + 即时落盘（离散切换，同 showTeacher）；
+                                // 换图时旧副本在回调内异步清理
+                                onScheduleBackgroundChange = onSettingsScheduleBackgroundChange,
                                 glassStyle = glassStyleState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
                                 onGlassStyleChange = onSettingsGlassStyleChange,

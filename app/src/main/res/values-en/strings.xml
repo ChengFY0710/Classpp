@@ -511,6 +511,14 @@
     <string name="schedule_card_style_desc">Colors for course cards and the top bar</string>
     <string name="schedule_card_style_simple_premium">Simple and premium</string>
     <string name="schedule_card_style_fresh_bright">Bright and fresh</string>
+    <string name="schedule_background">Timetable background</string>
+    <string name="schedule_background_desc">Choose a gallery photo or follow the agenda calendar image</string>
+    <string name="schedule_background_none">None</string>
+    <string name="schedule_background_custom">Custom photo</string>
+    <string name="schedule_background_follow_day">Follow agenda calendar image</string>
+    <string name="schedule_background_pick">Choose from gallery</string>
+    <string name="schedule_background_change">Change background photo</string>
+    <string name="schedule_background_import_failed">Failed to import the photo, please try again</string>
     <!-- Todo (Personalization) -->
     <string name="section_todo">Todo</string>
     <string name="todo_masonry_view">Waterfall view</string>

@@ -52,6 +52,7 @@ import com.fangyi.freshui.motion.ProvideOverscroll
 import com.fangyi.freshui.motion.rememberPageOverlayTransitionState
 import com.fangyi.freshui.motion.rubberBandVerticalScroll
 import com.fangyi.classpp.ui.schedule.CardHeightScales
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schools.SchoolUiBindings
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
@@ -252,6 +253,10 @@ fun SettingsScreen(
     // 课表样式选择行（同 cardHeights 的透传纪律）
     scheduleCardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
     onScheduleCardStyleChange: (ScheduleCardStyle) -> Unit = {},
+    // 课表页背景图设置（同 cardHeights 的透传纪律）
+    scheduleBackground: State<ScheduleBackgroundSettings> =
+        mutableStateOf(ScheduleBackgroundSettings()),
+    onScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit = {},
     // 玻璃材质开关（同 cardHeights 的透传纪律；兜底值与 GlassPreferences 默认一致为开启）
     glassStyle: State<Boolean> = mutableStateOf(true),
     onGlassStyleChange: (Boolean) -> Unit = {},
@@ -612,6 +617,8 @@ fun SettingsScreen(
                                                 onShowGridLinesChange = onShowGridLinesChange,
                                                 scheduleCardStyle = scheduleCardStyle,
                                                 onScheduleCardStyleChange = onScheduleCardStyleChange,
+                                                scheduleBackground = scheduleBackground,
+                                                onScheduleBackgroundChange = onScheduleBackgroundChange,
                                                 glassStyle = glassStyle,
                                                 onGlassStyleChange = onGlassStyleChange,
                                                 todoMasonry = todoMasonry,

@@ -197,6 +197,13 @@ fun ScheduleScreen(
     // 课表样式（MainActivity 持有、个性化页写入）：State 实例透传纪律同上。
     // 网格在 CourseGrid 内读取（叶片读值），顶栏只需离散切换的纯枚举
     cardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
+    // 课表页背景图设置（MainActivity 持有、个性化页写入）：背景是整页离散切换，
+    // 模式/图片变化时本屏随整体重组一次，值在组合期读取
+    scheduleBackground: State<ScheduleBackgroundSettings> =
+        mutableStateOf(ScheduleBackgroundSettings()),
+    // 日程页图库首帧快照（跟随模式用）：有它首帧就能直接解析当日图片，之后页内监听
+    // 日程页图库变更（见 rememberScheduleFollowDayImage）
+    dayImage: DayImageSnapshot? = null,
 ) {
     // get() 返回即 bootstrap 完成，此分支仅首帧毫秒级；早返回后下方 smart cast 为非空
     if (repository == null) {
@@ -460,6 +467,27 @@ fun ScheduleScreen(
     // 页面底（明快清新取 surface，与展开态顶栏带互换）：Scaffold、玻璃采样底色与底部
     // 渐隐遮罩共用；样式为离散切换，这里读一次值、切换时随整屏重组一次
     val pageBackground = cardStyle.value.pageBackground()
+    // 背景图：模式与图片同为离散切换，这里读一次值。跟随模式的当日图片由
+    // rememberScheduleFollowDayImage 解析（监听日程页图库变更），自定义模式直接用副本
+    val backgroundSettings = scheduleBackground.value
+    val backgroundImageVisible = backgroundSettings.mode != ScheduleBackgroundMode.None
+    val followDayImage = rememberScheduleFollowDayImage(
+        mode = backgroundSettings.mode,
+        today = todayIso,
+        initial = dayImage,
+    )
+    val backgroundLayer: (@Composable () -> Unit)? = if (backgroundImageVisible) {
+        {
+            ScheduleBackgroundLayer(
+                mode = backgroundSettings.mode,
+                customImage = backgroundSettings.image,
+                followDayImage = followDayImage,
+                scrimColor = pageBackground.copy(alpha = ScheduleBackgroundScrimAlpha),
+            )
+        }
+    } else {
+        null
+    }
     // 顶栏周数胶囊的液态玻璃：设置页「更高级的玻璃材质」开关 + API 31+（RenderEffect）
     // 双门控，关闭即原实心底（blurProgress 渐变的扁平灰底→surface）。采样层 = 页面
     // 底色 + 课程网格——网格从顶栏下滚过，玻璃才有东西可折射（底色必须画进采样层，
@@ -497,13 +525,19 @@ fun ScheduleScreen(
         // contentWindowInsets = WindowInsets(0)：padding 恒为 0；显式消费以满足 Scaffold
         // 的内容内距约定，纵向 inset 仍由头部与网格自理
         if (schedule == null) {
-            // 空状态：不组合头部与网格，「创建课表」按钮打开新建课表浮层
-            EmptyScheduleContent(
-                onCreateSchedule = { newScheduleVisible = true },
+            // 空状态：不组合头部与网格，「创建课表」按钮打开新建课表浮层；
+            // 背景图照常垫底（空态也是课表页），内容卡由不透明组件承载
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(contentPadding),
-            )
+            ) {
+                backgroundLayer?.invoke()
+                EmptyScheduleContent(
+                    onCreateSchedule = { newScheduleVisible = true },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         } else {
             // ——— 内容区横向翻周 ———
             // 初始页即目标周：Pager 只在有课表时创建，避免首帧从第 1 周跳变到当前周。
@@ -1050,6 +1084,10 @@ fun ScheduleScreen(
                     showTeacher = showTeacher,
                     showGridLines = showGridLines,
                     cardStyle = cardStyle,
+                    // 背景图在场：网格底/日期带让出底色，根层画背景图（与网格同处
+                    // 本组件的 Haze 采样节点，折叠顶栏模糊能采到图片）
+                    backgroundImageVisible = backgroundImageVisible,
+                    background = backgroundLayer,
                     onAddClick = onAddClick,
                     onEditClick = onEditClick,
                     onCourseLongClick = onCourseLongClick,

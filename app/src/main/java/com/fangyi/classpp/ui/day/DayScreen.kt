@@ -190,7 +190,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.util.GregorianCalendar
 import kotlin.math.roundToInt
-import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -352,16 +351,14 @@ internal fun DayScreen(
     var randomPick by remember(initialData) { mutableStateOf(initialData.randomPick) }
     // 命中在组合期同步算出（首帧即正确）：今天沿用已锁定命中，没有才按今天种子现抽；
     // 其他日期一律按该日种子现抽（种子保证同天同图库下重组结果稳定）。落盘只针对今天
-    val dayPick = if (randomEnabled && images.isNotEmpty()) {
-        if (selectedDate == today) {
-            randomPick?.takeIf { (day, name) -> day == today.epochDay && name in images }
-                ?: (today.epochDay to images[Random(today.epochDay).nextInt(images.size)])
-        } else {
-            selectedDate.epochDay to images[Random(selectedDate.epochDay).nextInt(images.size)]
-        }
-    } else {
-        null
-    }
+    val dayPickName = pickRandomDayImage(
+        images = images,
+        randomEnabled = randomEnabled,
+        epochDay = selectedDate.epochDay,
+        // 已锁定命中只对今天有效：查看其他日期时按该日种子现抽，不复用今天的命中
+        picked = if (selectedDate == today) randomPick else null,
+    )
+    val dayPick = dayPickName?.let { selectedDate.epochDay to it }
     LaunchedEffect(dayPick) {
         if (dayPick != null && selectedDate == today && randomPick != dayPick) {
             randomPick = dayPick

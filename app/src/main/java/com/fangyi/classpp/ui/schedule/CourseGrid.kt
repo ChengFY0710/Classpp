@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -68,6 +69,9 @@ import kotlin.math.roundToInt
 
 /** 日期带高度（滚动渐隐的参考高度，模糊进度也以此为刻度） */
 internal val DateBandHeight = 41.dp
+
+/** 背景图在场时日期带的页面底不透明度：留一层薄底压住图片，日号仍清晰，其余让位给背景图 */
+private const val DateBandImageAlpha = 0.55f
 
 /** 行高基准时长（分钟）：行高随节次时长线性伸缩以此为锚（默认作息即 100 分钟一节） */
 internal const val BaseSlotMinutes = 100
@@ -290,6 +294,12 @@ fun CourseGrid(
     // 课表样式（个性化页选择行，State 实例传递纪律同上）：值在下方读取一次，
     // 经 WeekPage/GridRow 传给各课程卡片
     cardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
+    // 课表页背景图是否在场：在场时网格底与退场层让出底色、日期带改用半透明页面底，
+    // 露出根层的背景图（见 background 槽）；课程卡保持不透明，不受影响
+    backgroundImageVisible: Boolean = false,
+    // 根层背景图（自定义图片 / 跟随日程页台历图）：画在网格与旧周快照之下、随本组件
+    // 根容器一起被顶栏 Haze 采样，折叠后顶栏模糊能采到图片
+    background: (@Composable () -> Unit)? = null,
     onAddClick: ((day: Int, slot: TimeSlot) -> Unit)? = null,
     // adjustmentId 非空 = 被点的是调课卡（编辑态据此打开调课面板而不是课程面板）
     onEditClick: ((courseId: String, adjustmentId: String?) -> Unit)? = null,
@@ -370,8 +380,9 @@ fun CourseGrid(
         )
     }
     // 网格整体 + 跨多周跳转的旧周定格层：快照先画（下），移动中的 Pager 网格后画（上），
-    // 与底部导航切页「新页盖住旧页」的层级一致
+    // 与底部导航切页「新页盖住旧页」的层级一致；背景图垫在最下，与网格同处 Haze 采样源
     Box(modifier = modifier.fillMaxSize()) {
+        background?.invoke()
         if (jumpExitCapturedLayer != null || jumpExitContent != null) {
             WeekExitLayer(
                 capturedLayer = jumpExitCapturedLayer,
@@ -388,6 +399,7 @@ fun CourseGrid(
                 showTeacher = showTeacherOnCard,
                 showGridLines = showGridLinesOnGrid,
                 cardStyle = cardStyleOnCard,
+                backgroundImageVisible = backgroundImageVisible,
                 showDates = showDates,
                 dateBandHeight = dateBandHeight,
                 editProgress = editProgress,
@@ -398,7 +410,14 @@ fun CourseGrid(
         LazyColumn(
             state = state,
             contentPadding = resolvedPadding,
-            modifier = gridModifier.fillMaxSize().background(pageBackground),
+            // 有背景图时网格底透明，露出根层图片与遮罩；否则铺不透明页面底
+            modifier = gridModifier.fillMaxSize().then(
+                if (backgroundImageVisible) {
+                    Modifier
+                } else {
+                    Modifier.background(pageBackground)
+                },
+            ),
         ) {
             item(key = "weekPager") {
                 HorizontalPager(
@@ -431,6 +450,7 @@ fun CourseGrid(
                         showTeacher = showTeacherOnCard,
                         showGridLines = showGridLinesOnGrid,
                         cardStyle = cardStyleOnCard,
+                        backgroundImageVisible = backgroundImageVisible,
                         seamVisible = seamVisible,
                         listState = state,
                         showDates = showDates,
@@ -503,6 +523,7 @@ private fun WeekExitLayer(
     showTeacher: Boolean,
     showGridLines: Boolean,
     cardStyle: ScheduleCardStyle,
+    backgroundImageVisible: Boolean,
     showDates: Boolean,
     dateBandHeight: Dp,
     editProgress: State<Float>,
@@ -526,7 +547,14 @@ private fun WeekExitLayer(
                 scaleY = shrink
             }
             .clipToBounds()
-            .background(cardStyle.pageBackground()),
+            // 背景图在场时让出底色（露出根层图片），否则铺页面底盖住移动中的网格
+            .background(
+                if (backgroundImageVisible) {
+                    Color.Transparent
+                } else {
+                    cardStyle.pageBackground()
+                },
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -562,6 +590,7 @@ private fun WeekExitLayer(
                     showTeacher = showTeacher,
                     showGridLines = showGridLines,
                     cardStyle = cardStyle,
+                    backgroundImageVisible = backgroundImageVisible,
                     seamVisible = seamVisible,
                     listState = listState,
                     showDates = showDates,
@@ -611,6 +640,8 @@ private fun WeekPage(
     showTeacher: Boolean,
     showGridLines: Boolean,
     cardStyle: ScheduleCardStyle,
+    // 背景图在场：日期带改用半透明页面底，图片从带下透出
+    backgroundImageVisible: Boolean,
     seamVisible: State<Boolean>,
     listState: LazyListState,
     showDates: Boolean,
@@ -657,6 +688,7 @@ private fun WeekPage(
                     days = days,
                     cardStyle = cardStyle,
                     showGridLines = showGridLines,
+                    backgroundImageVisible = backgroundImageVisible,
                     height = dateBandHeight,
                     highlightDate = content.highlightDate,
                     highlightIsToday = content.highlightIsToday,
@@ -786,6 +818,7 @@ private fun DateBand(
     days: Int,
     cardStyle: ScheduleCardStyle,
     showGridLines: Boolean,
+    backgroundImageVisible: Boolean,
     height: Dp,
     highlightDate: Date,
     highlightIsToday: Boolean,
@@ -822,7 +855,14 @@ private fun DateBand(
                 clip = true
             }
 
-            .background(cardStyle.pageBackground())
+            // 有背景图时改用半透明页面底：日号仍压在薄底上，图片从带下透出
+            .background(
+                if (backgroundImageVisible) {
+                    cardStyle.pageBackground().copy(alpha = DateBandImageAlpha)
+                } else {
+                    cardStyle.pageBackground()
+                },
+            )
             // 网格线画在 graphicsLayer 之后（更内层），随日期带渐隐一起淡出；
             // 画在 background 之后，线条压在带底色之上
             .drawBehind {

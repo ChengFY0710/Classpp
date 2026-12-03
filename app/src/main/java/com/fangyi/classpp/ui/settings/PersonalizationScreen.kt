@@ -1,5 +1,8 @@
 package com.fangyi.classpp.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -21,6 +24,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,9 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ScheduleRepository
 import com.fangyi.classpp.data.model.Schedule
@@ -52,6 +58,9 @@ import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
 import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
 import com.fangyi.classpp.ui.schedule.DefaultTimeSlots
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.TimeSlot
 import com.fangyi.classpp.ui.schedule.cardHeightMinScale
@@ -68,7 +77,10 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /**
@@ -120,6 +132,11 @@ fun PersonalizationScreen(
     // 课表样式选择行（State 实例透传纪律同上，值只在 ScheduleSection 叶子内读）
     scheduleCardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
     onScheduleCardStyleChange: (ScheduleCardStyle) -> Unit = {},
+    // 课表页背景图设置（State 实例透传纪律同上，值只在 ScheduleSection 叶子内读）：
+    // 无背景 / 相册自定义图片 / 跟随日程页台历图
+    scheduleBackground: State<ScheduleBackgroundSettings> =
+        mutableStateOf(ScheduleBackgroundSettings()),
+    onScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit = {},
     // 玻璃材质开关（State 实例透传纪律同上，值只在 ColorModeSection 叶子内读；
     // 兜底值与 GlassPreferences 默认一致为开启）
     glassStyle: State<Boolean> = mutableStateOf(true),
@@ -251,6 +268,8 @@ fun PersonalizationScreen(
                     onShowGridLinesChange = onShowGridLinesChange,
                     scheduleCardStyle = scheduleCardStyle,
                     onScheduleCardStyleChange = onScheduleCardStyleChange,
+                    scheduleBackground = scheduleBackground,
+                    onScheduleBackgroundChange = onScheduleBackgroundChange,
                     hazeState = hazeState,
                 )
                 TodoSection(
@@ -400,6 +419,8 @@ private fun ScheduleSection(
     onShowGridLinesChange: (Boolean) -> Unit,
     scheduleCardStyle: State<ScheduleCardStyle>,
     onScheduleCardStyleChange: (ScheduleCardStyle) -> Unit,
+    scheduleBackground: State<ScheduleBackgroundSettings>,
+    onScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit,
     hazeState: HazeState,
 ) {
     // 值读取点（叶子）：拖动时只有本函数及其子树（卡片/滑条）每帧重组
@@ -407,6 +428,37 @@ private fun ScheduleSection(
     val showTeacherOnCard = showTeacher.value
     val showGridLinesOnGrid = showGridLines.value
     val cardStyleOnCard = scheduleCardStyle.value
+    val backgroundOnCard = scheduleBackground.value
+    // 系统相册（Photo Picker）：ImageOnly 只出图片；选择结果在 IO 线程导入本地副本，
+    // 成功后落为自定义背景（旧副本由宿主的落盘回调清理），失败弹 Toast 保持原设置
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val importFailedMessage = stringResource(R.string.schedule_background_import_failed)
+    val pickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val name = withContext(Dispatchers.IO) {
+                ScheduleBackgroundStore.importImage(context, uri)
+            }
+            if (name != null) {
+                onScheduleBackgroundChange(
+                    ScheduleBackgroundSettings(
+                        mode = ScheduleBackgroundMode.Custom,
+                        image = name,
+                    ),
+                )
+            } else {
+                AppToasts.show(context, importFailedMessage)
+            }
+        }
+    }
+    val launchPicker = {
+        pickerLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+        )
+    }
     // 当前课表下卡片触发最低高度所需的倍率 = 滑条可调下限；最低高度随教师开关变
     val fontScale = LocalDensity.current.fontScale
     val minScale = remember(slots, daysPerWeek, fontScale, showTeacherOnCard) {
@@ -490,6 +542,53 @@ private fun ScheduleSection(
                     },
                 ),
             ),
+        )
+        // 独立一张卡片：课表页背景图。选择「自定义图片」时已有副本直接切回、没有则
+        // 拉起系统相册（导入成功才落为自定义）；自定义模式下多一行「更换 / 从相册选择」
+        SettingsCard(
+            hazeState = hazeState,
+            items = buildList {
+                add(
+                    SettingsCardItem.Select(
+                        label = stringResource(R.string.schedule_background),
+                        description = stringResource(R.string.schedule_background_desc),
+                        value = stringResource(backgroundOnCard.mode.labelRes),
+                        items = ScheduleBackgroundMode.entries.map { mode ->
+                            mode.labelRes to stringResource(mode.labelRes)
+                        },
+                        selectedId = backgroundOnCard.mode.labelRes,
+                        onPick = { labelRes ->
+                            val mode = ScheduleBackgroundMode.entries
+                                .firstOrNull { it.labelRes == labelRes }
+                            if (mode != null) {
+                                if (mode == ScheduleBackgroundMode.Custom &&
+                                    backgroundOnCard.image == null
+                                ) {
+                                    launchPicker()
+                                } else {
+                                    onScheduleBackgroundChange(
+                                        backgroundOnCard.copy(mode = mode),
+                                    )
+                                }
+                            }
+                        },
+                    ),
+                )
+                if (backgroundOnCard.mode == ScheduleBackgroundMode.Custom) {
+                    add(
+                        SettingsCardItem.Nav(
+                            label = stringResource(
+                                if (backgroundOnCard.image == null) {
+                                    R.string.schedule_background_pick
+                                } else {
+                                    R.string.schedule_background_change
+                                },
+                            ),
+                            onClick = launchPicker,
+                        ),
+                    )
+                }
+            },
         )
     }
 }
