@@ -126,6 +126,7 @@ import com.fangyi.classpp.data.model.TodoTimeKind
 import com.fangyi.classpp.data.sortedFor
 import com.fangyi.classpp.data.withMatchedCourseTag
 import com.fangyi.classpp.ui.LocalToday
+import com.fangyi.classpp.ui.rememberDayImageDark
 import com.fangyi.classpp.ui.components.BottomFadeScrim
 import com.fangyi.classpp.ui.components.DayCalendar
 import com.fangyi.classpp.ui.components.DayCalendarFoldState
@@ -289,6 +290,8 @@ internal fun DayScreen(
     onOpenAiChat: () -> Unit = {},
     onOverlayOverNavBarChange: (Boolean) -> Unit = {},
     tabTransition: TabTransitionState? = null,
+    /** 台历图 → 底部导航栏联动快照（宿主持有）：本页镜像全屏覆盖率与当前图明暗 */
+    navImageState: DayNavBarImageState? = null,
 ) {
     val context = LocalContext.current
     val today = LocalToday
@@ -422,6 +425,17 @@ internal fun DayScreen(
     )
     val transition = remember {
         DayTransitionState(initialStage, scope) { target -> commitState.value(target) }
+    }
+    // 台历图 → 底部导航栏的明暗联动：当前图明暗随换图重判；全屏覆盖率逐帧镜像
+    // （1 - open，拖拽退出 01 时导航栏颜色跟手渐变回全局配色）
+    val dayImageDark = rememberDayImageDark(backgroundImage)
+    LaunchedEffect(navImageState, transition) {
+        val target = navImageState ?: return@LaunchedEffect
+        snapshotFlow { (1f - transition.open).coerceIn(0f, 1f) }
+            .collect { target.imageCoverage = it }
+    }
+    LaunchedEffect(navImageState, dayImageDark) {
+        navImageState?.imageDark = dayImageDark
     }
     // 回到 01 台历页即作废未消费的跳日指令：内容 item 可能随竖向滚动离场后重建（remember
     // 状态随之丢失），残留指令会在重组后重放一次旧转场。02/04 态内容常驻可见、指令有效
@@ -650,9 +664,11 @@ internal fun DayScreen(
         if (!active) compactOverscroll.reset()
     }
 
-    // 状态栏图标：01 图片上强制浅色；02/04 随主题（浅色主题深图标），浮层/非当前页恢复主题。
+    // 状态栏图标：01 图片上强制浅色；02/04 随主题（浅色主题深图标），浮层恢复主题。
     // onCalendarVisual 必须作为 DisposableEffect 的 key 被组合读取：只写在 SideEffect 里
     // 不会订阅该 derivedStateOf，状态从 01 切到 02 时图标会停在浅色。
+    // 只在当前页活跃时覆写：非活跃不写、退场也不回写——根部 SideEffect 每次重组都按
+    // 选中 tab 兜底（全局主题 / 课表页颜色模式覆盖），切页时两处不抢最后一次写入。
     val onCalendarVisual by remember {
         derivedStateOf {
             transition.stage == DayStage.Calendar ||
@@ -661,22 +677,11 @@ internal fun DayScreen(
     }
     DisposableEffect(active, sheetMounted, onCalendarVisual, darkTheme) {
         val window = activity?.window
-        if (window != null) {
-            val lightIcons = if (active && !sheetMounted && onCalendarVisual) {
-                false
-            } else {
-                !darkTheme
-            }
+        if (window != null && active) {
+            val lightIcons = if (!sheetMounted && onCalendarVisual) false else !darkTheme
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = lightIcons
         }
-        onDispose {
-            // key 变化时先回到主题默认，再由新 effect 覆写；页面真正销毁时也不会把
-            // 01 的浅色图标留给其他页面。
-            if (window != null) {
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
-                    !darkTheme
-            }
-        }
+        onDispose { }
     }
 
     // 日期组淡出后图片 icon 仍会参与命中测试：用 derivedStateOf 在跨过淡出终点时

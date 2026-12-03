@@ -54,6 +54,7 @@ import com.fangyi.freshui.motion.rubberBandVerticalScroll
 import com.fangyi.classpp.ui.schedule.CardHeightScales
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
+import com.fangyi.classpp.ui.schedule.ScheduleColorMode
 import com.fangyi.classpp.ui.schools.SchoolUiBindings
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.PageHorizontalSpacing
@@ -257,6 +258,10 @@ fun SettingsScreen(
     scheduleBackground: State<ScheduleBackgroundSettings> =
         mutableStateOf(ScheduleBackgroundSettings()),
     onScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit = {},
+    // 课表颜色模式（有背景图时生效；同 cardHeights 的透传纪律）
+    scheduleColorMode: State<ScheduleColorMode> =
+        mutableStateOf(ScheduleColorMode.FollowWallpaper),
+    onScheduleColorModeChange: (ScheduleColorMode) -> Unit = {},
     // 玻璃材质开关（同 cardHeights 的透传纪律；兜底值与 GlassPreferences 默认一致为开启）
     glassStyle: State<Boolean> = mutableStateOf(true),
     onGlassStyleChange: (Boolean) -> Unit = {},
@@ -619,6 +624,8 @@ fun SettingsScreen(
                                                 onScheduleCardStyleChange = onScheduleCardStyleChange,
                                                 scheduleBackground = scheduleBackground,
                                                 onScheduleBackgroundChange = onScheduleBackgroundChange,
+                                                scheduleColorMode = scheduleColorMode,
+                                                onScheduleColorModeChange = onScheduleColorModeChange,
                                                 glassStyle = glassStyle,
                                                 onGlassStyleChange = onGlassStyleChange,
                                                 todoMasonry = todoMasonry,

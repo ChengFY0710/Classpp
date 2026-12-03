@@ -641,6 +641,11 @@
     <string name="schedule_background_pick">从相册选择图片</string>
     <string name="schedule_background_change">更换背景图片</string>
     <string name="schedule_background_import_failed">图片导入失败，请重试</string>
+    <string name="schedule_color_mode">课表颜色模式</string>
+    <string name="schedule_color_mode_desc">根据背景图明暗自动适配，或手动指定</string>
+    <string name="schedule_color_mode_follow_wallpaper">跟随壁纸</string>
+    <string name="schedule_color_mode_light">浅色</string>
+    <string name="schedule_color_mode_dark">深色</string>
     <!-- 待办（个性化页） -->
     <string name="section_todo">待办</string>
     <string name="todo_masonry_view">瀑布流视图</string>

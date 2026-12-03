@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,6 +40,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.zIndex
@@ -68,6 +70,7 @@ import com.fangyi.freshui.component.LocalOverlayTopBarBlur
 import com.fangyi.freshui.component.MenuOutsideTapRegistry
 import com.fangyi.freshui.component.menuOutsideTapDismiss
 import com.fangyi.classpp.ui.day.DayInitialData
+import com.fangyi.classpp.ui.day.DayNavBarImageState
 import com.fangyi.classpp.ui.day.DayScreen
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.Motion
@@ -85,12 +88,18 @@ import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
 import com.fangyi.classpp.ui.schedule.DayImageSnapshot
 import com.fangyi.classpp.ui.schedule.GridLinePreferences
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.ScheduleCardStylePreferences
+import com.fangyi.classpp.ui.schedule.ScheduleColorMode
+import com.fangyi.classpp.ui.schedule.ScheduleColorModePreferences
 import com.fangyi.classpp.ui.schedule.ScheduleScreen
 import com.fangyi.classpp.ui.schedule.TeacherDisplayPreferences
+import com.fangyi.classpp.ui.schedule.rememberScheduleFollowDayImage
+import com.fangyi.classpp.ui.schedule.rememberScheduleWallpaperDark
+import com.fangyi.classpp.ui.schedule.resolveDark
 import com.fangyi.classpp.ui.settings.AboutUpdateSheet
 import com.fangyi.classpp.ui.settings.AgendaPreferences
 import com.fangyi.classpp.ui.settings.DefaultHomePage
@@ -99,10 +108,12 @@ import com.fangyi.classpp.ui.settings.GlassPreferences
 import com.fangyi.classpp.ui.settings.LocalSettingsFreezeEpoch
 import com.fangyi.classpp.ui.settings.OverlayTopBarPreferences
 import com.fangyi.classpp.ui.settings.SettingsScreen
+import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalGlassStyle
 import com.fangyi.freshui.theme.ThemeAccent
 import com.fangyi.freshui.theme.ThemeMode
 import com.fangyi.freshui.theme.ThemePreferences
+import com.fangyi.freshui.theme.buildFreshColorScheme
 import com.fangyi.freshui.theme.rememberGlassBackdrop
 import com.fangyi.classpp.widget.WidgetRefresh
 import com.fangyi.classpp.widget.publishTodayCoursesWidgetPreview
@@ -314,6 +325,8 @@ class MainActivity : ComponentActivity() {
         val savedScheduleCardStyle = ScheduleCardStylePreferences.load(this)
         // 课表页背景设置（无背景 / 自定义图片 / 跟随日程页台历图）：同为 prefs 真源，读一次
         val savedScheduleBackground = ScheduleBackgroundStore.load(this)
+        // 课表颜色模式（跟随壁纸 / 浅色 / 深色）：同为 prefs 真源，读一次
+        val savedScheduleColorMode = ScheduleColorModePreferences.load(this)
         // 玻璃材质开关（更高级的玻璃材质）：同为 SharedPreferences 真源，冷启动读一次
         val savedGlassStyle = GlassPreferences.load(this)
         // 待办收集箱「瀑布流视图」开关：同为 SharedPreferences 真源，冷启动读一次
@@ -400,6 +413,9 @@ class MainActivity : ComponentActivity() {
             // 课表页背景设置状态：同 scheduleCardStyle（prefs 真源、回调即时落盘）；
             // State 实例同时喂课表页渲染与个性化页「课表背景图」选择行
             val scheduleBackgroundState = remember { mutableStateOf(savedScheduleBackground) }
+            // 课表颜色模式状态：同 scheduleCardStyle（prefs 真源、回调即时落盘）；
+            // 根部据此解析课表页深浅覆盖，State 实例同时喂个性化页「课表颜色模式」选择行
+            val scheduleColorModeState = remember { mutableStateOf(savedScheduleColorMode) }
             // 玻璃材质开关状态：同 showTeacher（prefs 真源、回调即时落盘）
             val glassStyleState = remember { mutableStateOf(savedGlassStyle) }
             // 待办收集箱「瀑布流视图」开关状态：同 showTeacher（prefs 真源、回调即时落盘）；
@@ -431,13 +447,6 @@ class MainActivity : ComponentActivity() {
                 LocalMenuOutsideTap provides menuOutsideTap,
             ) {
                 AppTheme(darkTheme = darkTheme, accent = themeAccent) {
-                    // 主题切换（含设置页即时改选）后重设系统栏外观；enableEdgeToEdge 幂等
-                    SideEffect {
-                        this@MainActivity.enableEdgeToEdge(
-                            statusBarStyle = systemBarStyle(darkTheme),
-                            navigationBarStyle = systemBarStyle(darkTheme),
-                        )
-                    }
                     // 设置页开关（全屏覆盖层，经下方 PageOverlayTransition 盖在三屏与底部导航之上）
                     var showSettings by rememberSaveable { mutableStateOf(false) }
                     // 设置页覆盖层转场状态：进度提升到组合外，供 behind 里的 tab 页面
@@ -524,6 +533,39 @@ class MainActivity : ComponentActivity() {
                                 randomEnabled = it.randomEnabled,
                                 randomPick = it.randomPick,
                             )
+                        }
+                    }
+
+                    // 日程页台历图 → 底部导航栏联动：台历铺满全屏（01）时导航栏跟随壁纸
+                    // 明暗、上滑退出全屏按覆盖率跟手渐回全局配色。DayScreen 在组合内镜像
+                    // 覆盖率与当前图明暗，本层只透传实例（值在导航栏叶子内读）
+                    val dayNavImageState = remember { DayNavBarImageState() }
+
+                    // 课表页颜色模式：背景图在场时解析逐页深浅覆盖（跟随壁纸/浅色/深色，
+                    // 暗壁纸 → 深色），null = 不覆盖、沿用全局主题。跟随模式的当日图片与
+                    // 课表页同源解析（同一 prefs 监听，随机轮播按日命中），壁纸明暗在 IO
+                    // 线程按缩略图平均亮度判定
+                    val scheduleBackground = scheduleBackgroundState.value
+                    val scheduleColorMode = scheduleColorModeState.value
+                    val scheduleFollowDayImage = rememberScheduleFollowDayImage(
+                        mode = scheduleBackground.mode,
+                        today = LocalToday,
+                        initial = dayImageSnapshot,
+                    )
+                    val scheduleWallpaperDark = rememberScheduleWallpaperDark(
+                        mode = scheduleBackground.mode,
+                        customImage = scheduleBackground.image,
+                        followDayImage = scheduleFollowDayImage,
+                    )
+                    val scheduleOverrideDark = remember(
+                        scheduleBackground,
+                        scheduleColorMode,
+                        scheduleWallpaperDark,
+                    ) {
+                        if (scheduleBackground.mode == ScheduleBackgroundMode.None) {
+                            null
+                        } else {
+                            scheduleColorMode.resolveDark(scheduleWallpaperDark)
                         }
                     }
 
@@ -661,6 +703,12 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    val onSettingsScheduleColorModeChange = remember {
+                        { mode: ScheduleColorMode ->
+                            scheduleColorModeState.value = mode
+                            ScheduleColorModePreferences.save(this@MainActivity, mode)
+                        }
+                    }
                     val onSettingsGlassStyleChange = remember {
                         { enabled: Boolean ->
                             glassStyleState.value = enabled
@@ -904,8 +952,9 @@ class MainActivity : ComponentActivity() {
                     // 主题再切回该页，滑入全程整帧重放旧主题栏面，落定那帧才换新（顶栏模糊
                     // 慢半拍才变色，旧深色栏面压在浅色页上穿帮一瞬，反之亦然）。切主题即
                     // 回位重录新主题帧，后续滑入重放的就是新帧——主题色同理：只换 accent
-                    // 不换深浅时同样是整条栏面换色，必须一并重录
-                    LaunchedEffect(darkTheme, themeAccent) {
+                    // 不换深浅时同样是整条栏面换色，必须一并重录。课表页深浅覆盖
+                    // （scheduleOverrideDark）变化同理：停靠的课表页整条栏面换深浅
+                    LaunchedEffect(darkTheme, themeAccent, scheduleOverrideDark) {
                         pagerState.reRecordParkedTabs()
                     }
 
@@ -940,6 +989,26 @@ class MainActivity : ComponentActivity() {
                     navBarVisibility.targetState = navBarVisible
                     val navBarMounted =
                         navBarVisibility.currentState || navBarVisibility.targetState
+
+                    // 系统栏外观：主题切换（含设置页即时改选）后重设；enableEdgeToEdge 幂等。
+                    // 课表页颜色模式覆盖时（选中课表页、无根级浮层遮挡），状态栏/导航栏图标
+                    // 跟随课表页深浅；其余情况跟全局主题（DayScreen 在日程页内按台历状态
+                    // 再覆写状态栏图标）。根部每次重组都重写，内层覆写不会被此处打回
+                    val systemBarsDark = if (
+                        pagerState.selectedTab == AppTab.Timetable &&
+                        scheduleOverrideDark != null &&
+                        !showSettings && !aiChatMounted
+                    ) {
+                        scheduleOverrideDark
+                    } else {
+                        darkTheme
+                    }
+                    SideEffect {
+                        this@MainActivity.enableEdgeToEdge(
+                            statusBarStyle = systemBarStyle(systemBarsDark),
+                            navigationBarStyle = systemBarStyle(systemBarsDark),
+                        )
+                    }
 
                     // 设置页覆盖层完整转场（ui.motion 的 PageOverlayTransition）：下层让位视差、
                     // 压暗遮罩、右滑进出场与转场期左缘圆角都在其中，与个性化子页共用同一实现
@@ -1011,38 +1080,51 @@ class MainActivity : ComponentActivity() {
                                                         onOverlayOverNavBarChange = onOverlayOverNavBarChange,
                                                         // tab 转场状态：01/02 的 Haze 冻结层据此重放就位帧
                                                         tabTransition = transition,
+                                                        // 台历图 → 底部导航栏明暗联动（覆盖率/明暗由页内镜像）
+                                                        navImageState = dayNavImageState,
                                                     )
                                                 }
                                             }
-                                            AppTab.Timetable -> ScheduleScreen(
-                                                modifier = pageModifier,
-                                                repository = repository,
-                                                todoRepository = todoRepository,
-                                                // 课程详情内待办详情的标签配色与编辑浮层的标签选择
-                                                tagRepository = tagRepository,
-                                                editing = editing,
-                                                onEditingChange = onEditingChange,
-                                                onOverlayOverNavBarChange = onOverlayOverNavBarChange,
-                                                onOpenSettings = onOpenSettings,
-                                                onOpenAccountSync = onOpenAccountSync,
-                                                // AI 识别导入：未配置引导态与设置页 AI 子页直达
-                                                aiChatRepository = aiChatRepository,
-                                                onOpenAiSettings = onOpenAiSettings,
-                                                schools = schools,
-                                                tabTransition = transition,
-                                                // 网格读降频态（即时态只喂个性化页滑条）
-                                                cardHeights = gridCardHeightsState,
-                                                // 课程卡片教师行显隐（个性化页开关写入）
-                                                showTeacher = showTeacherState,
-                                                // 网格线显隐（个性化页开关写入）
-                                                showGridLines = showGridLinesState,
-                                                // 课表样式（个性化页选择行写入）：顶栏与课程卡配色
-                                                cardStyle = scheduleCardStyleState,
-                                                // 课表页背景图（个性化页「课表背景图」写入）
-                                                scheduleBackground = scheduleBackgroundState,
-                                                // 跟随台历图片的首帧快照（日程页快照投影）
-                                                dayImage = dayImageSnapshot,
-                                            )
+                                            AppTab.Timetable -> {
+                                                // 课表页颜色模式：背景图在场时按设置覆盖深浅
+                                                // （跟随壁纸/浅色/深色），只包课表页及其页内
+                                                // 浮层；无覆盖时与全局主题同值。包层常驻、不按
+                                                // 开关增删——切换模式不能让课表页整树重建丢状态
+                                                FreshTheme(
+                                                    darkTheme = scheduleOverrideDark ?: darkTheme,
+                                                    accent = themeAccent,
+                                                ) {
+                                                    ScheduleScreen(
+                                                        modifier = pageModifier,
+                                                        repository = repository,
+                                                        todoRepository = todoRepository,
+                                                        // 课程详情内待办详情的标签配色与编辑浮层的标签选择
+                                                        tagRepository = tagRepository,
+                                                        editing = editing,
+                                                        onEditingChange = onEditingChange,
+                                                        onOverlayOverNavBarChange = onOverlayOverNavBarChange,
+                                                        onOpenSettings = onOpenSettings,
+                                                        onOpenAccountSync = onOpenAccountSync,
+                                                        // AI 识别导入：未配置引导态与设置页 AI 子页直达
+                                                        aiChatRepository = aiChatRepository,
+                                                        onOpenAiSettings = onOpenAiSettings,
+                                                        schools = schools,
+                                                        tabTransition = transition,
+                                                        // 网格读降频态（即时态只喂个性化页滑条）
+                                                        cardHeights = gridCardHeightsState,
+                                                        // 课程卡片教师行显隐（个性化页开关写入）
+                                                        showTeacher = showTeacherState,
+                                                        // 网格线显隐（个性化页开关写入）
+                                                        showGridLines = showGridLinesState,
+                                                        // 课表样式（个性化页选择行写入）：顶栏与课程卡配色
+                                                        cardStyle = scheduleCardStyleState,
+                                                        // 课表页背景图（个性化页「课表背景图」写入）
+                                                        scheduleBackground = scheduleBackgroundState,
+                                                        // 跟随台历图片的首帧快照（日程页快照投影）
+                                                        dayImage = dayImageSnapshot,
+                                                    )
+                                                }
+                                            }
                                             AppTab.Todo -> CompositionLocalProvider(
                                                 LocalTodoSourceBadges provides todoSourceBadges,
                                             ) {
@@ -1087,37 +1169,47 @@ class MainActivity : ComponentActivity() {
                                     .zIndex(Float.MAX_VALUE),
                             ) {
                                 // 顶部余量见 NavBarTransitionHeadroom：转场层 alpha 合成按层
-                                // 边界裁剪，按压放大的「新建」胶囊顶边与投影必须留在层内
-                                BottomNavBar(
-                                    modifier = Modifier.padding(top = NavBarTransitionHeadroom),
-                                    selectedTab = pagerState.selectedTab,
-                                    // 关闭时必须传 null：backdrop 非空即玻璃（全 app 统一判定），
-                                    // 采样层对象本身常驻（挂载与否由 useGlass 门控），非空会让
-                                    // 胶囊误走玻璃分支
-                                    backdrop = if (useGlass) navBackdrop else null,
-                                    // 退场动画期间仍在组合中，挡掉点击：编辑中途或浮层打开时不许切 tab。
-                                    // 待办页已选中时胶囊即「新建」入口：再点呼起新建待办浮层
-                                    onTabSelected = { tab ->
-                                        if (!editing && !navBarHiddenByOverlay && !aiChatMounted) {
-                                            if (tab == pagerState.selectedTab && tab == AppTab.Todo) {
-                                                showNewTodoSheet = true
-                                            } else {
-                                                pagerState.selectTab(tab)
-                                            }
-                                        }
-                                    },
-                                    // 长按已选中的胶囊呼出 AI 对话浮层（AI 设置页可关，默认开启）：
-                                    // 与点击同款闸门，编辑态/页内浮层退场期间不响应
-                                    onTabLongPress = if (navAiLongPressEnabled) {
-                                        { _ ->
+                                // 边界裁剪，按压放大的「新建」胶囊顶边与投影必须留在层内。
+                                // 外层包壁纸联动配色：课表页（颜色模式覆盖）与日程页（台历图
+                                // 铺满全屏）的导航栏颜色随壁纸明暗，切页/退出全屏渐变回全局
+                                WallpaperNavBarColors(
+                                    activeTab = pagerState.selectedTab,
+                                    scheduleDark = scheduleOverrideDark,
+                                    dayImage = dayNavImageState,
+                                    globalDark = darkTheme,
+                                    accent = themeAccent,
+                                ) {
+                                    BottomNavBar(
+                                        modifier = Modifier.padding(top = NavBarTransitionHeadroom),
+                                        selectedTab = pagerState.selectedTab,
+                                        // 关闭时必须传 null：backdrop 非空即玻璃（全 app 统一判定），
+                                        // 采样层对象本身常驻（挂载与否由 useGlass 门控），非空会让
+                                        // 胶囊误走玻璃分支
+                                        backdrop = if (useGlass) navBackdrop else null,
+                                        // 退场动画期间仍在组合中，挡掉点击：编辑中途或浮层打开时不许切 tab。
+                                        // 待办页已选中时胶囊即「新建」入口：再点呼起新建待办浮层
+                                        onTabSelected = { tab ->
                                             if (!editing && !navBarHiddenByOverlay && !aiChatMounted) {
-                                                onOpenAiChat()
+                                                if (tab == pagerState.selectedTab && tab == AppTab.Todo) {
+                                                    showNewTodoSheet = true
+                                                } else {
+                                                    pagerState.selectTab(tab)
+                                                }
                                             }
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                )
+                                        },
+                                        // 长按已选中的胶囊呼出 AI 对话浮层（AI 设置页可关，默认开启）：
+                                        // 与点击同款闸门，编辑态/页内浮层退场期间不响应
+                                        onTabLongPress = if (navAiLongPressEnabled) {
+                                            { _ ->
+                                                if (!editing && !navBarHiddenByOverlay && !aiChatMounted) {
+                                                    onOpenAiChat()
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                    )
+                                }
                             }
 
                             // AI 对话浮层：根级挂载，任 tab 的选中胶囊长按都能唤起；位于页面世界
@@ -1185,6 +1277,10 @@ class MainActivity : ComponentActivity() {
                                 // 只改内存即时生效 + 即时落盘（离散切换，同 showTeacher）；
                                 // 换图时旧副本在回调内异步清理
                                 onScheduleBackgroundChange = onSettingsScheduleBackgroundChange,
+                                scheduleColorMode = scheduleColorModeState,
+                                // 只改内存即时生效 + 即时落盘（同 showTeacher）；课表页与
+                                // 底部导航栏的深浅覆盖随状态翻转
+                                onScheduleColorModeChange = onSettingsScheduleColorModeChange,
                                 glassStyle = glassStyleState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
                                 onGlassStyleChange = onSettingsGlassStyleChange,
@@ -1247,3 +1343,67 @@ private fun systemBarStyle(dark: Boolean): SystemBarStyle =
     } else {
         SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
     }
+
+/**
+ * 底部导航栏的壁纸联动配色：两个联动页各自把「壁纸深浅」贡献给导航栏明暗——
+ * - 课表页：启用背景图颜色模式时（[scheduleDark] 非空），按 tab 在场系数渐变；
+ * - 日程页：台历图明暗（[DayNavBarImageState.imageDark]）乘以图片全屏覆盖率
+ *   （[DayNavBarImageState.imageCoverage]，拖拽退出 01 时逐帧跟手衰减）。
+ *
+ * 目标明暗取「全局主题 + 各页贡献的差量」，两个 tab 切换时前一页贡献递减、后一页
+ * 递增（同一时长互补），颜色全程连续；逐帧只重组导航栏子树，页面世界不参与。
+ * 仅消费导航栏实际用到的四个色槽（胶囊底 surface、选中指示器 primaryContainer、
+ * 图标文字色 primary / onSurface）。
+ */
+@Composable
+private fun WallpaperNavBarColors(
+    activeTab: AppTab,
+    scheduleDark: Boolean?,
+    dayImage: DayNavBarImageState,
+    globalDark: Boolean,
+    accent: ThemeAccent,
+    content: @Composable () -> Unit,
+) {
+    val timetablePresence by animateFloatAsState(
+        targetValue = if (activeTab == AppTab.Timetable) 1f else 0f,
+        animationSpec = tween(Motion.TabMillis, easing = Motion.Overlay),
+        label = "navBarTimetableTint",
+    )
+    val agendaPresence by animateFloatAsState(
+        targetValue = if (activeTab == AppTab.Agenda) 1f else 0f,
+        animationSpec = tween(Motion.TabMillis, easing = Motion.Overlay),
+        label = "navBarAgendaTint",
+    )
+    // 目标明暗：0 = 浅色方案、1 = 深色方案
+    val globalTone = if (globalDark) 1f else 0f
+    var tone = globalTone
+    if (scheduleDark != null) {
+        val scheduleTone = if (scheduleDark) 1f else 0f
+        tone += timetablePresence * (scheduleTone - globalTone)
+    }
+    val dayTone = dayImage.imageDark
+    if (dayTone != null) {
+        val imageTone = if (dayTone) 1f else 0f
+        tone += agendaPresence * dayImage.imageCoverage * (imageTone - globalTone)
+    }
+    tone = tone.coerceIn(0f, 1f)
+    val lightScheme = remember(accent) { buildFreshColorScheme(darkTheme = false, accent = accent) }
+    val darkScheme = remember(accent) { buildFreshColorScheme(darkTheme = true, accent = accent) }
+    val scheme = remember(lightScheme, darkScheme, tone) {
+        when {
+            tone <= 0f -> lightScheme
+            tone >= 1f -> darkScheme
+            else -> lightScheme.copy(
+                primary = lerp(lightScheme.primary, darkScheme.primary, tone),
+                primaryContainer = lerp(
+                    lightScheme.primaryContainer,
+                    darkScheme.primaryContainer,
+                    tone,
+                ),
+                surface = lerp(lightScheme.surface, darkScheme.surface, tone),
+                onSurface = lerp(lightScheme.onSurface, darkScheme.onSurface, tone),
+            )
+        }
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
+}

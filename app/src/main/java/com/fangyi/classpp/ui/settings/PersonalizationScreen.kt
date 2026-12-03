@@ -62,6 +62,7 @@ import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
+import com.fangyi.classpp.ui.schedule.ScheduleColorMode
 import com.fangyi.classpp.ui.schedule.TimeSlot
 import com.fangyi.classpp.ui.schedule.cardHeightMinScale
 import com.fangyi.classpp.ui.schedule.shortestDurationMinutes
@@ -96,7 +97,9 @@ import kotlin.math.roundToInt
  * 滑条可调下限 = 当前课表最短一节与「显示教师」开关触发卡片最低高度所需倍率，
  * 见 [ScheduleSection]；
  * 5 天 / 7 天模式各存一份，由 [repository] 激活课表的天数决定当前编辑哪份）
- * 与「显示教师」开关（[showTeacher] / [onShowTeacherChange]，控制课程卡片上教师行的显隐）。
+ * 与「显示教师」开关（[showTeacher] / [onShowTeacherChange]，控制课程卡片上教师行的显隐）；
+ * 背景图在场时另有「课表颜色模式」选择行（[scheduleColorMode] /
+ * [onScheduleColorModeChange]，跟随壁纸/浅色/深色，见 [ScheduleSection]）。
  * 「待办」分组为收集箱「瀑布流视图」开关（[todoMasonry] / [onTodoMasonryChange]）：
  * 开启时收集箱非空分组达 3 个后自动两列瀑布流，关闭后始终整宽竖排（默认开启，
  * 保持既有布局行为，设置项只提供关闭入口）。
@@ -137,6 +140,10 @@ fun PersonalizationScreen(
     scheduleBackground: State<ScheduleBackgroundSettings> =
         mutableStateOf(ScheduleBackgroundSettings()),
     onScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit = {},
+    // 课表颜色模式（有背景图时生效；State 实例透传纪律同上，值只在 ScheduleSection 叶子内读）
+    scheduleColorMode: State<ScheduleColorMode> =
+        mutableStateOf(ScheduleColorMode.FollowWallpaper),
+    onScheduleColorModeChange: (ScheduleColorMode) -> Unit = {},
     // 玻璃材质开关（State 实例透传纪律同上，值只在 ColorModeSection 叶子内读；
     // 兜底值与 GlassPreferences 默认一致为开启）
     glassStyle: State<Boolean> = mutableStateOf(true),
@@ -270,6 +277,8 @@ fun PersonalizationScreen(
                     onScheduleCardStyleChange = onScheduleCardStyleChange,
                     scheduleBackground = scheduleBackground,
                     onScheduleBackgroundChange = onScheduleBackgroundChange,
+                    scheduleColorMode = scheduleColorMode,
+                    onScheduleColorModeChange = onScheduleColorModeChange,
                     hazeState = hazeState,
                 )
                 TodoSection(
@@ -406,6 +415,10 @@ private fun GeneralSection(
  * surface、顶栏带转 background 的课程色浅底样式；菜单选中即交回并落盘
  * （[com.fangyi.classpp.ui.schedule.ScheduleCardStylePreferences]），课表页页面底、顶栏、
  * 周数胶囊与课程卡即时换色。
+ * 背景图卡片（[scheduleBackground]）在背景生效后追加「课表颜色模式」选择行
+ * （[scheduleColorMode] / [onScheduleColorModeChange]）：跟随壁纸/浅色/深色，
+ * 决定课表页与课表页选中时底部导航栏的深浅覆盖（见
+ * [com.fangyi.classpp.ui.schedule.ScheduleColorMode]）。
  */
 @Composable
 private fun ScheduleSection(
@@ -421,6 +434,8 @@ private fun ScheduleSection(
     onScheduleCardStyleChange: (ScheduleCardStyle) -> Unit,
     scheduleBackground: State<ScheduleBackgroundSettings>,
     onScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit,
+    scheduleColorMode: State<ScheduleColorMode>,
+    onScheduleColorModeChange: (ScheduleColorMode) -> Unit,
     hazeState: HazeState,
 ) {
     // 值读取点（叶子）：拖动时只有本函数及其子树（卡片/滑条）每帧重组
@@ -429,6 +444,7 @@ private fun ScheduleSection(
     val showGridLinesOnGrid = showGridLines.value
     val cardStyleOnCard = scheduleCardStyle.value
     val backgroundOnCard = scheduleBackground.value
+    val colorModeOnCard = scheduleColorMode.value
     // 系统相册（Photo Picker）：ImageOnly 只出图片；选择结果在 IO 线程导入本地副本，
     // 成功后落为自定义背景（旧副本由宿主的落盘回调清理），失败弹 Toast 保持原设置
     val context = LocalContext.current
@@ -545,7 +561,9 @@ private fun ScheduleSection(
             ),
         )
         // 独立一张卡片：课表页背景图。选择「自定义图片」时已有副本直接切回、没有则
-        // 拉起系统相册（导入成功才落为自定义）；自定义模式下多一行「更换 / 从相册选择」
+        // 拉起系统相册（导入成功才落为自定义）；自定义模式下多一行「更换 / 从相册选择」；
+        // 背景生效后（任一模式非「无背景」）追加「课表颜色模式」选择行——跟随壁纸时
+        // 按壁纸明暗自动适配课表页深浅，选中即交回并落盘
         SettingsCard(
             hazeState = hazeState,
             items = buildList {
@@ -586,6 +604,24 @@ private fun ScheduleSection(
                                 },
                             ),
                             onClick = launchPicker,
+                        ),
+                    )
+                }
+                if (backgroundOnCard.mode != ScheduleBackgroundMode.None) {
+                    add(
+                        SettingsCardItem.Select(
+                            label = stringResource(R.string.schedule_color_mode),
+                            description = stringResource(R.string.schedule_color_mode_desc),
+                            value = stringResource(colorModeOnCard.labelRes),
+                            items = ScheduleColorMode.entries.map { mode ->
+                                mode.labelRes to stringResource(mode.labelRes)
+                            },
+                            selectedId = colorModeOnCard.labelRes,
+                            onPick = { labelRes ->
+                                ScheduleColorMode.entries
+                                    .firstOrNull { it.labelRes == labelRes }
+                                    ?.let(onScheduleColorModeChange)
+                            },
                         ),
                     )
                 }

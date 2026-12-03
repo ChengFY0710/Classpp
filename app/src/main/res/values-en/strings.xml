@@ -519,6 +519,11 @@
     <string name="schedule_background_pick">Choose from gallery</string>
     <string name="schedule_background_change">Change background photo</string>
     <string name="schedule_background_import_failed">Failed to import the photo, please try again</string>
+    <string name="schedule_color_mode">Timetable color mode</string>
+    <string name="schedule_color_mode_desc">Follow the background photo brightness or choose manually</string>
+    <string name="schedule_color_mode_follow_wallpaper">Follow wallpaper</string>
+    <string name="schedule_color_mode_light">Light</string>
+    <string name="schedule_color_mode_dark">Dark</string>
     <!-- Todo (Personalization) -->
     <string name="section_todo">Todo</string>
     <string name="todo_masonry_view">Waterfall view</string>
