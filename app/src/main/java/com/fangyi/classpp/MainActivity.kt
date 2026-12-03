@@ -31,6 +31,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -544,25 +545,32 @@ class MainActivity : ComponentActivity() {
                     // 课表页颜色模式：背景图在场时解析逐页深浅覆盖（跟随壁纸/浅色/深色，
                     // 暗壁纸 → 深色），null = 不覆盖、沿用全局主题。跟随模式的当日图片与
                     // 课表页同源解析（同一 prefs 监听，随机轮播按日命中），壁纸明暗在 IO
-                    // 线程按缩略图平均亮度判定
-                    val scheduleBackground = scheduleBackgroundState.value
+                    // 线程按缩略图平均亮度判定。
+                    // mode / image 是个性化页的离散字段：派生 State 收窄订阅——压暗遮罩
+                    // 滑条的连续拖动不改这两项，不重组根组合
+                    val scheduleBackgroundMode by remember {
+                        derivedStateOf { scheduleBackgroundState.value.mode }
+                    }
+                    val scheduleBackgroundImage by remember {
+                        derivedStateOf { scheduleBackgroundState.value.image }
+                    }
                     val scheduleColorMode = scheduleColorModeState.value
                     val scheduleFollowDayImage = rememberScheduleFollowDayImage(
-                        mode = scheduleBackground.mode,
+                        mode = scheduleBackgroundMode,
                         today = LocalToday,
                         initial = dayImageSnapshot,
                     )
                     val scheduleWallpaperDark = rememberScheduleWallpaperDark(
-                        mode = scheduleBackground.mode,
-                        customImage = scheduleBackground.image,
+                        mode = scheduleBackgroundMode,
+                        customImage = scheduleBackgroundImage,
                         followDayImage = scheduleFollowDayImage,
                     )
                     val scheduleOverrideDark = remember(
-                        scheduleBackground,
+                        scheduleBackgroundMode,
                         scheduleColorMode,
                         scheduleWallpaperDark,
                     ) {
-                        if (scheduleBackground.mode == ScheduleBackgroundMode.None) {
+                        if (scheduleBackgroundMode == ScheduleBackgroundMode.None) {
                             null
                         } else {
                             scheduleColorMode.resolveDark(scheduleWallpaperDark)
@@ -684,8 +692,9 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    // 课表背景设置：只改内存即时生效 + 即时落盘（离散切换，无需去抖）；
-                    // 换自定义图片后异步清理旧副本，避免反复换图累积孤儿文件
+                    // 课表背景设置：只改内存即时生效 + 即时落盘（压暗滑条连续拖动由
+                    // apply 异步合并写盘）；换自定义图片后异步清理旧副本，避免反复换图
+                    // 累积孤儿文件
                     val onSettingsScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit =
                         remember {
                             { settings: ScheduleBackgroundSettings ->

@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -41,11 +44,23 @@ enum class ScheduleBackgroundMode(@StringRes val labelRes: Int) {
     FollowDay(R.string.schedule_background_follow_day),
 }
 
-/** 课表背景设置快照：模式 + 自定义图片文件名（仅 [ScheduleBackgroundMode.Custom] 使用）。 */
+/**
+ * 课表背景设置快照：模式 + 自定义图片文件名（仅 [ScheduleBackgroundMode.Custom] 使用）
+ * + 压暗遮罩浓度 [dim]（黑色遮罩叠在背景图上提升可读性）。
+ */
 data class ScheduleBackgroundSettings(
     val mode: ScheduleBackgroundMode = ScheduleBackgroundMode.None,
     val image: String? = null,
-)
+    /** 压暗遮罩浓度（0–[DimMax]，默认 [DimDefault]）：0 = 原图直出 */
+    val dim: Float = DimDefault,
+) {
+    companion object {
+        /** 压暗遮罩默认浓度：轻度压暗，可手动调到 0 */
+        const val DimDefault = 0.2f
+        /** 压暗遮罩浓度上限（滑条可调范围 0–0.6） */
+        const val DimMax = 0.6f
+    }
+}
 
 /**
  * 课表页背景设置持久化：与其它 UI 偏好同存统一文件 [UiPrefs]（冷启动随 `ui_prefs`
@@ -59,18 +74,21 @@ data class ScheduleBackgroundSettings(
 object ScheduleBackgroundStore {
     private const val KEY_MODE = "schedule_background_mode"
     private const val KEY_IMAGE = "schedule_background_image"
+    private const val KEY_DIM = "schedule_background_dim"
     private const val DIR_NAME = "schedule_background_images"
 
     fun imageDir(context: Context): File = File(context.filesDir, DIR_NAME)
 
     fun imageFile(context: Context, name: String): File = File(imageDir(context), name)
 
-    /** 读取背景设置；无记录或模式无法识别回退「无背景」 */
+    /** 读取背景设置；无记录或模式无法识别回退「无背景」，压暗浓度钳入滑条范围 */
     fun load(context: Context): ScheduleBackgroundSettings {
         val prefs = prefs(context)
         return ScheduleBackgroundSettings(
             mode = scheduleBackgroundModeFromStorage(prefs.getString(KEY_MODE, null)),
             image = prefs.getString(KEY_IMAGE, null)?.takeIf { it.isNotEmpty() },
+            dim = prefs.getFloat(KEY_DIM, ScheduleBackgroundSettings.DimDefault)
+                .coerceIn(0f, ScheduleBackgroundSettings.DimMax),
         )
     }
 
@@ -79,6 +97,7 @@ object ScheduleBackgroundStore {
         prefs(context).edit()
             .putString(KEY_MODE, settings.mode.name)
             .putString(KEY_IMAGE, settings.image)
+            .putFloat(KEY_DIM, settings.dim)
             .apply()
     }
 
@@ -138,13 +157,17 @@ internal fun resolveFollowDayImage(
     }
 
 /**
- * 课表页背景图图层：铺满内容区画图片，不叠任何页面色遮罩——图片原样透出，网格线、
- * 日期带与课程卡各自负责自身可读性（网格线在图片上另取 `onPrimaryContainer`，
- * 课程卡走磨砂）。
+ * 课表页背景图图层：铺满内容区画图片，再叠一层黑色压暗遮罩（浓度 [dim]）——图片不再
+ * 原样透出，网格线、日期带与课程卡各自负责自身可读性（网格线在图片上另取
+ * `onPrimaryContainer`，课程卡走磨砂）。遮罩画在图片之上、打磨砂采样之内：课程卡与
+ * 顶栏的磨砂采到的就是压暗后的照片。
  * 跟随模式复用日程页图库文件（文件缺失回退默认台历图），自定义模式只认自己的副本
  * （缺失时不画图，整层留空）。
  *
- * [hazeState] 非空时把本层注册成独立采样源（只含图片，不含网格与卡片）：课程卡的
+ * [dim] 传 State 而非 Float：压暗滑条拖动是连续变化，浓度在绘制期读取——只重绘本层，
+ * 不重组背景与课表整页。
+ *
+ * [hazeState] 非空时把本层注册成独立采样源（只含图片与遮罩，不含网格与卡片）：课程卡的
  * 磨砂效果按这个 state 采样，卡下就是模糊后的照片；与页面级采样源（顶栏磨砂用）
  * 分开，卡内效果不会把整块网格采进去。
  */
@@ -153,6 +176,7 @@ internal fun ScheduleBackgroundLayer(
     mode: ScheduleBackgroundMode,
     customImage: String?,
     followDayImage: String?,
+    dim: State<Float>,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
 ) {
@@ -205,6 +229,14 @@ internal fun ScheduleBackgroundLayer(
 
             ScheduleBackgroundMode.None -> Unit
         }
+        // 压暗遮罩：浓度在绘制期读，滑条拖动只重绘不重组
+        Box(
+            Modifier
+                .matchParentSize()
+                .drawBehind {
+                    drawRect(Color.Black.copy(alpha = dim.value.coerceIn(0f, 1f)))
+                },
+        )
     }
 }
 

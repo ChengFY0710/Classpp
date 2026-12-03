@@ -418,7 +418,8 @@ private fun GeneralSection(
  * 背景图卡片（[scheduleBackground]）在背景生效后追加「课表颜色模式」选择行
  * （[scheduleColorMode] / [onScheduleColorModeChange]）：跟随壁纸/浅色/深色，
  * 决定课表页与课表页选中时底部导航栏的深浅覆盖（见
- * [com.fangyi.classpp.ui.schedule.ScheduleColorMode]）。
+ * [com.fangyi.classpp.ui.schedule.ScheduleColorMode]），以及「背景压暗」滑条行：
+ * 黑色遮罩浓度 0–60%、默认 20%（[ScheduleBackgroundSettings.dim]），拖动即时生效。
  */
 @Composable
 private fun ScheduleSection(
@@ -459,8 +460,9 @@ private fun ScheduleSection(
                 ScheduleBackgroundStore.importImage(context, uri)
             }
             if (name != null) {
+                // 用当前设置 copy：换图保留已有的压暗浓度（新建实例会重置回默认值）
                 onScheduleBackgroundChange(
-                    ScheduleBackgroundSettings(
+                    scheduleBackground.value.copy(
                         mode = ScheduleBackgroundMode.Custom,
                         image = name,
                     ),
@@ -622,6 +624,34 @@ private fun ScheduleSection(
                                     .firstOrNull { it.labelRes == labelRes }
                                     ?.let(onScheduleColorModeChange)
                             },
+                        ),
+                    )
+                    // 背景压暗滑条：黑色遮罩浓度 0–60%（默认 20%），拖动即时生效；
+                    // 滑条值与网格渲染同源（ScheduleBackgroundSettings.dim）
+                    add(
+                        SettingsCardItem.Slider(
+                            label = stringResource(R.string.schedule_background_dim),
+                            description = stringResource(R.string.schedule_background_dim_desc),
+                            value = backgroundOnCard.dim,
+                            onValueChange = { value ->
+                                // 四舍五入到 1%（百分比的最小步进），并钳入滑条范围；
+                                // 用 State 当前值 copy，避免捕获过期快照
+                                val rounded = (value * 100).roundToInt() / 100f
+                                onScheduleBackgroundChange(
+                                    scheduleBackground.value.copy(
+                                        dim = rounded.coerceIn(
+                                            0f,
+                                            ScheduleBackgroundSettings.DimMax,
+                                        ),
+                                    ),
+                                )
+                            },
+                            valueText = stringResource(
+                                R.string.schedule_background_dim_value,
+                                (backgroundOnCard.dim * 100).roundToInt(),
+                            ),
+                            defaultValue = ScheduleBackgroundSettings.DimDefault,
+                            valueRange = 0f..ScheduleBackgroundSettings.DimMax,
                         ),
                     )
                 }

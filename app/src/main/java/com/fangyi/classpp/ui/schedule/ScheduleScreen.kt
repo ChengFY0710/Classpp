@@ -470,21 +470,31 @@ fun ScheduleScreen(
     // 页面底（明快清新取 surface，与展开态顶栏带互换）：Scaffold、玻璃采样底色与底部
     // 渐隐遮罩共用；样式为离散切换，这里读一次值、切换时随整屏重组一次
     val pageBackground = cardStyle.value.pageBackground()
-    // 背景图：模式与图片同为离散切换，这里读一次值。跟随模式的当日图片由
-    // rememberScheduleFollowDayImage 解析（监听日程页图库变更），自定义模式直接用副本
-    val backgroundSettings = scheduleBackground.value
-    val backgroundImageVisible = backgroundSettings.mode != ScheduleBackgroundMode.None
+    // 背景图：mode / image 为离散切换、压暗浓度为滑条连续值——三者各用派生 State
+    // 收窄订阅：mode / image 变化才重组本页；压暗值只经 State 下传、背景层绘制期读，
+    // 拖动滑条不重组整页
+    val backgroundMode by remember(scheduleBackground) {
+        derivedStateOf { scheduleBackground.value.mode }
+    }
+    val backgroundImage by remember(scheduleBackground) {
+        derivedStateOf { scheduleBackground.value.image }
+    }
+    val backgroundDim = remember(scheduleBackground) {
+        derivedStateOf { scheduleBackground.value.dim }
+    }
+    val backgroundImageVisible = backgroundMode != ScheduleBackgroundMode.None
     val followDayImage = rememberScheduleFollowDayImage(
-        mode = backgroundSettings.mode,
+        mode = backgroundMode,
         today = todayIso,
         initial = dayImage,
     )
     val backgroundLayer: (@Composable () -> Unit)? = if (backgroundImageVisible) {
         {
             ScheduleBackgroundLayer(
-                mode = backgroundSettings.mode,
-                customImage = backgroundSettings.image,
+                mode = backgroundMode,
+                customImage = backgroundImage,
                 followDayImage = followDayImage,
+                dim = backgroundDim,
                 hazeState = imageHazeState,
             )
         }

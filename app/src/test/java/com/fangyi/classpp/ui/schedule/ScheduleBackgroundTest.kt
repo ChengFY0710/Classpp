@@ -3,6 +3,7 @@ package com.fangyi.classpp.ui.schedule
 import com.fangyi.classpp.ui.day.pickRandomDayImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
 
@@ -37,6 +38,20 @@ class ScheduleBackgroundTest {
         val settings = ScheduleBackgroundSettings()
         assertEquals(ScheduleBackgroundMode.None, settings.mode)
         assertNull(settings.image)
+    }
+
+    @Test
+    fun `defaultDimSitsInsideSliderRange`() {
+        // 默认值必须落在滑条范围内：吸附默认值的标记球按范围定位
+        assertTrue(
+            ScheduleBackgroundSettings.DimDefault >= 0f &&
+                ScheduleBackgroundSettings.DimDefault <= ScheduleBackgroundSettings.DimMax,
+        )
+        assertEquals(
+            ScheduleBackgroundSettings.DimDefault,
+            ScheduleBackgroundSettings().dim,
+            0f,
+        )
     }
 
     @Test

@@ -636,8 +636,8 @@
     <string name="schedule_background">课表背景图</string>
     <string name="schedule_background_desc">选择相册图片，或跟随日程页台历图片</string>
     <string name="schedule_background_none">无背景</string>
-    <string name="schedule_background_custom">自定义图片</string>
-    <string name="schedule_background_follow_day">与日程页台历图片同步</string>
+    <string name="schedule_background_custom">自定义</string>
+    <string name="schedule_background_follow_day">台历图</string>
     <string name="schedule_background_pick">从相册选择图片</string>
     <string name="schedule_background_change">更换背景图片</string>
     <string name="schedule_background_import_failed">图片导入失败，请重试</string>
@@ -646,6 +646,9 @@
     <string name="schedule_color_mode_follow_wallpaper">跟随壁纸</string>
     <string name="schedule_color_mode_light">浅色</string>
     <string name="schedule_color_mode_dark">深色</string>
+    <string name="schedule_background_dim">背景压暗</string>
+    <string name="schedule_background_dim_desc">叠一层黑色遮罩压暗背景图，提升课程卡与网格的可读性</string>
+    <string name="schedule_background_dim_value">%1$d%%</string>
     <!-- 待办（个性化页） -->
     <string name="section_todo">待办</string>
     <string name="todo_masonry_view">瀑布流视图</string>

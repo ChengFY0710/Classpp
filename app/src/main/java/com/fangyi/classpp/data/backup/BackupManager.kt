@@ -153,6 +153,7 @@ class BackupManager(private val context: Context) {
                 scheduleBackground.mode.name
             },
             image = scheduleImageName,
+            dim = scheduleBackground.dim,
         )
         val manifest = BackupManifest(
             appVersionName = appVersionName(context),
@@ -339,6 +340,11 @@ class BackupManager(private val context: Context) {
                     ScheduleBackgroundSettings(
                         mode = scheduleBackgroundModeFromStorage(scheduleBackground.mode),
                         image = scheduleImageName,
+                        // 包外字段按边界输入对待：钳入滑条范围再落库
+                        dim = scheduleBackground.dim.coerceIn(
+                            0f,
+                            ScheduleBackgroundSettings.DimMax,
+                        ),
                     ),
                 )
             }
