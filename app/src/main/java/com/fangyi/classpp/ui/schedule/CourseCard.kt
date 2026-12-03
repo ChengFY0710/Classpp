@@ -71,8 +71,8 @@ private val CardFrostBlurRadius = 14.dp
 /** 磨砂卡的白/黑纱浓度（叠在模糊之上，压一档照片对比） */
 private const val CardFrostTintAlpha = 0.18f
 
-/** 「明快清新」磨砂卡的课程色纱浓度：纱色换成课程色后需更浓一档，照片上才辨得出课程颜色 */
-private const val CardFrostCourseTintAlpha = 0.35f
+/** 「明快清新」磨砂卡的课程色纱浓度：纱色换成课程色，取 15% 轻纱，照片透出更多 */
+private const val CardFrostCourseTintAlpha = 0.15f
 
 /** 「明快清新」卡底混色比例：课程色 15% 预混到页面底色，预混结果为不透明色（网格线不透出） */
 internal const val ScheduleCardTintAlpha = 0.15f
@@ -352,8 +352,7 @@ fun CourseCard(
     val primaryColor = MaterialTheme.colorScheme.primary
     // 磨砂卡（背景图在场）：模糊层采背景图专用源，卡底沿用原卡色但只留 CardFrostAlpha，
     // 模糊从半透明卡底下透出来；无背景图时卡底仍是原来的不透明实色。
-    // 纱色：明快清新改取当前板课程色（置灰卡随 barColor 变灰纱）并加深一档，
-    // 简约高级沿用主题白/黑纱
+    // 纱色：明快清新改取当前板课程色（置灰卡随 barColor 变灰纱），简约高级沿用主题白/黑纱
     val frostStyle = if (hazeState != null) {
         hazeCardStyle(
             radius = CardFrostBlurRadius,
