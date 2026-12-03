@@ -3,8 +3,9 @@ package com.fangyi.classpp.data.backup
 import kotlinx.serialization.Serializable
 
 /** 备份包格式版本；读取时拒绝更高版本（与各整库 formatVersion 同策略）。
- *  v2 起包内新增 `attachments/` entry，旧版本应用会按不支持版本拒绝。 */
-const val BACKUP_FORMAT_VERSION = 2
+ *  v2 起包内新增 `attachments/` entry；v3 起新增 `schedule_background.json` 与
+ *  `schedule_images/`（课表页背景图）。旧版本应用会按不支持版本拒绝。 */
+const val BACKUP_FORMAT_VERSION = 3
 
 /** 备份包类型标识：manifest 里与 formatVersion 一起构成合法性闸门 */
 const val BACKUP_KIND = "classpp.backup"
@@ -13,8 +14,9 @@ const val BACKUP_KIND = "classpp.backup"
  * 备份包清单（manifest.json，ZIP 的第一个 entry）。
  *
  * 只描述「这个包是什么、由哪个版本导出、里面有多少内容」——真正可还原的数据在
- * `data` 目录的 JSON、`images` 目录的背景图与 `attachments` 目录的待办附件里。计数
- * 用于导入前的覆盖确认弹窗，也让用户能在解压后快速核对包内容。
+ * `data` 目录的 JSON、`images` 目录的日程背景图、`schedule_images` 目录的课表背景图
+ * 与 `attachments` 目录的待办附件里。计数用于导入前的覆盖确认弹窗，也让用户能在
+ * 解压后快速核对包内容。
  */
 @Serializable
 data class BackupManifest(
@@ -35,6 +37,8 @@ data class BackupCounts(
     val aiMessages: Int = 0,
     val dayImages: Int = 0,
     val attachments: Int = 0,
+    /** 课表页自定义背景图张数（0/1，v3 起）；旧备份缺失该字段按 0 读 */
+    val scheduleBackgroundImages: Int = 0,
 )
 
 /**
@@ -51,6 +55,22 @@ data class BackupDayImages(
     val selected: String? = null,
     val randomEnabled: Boolean = false,
     val tiltEnabled: Boolean = true,
+)
+
+/**
+ * 课表页背景设置的备份投影（[com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore]
+ * 的持久化字段）。
+ *
+ * 图片文件本身在 `schedule_images/<name>` 里（至多一张）；[mode] 存枚举名，未知值按
+ * 「无背景」读取（与 `scheduleBackgroundModeFromStorage` 同口径）。[image] 与 [mode]
+ * 相互独立：应用内切到「无背景 / 跟随台历图片」后自定义图副本仍保留（供切回时复用），
+ * 备份同样保留，恢复后行为一致。
+ */
+@Serializable
+data class BackupScheduleBackground(
+    val formatVersion: Int = BACKUP_FORMAT_VERSION,
+    val mode: String = "None",
+    val image: String? = null,
 )
 
 /** manifest 是否可被当前版本读取：类型正确且版本不高于当前 */

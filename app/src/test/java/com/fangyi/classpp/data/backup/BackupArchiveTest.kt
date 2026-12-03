@@ -36,10 +36,15 @@ class BackupArchiveTest {
     private fun payload(
         imageNames: List<String> = emptyList(),
         attachments: List<BackupArchive.AttachmentRef> = emptyList(),
+        scheduleImageNames: List<String> = emptyList(),
     ): BackupArchive.Payload {
         val imageDir = folder.newFolder("images-src")
         imageNames.forEach { name ->
             File(imageDir, name).writeBytes(byteArrayOf(0x11, 0x22, 0x33))
+        }
+        val scheduleImageDir = folder.newFolder("schedule-images-src")
+        scheduleImageNames.forEach { name ->
+            File(scheduleImageDir, name).writeBytes(byteArrayOf(0x66, 0x77))
         }
         val attachmentDir = folder.newFolder("attachments-src")
         attachments.forEach { attachment ->
@@ -59,6 +64,7 @@ class BackupArchiveTest {
                     aiMessages = 1,
                     dayImages = imageNames.size,
                     attachments = attachments.size,
+                    scheduleBackgroundImages = scheduleImageNames.size,
                 ),
             ),
             schedulesJson = ScheduleJson.encodeStorage(
@@ -111,6 +117,14 @@ class BackupArchiveTest {
             ),
             imageDir = imageDir,
             imageNames = imageNames,
+            scheduleBackgroundJson = ScheduleJson.encodeStorage(
+                BackupScheduleBackground(
+                    mode = if (scheduleImageNames.isEmpty()) "None" else "Custom",
+                    image = scheduleImageNames.firstOrNull(),
+                ),
+            ),
+            scheduleImageDir = scheduleImageDir,
+            scheduleImageNames = scheduleImageNames,
             attachmentDir = attachmentDir,
             attachments = attachments,
         )
@@ -126,7 +140,7 @@ class BackupArchiveTest {
             BackupArchive.AttachmentRef(id = "att-1", fileName = "报告.pdf"),
             BackupArchive.AttachmentRef(id = "att-2", fileName = "截图 1.png"),
         )
-        val bytes = writeToBytes(payload(names, attachments))
+        val bytes = writeToBytes(payload(names, attachments, scheduleImageNames = listOf("bg.jpg")))
         val target = folder.newFolder("extracted")
 
         BackupArchive.extract(ByteArrayInputStream(bytes), target)
@@ -158,12 +172,22 @@ class BackupArchiveTest {
         )
         assertEquals(names, dayImages.images)
 
+        val scheduleBackground = ScheduleJson.decodeStorage<BackupScheduleBackground>(
+            File(target, BackupArchive.ENTRY_SCHEDULE_BACKGROUND).readText(),
+        )
+        assertEquals("Custom", scheduleBackground.mode)
+        assertEquals("bg.jpg", scheduleBackground.image)
+
         names.forEach { name ->
             assertArrayEquals(
                 byteArrayOf(0x11, 0x22, 0x33),
                 File(target, BackupArchive.IMAGE_ENTRY_PREFIX + name).readBytes(),
             )
         }
+        assertArrayEquals(
+            byteArrayOf(0x66, 0x77),
+            File(target, BackupArchive.SCHEDULE_IMAGE_ENTRY_PREFIX + "bg.jpg").readBytes(),
+        )
         attachments.forEach { attachment ->
             assertArrayEquals(
                 byteArrayOf(0x44, 0x55),
@@ -266,6 +290,26 @@ class BackupArchiveTest {
             // expected
         }
         assertFalse(File(folder.root, "evil.txt").exists())
+    }
+
+    @Test
+    fun `extract rejects unsafe schedule background image entries`() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry(BackupArchive.SCHEDULE_IMAGE_ENTRY_PREFIX + "../evil.jpg"))
+            zip.write("bad".toByteArray())
+            zip.closeEntry()
+        }
+        try {
+            BackupArchive.extract(
+                ByteArrayInputStream(out.toByteArray()),
+                folder.newFolder("target4"),
+            )
+            fail("traversal schedule image entry must be rejected")
+        } catch (_: BackupArchiveException) {
+            // expected
+        }
+        assertFalse(File(folder.root, "evil.jpg").exists())
     }
 
     @Test

@@ -21,14 +21,16 @@ class BackupArchiveException(message: String) : Exception(message)
  *
  * 包结构（固定、entry 名白名单）：
  * ```
- * manifest.json             备份清单（第一个 entry，导入时可只读它做预检）
- * data/schedules.json       课表整库（ScheduleFile）
- * data/todos.json           待办整库（TodoFile，含回收站/归档/分组/步骤）
- * data/tags.json            标签整库（TagFile）
- * data/ai_chat.json         AI 对话整库（AiChatFile）
- * data/day_images.json      背景图图库元数据（BackupDayImages）
- * images/<name>.jpg         背景图原文件（逐张流式写入，不攒内存）
- * attachments/<id>/<name>   待办附件原文件（逐条流式写入，不攒内存）
+ * manifest.json                  备份清单（第一个 entry，导入时可只读它做预检）
+ * data/schedules.json            课表整库（ScheduleFile）
+ * data/todos.json                待办整库（TodoFile，含回收站/归档/分组/步骤）
+ * data/tags.json                 标签整库（TagFile）
+ * data/ai_chat.json              AI 对话整库（AiChatFile）
+ * data/day_images.json           日程背景图图库元数据（BackupDayImages）
+ * data/schedule_background.json  课表页背景设置（BackupScheduleBackground，v3 起）
+ * images/<name>.jpg              日程背景图原文件（逐张流式写入，不攒内存）
+ * schedule_images/<name>.jpg     课表自定义背景图原文件（至多一张，v3 起）
+ * attachments/<id>/<name>        待办附件原文件（逐条流式写入，不攒内存）
  * ```
  *
  * 安全约束：只接受上述白名单 entry 名；图片名必须是纯文件名（无路径分隔符），附件
@@ -42,7 +44,9 @@ object BackupArchive {
     const val ENTRY_TAGS = "data/tags.json"
     const val ENTRY_AI_CHAT = "data/ai_chat.json"
     const val ENTRY_DAY_IMAGES = "data/day_images.json"
+    const val ENTRY_SCHEDULE_BACKGROUND = "data/schedule_background.json"
     const val IMAGE_ENTRY_PREFIX = "images/"
+    const val SCHEDULE_IMAGE_ENTRY_PREFIX = "schedule_images/"
     const val ATTACHMENT_ENTRY_PREFIX = "attachments/"
 
     /** manifest 上限：正常只有几百字节，超过视为损坏 */
@@ -61,6 +65,7 @@ object BackupArchive {
         ENTRY_TAGS,
         ENTRY_AI_CHAT,
         ENTRY_DAY_IMAGES,
+        ENTRY_SCHEDULE_BACKGROUND,
     )
 
     /** 备份内的一个待办附件：附件 id 即目录名，[fileName] 是私有目录内的安全文件名 */
@@ -82,6 +87,11 @@ object BackupArchive {
         val dayImagesJson: String,
         val imageDir: File,
         val imageNames: List<String>,
+        /** 课表页背景设置（v3；始终写出，mode=None 时无图片文件） */
+        val scheduleBackgroundJson: String,
+        /** 课表自定义背景图副本目录；[scheduleImageNames] 为空时可为 null */
+        val scheduleImageDir: File? = null,
+        val scheduleImageNames: List<String> = emptyList(),
         val attachmentDir: File? = null,
         val attachments: List<AttachmentRef> = emptyList(),
     )
@@ -114,12 +124,27 @@ object BackupArchive {
             zip.writeText(payload.dayImagesJson)
             zip.closeEntry()
 
+            zip.putNextEntry(ZipEntry(ENTRY_SCHEDULE_BACKGROUND))
+            zip.writeText(payload.scheduleBackgroundJson)
+            zip.closeEntry()
+
             // 图片逐张流转：内存里始终只有一块缓冲区。清单里声明了却读不到的文件
             // 直接判失败——宁可导出失败，也不生成「元数据说有、包里没有」的残缺备份
             payload.imageNames.filter(::isSafeImageName).distinct().forEach { name ->
                 val file = File(payload.imageDir, name)
                 if (!file.isFile) throw BackupArchiveException("missing image: $name")
                 zip.putNextEntry(ZipEntry(IMAGE_ENTRY_PREFIX + name))
+                file.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+
+            // 课表自定义背景图（0/1 张）：与日程图库同样逐字节流转，缺文件即判失败
+            payload.scheduleImageNames.filter(::isSafeImageName).distinct().forEach { name ->
+                val dir = payload.scheduleImageDir
+                    ?: throw BackupArchiveException("missing schedule image dir")
+                val file = File(dir, name)
+                if (!file.isFile) throw BackupArchiveException("missing schedule image: $name")
+                zip.putNextEntry(ZipEntry(SCHEDULE_IMAGE_ENTRY_PREFIX + name))
                 file.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
@@ -223,6 +248,9 @@ object BackupArchive {
         if (name in FixedEntries) return true
         if (name.startsWith(IMAGE_ENTRY_PREFIX)) {
             return isSafeImageName(name.removePrefix(IMAGE_ENTRY_PREFIX))
+        }
+        if (name.startsWith(SCHEDULE_IMAGE_ENTRY_PREFIX)) {
+            return isSafeImageName(name.removePrefix(SCHEDULE_IMAGE_ENTRY_PREFIX))
         }
         if (name.startsWith(ATTACHMENT_ENTRY_PREFIX)) {
             return isSafeAttachmentEntry(name.removePrefix(ATTACHMENT_ENTRY_PREFIX))

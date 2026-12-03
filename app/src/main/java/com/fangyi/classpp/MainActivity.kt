@@ -595,8 +595,15 @@ class MainActivity : ComponentActivity() {
                     // 重组若传出新的 lambda/Modifier，整棵设置树会白重组一遍。闭包捕获的
                     // 是同一批 State 实例，语义与内联写法一致
                     val onCloseSettings = remember { { showSettings = false } }
-                    // 数据管理页导入备份完成：重新预读日程页快照（背景图/图库立即生效）
-                    val onDataRestored = remember { { dataRestoreEpoch = dataRestoreEpoch + 1 } }
+                    // 数据管理页导入备份完成：重新预读日程页快照（背景图/图库立即生效），
+                    // 并回读课表背景设置——恢复会整体替换副本与 mode，内存态不能停在旧值
+                    val onDataRestored = remember {
+                        {
+                            dataRestoreEpoch = dataRestoreEpoch + 1
+                            scheduleBackgroundState.value =
+                                ScheduleBackgroundStore.load(this@MainActivity)
+                        }
+                    }
                     val onSettingsThemeModeChange = remember {
                         { mode: ThemeMode ->
                             themeMode = mode

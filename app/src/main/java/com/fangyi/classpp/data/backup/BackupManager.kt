@@ -24,6 +24,10 @@ import com.fangyi.classpp.data.store.TagStore
 import com.fangyi.classpp.data.store.TodoAttachmentStore
 import com.fangyi.classpp.data.store.TodoStore
 import com.fangyi.classpp.ui.day.DayImageStore
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore
+import com.fangyi.classpp.ui.schedule.scheduleBackgroundModeFromStorage
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipException
@@ -59,13 +63,13 @@ enum class BackupError {
  * 保留原 ID，AI 对话里的 `todoIds` 与 XMU 同步映射的引用因此不会断。
  *
  * 备份范围 = 课表（含时间方案）、待办（含回收站/归档/分组/步骤/附件）、标签、日程背景图
- * 及图库元数据、AI 对话记录。**不含**任何账号凭据、WebView 数据、XMU 同步状态、
- * 应用偏好设置与可再下载的脚本缓存（见 [StorageUsage] 的口径说明）。待办附件文件
- * 随 `attachments/` entry 一并打包（元数据在 `todos.json` 里）；导出时收集仍存在的附件
- * 文件，缺失的本机附件元数据会从**备份内**的待办中剔除，避免生成打不开的悬空附件；
- * 同步附件（`remoteUrl` 非空）允许没有本地文件，元数据始终保留，恢复后按需重新下载。
- * 导入时备份里没有对应文件的本机附件元数据同样会被剔除，兼容旧版本不含附件文件的备份。
- * 系统自动备份默认也包含 `filesDir/todo_attachments`。
+ * 及图库元数据、课表页背景图及设置、AI 对话记录。**不含**任何账号凭据、WebView 数据、
+ * XMU 同步状态、其它应用偏好设置与可再下载的脚本缓存（见 [StorageUsage] 的口径说明）。
+ * 待办附件文件随 `attachments/` entry 一并打包（元数据在 `todos.json` 里）；导出时收集
+ * 仍存在的附件文件，缺失的本机附件元数据会从**备份内**的待办中剔除，避免生成打不开的
+ * 悬空附件；同步附件（`remoteUrl` 非空）允许没有本地文件，元数据始终保留，恢复后按需
+ * 重新下载。导入时备份里没有对应文件的本机附件元数据同样会被剔除，兼容旧版本不含附件
+ * 文件的备份。系统自动备份默认也包含 `filesDir/todo_attachments`。
  *
  * 导入语义为**覆盖恢复**：先整包解压到 cache 暂存目录并解析校验全部 JSON，全部合法
  * 后才落盘；任一整库写入失败会回滚已写入的域。调用方（数据管理页）负责在成功后
@@ -136,6 +140,20 @@ class BackupManager(private val context: Context) {
             randomEnabled = DayImageStore.loadRandomEnabled(context),
             tiltEnabled = DayImageStore.loadTiltParallaxEnabled(context),
         )
+        // 课表页背景：自定义图副本至多一张。副本已缺失（异常态）时按「无背景」导出，
+        // 不留悬空引用——恢复后看到的画面与导出时一致
+        val scheduleBackground = ScheduleBackgroundStore.load(context)
+        val scheduleImageName = scheduleBackground.image
+            ?.takeIf { BackupArchive.isSafeImageName(it) }
+            ?.takeIf { ScheduleBackgroundStore.imageFile(context, it).isFile }
+        val backupScheduleBackground = BackupScheduleBackground(
+            mode = if (scheduleBackground.image != null && scheduleImageName == null) {
+                ScheduleBackgroundMode.None.name
+            } else {
+                scheduleBackground.mode.name
+            },
+            image = scheduleImageName,
+        )
         val manifest = BackupManifest(
             appVersionName = appVersionName(context),
             exportedAtMillis = System.currentTimeMillis(),
@@ -148,6 +166,7 @@ class BackupManager(private val context: Context) {
                 aiMessages = aiChat.conversations.sumOf { it.messages.size } + aiChat.messages.size,
                 dayImages = dayImageNames.size,
                 attachments = attachmentRefs.size,
+                scheduleBackgroundImages = if (scheduleImageName != null) 1 else 0,
             ),
         )
         val payload = BackupArchive.Payload(
@@ -159,6 +178,9 @@ class BackupManager(private val context: Context) {
             dayImagesJson = ScheduleJson.encodeStorage(dayImages),
             imageDir = DayImageStore.imageDir(context),
             imageNames = dayImageNames,
+            scheduleBackgroundJson = ScheduleJson.encodeStorage(backupScheduleBackground),
+            scheduleImageDir = ScheduleBackgroundStore.imageDir(context),
+            scheduleImageNames = listOfNotNull(scheduleImageName),
             attachmentDir = attachmentDir,
             attachments = attachmentRefs,
         )
@@ -172,7 +194,7 @@ class BackupManager(private val context: Context) {
         }
     }
 
-    /** 覆盖恢复：解压 → 整包校验 → 写整库 → 替换背景图目录与图库元数据 */
+    /** 覆盖恢复：解压 → 整包校验 → 写整库 → 替换背景图目录（日程 / 课表）与元数据 */
     suspend fun importFrom(uri: Uri): BackupResult<BackupManifest> = withContext(Dispatchers.IO) {
         val staging = File(context.cacheDir, "backup-import-${System.currentTimeMillis()}")
         try {
@@ -198,12 +220,24 @@ class BackupManager(private val context: Context) {
             // 图库元数据是备份结构的固定成员：缺失说明包不完整，按损坏处理
             val dayImages = readEntry<BackupDayImages>(staging, BackupArchive.ENTRY_DAY_IMAGES)
                 ?: return@withContext BackupResult.Err(BackupError.InvalidArchive)
+            // 课表背景图是 v3 新增成员：旧备份（v2）没有该 entry，保持本机现状不动；
+            // entry 在但解析失败按损坏处理（不静默跳过）
+            val scheduleBackground = if (
+                File(staging, BackupArchive.ENTRY_SCHEDULE_BACKGROUND).isFile
+            ) {
+                readEntry<BackupScheduleBackground>(staging, BackupArchive.ENTRY_SCHEDULE_BACKGROUND)
+                    ?: return@withContext BackupResult.Err(BackupError.InvalidArchive)
+            } else {
+                null
+            }
 
             val unsupported = schedules.formatVersion > SCHEDULE_FORMAT_VERSION ||
                 todos.formatVersion > TODO_FORMAT_VERSION ||
                 tags.formatVersion > TAG_FORMAT_VERSION ||
                 aiChat.formatVersion > AI_CHAT_FORMAT_VERSION ||
-                dayImages.formatVersion > BACKUP_FORMAT_VERSION
+                dayImages.formatVersion > BACKUP_FORMAT_VERSION ||
+                (scheduleBackground != null &&
+                    scheduleBackground.formatVersion > BACKUP_FORMAT_VERSION)
             if (unsupported) {
                 return@withContext BackupResult.Err(BackupError.UnsupportedVersion)
             }
@@ -245,6 +279,21 @@ class BackupManager(private val context: Context) {
                 return@withContext BackupResult.Err(BackupError.InvalidArchive)
             }
 
+            // 课表背景图同理：名字安全、包里确有文件。mode 与 image 相互独立
+            //（应用内切到「无背景 / 跟随台历」后仍保留副本），所以只看 image
+            val scheduleImageName = scheduleBackground?.image
+            if (scheduleImageName != null) {
+                val scheduleImageConsistent =
+                    BackupArchive.isSafeImageName(scheduleImageName) &&
+                        File(
+                            staging,
+                            BackupArchive.SCHEDULE_IMAGE_ENTRY_PREFIX + scheduleImageName,
+                        ).isFile
+                if (!scheduleImageConsistent) {
+                    return@withContext BackupResult.Err(BackupError.InvalidArchive)
+                }
+            }
+
             if (!applyData(schedules, restoredTodos, tags, aiChat)) {
                 return@withContext BackupResult.Err(BackupError.WriteFailed)
             }
@@ -272,6 +321,27 @@ class BackupManager(private val context: Context) {
             DayImageStore.saveSelected(context, dayImages.selected?.takeIf { it in imageNames })
             DayImageStore.saveRandomEnabled(context, dayImages.randomEnabled)
             DayImageStore.saveTiltParallaxEnabled(context, dayImages.tiltEnabled)
+            // 课表背景：目录整体替换（备份里没有自定义图时清空）+ 设置回写。
+            // 旧备份（v2）没有该成员，整段跳过、本机设置保持原样
+            if (scheduleBackground != null) {
+                if (
+                    !replaceDir(
+                        staging = staging,
+                        entryPrefix = BackupArchive.SCHEDULE_IMAGE_ENTRY_PREFIX,
+                        live = ScheduleBackgroundStore.imageDir(context),
+                        entryNames = listOfNotNull(scheduleImageName),
+                    )
+                ) {
+                    return@withContext BackupResult.Err(BackupError.WriteFailed)
+                }
+                ScheduleBackgroundStore.save(
+                    context,
+                    ScheduleBackgroundSettings(
+                        mode = scheduleBackgroundModeFromStorage(scheduleBackground.mode),
+                        image = scheduleImageName,
+                    ),
+                )
+            }
             BackupResult.Ok(manifest)
         } catch (_: BackupArchiveException) {
             BackupResult.Err(BackupError.InvalidArchive)
@@ -324,10 +394,11 @@ class BackupManager(private val context: Context) {
     }
 
     /**
-     * 用备份内文件替换应用私有目录（背景图 `day_images` / 待办附件 `todo_attachments`）：
-     * 先在同级目录组装，再整体换名，避免清空旧目录后拷贝失败留下半套文件。失败时旧目录
-     * 原样保留。[entryNames] 是相对 entry 前缀的路径（附件为 `<id>/<fileName>`，可含一层
-     * 子目录）。空列表 = 备份里没有该类文件，恢复后目录为空（覆盖语义）。
+     * 用备份内文件替换应用私有目录（日程背景图 `day_images` / 课表背景图
+     * `schedule_background_images` / 待办附件 `todo_attachments`）：先在同级目录组装，
+     * 再整体换名，避免清空旧目录后拷贝失败留下半套文件。失败时旧目录原样保留。
+     * [entryNames] 是相对 entry 前缀的路径（附件为 `<id>/<fileName>`，可含一层子目录）。
+     * 空列表 = 备份里没有该类文件，恢复后目录为空（覆盖语义）。
      */
     private fun replaceDir(
         staging: File,

@@ -424,6 +424,7 @@ fun DataManagementScreen(
                         manifest.counts.todos,
                         manifest.counts.tags,
                         manifest.counts.dayImages,
+                        manifest.counts.scheduleBackgroundImages,
                         manifest.counts.aiMessages,
                         manifest.counts.attachments,
                     )
