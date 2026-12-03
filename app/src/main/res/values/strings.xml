@@ -634,7 +634,7 @@
     <string name="schedule_card_style_simple_premium">简约高级</string>
     <string name="schedule_card_style_fresh_bright">明快清新</string>
     <string name="schedule_background">课表背景图</string>
-    <string name="schedule_background_desc">选择相册图片，或跟随日程页台历图片</string>
+    <string name="schedule_background_desc">选择相册图片，或跟随日程页台历图</string>
     <string name="schedule_background_none">无背景</string>
     <string name="schedule_background_custom">自定义</string>
     <string name="schedule_background_follow_day">台历图</string>
@@ -642,12 +642,15 @@
     <string name="schedule_background_change">更换背景图片</string>
     <string name="schedule_background_import_failed">图片导入失败，请重试</string>
     <string name="schedule_color_mode">课表颜色模式</string>
-    <string name="schedule_color_mode_desc">根据背景图明暗自动适配，或手动指定</string>
+    <string name="schedule_color_mode_desc">跟随背景图明暗，或手动指定</string>
     <string name="schedule_color_mode_follow_wallpaper">跟随壁纸</string>
     <string name="schedule_color_mode_light">浅色</string>
     <string name="schedule_color_mode_dark">深色</string>
+    <string name="schedule_background_blur">背景模糊</string>
+    <string name="schedule_background_blur_desc">模糊背景图，柔化照片细节</string>
+    <string name="schedule_background_blur_value">%1$d%%</string>
     <string name="schedule_background_dim">背景压暗</string>
-    <string name="schedule_background_dim_desc">叠一层黑色遮罩压暗背景图，提升课程卡与网格的可读性</string>
+    <string name="schedule_background_dim_desc">压暗背景图，提升课表可读性</string>
     <string name="schedule_background_dim_value">%1$d%%</string>
     <!-- 待办（个性化页） -->
     <string name="section_todo">待办</string>

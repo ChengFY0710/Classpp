@@ -122,6 +122,7 @@ class BackupArchiveTest {
                     mode = if (scheduleImageNames.isEmpty()) "None" else "Custom",
                     image = scheduleImageNames.firstOrNull(),
                     dim = 0.35f,
+                    blur = 0.6f,
                 ),
             ),
             scheduleImageDir = scheduleImageDir,
@@ -179,6 +180,7 @@ class BackupArchiveTest {
         assertEquals("Custom", scheduleBackground.mode)
         assertEquals("bg.jpg", scheduleBackground.image)
         assertEquals(0.35f, scheduleBackground.dim, 0f)
+        assertEquals(0.6f, scheduleBackground.blur, 0f)
 
         names.forEach { name ->
             assertArrayEquals(

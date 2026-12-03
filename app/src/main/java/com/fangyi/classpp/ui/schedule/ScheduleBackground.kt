@@ -2,6 +2,7 @@ package com.fangyi.classpp.ui.schedule
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -16,10 +17,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
@@ -46,19 +51,27 @@ enum class ScheduleBackgroundMode(@StringRes val labelRes: Int) {
 
 /**
  * 课表背景设置快照：模式 + 自定义图片文件名（仅 [ScheduleBackgroundMode.Custom] 使用）
- * + 压暗遮罩浓度 [dim]（黑色遮罩叠在背景图上提升可读性）。
+ * + 压暗遮罩浓度 [dim] + 模糊度 [blur]。
  */
 data class ScheduleBackgroundSettings(
     val mode: ScheduleBackgroundMode = ScheduleBackgroundMode.None,
     val image: String? = null,
     /** 压暗遮罩浓度（0–[DimMax]，默认 [DimDefault]）：0 = 原图直出 */
     val dim: Float = DimDefault,
+    /** 模糊度比例（0–[BlurMax]，默认 [BlurDefault] = 不模糊）：满值映射 [BlurRadiusDp] dp */
+    val blur: Float = BlurDefault,
 ) {
     companion object {
         /** 压暗遮罩默认浓度：轻度压暗，可手动调到 0 */
         const val DimDefault = 0.2f
         /** 压暗遮罩浓度上限（滑条可调范围 0–0.6） */
         const val DimMax = 0.6f
+        /** 模糊度默认值：轻度模糊，可手动调到 0 */
+        const val BlurDefault = 0.1f
+        /** 模糊度上限（滑条满值处） */
+        const val BlurMax = 1f
+        /** 模糊度满值对应的模糊半径（dp）：0–[BlurMax] 按比例映射到 0–30dp */
+        const val BlurRadiusDp = 30f
     }
 }
 
@@ -75,13 +88,14 @@ object ScheduleBackgroundStore {
     private const val KEY_MODE = "schedule_background_mode"
     private const val KEY_IMAGE = "schedule_background_image"
     private const val KEY_DIM = "schedule_background_dim"
+    private const val KEY_BLUR = "schedule_background_blur"
     private const val DIR_NAME = "schedule_background_images"
 
     fun imageDir(context: Context): File = File(context.filesDir, DIR_NAME)
 
     fun imageFile(context: Context, name: String): File = File(imageDir(context), name)
 
-    /** 读取背景设置；无记录或模式无法识别回退「无背景」，压暗浓度钳入滑条范围 */
+    /** 读取背景设置；无记录或模式无法识别回退「无背景」，压暗/模糊含量钳入滑条范围 */
     fun load(context: Context): ScheduleBackgroundSettings {
         val prefs = prefs(context)
         return ScheduleBackgroundSettings(
@@ -89,6 +103,8 @@ object ScheduleBackgroundStore {
             image = prefs.getString(KEY_IMAGE, null)?.takeIf { it.isNotEmpty() },
             dim = prefs.getFloat(KEY_DIM, ScheduleBackgroundSettings.DimDefault)
                 .coerceIn(0f, ScheduleBackgroundSettings.DimMax),
+            blur = prefs.getFloat(KEY_BLUR, ScheduleBackgroundSettings.BlurDefault)
+                .coerceIn(0f, ScheduleBackgroundSettings.BlurMax),
         )
     }
 
@@ -98,6 +114,7 @@ object ScheduleBackgroundStore {
             .putString(KEY_MODE, settings.mode.name)
             .putString(KEY_IMAGE, settings.image)
             .putFloat(KEY_DIM, settings.dim)
+            .putFloat(KEY_BLUR, settings.blur)
             .apply()
     }
 
@@ -157,15 +174,17 @@ internal fun resolveFollowDayImage(
     }
 
 /**
- * 课表页背景图图层：铺满内容区画图片，再叠一层黑色压暗遮罩（浓度 [dim]）——图片不再
- * 原样透出，网格线、日期带与课程卡各自负责自身可读性（网格线在图片上另取
+ * 课表页背景图图层：铺满内容区画图片（可模糊），再叠一层黑色压暗遮罩（浓度 [dim]）——
+ * 图片不再原样透出，网格线、日期带与课程卡各自负责自身可读性（网格线在图片上另取
  * `onPrimaryContainer`，课程卡走磨砂）。遮罩画在图片之上、打磨砂采样之内：课程卡与
  * 顶栏的磨砂采到的就是压暗后的照片。
  * 跟随模式复用日程页图库文件（文件缺失回退默认台历图），自定义模式只认自己的副本
  * （缺失时不画图，整层留空）。
  *
- * [dim] 传 State 而非 Float：压暗滑条拖动是连续变化，浓度在绘制期读取——只重绘本层，
- * 不重组背景与课表整页。
+ * [dim] / [blur] 传 State 而非 Float：滑条拖动是连续变化，值在绘制期读取——只重绘
+ * 本层，不重组背景与课表整页。[blur] 只虚化照片本身（压暗遮罩叠在模糊之上不受影响），
+ * 按比例映射 0–[ScheduleBackgroundSettings.BlurRadiusDp] dp 模糊半径；API 31 以下
+ * 没有 RenderEffect，原图直出（设置页同时隐藏模糊滑条）。
  *
  * [hazeState] 非空时把本层注册成独立采样源（只含图片与遮罩，不含网格与卡片）：课程卡的
  * 磨砂效果按这个 state 采样，卡下就是模糊后的照片；与页面级采样源（顶栏磨砂用）
@@ -177,6 +196,7 @@ internal fun ScheduleBackgroundLayer(
     customImage: String?,
     followDayImage: String?,
     dim: State<Float>,
+    blur: State<Float>,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
 ) {
@@ -187,47 +207,54 @@ internal fun ScheduleBackgroundLayer(
             .fillMaxSize()
             .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier),
     ) {
-        when (mode) {
-            ScheduleBackgroundMode.Custom -> {
-                val file = remember(customImage) {
-                    customImage?.takeIf { it.isNotEmpty() }
-                        ?.let { ScheduleBackgroundStore.imageFile(context, it) }
+        // 图片子树整体虚化：压暗遮罩是兄弟节点，叠在模糊之上
+        Box(
+            Modifier
+                .fillMaxSize()
+                .backgroundBlur(blur),
+        ) {
+            when (mode) {
+                ScheduleBackgroundMode.Custom -> {
+                    val file = remember(customImage) {
+                        customImage?.takeIf { it.isNotEmpty() }
+                            ?.let { ScheduleBackgroundStore.imageFile(context, it) }
+                    }
+                    if (file != null) {
+                        AsyncImage(
+                            model = file,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
-                if (file != null) {
-                    AsyncImage(
-                        model = file,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
 
-            ScheduleBackgroundMode.FollowDay -> {
-                val file = remember(followDayImage) {
-                    followDayImage?.takeIf { it.isNotEmpty() }
-                        ?.let { DayImageStore.imageFile(context, it) }
+                ScheduleBackgroundMode.FollowDay -> {
+                    val file = remember(followDayImage) {
+                        followDayImage?.takeIf { it.isNotEmpty() }
+                            ?.let { DayImageStore.imageFile(context, it) }
+                    }
+                    if (file != null) {
+                        AsyncImage(
+                            model = file,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            // 与日程页同款兜底：文件缺失/解码失败回退默认台历图
+                            error = painterResource(R.drawable.bg_day_default),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(R.drawable.bg_day_default),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
-                if (file != null) {
-                    AsyncImage(
-                        model = file,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        // 与日程页同款兜底：文件缺失/解码失败回退默认台历图
-                        error = painterResource(R.drawable.bg_day_default),
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(R.drawable.bg_day_default),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
 
-            ScheduleBackgroundMode.None -> Unit
+                ScheduleBackgroundMode.None -> Unit
+            }
         }
         // 压暗遮罩：浓度在绘制期读，滑条拖动只重绘不重组
         Box(
@@ -239,6 +266,28 @@ internal fun ScheduleBackgroundLayer(
         )
     }
 }
+
+/**
+ * 背景图模糊：API 31+（RenderEffect）按 [blur] 比例虚化，半径 0–30dp
+ * （[ScheduleBackgroundSettings.BlurRadiusDp]）。值在 graphicsLayer 块内读取（绘制期），
+ * 滑块拖动只失效本图层、不重组页面。边缘用 [TileMode.Clamp]：照片铺满整层，模糊取样
+ * 到边界时沿用边缘像素，不会在屏幕边缘出现半透明渐隐。API 31 以下无 RenderEffect，
+ * 原图直出。
+ */
+private fun Modifier.backgroundBlur(blur: State<Float>): Modifier =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        graphicsLayer {
+            val fraction = blur.value.coerceIn(0f, ScheduleBackgroundSettings.BlurMax)
+            val blurPx = ScheduleBackgroundSettings.BlurRadiusDp.dp.toPx() * fraction
+            renderEffect = if (blurPx > 0.01f) {
+                BlurEffect(blurPx, blurPx, TileMode.Clamp)
+            } else {
+                null
+            }
+        }
+    } else {
+        this
+    }
 
 /**
  * 跟随模式当前台历图片文件名：首次取宿主快照（与 DayScreen 同口径的纯计算），之后

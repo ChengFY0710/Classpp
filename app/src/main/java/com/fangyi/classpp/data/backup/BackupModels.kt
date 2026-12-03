@@ -66,9 +66,9 @@ data class BackupDayImages(
  * 相互独立：应用内切到「无背景 / 跟随台历图片」后自定义图副本仍保留（供切回时复用），
  * 备份同样保留，恢复后行为一致。
  *
- * [dim] 是压暗遮罩浓度的增量字段，不升 [BACKUP_FORMAT_VERSION]：旧备份缺该字段按 0 读
- * ——导出时那版应用还没有压暗能力，恢复后重现当时的原图观感；旧版本应用读新备份靠
- * `ignoreUnknownKeys` 忽略本字段。
+ * [dim] / [blur] 是背景调节的增量字段，不升 [BACKUP_FORMAT_VERSION]：旧备份缺该字段
+ * 按 0 读——导出时那版应用还没有对应能力，恢复后重现当时的原图观感；旧版本应用读
+ * 新备份靠 `ignoreUnknownKeys` 忽略本字段。
  */
 @Serializable
 data class BackupScheduleBackground(
@@ -76,6 +76,8 @@ data class BackupScheduleBackground(
     val mode: String = "None",
     val image: String? = null,
     val dim: Float = 0f,
+    /** 模糊度比例（0–1，满值 30dp）；缺省 0 = 不模糊 */
+    val blur: Float = 0f,
 )
 
 /** manifest 是否可被当前版本读取：类型正确且版本不高于当前 */

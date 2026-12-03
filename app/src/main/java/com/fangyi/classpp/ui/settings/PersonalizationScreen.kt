@@ -1,5 +1,6 @@
 package com.fangyi.classpp.ui.settings
 
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -418,8 +419,10 @@ private fun GeneralSection(
  * 背景图卡片（[scheduleBackground]）在背景生效后追加「课表颜色模式」选择行
  * （[scheduleColorMode] / [onScheduleColorModeChange]）：跟随壁纸/浅色/深色，
  * 决定课表页与课表页选中时底部导航栏的深浅覆盖（见
- * [com.fangyi.classpp.ui.schedule.ScheduleColorMode]），以及「背景压暗」滑条行：
- * 黑色遮罩浓度 0–60%、默认 20%（[ScheduleBackgroundSettings.dim]），拖动即时生效。
+ * [com.fangyi.classpp.ui.schedule.ScheduleColorMode]），以及「背景模糊」「背景压暗」
+ * 两条滑条行：模糊度 0–100%、默认 10%（API 31+ 才显示，见
+ * [ScheduleBackgroundSettings.blur]），黑色遮罩浓度 0–60%、默认 20%
+ * （[ScheduleBackgroundSettings.dim]），拖动即时生效。
  */
 @Composable
 private fun ScheduleSection(
@@ -564,8 +567,9 @@ private fun ScheduleSection(
         )
         // 独立一张卡片：课表页背景图。选择「自定义图片」时已有副本直接切回、没有则
         // 拉起系统相册（导入成功才落为自定义）；自定义模式下多一行「更换 / 从相册选择」；
-        // 背景生效后（任一模式非「无背景」）追加「课表颜色模式」选择行——跟随壁纸时
-        // 按壁纸明暗自动适配课表页深浅，选中即交回并落盘
+        // 背景生效后（任一模式非「无背景」）追加「课表颜色模式」选择行与「背景模糊 /
+        // 背景压暗」滑条行——颜色模式跟随壁纸时按壁纸明暗自动适配课表页深浅，选中即
+        // 交回并落盘；两条滑条连续拖动只更新背景层绘制
         SettingsCard(
             hazeState = hazeState,
             items = buildList {
@@ -626,6 +630,35 @@ private fun ScheduleSection(
                             },
                         ),
                     )
+                    // 背景模糊滑条：0–100%（默认 10%），满值映射 30dp 模糊半径，
+                    // 拖动即时生效；值同样在背景层绘制期读取，拖动不重组课表页
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        add(
+                            SettingsCardItem.Slider(
+                                label = stringResource(R.string.schedule_background_blur),
+                                description = stringResource(R.string.schedule_background_blur_desc),
+                                value = backgroundOnCard.blur,
+                                onValueChange = { value ->
+                                    // 四舍五入到 1%（与压暗同一最小步进），并钳入滑条范围
+                                    val rounded = (value * 100).roundToInt() / 100f
+                                    onScheduleBackgroundChange(
+                                        scheduleBackground.value.copy(
+                                            blur = rounded.coerceIn(
+                                                0f,
+                                                ScheduleBackgroundSettings.BlurMax,
+                                            ),
+                                        ),
+                                    )
+                                },
+                                valueText = stringResource(
+                                    R.string.schedule_background_blur_value,
+                                    (backgroundOnCard.blur * 100).roundToInt(),
+                                ),
+                                defaultValue = ScheduleBackgroundSettings.BlurDefault,
+                                valueRange = 0f..ScheduleBackgroundSettings.BlurMax,
+                            ),
+                        )
+                    }
                     // 背景压暗滑条：黑色遮罩浓度 0–60%（默认 20%），拖动即时生效；
                     // 滑条值与网格渲染同源（ScheduleBackgroundSettings.dim）
                     add(

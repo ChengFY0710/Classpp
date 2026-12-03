@@ -512,7 +512,7 @@
     <string name="schedule_card_style_simple_premium">Simple and premium</string>
     <string name="schedule_card_style_fresh_bright">Bright and fresh</string>
     <string name="schedule_background">Timetable background</string>
-    <string name="schedule_background_desc">Choose a gallery photo or follow the agenda calendar image</string>
+    <string name="schedule_background_desc">Use a gallery photo or the agenda calendar image</string>
     <string name="schedule_background_none">None</string>
     <string name="schedule_background_custom">Custom</string>
     <string name="schedule_background_follow_day">Calendar image</string>
@@ -520,12 +520,15 @@
     <string name="schedule_background_change">Change background photo</string>
     <string name="schedule_background_import_failed">Failed to import the photo, please try again</string>
     <string name="schedule_color_mode">Timetable color mode</string>
-    <string name="schedule_color_mode_desc">Follow the background photo brightness or choose manually</string>
+    <string name="schedule_color_mode_desc">Follow photo brightness or set manually</string>
     <string name="schedule_color_mode_follow_wallpaper">Follow wallpaper</string>
     <string name="schedule_color_mode_light">Light</string>
     <string name="schedule_color_mode_dark">Dark</string>
+    <string name="schedule_background_blur">Background blur</string>
+    <string name="schedule_background_blur_desc">Blur the photo to soften its details</string>
+    <string name="schedule_background_blur_value">%1$d%%</string>
     <string name="schedule_background_dim">Background dimming</string>
-    <string name="schedule_background_dim_desc">Dim the background photo with a black overlay to improve readability of cards and grid</string>
+    <string name="schedule_background_dim_desc">Dim the photo to improve timetable readability</string>
     <string name="schedule_background_dim_value">%1$d%%</string>
     <!-- Todo (Personalization) -->
     <string name="section_todo">Todo</string>

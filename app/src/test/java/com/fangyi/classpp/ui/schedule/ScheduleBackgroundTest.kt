@@ -55,6 +55,22 @@ class ScheduleBackgroundTest {
     }
 
     @Test
+    fun `defaultBlurSitsInsideSliderRange`() {
+        // 默认值必须落在滑条范围内：吸附默认值的标记球按范围定位
+        assertTrue(
+            ScheduleBackgroundSettings.BlurDefault >= 0f &&
+                ScheduleBackgroundSettings.BlurDefault <= ScheduleBackgroundSettings.BlurMax,
+        )
+        assertEquals(
+            ScheduleBackgroundSettings.BlurDefault,
+            ScheduleBackgroundSettings().blur,
+            0f,
+        )
+        // 默认轻度模糊（10%）
+        assertEquals(0.1f, ScheduleBackgroundSettings().blur, 0f)
+    }
+
+    @Test
     fun `randomPickStaysNullWhenRandomDisabledOrGalleryEmpty`() {
         assertNull(pickRandomDayImage(listOf("a.jpg"), randomEnabled = false, epochDay = 20_000))
         assertNull(pickRandomDayImage(emptyList(), randomEnabled = true, epochDay = 20_000))

@@ -154,6 +154,7 @@ class BackupManager(private val context: Context) {
             },
             image = scheduleImageName,
             dim = scheduleBackground.dim,
+            blur = scheduleBackground.blur,
         )
         val manifest = BackupManifest(
             appVersionName = appVersionName(context),
@@ -344,6 +345,10 @@ class BackupManager(private val context: Context) {
                         dim = scheduleBackground.dim.coerceIn(
                             0f,
                             ScheduleBackgroundSettings.DimMax,
+                        ),
+                        blur = scheduleBackground.blur.coerceIn(
+                            0f,
+                            ScheduleBackgroundSettings.BlurMax,
                         ),
                     ),
                 )
