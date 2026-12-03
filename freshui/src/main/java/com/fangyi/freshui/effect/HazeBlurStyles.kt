@@ -41,12 +41,14 @@ fun hazeSources(state: HazeState): HazeInput.Sources =
 private const val HazeTopBarTintAlpha = 0.30f
 
 /**
- * 顶栏渐变磨砂：顶部最强、向下线性渐弱（vertical 1→0 + LinearEasing），磨砂 tint 30%。
+ * 顶栏渐变磨砂：默认顶部最强、向下线性渐弱（vertical 1→0 + LinearEasing），磨砂 tint 30%。
  *
  * 1.x 的 `hazeEffect { blurRadius = ...; progressive = ...; tints = ... }` 在 2.0 改为
  * 不可变、可共享的 [HazeBlurStyle]：属性写入变成 Style 函数，tint 由 [HazeColorEffect] 工厂创建。
  * [opacity] 供课表头 / 编辑栏随滚动进度渐入（旧 `alpha = progress`），传 null 表示恒 1
  * （设置 / 待办 / 日程等静态顶栏与 Preview）。
+ * [endIntensity] 是渐变**底部**的模糊强度：null / 0 即默认的「上实下虚」；传 1 则整块
+ * 均匀满强度（课表页有背景图时展开态用，顶栏整体压在照片上、不需要向下让位）。
  *
  * 2.1 起 `HazeBlurStyle { }` 按 identity 比较（2.0.1 按值比较）：每次重组新建实例会被判为
  * 「样式变了」，触发效果重解析 + 重绘；同时 Style 块可以读快照状态，变化时由效果节点
@@ -58,16 +60,17 @@ private const val HazeTopBarTintAlpha = 0.30f
 fun hazeTopBarStyle(
     radius: Dp = 18.dp,
     opacity: State<Float>? = null,
+    endIntensity: State<Float>? = null,
 ): HazeBlurStyle {
     val tint = MaterialTheme.freshColors.hazeTint
-    return remember(radius, tint, opacity) {
+    return remember(radius, tint, opacity, endIntensity) {
         HazeBlurStyle {
             blurRadius(radius)
             progressive(
                 HazeProgressive.verticalGradient(
                     easing = LinearEasing,
                     startIntensity = 1f,
-                    endIntensity = 0f,
+                    endIntensity = (endIntensity?.value ?: 0f).coerceIn(0f, 1f),
                 )
             )
             colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = HazeTopBarTintAlpha))))

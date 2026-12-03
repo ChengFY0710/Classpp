@@ -352,6 +352,11 @@ internal fun collapsedPillX(
  * 保持不透明背景。State 身份必须由宿主 remember 稳定持有。
  * [hazeState] 为 null 时同样保持不透明背景。
  *
+ * [overImage]（课表页有背景图）：顶栏整体压在照片上，磨砂改为**常驻**——
+ * 展开态整块均匀满强度（不再是「顶部最强、向下渐弱」），随折叠进度淡出底部强度，
+ * 收起时正好过渡到原有的渐变磨砂；同时周数胶囊从第一帧就是收起态材质
+ * （玻璃开关开着用玻璃，否则恒为 surface 白底 + 投影），不再有展开态的扁平灰底。
+ *
  * [tabTransition] 非 null 时启用转场冻结层（[transitionFreeze]）；此外，宿主通过
  * [LocalPageOverlayTransform] 注入设置页覆盖层视差状态（或经 [overlayTransitionState]
  * 传入本页自己的覆盖层状态）后，视差期间同样冻结。两种
@@ -396,6 +401,9 @@ fun ScheduleHeader(
     // [LocalPageOverlayTransform] 注入的外层状态，用于视差期间顶栏冻结
     overlayTransitionState: PageOverlayTransitionState? = null,
     style: ScheduleCardStyle = ScheduleCardStyle.SimplePremium,
+    // 课表页背景图在场：顶栏常驻磨砂（展开态整块均匀、收起时过渡到原有渐变），
+    // 周数胶囊常驻收起态材质（玻璃 / 白底 + 投影），见 [WeekPill]
+    overImage: Boolean = false,
 ) {
     val fraction = collapseFraction.coerceIn(0f, 1f)
     val iconAlpha = 1f - fraction
@@ -403,8 +411,20 @@ fun ScheduleHeader(
     // 滚动进度只在绘制期读：兜底色、胶囊、Haze Style 块共用这一个读取口，组合期不读，
     // 渐隐窗口内滚动不重组（State 身份由宿主 remember 稳定持有）
     fun progress(): Float = (blurProgress?.value ?: 0f).coerceIn(0f, 1f)
-    // Haze 效果只在进度跨过 0 时挂载 / 卸载：派生成布尔，组合期只在端点翻转一次
-    val hazeActive by remember(blurProgress) { derivedStateOf { progress() > 0f } }
+    // Haze 效果只在进度跨过 0 时挂载 / 卸载：派生成布尔，组合期只在端点翻转一次。
+    // 背景图在场时展开态就要磨砂（顶栏直接压在照片上），故恒为 true
+    val hazeActive by remember(blurProgress, overImage) {
+        derivedStateOf { overImage || progress() > 0f }
+    }
+    // 磨砂透明度与渐变底部强度：无背景图沿用「随滚动渐入 + 上实下虚」；
+    // 有背景图时恒为满透明度，底部强度随折叠从 1（整块均匀）过渡到 0（现有渐变磨砂）。
+    // 两者都是 remember 住的派生 State，Style 只按身份比较、逐帧变化不重建
+    val hazeAlpha = remember(blurProgress, overImage) {
+        derivedStateOf { if (overImage) 1f else progress() }
+    }
+    val hazeEndIntensity = remember(blurProgress, overImage) {
+        derivedStateOf { if (overImage) 1f - progress() else 0f }
+    }
     // 兜底色两端：展开端（进度 0）与页面底（进度 1）。简约高级 surface → background；
     // 明快清新页面底与顶栏带互换，展开端 background → 滚动端 surface。
     // 颜色在组合期取好，插值进度留到 draw 阶段读
@@ -613,6 +633,7 @@ fun ScheduleHeader(
                 backdrop = pillBackdrop,
                 onMenuExpandedChange = onMenuExpandedChange,
                 style = style,
+                overImage = overImage,
             )
         },
         modifier = modifier
@@ -646,7 +667,11 @@ fun ScheduleHeader(
                     // 进度变化只让效果重解析 + 重绘，不重建 Style、不重组顶栏
                     Modifier.hazeBlur(
                         input = hazeSources(hazeState),
-                        style = hazeTopBarStyle(radius = 25.dp, opacity = blurProgress),
+                        style = hazeTopBarStyle(
+                            radius = 25.dp,
+                            opacity = hazeAlpha,
+                            endIntensity = hazeEndIntensity,
+                        ),
                         // 被采样源是滚动的课表列：Quality 关降采样等于每帧全分辨率多趟重采样，
                         // Balanced（库默认档）采样量减半、半径仍是 25dp，观感不变
                         performanceMode = HazePerformanceMode.Balanced,
@@ -765,6 +790,9 @@ private fun WeekPill(
     backdrop: Backdrop? = null,
     style: ScheduleCardStyle = ScheduleCardStyle.SimplePremium,
     onMenuExpandedChange: (Boolean) -> Unit = {},
+    // 背景图在场：胶囊常驻收起态材质——玻璃（开关开着时）或 surface 白底 + 投影，
+    // 不再随滚动从扁平灰底渐入
+    overImage: Boolean = false,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         var menuExpanded by remember { mutableStateOf(false) }
@@ -823,8 +851,11 @@ private fun WeekPill(
         val pressInteraction = remember { MutableInteractionSource() }
         // 玻璃双门控（开关 + SDK）已由宿主完成，此处只看非空
         val useGlass = backdrop != null && Build.VERSION.SDK_INT >= 31
-        // 滚动进度只在绘制期读；null 视作 0（预览 / 无进度宿主）
-        fun pillProgress(): Float = (blurProgress?.value ?: 0f).coerceIn(0f, 1f)
+        // 滚动进度只在绘制期读；null 视作 0（预览 / 无进度宿主）。
+        // 背景图在场时直接取 1：底材、投影与玻璃 alpha 全都停在「收起态」——展开态压在
+        // 照片上，原扁平灰底会糊成一块；玻璃关闭时同样恒为 surface，不再有灰→白过渡
+        fun pillProgress(): Float =
+            if (overImage) 1f else (blurProgress?.value ?: 0f).coerceIn(0f, 1f)
         // 底材两端色与玻璃染色随主题在组合期取好（DrawScope 读不了组合上下文），
         // 插值进度留到 draw 阶段。明快清新展开端也取 surface（两端同色 → 胶囊恒为 surface 底）
         val pillSurface = MaterialTheme.colorScheme.surface

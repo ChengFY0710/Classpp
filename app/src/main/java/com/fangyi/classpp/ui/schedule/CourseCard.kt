@@ -46,6 +46,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
+import com.fangyi.freshui.effect.hazeCardStyle
+import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -53,9 +55,21 @@ import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.darkened
 import com.fangyi.freshui.theme.isDarkTheme
+import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.hazeBlur
 
 private val CardShape = RoundedCornerShape(6.dp)
 private val BarWidth = 3.dp
+
+/** 背景图在场时的磨砂卡：卡底保留原色但只留 60% 不透明度，露出卡下模糊后的照片 */
+private const val CardFrostAlpha = 0.60f
+
+/** 磨砂卡的模糊半径：卡面小于半屏，半径不必与顶栏（25dp）同量级 */
+private val CardFrostBlurRadius = 14.dp
+
+/** 磨砂卡的白/黑纱浓度（叠在模糊之上，压一档照片对比） */
+private const val CardFrostTintAlpha = 0.18f
 
 /** 「明快清新」卡底混色比例：课程色 15% 预混到页面底色，预混结果为不透明色（网格线不透出） */
 internal const val ScheduleCardTintAlpha = 0.15f
@@ -278,6 +292,9 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
  * [onLongClick] 仅编辑态会传：长按出"新建交替课程"菜单。[onClick] 编辑态与浏览态都会传
  * （编辑态进编辑面板、浏览态开课程详情浮层，由调用方路由），仅当调用方根本不响应点击时为 null。
  * [endTime] 覆盖底部结束时间：跨节卡传末结束节次的时间，单节默认取 [slot] 的结束时间。
+ *
+ * [hazeState] 非空 = 课表页背景图在场：卡面改磨砂——卡下先画一层该采样源（只含背景图）的
+ * 模糊，再叠半透明卡底（原卡色 ×[CardFrostAlpha]）；模糊层在卡底之下，文字/竖条仍是实色。
  */
 @Composable
 fun CourseCard(
@@ -289,6 +306,7 @@ fun CourseCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     endTime: String = slot.endTime,
+    hazeState: HazeState? = null,
 ) {
     val inactiveColor = MaterialTheme.freshColors.negative
     val dark = MaterialTheme.isDarkTheme
@@ -327,6 +345,14 @@ fun CourseCard(
         MaterialTheme.colorScheme.surface
     }
     val primaryColor = MaterialTheme.colorScheme.primary
+    // 磨砂卡（背景图在场）：模糊层采背景图专用源，卡底沿用原卡色但只留 CardFrostAlpha，
+    // 模糊从半透明卡底下透出来；无背景图时卡底仍是原来的不透明实色
+    val frostStyle = if (hazeState != null) {
+        hazeCardStyle(radius = CardFrostBlurRadius, tintAlpha = CardFrostTintAlpha)
+    } else {
+        null
+    }
+    val cardSurface = if (hazeState != null) cardColor.copy(alpha = CardFrostAlpha) else cardColor
     val namePrefix = if (course.adjustmentId != null) {
         stringResource(R.string.course_adjusted_prefix)
     } else {
@@ -369,7 +395,20 @@ fun CourseCard(
         modifier = modifier
             .then(pressModifier)
             .clip(CardShape)
-            .background(cardColor)
+            // 磨砂层画在卡底之下：采样背景图专用源（只含图片），先模糊再叠半透明卡底，
+            // 于是卡面是「磨砂玻璃」、卡上文字仍是实色
+            .then(
+                if (hazeState != null) {
+                    Modifier.hazeBlur(
+                        input = hazeSources(hazeState),
+                        style = checkNotNull(frostStyle),
+                        performanceMode = HazePerformanceMode.Balanced,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .background(cardSurface)
             .then(clickModifier),
     ) {
         // 左侧彩色竖条：3:1 分段对单节卡与跨节卡（requiredHeight 撑出的整卡高度）都成立

@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -15,7 +14,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -26,6 +24,8 @@ import com.fangyi.classpp.data.preferences.UiPrefs
 import com.fangyi.classpp.data.store.BackgroundImageImporter
 import com.fangyi.classpp.ui.day.DayImageStore
 import com.fangyi.classpp.ui.day.pickRandomDayImage
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -138,26 +138,31 @@ internal fun resolveFollowDayImage(
     }
 
 /**
- * 背景图上的页面色遮罩不透明度：颜色取当前主题的课表页面底，浅色模式洗白、深色模式
- * 压暗，图片上的网格线与日期文字仍保持可读（课程卡本身不透明，不受影响）。
- */
-internal const val ScheduleBackgroundScrimAlpha = 0.62f
-
-/**
- * 课表页背景图图层：铺满内容区画图片，上面盖一层页面色遮罩。跟随模式复用日程页图库
- * 文件（文件缺失回退默认台历图），自定义模式只认自己的副本（缺失时不画图，只留遮罩）。
+ * 课表页背景图图层：铺满内容区画图片，不叠任何页面色遮罩——图片原样透出，网格线、
+ * 日期带与课程卡各自负责自身可读性（网格线在图片上另取 `onPrimaryContainer`，
+ * 课程卡走磨砂）。
+ * 跟随模式复用日程页图库文件（文件缺失回退默认台历图），自定义模式只认自己的副本
+ * （缺失时不画图，整层留空）。
+ *
+ * [hazeState] 非空时把本层注册成独立采样源（只含图片，不含网格与卡片）：课程卡的
+ * 磨砂效果按这个 state 采样，卡下就是模糊后的照片；与页面级采样源（顶栏磨砂用）
+ * 分开，卡内效果不会把整块网格采进去。
  */
 @Composable
 internal fun ScheduleBackgroundLayer(
     mode: ScheduleBackgroundMode,
     customImage: String?,
     followDayImage: String?,
-    scrimColor: Color,
     modifier: Modifier = Modifier,
+    hazeState: HazeState? = null,
 ) {
     if (mode == ScheduleBackgroundMode.None) return
     val context = LocalContext.current
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier),
+    ) {
         when (mode) {
             ScheduleBackgroundMode.Custom -> {
                 val file = remember(customImage) {
@@ -200,11 +205,6 @@ internal fun ScheduleBackgroundLayer(
 
             ScheduleBackgroundMode.None -> Unit
         }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(scrimColor),
-        )
     }
 }
 

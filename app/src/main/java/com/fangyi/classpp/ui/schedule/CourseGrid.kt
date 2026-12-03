@@ -63,15 +63,13 @@ import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.Correct
 import com.fangyi.freshui.theme.Error
 import com.fangyi.freshui.theme.PillShape
+import dev.chrisbanes.haze.HazeState
 import java.util.Date
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** 日期带高度（滚动渐隐的参考高度，模糊进度也以此为刻度） */
 internal val DateBandHeight = 41.dp
-
-/** 背景图在场时日期带的页面底不透明度：留一层薄底压住图片，日号仍清晰，其余让位给背景图 */
-private const val DateBandImageAlpha = 0.55f
 
 /** 行高基准时长（分钟）：行高随节次时长线性伸缩以此为锚（默认作息即 100 分钟一节） */
 internal const val BaseSlotMinutes = 100
@@ -294,12 +292,16 @@ fun CourseGrid(
     // 课表样式（个性化页选择行，State 实例传递纪律同上）：值在下方读取一次，
     // 经 WeekPage/GridRow 传给各课程卡片
     cardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
-    // 课表页背景图是否在场：在场时网格底与退场层让出底色、日期带改用半透明页面底，
-    // 露出根层的背景图（见 background 槽）；课程卡保持不透明，不受影响
+    // 课表页背景图是否在场：在场时网格底与退场层让出底色、日期带不再垫页面底、
+    // 网格线改取 onPrimaryContainer，露出根层的背景图（见 background 槽）；
+    // 课程卡另按 cardHazeState 走磨砂
     backgroundImageVisible: Boolean = false,
     // 根层背景图（自定义图片 / 跟随日程页台历图）：画在网格与旧周快照之下、随本组件
     // 根容器一起被顶栏 Haze 采样，折叠后顶栏模糊能采到图片
     background: (@Composable () -> Unit)? = null,
+    // 课程卡磨砂的采样源（只含背景图的独立 HazeState，由宿主 remember）：
+    // 非 null 时课程卡改磨砂（卡下模糊照片 + 半透明卡底）；null = 无背景图，卡保持不透明
+    cardHazeState: HazeState? = null,
     onAddClick: ((day: Int, slot: TimeSlot) -> Unit)? = null,
     // adjustmentId 非空 = 被点的是调课卡（编辑态据此打开调课面板而不是课程面板）
     onEditClick: ((courseId: String, adjustmentId: String?) -> Unit)? = null,
@@ -400,6 +402,7 @@ fun CourseGrid(
                 showGridLines = showGridLinesOnGrid,
                 cardStyle = cardStyleOnCard,
                 backgroundImageVisible = backgroundImageVisible,
+                cardHazeState = cardHazeState,
                 showDates = showDates,
                 dateBandHeight = dateBandHeight,
                 editProgress = editProgress,
@@ -410,7 +413,7 @@ fun CourseGrid(
         LazyColumn(
             state = state,
             contentPadding = resolvedPadding,
-            // 有背景图时网格底透明，露出根层图片与遮罩；否则铺不透明页面底
+            // 有背景图时网格底透明，露出根层图片；否则铺不透明页面底
             modifier = gridModifier.fillMaxSize().then(
                 if (backgroundImageVisible) {
                     Modifier
@@ -451,6 +454,7 @@ fun CourseGrid(
                         showGridLines = showGridLinesOnGrid,
                         cardStyle = cardStyleOnCard,
                         backgroundImageVisible = backgroundImageVisible,
+                        cardHazeState = cardHazeState,
                         seamVisible = seamVisible,
                         listState = state,
                         showDates = showDates,
@@ -524,6 +528,8 @@ private fun WeekExitLayer(
     showGridLines: Boolean,
     cardStyle: ScheduleCardStyle,
     backgroundImageVisible: Boolean,
+    // 课程卡磨砂的采样源：无背景图时为 null（卡保持不透明）
+    cardHazeState: HazeState?,
     showDates: Boolean,
     dateBandHeight: Dp,
     editProgress: State<Float>,
@@ -591,6 +597,7 @@ private fun WeekExitLayer(
                     showGridLines = showGridLines,
                     cardStyle = cardStyle,
                     backgroundImageVisible = backgroundImageVisible,
+                    cardHazeState = cardHazeState,
                     seamVisible = seamVisible,
                     listState = listState,
                     showDates = showDates,
@@ -640,8 +647,10 @@ private fun WeekPage(
     showTeacher: Boolean,
     showGridLines: Boolean,
     cardStyle: ScheduleCardStyle,
-    // 背景图在场：日期带改用半透明页面底，图片从带下透出
+    // 背景图在场：日期带不再垫页面底（图片整幅透出），网格线改取 onPrimaryContainer
     backgroundImageVisible: Boolean,
+    // 课程卡磨砂的采样源（只含背景图）；null = 无背景图，卡保持不透明
+    cardHazeState: HazeState?,
     seamVisible: State<Boolean>,
     listState: LazyListState,
     showDates: Boolean,
@@ -661,7 +670,7 @@ private fun WeekPage(
     val density = LocalDensity.current
     val bandPx = with(density) { dateBandHeight.toPx() }
     val trailingPx = with(density) { TrailingScrollSpace.toPx() }
-    val outline = cardStyle.gridLineColor()
+    val outline = cardStyle.gridLineColor(overImage = backgroundImageVisible)
     Box(
         modifier = modifier
             .graphicsLayer { }
@@ -707,6 +716,8 @@ private fun WeekPage(
                     rowHeight = rowHeights[index],
                     showTeacher = showTeacher,
                     showGridLines = showGridLines,
+                    backgroundImageVisible = backgroundImageVisible,
+                    cardHazeState = cardHazeState,
                     cardStyle = cardStyle,
                     editProgress = editProgress,
                     addCardsMounted = addCardsMounted,
@@ -756,6 +767,8 @@ private fun WeekPage(
                                     showTeacher = showTeacher,
                                     style = cardStyle,
                                     endTime = timeSlots[lastIdx].endTime,
+                                    // 背景图在场：跨节卡与单节卡同样磨砂
+                                    hazeState = cardHazeState,
                                     // 必须 required：单元格内容区最高只有一行（行高 − 内边距），
                                     // 普通 height() 会被父约束钳回单行高度，跨不出去。
                                     // requiredHeight 对被钳掉的超高内容默认居中放置（卡顶偏上 (H−行高)/2），
@@ -830,7 +843,7 @@ private fun DateBand(
 ) {
     val density = LocalDensity.current
     val bandHeightPx = with(density) { DateBandHeight.toPx() }
-    val outline = cardStyle.gridLineColor()
+    val outline = cardStyle.gridLineColor(overImage = backgroundImageVisible)
 
     Row(
         modifier = Modifier
@@ -855,10 +868,11 @@ private fun DateBand(
                 clip = true
             }
 
-            // 有背景图时改用半透明页面底：日号仍压在薄底上，图片从带下透出
+            // 背景图在场时日期带完全透明（图片整幅透出，不垫任何页面底）；
+            // 否则铺与页面同色的底
             .background(
                 if (backgroundImageVisible) {
-                    cardStyle.pageBackground().copy(alpha = DateBandImageAlpha)
+                    Color.Transparent
                 } else {
                     cardStyle.pageBackground()
                 },
@@ -951,6 +965,10 @@ private fun GridRow(
     rowHeight: Dp,
     showTeacher: Boolean,
     showGridLines: Boolean,
+    // 背景图在场：网格线改取 onPrimaryContainer（照片上更稳）
+    backgroundImageVisible: Boolean,
+    // 课程卡磨砂的采样源；null = 无背景图，卡保持不透明
+    cardHazeState: HazeState?,
     cardStyle: ScheduleCardStyle,
     editProgress: State<Float>,
     addCardsMounted: Boolean,
@@ -960,7 +978,7 @@ private fun GridRow(
     onCourseLongClick: ((courseId: String, adjustmentId: String?, anchor: Rect) -> Unit)?,
     onSlotLongClick: ((day: Int, slot: TimeSlot, anchor: Rect) -> Unit)?,
 ) {
-    val outline = cardStyle.gridLineColor()
+    val outline = cardStyle.gridLineColor(overImage = backgroundImageVisible)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1029,6 +1047,8 @@ private fun GridRow(
                         slot = slot,
                         showTeacher = showTeacher,
                         style = cardStyle,
+                        // 背景图在场：单节卡磨砂（与跨节卡、日期带下的卡同一处理）
+                        hazeState = cardHazeState,
                         modifier = Modifier
                             .fillMaxSize()
                             // 长按菜单的锚点取卡片自身窗口坐标（填满格 = 格坐标）

@@ -73,9 +73,13 @@ internal fun ScheduleCardStyle.pageBackground(): Color =
  * 下层色）；明快清新深色 = `onSurfaceCard` 以 25% 预混到 `outline` 的不透明实色（深色页面底
  * 比 outline 亮，冲淡会让线条消失，改为在 outline 上提亮一小档；直接取 onSurfaceCard 过亮）。
  * 列分隔、行分隔、日期带与翻页接缝同源。
+ *
+ * [overImage] = 课表页背景图在场：两种样式统一改取 `onPrimaryContainer`（浅色半透明黑、
+ * 深色半透明灰蓝）——照片上画面明暗不可控，固定槽位比按页面底派生的线条更稳定。
  */
 @Composable
-internal fun ScheduleCardStyle.gridLineColor(): Color {
+internal fun ScheduleCardStyle.gridLineColor(overImage: Boolean = false): Color {
+    if (overImage) return MaterialTheme.colorScheme.onPrimaryContainer
     val outline = MaterialTheme.colorScheme.outline
     // 深色分档：浅色冲淡、深色提亮一小档；局部变量形态符合颜色守卫
     val dark = MaterialTheme.isDarkTheme

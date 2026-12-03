@@ -464,6 +464,9 @@ fun ScheduleScreen(
 
     val listState = rememberLazyListState()
     val hazeState = rememberHazeState()
+    // 背景图专用采样源：只挂背景图图层（不含网格与卡片），课程卡的磨砂按它采样，
+    // 卡下就是模糊后的照片；与页面级 hazeState 分开，卡内效果不会把整块网格采进去
+    val imageHazeState = rememberHazeState()
     // 页面底（明快清新取 surface，与展开态顶栏带互换）：Scaffold、玻璃采样底色与底部
     // 渐隐遮罩共用；样式为离散切换，这里读一次值、切换时随整屏重组一次
     val pageBackground = cardStyle.value.pageBackground()
@@ -482,7 +485,7 @@ fun ScheduleScreen(
                 mode = backgroundSettings.mode,
                 customImage = backgroundSettings.image,
                 followDayImage = followDayImage,
-                scrimColor = pageBackground.copy(alpha = ScheduleBackgroundScrimAlpha),
+                hazeState = imageHazeState,
             )
         }
     } else {
@@ -1088,6 +1091,8 @@ fun ScheduleScreen(
                     // 本组件的 Haze 采样节点，折叠顶栏模糊能采到图片）
                     backgroundImageVisible = backgroundImageVisible,
                     background = backgroundLayer,
+                    // 有背景图时课程卡磨砂：采样源只含背景图（背景图图层挂的 imageHazeState）
+                    cardHazeState = if (backgroundImageVisible) imageHazeState else null,
                     onAddClick = onAddClick,
                     onEditClick = onEditClick,
                     onCourseLongClick = onCourseLongClick,
@@ -1134,9 +1139,10 @@ fun ScheduleScreen(
                 )
                 // 底部渐变遮罩：页面自绘（原导航栏内置层下沉至此），盖住滚进导航栏区域的网格。
                 // 编辑态随导航栏一同下移出屏——与 MainActivity 的导航栏 AnimatedVisibility
-                // 共用 Motion.EditMillis + Motion.Overlay 规格，同一个 editing 翻转同帧启动
+                // 共用 Motion.EditMillis + Motion.Overlay 规格，同一个 editing 翻转同帧启动。
+                // 背景图在场时整条隐藏：图片要一直铺到屏底，页面色渐变会在下半屏压出一条灰带
                 BottomFadeScrim(
-                    visible = editSession == null,
+                    visible = editSession == null && !backgroundImageVisible,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     // 渐隐终点随课表样式对齐页面底（明快清新为 surface）
                     fadeColor = pageBackground,
@@ -1184,6 +1190,8 @@ fun ScheduleScreen(
                             termStartWeekdayIndex = termStartWeekdayIndex,
                             termEndWeekdayIndex = termEndWeekdayIndex,
                             style = cardStyle.value,
+                            // 背景图在场：顶栏常驻磨砂、周数胶囊常驻收起态材质（玻璃/白底）
+                            overImage = backgroundImageVisible,
                             modifier = Modifier.onGloballyPositioned { coords ->
                                 headerHeight = with(density) { coords.size.height.toFloat().toDp() }
                             },
