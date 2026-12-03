@@ -73,6 +73,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.fangyi.classpp.R
 import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.effect.HazeTopBarTintAlpha
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
 import com.fangyi.freshui.motion.BlurReveal
@@ -109,6 +110,9 @@ import java.util.Date
 import kotlin.math.roundToInt
 
 internal val TopBarHeight = 56.dp  //顶栏行自然高度，也是最大折叠量
+
+/** 顶栏压在背景图上时（展开态整块均匀磨砂）的染色浓度：白纱 30% 在照片上偏糊，降到 15% */
+private const val TopBarTintAlphaOverImage = 0.15f
 
 private val WeekPillHeight = 40.dp
 /** 周数胶囊尾部箭头旋转时长：打开/关闭同值 */
@@ -353,7 +357,8 @@ internal fun collapsedPillX(
  * [hazeState] 为 null 时同样保持不透明背景。
  *
  * [overImage]（课表页有背景图）：顶栏整体压在照片上，磨砂改为**常驻**——
- * 展开态整块均匀满强度（不再是「顶部最强、向下渐弱」），随折叠进度淡出底部强度，
+ * 展开态整块均匀满强度（不再是「顶部最强、向下渐弱」），染色浓度同时降到 15%
+ * （[TopBarTintAlphaOverImage]，白纱 30% 在照片上偏糊），随折叠进度淡出底部强度，
  * 收起时正好过渡到原有的渐变磨砂；同时周数胶囊从第一帧就是收起态材质
  * （玻璃开关开着用玻璃，否则恒为 surface 白底 + 投影），不再有展开态的扁平灰底。
  *
@@ -671,6 +676,11 @@ fun ScheduleHeader(
                             radius = 25.dp,
                             opacity = hazeAlpha,
                             endIntensity = hazeEndIntensity,
+                            tintAlpha = if (overImage) {
+                                TopBarTintAlphaOverImage
+                            } else {
+                                HazeTopBarTintAlpha
+                            },
                         ),
                         // 被采样源是滚动的课表列：Quality 关降采样等于每帧全分辨率多趟重采样，
                         // Balanced（库默认档）采样量减半、半径仍是 25dp，观感不变

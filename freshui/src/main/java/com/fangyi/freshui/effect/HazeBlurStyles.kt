@@ -38,8 +38,8 @@ fun hazeSources(state: HazeState): HazeInput.Sources =
         retention = HazeSourceRetention.KeepLastFrame,
     )
 
-/** 顶栏磨砂的 tint 浓度（Haze 顶栏 Style 专用）。 */
-private const val HazeTopBarTintAlpha = 0.30f
+/** 顶栏磨砂的 tint 默认浓度（[hazeTopBarStyle] 的 `tintAlpha` 默认值）。 */
+const val HazeTopBarTintAlpha = 0.30f
 
 /**
  * 顶栏渐变磨砂：默认顶部最强、向下线性渐弱（vertical 1→0 + LinearEasing），磨砂 tint 30%。
@@ -50,6 +50,8 @@ private const val HazeTopBarTintAlpha = 0.30f
  * （设置 / 待办 / 日程等静态顶栏与 Preview）。
  * [endIntensity] 是渐变**底部**的模糊强度：null / 0 即默认的「上实下虚」；传 1 则整块
  * 均匀满强度（课表页有背景图时展开态用，顶栏整体压在照片上、不需要向下让位）。
+ * [tintAlpha] 是 tint 染色浓度：默认 [HazeTopBarTintAlpha]（30%）；课表页顶栏压在
+ * 背景图上时由调用方降到 15%——展开态整块均匀磨砂，30% 白纱在照片上偏糊。
  *
  * 2.1 起 `HazeBlurStyle { }` 按 identity 比较（2.0.1 按值比较）：每次重组新建实例会被判为
  * 「样式变了」，触发效果重解析 + 重绘；同时 Style 块可以读快照状态，变化时由效果节点
@@ -62,9 +64,10 @@ fun hazeTopBarStyle(
     radius: Dp = 18.dp,
     opacity: State<Float>? = null,
     endIntensity: State<Float>? = null,
+    tintAlpha: Float = HazeTopBarTintAlpha,
 ): HazeBlurStyle {
     val tint = MaterialTheme.freshColors.hazeTint
-    return remember(radius, tint, opacity, endIntensity) {
+    return remember(radius, tint, opacity, endIntensity, tintAlpha) {
         HazeBlurStyle {
             blurRadius(radius)
             progressive(
@@ -74,7 +77,7 @@ fun hazeTopBarStyle(
                     endIntensity = (endIntensity?.value ?: 0f).coerceIn(0f, 1f),
                 )
             )
-            colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = HazeTopBarTintAlpha))))
+            colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = tintAlpha))))
             noiseFactor(0f)
             alpha((opacity?.value ?: 1f).coerceIn(0f, 1f))
         }
