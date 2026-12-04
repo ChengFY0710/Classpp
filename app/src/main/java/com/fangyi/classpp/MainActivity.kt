@@ -128,6 +128,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -428,9 +429,17 @@ class MainActivity : ComponentActivity() {
             // 课表样式状态：同 showTeacher（prefs 真源、回调即时落盘）；
             // State 实例同时喂课表页渲染与个性化页选择行
             val scheduleCardStyleState = remember { mutableStateOf(savedScheduleCardStyle) }
-            // 课表页背景设置状态：同 scheduleCardStyle（prefs 真源、回调即时落盘）；
-            // State 实例同时喂课表页渲染与个性化页「课表背景图」选择行
+            // 课表页背景设置状态：prefs 真源；State 实例同时喂课表页渲染与个性化页
+            // 「课表背景图」选择行。亮度/模糊是滑条连续值：拖动中只改内存，落盘走与
+            // 圆角同一条 300ms 去抖纪律（apply 不合并写入，逐事件落盘会把整份偏好文件
+            // 排队写几十上百次）；模式/图片离散切换在回调里即时落盘
             val scheduleBackgroundState = remember { mutableStateOf(savedScheduleBackground) }
+            LaunchedEffect(scheduleBackgroundState) {
+                snapshotFlow { scheduleBackgroundState.value }
+                    .drop(1)
+                    .debounce(CardHeightSettleMillis)
+                    .collect { ScheduleBackgroundStore.save(this@MainActivity, it) }
+            }
             // 课表颜色模式状态：同 scheduleCardStyle（prefs 真源、回调即时落盘）；
             // 根部据此解析课表页深浅覆盖，State 实例同时喂个性化页「课表颜色模式」选择行
             val scheduleColorModeState = remember { mutableStateOf(savedScheduleColorMode) }
@@ -713,15 +722,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    // 课表背景设置：只改内存即时生效 + 即时落盘（亮度/模糊滑条连续拖动由
-                    // apply 异步合并写盘）；换自定义图片后异步清理旧副本，避免反复换图
-                    // 累积孤儿文件
+                    // 课表背景设置：只改内存即时生效；亮度/模糊滑条的落盘由上方去抖效应
+                    // 统一完成（拖动中不写盘）。模式/图片离散切换即时落盘——进程被杀也
+                    // 不丢选择；换自定义图片后异步清理旧副本，避免反复换图累积孤儿文件
                     val onSettingsScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit =
                         remember {
                             { settings: ScheduleBackgroundSettings ->
                                 val previous = scheduleBackgroundState.value
                                 scheduleBackgroundState.value = settings
-                                ScheduleBackgroundStore.save(this@MainActivity, settings)
+                                if (settings.mode != previous.mode ||
+                                    settings.image != previous.image
+                                ) {
+                                    ScheduleBackgroundStore.save(this@MainActivity, settings)
+                                }
                                 val replaced = previous.image?.takeIf { it != settings.image }
                                 if (replaced != null) {
                                     lifecycleScope.launch(Dispatchers.IO) {

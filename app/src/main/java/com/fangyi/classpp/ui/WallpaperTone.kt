@@ -22,6 +22,10 @@ import kotlinx.coroutines.withContext
  * 时判为暗色壁纸。浅色只留给大片泛白的照片：偏亮但泛白不足的中灰照片一律按深色
  * 适配，保证照片上的课表与导航栏可读。返回 null = 图片不可读/解码失败。
  * 涉及位图解码，必须在 IO 线程调用。
+ *
+ * 判定结果进程内缓存：根层（导航栏配色）、课表页（颜色模式覆盖）、日程页（导航栏
+ * 联动）会各判一次同一张图，冷启动与跨天随机轮播换图时只应解码一次。文件键含
+ * 「路径 + 大小 + 修改时间」，同名换内容会自然失效；打包资源按资源 id 缓存。
  */
 internal object WallpaperTone {
     /** 缩略图采样目标边长：明暗统计不需要细节，48px 足够且采样极快 */
@@ -33,11 +37,34 @@ internal object WallpaperTone {
     /** 判浅色所需的亮像素占比：过半泛白才判浅色，否则判暗 */
     internal const val BrightShareForLight = 0.5f
 
+    /** 判定缓存条目上限：只存布尔结论，LRU 淘汰足够 */
+    private const val CacheMaxEntries = 8
+
+    private val toneCache = object : LinkedHashMap<String, Boolean?>(CacheMaxEntries, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, Boolean?>?,
+        ): Boolean = size > CacheMaxEntries
+    }
+
     fun darkOf(file: File): Boolean? =
-        decodeSampled { options -> BitmapFactory.decodeFile(file.path, options) }
+        cached("${file.absolutePath}|${file.length()}|${file.lastModified()}") {
+            decodeSampled { options -> BitmapFactory.decodeFile(file.path, options) }
+        }
 
     fun darkOf(context: Context, @DrawableRes resId: Int): Boolean? =
-        decodeSampled { options -> BitmapFactory.decodeResource(context.resources, resId, options) }
+        cached("res:$resId") {
+            decodeSampled { options -> BitmapFactory.decodeResource(context.resources, resId, options) }
+        }
+
+    /** 先查缓存再解码；解码不持锁（首个并发请求可能重复解码一次，结果一致） */
+    private fun cached(key: String, compute: () -> Boolean?): Boolean? {
+        synchronized(toneCache) {
+            if (toneCache.containsKey(key)) return toneCache[key]
+        }
+        val value = compute()
+        synchronized(toneCache) { toneCache[key] = value }
+        return value
+    }
 
     /** 亮像素占比 → 明暗（纯计算，单测直接覆盖）：不足 [BrightShareForLight] 记为暗色壁纸 */
     internal fun isDark(brightShare: Float): Boolean = brightShare < BrightShareForLight
