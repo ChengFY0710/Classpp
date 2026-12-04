@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import com.fangyi.classpp.data.store.BackgroundImageImporter
+import com.fangyi.classpp.ui.WallpaperTone
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -99,10 +100,15 @@ object DayImageStore {
     /**
      * 从相册 URI 导入一张图：解码 → EXIF 转正 → 最长边压进 2048 → JPEG 落盘。
      * 返回新文件名；解码/写入失败返回 null（调用方过滤，不影响同批其余图片）。
+     * 落地后立即判定明暗并持久化（日程页导航栏与课表页跟随模式共用）：冷启动与
+     * 跨天换图的首帧直接命中缓存，不再异步翻转主题（S2）。
      * 涉及磁盘与位图解码，必须在 IO 线程调用。
      */
-    fun importImage(context: Context, uri: Uri): String? =
-        BackgroundImageImporter.import(context, uri, imageDir(context))
+    fun importImage(context: Context, uri: Uri): String? {
+        val name = BackgroundImageImporter.import(context, uri, imageDir(context)) ?: return null
+        WallpaperTone.darkOf(context, imageFile(context, name))
+        return name
+    }
 
     /**
      * 监听图库/选中项/随机轮播的持久化变更（同进程内日程页与课表页共享状态：课表页

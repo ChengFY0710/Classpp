@@ -34,6 +34,7 @@ import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.preferences.UiPrefs
 import com.fangyi.classpp.data.store.BackgroundImageImporter
+import com.fangyi.classpp.ui.WallpaperTone
 import com.fangyi.classpp.ui.day.DayImageStore
 import com.fangyi.classpp.ui.day.pickRandomDayImage
 import com.fangyi.freshui.motion.Motion
@@ -142,9 +143,13 @@ object ScheduleBackgroundStore {
     /**
      * 从相册 URI 导入自定义背景图（解码转正、最长边压进 2048 后 JPEG 落盘）。
      * 返回新文件名；失败返回 null。涉及位图解码与写盘，必须在 IO 线程调用。
+     * 落地后立即判定明暗并持久化：课表页冷启动首帧同步读缓存覆盖主题，不再异步翻转（S2）。
      */
-    fun importImage(context: Context, uri: Uri): String? =
-        BackgroundImageImporter.import(context, uri, imageDir(context))
+    fun importImage(context: Context, uri: Uri): String? {
+        val name = BackgroundImageImporter.import(context, uri, imageDir(context)) ?: return null
+        WallpaperTone.darkOf(context, imageFile(context, name))
+        return name
+    }
 
     /** 删除一张背景图副本（换图时由调用方清理旧文件）；只接受纯文件名，防路径穿越 */
     fun deleteImage(context: Context, name: String) {

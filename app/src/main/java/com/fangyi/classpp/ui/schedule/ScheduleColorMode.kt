@@ -79,19 +79,38 @@ internal fun rememberScheduleWallpaperDark(
     ScheduleBackgroundMode.FollowDay -> rememberDayImageDark(followDayImage)
 }
 
-/** 「自定义图片」模式：只认自身副本，文件缺失不画图 → null（不覆盖） */
+/**
+ * 「自定义图片」模式：只认自身副本，文件缺失不画图 → null（不覆盖）。首帧同步读
+ * 持久结论（导入时预热）；无缓存时后台判定，冷启动不再异步翻转主题（S2）。
+ */
 @Composable
 private fun rememberScheduleCustomImageDark(customImage: String?): Boolean? {
     val context = LocalContext.current
     val name = customImage?.takeIf { it.isNotEmpty() }
-    val dark = remember { mutableStateOf<Boolean?>(null) }
+    val dark = remember { mutableStateOf(cachedCustomImageDark(context, name)) }
     LaunchedEffect(name) {
-        dark.value = withContext(Dispatchers.IO) {
-            name
-                ?.let { ScheduleBackgroundStore.imageFile(context, it) }
-                ?.takeIf { it.isFile }
-                ?.let { WallpaperTone.darkOf(it) }
+        val file = name
+            ?.let { ScheduleBackgroundStore.imageFile(context, it) }
+            ?.takeIf { it.isFile }
+        if (file == null) {
+            dark.value = null
+            return@LaunchedEffect
         }
+        val cached = WallpaperTone.cachedDarkOf(context, file)
+        if (cached != null) {
+            dark.value = cached
+            return@LaunchedEffect
+        }
+        dark.value = withContext(Dispatchers.IO) { WallpaperTone.darkOf(context, file) }
     }
     return dark.value
+}
+
+/** 自定义副本的持久结论；文件缺失或从未判定过返回 null */
+private fun cachedCustomImageDark(context: Context, name: String?): Boolean? {
+    val file = name
+        ?.let { ScheduleBackgroundStore.imageFile(context, it) }
+        ?.takeIf { it.isFile }
+        ?: return null
+    return WallpaperTone.cachedDarkOf(context, file)
 }
