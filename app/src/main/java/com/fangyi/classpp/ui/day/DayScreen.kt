@@ -892,8 +892,14 @@ private fun DayScreenContent(
                         requireUnconsumed = false,
                         pass = PointerEventPass.Initial,
                     )
-                    // 起手读实时活跃态：失活或浮层在场整场放过，不消费任何事件
-                    if (!active.value || overlayMounted) return@awaitEachGesture
+                    // 起手读实时活跃态：失活、浮层在场或 tab 转场中整场放过，不消费任何事件
+                    //（TabPager 转场期在 Initial 阶段整层消费触摸；本手势走 Initial 且
+                    // requireUnconsumed=false，需自己再挡一道 tab 转场）
+                    if (!active.value || overlayMounted ||
+                        tabTransition?.isTransitioning == true
+                    ) {
+                        return@awaitEachGesture
+                    }
                     // 吸附/重播期间不接新手势，避免整组过滚动在转场动画上再叠位移。
                     // 例外：02↔04 吸附允许新手势接管（canTakeOverSnap），其余动画整段屏蔽。
                     if (transition.isAnimating && !transition.canTakeOverSnap) {
@@ -941,9 +947,11 @@ private fun DayScreenContent(
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                        // 中途切走 tab：本场手势作废（等价旧实现里键变化导致协程重启取消），
-                        // 直接结束、不走 settle——否则会在屏外继续吸附
-                        if (!active.value) return@awaitEachGesture
+                        // 中途切走 tab 或 tab 转场开始：本场手势作废（等价旧实现里键变化
+                        // 导致协程重启取消），直接结束、不走 settle——否则会在屏外继续吸附
+                        if (!active.value || tabTransition?.isTransitioning == true) {
+                            return@awaitEachGesture
+                        }
                         tracker.addPosition(change.uptimeMillis, change.position)
                         val dx = change.position.x - lastX
                         lastX = change.position.x

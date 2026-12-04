@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -177,6 +179,15 @@ internal fun rememberSettingsTitleAlpha(
  * 禁用时整颗淡到 40% 且不响应点击）。设置页自身不传，教务网页识别等全屏页用它承载
  * 确认 / 停止动作。
  */
+
+/**
+ * 设置页顶栏「已实测出高度」信号（预 warm 就绪用）：[SettingsTopBar] 每次完成有尺寸的
+ * 布局时向本 State 回报；宿主在子页首次打开预 warm 时清零并等待「信号 + 帧余量」，
+ * 替代固定帧数——低端机上量高/初始化慢于两帧时，不会再把 key 与打开态不一致的帧
+ * 录进冻结层。只在设置页内部接线；不提供（预览/独立调用）时顶栏零额外开销。
+ */
+internal val LocalSettingsTopBarMeasured = compositionLocalOf<MutableState<Boolean>?> { null }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsTopBar(
@@ -194,9 +205,20 @@ internal fun SettingsTopBar(
     // 冻结资源：顶栏常驻组合（设置页各屏都是覆盖层内容），实例随之常驻
     val freezeLayer = rememberGraphicsLayer()
     val freezeFrame = remember { FreezeFrame() }
+    // 预 warm 就绪信号：宿主在子页首次打开时清零等待，本顶栏完成有尺寸的布局即置真
+    //（只在布局变化时回调，不逐帧写；写同值不触发失效）
+    val measured = LocalSettingsTopBarMeasured.current
     // 外层只承载尺寸与调用方 modifier（align/高度回报）：背景拆成 matchParentSize 的
     // 独立兄弟节点，冻结层才能只包住背景+模糊，不包标题与玻璃按钮
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                if (measured != null && !measured.value && coords.size.height > 0) {
+                    measured.value = true
+                }
+            },
+    ) {
         Box(
             modifier = Modifier
                 .matchParentSize()

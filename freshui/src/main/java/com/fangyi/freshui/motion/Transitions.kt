@@ -188,6 +188,20 @@ fun PageOverlayTransition(
         Box(
             Modifier
                 .fillMaxSize()
+                // 转场期（含进场首帧，见 [PageOverlayTransitionState.isTransforming]）在
+                // Initial 阶段消费下层触摸：覆盖层滑动中露出的页面世界不响应点击/手势。
+                // 覆盖层内容在另一条命中路径上，不经过本层；导航栏在任何覆盖层之外。
+                // 判定在事件期读 State，不参与组合；落定/隐藏后链路逐字节恢复
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (state.isTransforming) {
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+                }
                 .graphicsLayer {
                     translationX = if (prewarmActive) {
                         0f

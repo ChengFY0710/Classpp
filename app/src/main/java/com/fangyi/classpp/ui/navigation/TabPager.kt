@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
@@ -191,9 +193,14 @@ class TabPagerState internal constructor(initialTab: AppTab) {
     }
 
     /**
-     * 空闲预挂载：把目标页先以「原位、alpha=0、压在所有页之下」挂进组合，完整绘制
-     * 两帧（首组合、Coil 解码入口、Haze 初始化、冻结帧录制都发生在这里），再停靠到
-     * 与 [selectTab] 一致的屏外位。首次切页因此只剩矩阵动画 + 整帧重放。
+     * 空闲预挂载：把目标页先以「原位、alpha=0、压在所有页之下」挂进组合，等页面层
+     * 首绘制完成（[TabPageState.awaitDrawn]：组合、布局、Coil 解码入口、Haze 初始化、
+     * 冻结帧录制都发生在这一帧）再多画一帧余量，然后停靠到与 [selectTab] 一致的屏外位。
+     * 首次切页因此只剩矩阵动画 + 整帧重放。
+     *
+     * 就绪驱动而非固定帧数：低端机上首绘制可能超过两帧，固定两帧会漏停靠/录到不完整帧；
+     * 高端机上首绘制一帧即完成，可提前停靠、少抢一帧主线程。[PrewarmFirstDrawTimeoutMillis]
+     * 封顶——页面迟迟不画时照常继续，最坏等于固定帧数。
      *
      * 必须在 x=0 预热而不是屏外：Haze 2 对屏外页面的效果节点有 RenderThread 递归
      * 风险；alpha=0 时内容不可见、zIndex 为负不参与命中。预热与当前切页动画互斥
@@ -216,8 +223,11 @@ class TabPagerState internal constructor(initialTab: AppTab) {
                 page.zIndex = -1f
                 pageStates[tab] = page
                 mountedTabs.add(tab)
-                // 原位 + alpha=0 完整走两帧：首挂载/布局/Haze 初始化/冻结帧录制就绪
-                withFrameNanos { }
+                // 等首绘制就绪（组合/布局/Haze 初始化/冻结帧录制完成）+ 一帧余量；
+                // 超时照常停靠，最坏等价于固定两帧
+                withTimeoutOrNull(PrewarmFirstDrawTimeoutMillis) {
+                    page.awaitDrawn()
+                }
                 withFrameNanos { }
                 if (tab == selectedTab) return@forEach
                 if (page.alpha.value <= 0f && page.x.value == 0f) {
@@ -287,24 +297,43 @@ fun TabPager(
     // layer 本地坐标，随页面缩放等比变小——满屏时正好贴合机身 R 角
     val deviceCornerRadius = rememberDeviceCornerRadius()
     val tabShapes = remember(deviceCornerRadius) { TabShapes(deviceCornerRadius) }
-    state.mountedPages.forEach { tab ->
-        key(tab) {
-            val page = state.pageState(tab)
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (tab == state.selectedTab) Modifier
-                        else Modifier.clearAndSetSemantics { },
-                    )
-                    .tabLayer(page, tabShapes)
-                    // 首绘制就绪：绘制走到这里说明本页整棵子树（含 Haze 节点）已画过一遍
-                    .drawWithContent {
-                        drawContent()
-                        page.markDrawn()
-                    },
-            ) {
-                content(tab, state.transitionFor(tab))
+    // 转场期页面世界拦触摸：选中页 x/scale 未落位期间，在 Initial 阶段消费全部事件，
+    // 旧页的残留控件与新页未就位的内部手势都不响应。导航栏在 TabPager 之外，不受
+    // 影响。判定只在事件期读 State（选中页转场值），不参与组合、不逐帧重组；
+    // 落定后 isTransitioning 为 false，命中链路逐字节恢复
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(state) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (state.transitionFor(state.selectedTab)?.isTransitioning == true) {
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
+                }
+            },
+    ) {
+        state.mountedPages.forEach { tab ->
+            key(tab) {
+                val page = state.pageState(tab)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (tab == state.selectedTab) Modifier
+                            else Modifier.clearAndSetSemantics { },
+                        )
+                        .tabLayer(page, tabShapes)
+                        // 首绘制就绪：绘制走到这里说明本页整棵子树（含 Haze 节点）已画过一遍
+                        .drawWithContent {
+                            drawContent()
+                            page.markDrawn()
+                        },
+                ) {
+                    content(tab, state.transitionFor(tab))
+                }
             }
         }
     }
@@ -362,6 +391,9 @@ private const val PrewarmReRecordDelayMillis = 500L
 
 /** 切页首绘制等待上限（≈2 帧@60Hz）：超时直接启动动画，绝不牺牲点击响应。 */
 private const val TabFirstDrawTimeoutMillis = 32L
+
+/** 预 warm 首绘制等待上限（≈4 帧@60Hz）：预 warm 不赶点击响应，可以多等一点。 */
+private const val PrewarmFirstDrawTimeoutMillis = 64L
 
 /**
  * 等页面转场层完成首绘制，再多等一帧：首绘制保证组合/布局/一次完整 draw（Haze 效果

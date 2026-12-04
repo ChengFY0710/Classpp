@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.appVersionCode
@@ -68,6 +71,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 // 纵向节奏：首项距顶栏为页自有节奏（18dp）；分组间距与课表设置浮层同源
 // （ui.theme 的 SettingsSectionSpacing），尾部余量与 overlay 浮层同源
@@ -285,6 +290,9 @@ fun SettingsScreen(
     // 外层设置页覆盖层的进度状态（MainActivity 持有）：根页顶栏在设置页进出场视差
     // 期间冻结重放需要它。null = 独立预览等无覆盖层场景
     overlayTransitionState: PageOverlayTransitionState? = null,
+    // 根页顶栏实测高度（MainActivity 持有）：设置页空闲预 warm 等它 >0 再录帧，
+    // 保证预热帧的冻结键与打开时一致。null = 独立预览等无宿主场景（内部自建）
+    rootTopBarHeightState: MutableState<Dp>? = null,
 ) {
     var showPersonalization by rememberSaveable { mutableStateOf(false) }
     var showNotifications by rememberSaveable { mutableStateOf(false) }
@@ -301,7 +309,7 @@ fun SettingsScreen(
     //    设置页回到「全量常驻」。收益只在「首次打开前」成立——这是与「关闭即卸载会
     //    丢滚动位置/冻结帧/重播退出动画」之间的取舍，不是遗漏；
     // 2. prewarmPage 是**一次性播放令牌**而非可见性：预热窗口内整层停在 x=0 近透明
-    //    并消费触摸（见 PageOverlayTransition），所以只允许持续 3 帧；
+    //    并消费触摸（见 PageOverlayTransition），所以只允许持续到顶栏量高就绪 + 2 帧；
     // 3. prewarmPage 不进 rememberSaveable：预热帧只有 3 帧，进程重建后无从续播，
     //    请求直接丢弃即可（重建后停在设置根页，用户再点一次入口）。
     var everPersonalization by rememberSaveable { mutableStateOf(false) }
@@ -311,10 +319,15 @@ fun SettingsScreen(
     var everDataManagement by rememberSaveable { mutableStateOf(false) }
     var everAbout by rememberSaveable { mutableStateOf(false) }
     var everWidgets by rememberSaveable { mutableStateOf(false) }
-    // 首次打开前的三帧预热：先以 prewarm 态把页面画在 x=0（Haze 初始化 + 冻结帧录制），
-    // 再置 visible 启动正式转场；否则页面首次从屏外滑入时 Haze 效果落在屏外，
-    // 与既有「子页屏外预热会触发 RenderThread 递归」的约束冲突
+    // 首次打开前的就绪预热：先以 prewarm 态把页面画在 x=0（Haze 初始化 + 冻结帧录制），
+    // 等顶栏量高就绪后再置 visible 启动正式转场；否则页面首次从屏外滑入时 Haze 效果
+    // 落在屏外，与既有「子页屏外预热会触发 RenderThread 递归」的约束冲突
     var prewarmPage by remember { mutableStateOf<SettingsSubPage?>(null) }
+    // 子页首次打开预 warm 的就绪信号（MainActivity 在既有 local 注入处提供，设置树
+    // 内每个 SettingsTopBar 布局出高度时写真）：替代固定帧数，低端机上等新挂载顶栏
+    // 实测高度就绪后再录帧。独立预览无宿主时退化为内部空态（等不到就按超时兜底）
+    val localTopBarMeasured = remember { mutableStateOf(false) }
+    val subPrewarmMeasured = LocalSettingsTopBarMeasured.current ?: localTopBarMeasured
     val overlayActive = LocalPageOverlayActive.current
     // 启动空闲预热帧（MainActivity 在首帧后触发）：整页停在 x=0 近透明画两帧，
     // 让各屏顶栏的 Haze 初始化并录下就位帧。交互仍按 overlayActive 判定
@@ -446,15 +459,25 @@ fun SettingsScreen(
             prewarmPage = null
         }
     }
-    // 首次打开子页：先以 prewarm 态画三帧（顶栏 Haze 初始化 + 冻结帧录制，含
-    // onGloballyPositioned 量高后第二帧重录），再置 visible 启动正式滑动
+    // 首次打开子页：先以 prewarm 态画出就位帧（顶栏 Haze 初始化 + 冻结帧录制），
+    // 等新挂载顶栏实测出高度（SettingsTopBar 经 LocalSettingsTopBarMeasured 回报）
+    // 后再画两帧（按真实高度重录 + 出图余量），然后置 visible 启动正式滑动。
+    // 就绪驱动替代固定帧数：低端机上量高/初始化慢于两帧时不再录到 key 与打开态
+    // 不一致的帧；超时兜底最坏等于固定帧数
     LaunchedEffect(prewarmPage, overlayActive) {
         val page = prewarmPage ?: return@LaunchedEffect
         if (!overlayActive) {
             prewarmPage = null
             return@LaunchedEffect
         }
+        // 挂载帧：组合 + 布局，新页顶栏在这一帧回报实测高度
+        subPrewarmMeasured.value = false
         withFrameNanos { }
+        // 等顶栏量高就绪（新页首挂载可能超过一帧）；超时照常继续
+        withTimeoutOrNull(SettingsTopBarReadyTimeoutMillis) {
+            snapshotFlow { subPrewarmMeasured.value }.first { it }
+        }
+        // 就绪后两帧：首帧按真实高度重录冻结帧，第二帧留出效果出图余量
         withFrameNanos { }
         withFrameNanos { }
         if (prewarmPage != page) return@LaunchedEffect
@@ -573,6 +596,7 @@ fun SettingsScreen(
                                                                         overlayActive = overlayActive,
                                                                         settingsTransforming = settingsTransforming,
                                                                         modifier = fullSizeModifier,
+                                                                        rootTopBarHeightState = rootTopBarHeightState,
                                                                     )
                                                                 },
                                                             ) {
@@ -688,6 +712,9 @@ fun SettingsScreen(
     }
 }
 
+/** 设置子页首次打开预 warm 的顶栏量高等待上限（≈4 帧@60Hz）：超时照常继续。 */
+private const val SettingsTopBarReadyTimeoutMillis = 64L
+
 /**
  * 设置根页：顶栏（标题「设置」+ 圆形返回按钮 + 渐变模糊）+ 七张独立入口卡。
  *
@@ -717,6 +744,9 @@ private fun SettingsHomePage(
     modifier: Modifier = Modifier,
     schools: SchoolRegistry? = null,
     aiChatRepository: AiChatRepository? = null,
+    // 顶栏实测高度状态（MainActivity 注入同一实例）：设置页空闲预 warm 据此等
+    // 「量高就绪 + 帧余量」再收尾；null = 独立预览，内部自建
+    rootTopBarHeightState: MutableState<Dp>? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -735,7 +765,8 @@ private fun SettingsHomePage(
             // 顶栏返回按钮的液态玻璃：采样层挂下方滚动内容（与 hazeSource 同一节点，
             // Haze 管顶栏磨砂、Backdrop 只喂返回按钮）；null = 玻璃关闭，标记不挂载
             val glassBackdrop = rememberSettingsGlassBackdrop()
-            var topBarHeight by remember { mutableStateOf(0.dp) }
+            val localTopBarHeight = remember { mutableStateOf(0.dp) }
+            val topBarHeightState = rootTopBarHeightState ?: localTopBarHeight
             val density = LocalDensity.current
             // 滚动状态上提：冻结键要读滚动位置，隐藏态停录后滚动变化会让旧帧失配
             val scrollState = rememberScrollState()
@@ -760,7 +791,7 @@ private fun SettingsHomePage(
                     SettingsTopBarFreezeKey(
                         page = SettingsPage.Root,
                         darkTheme = darkTheme,
-                        topBarHeight = topBarHeight,
+                        topBarHeight = topBarHeightState.value,
                         scroll = scrollState.value,
                         epoch = freezeEpoch,
                         inputs = listOf(
@@ -823,7 +854,7 @@ private fun SettingsHomePage(
                             .padding(horizontal = PageHorizontalSpacing)
                             .padding(
                                 // 首项距顶栏留 TopBarContentGap（页自有节奏），尾部余量与浮层同源
-                                top = topBarHeight + TopBarContentGap,
+                                top = topBarHeightState.value + TopBarContentGap,
                                 bottom = navBarPadding + SheetBottomSlack,
                             ),
                         verticalArrangement = Arrangement.spacedBy(EntryCardSpacing),
@@ -889,7 +920,7 @@ private fun SettingsHomePage(
                     .align(Alignment.TopStart)
                     .onGloballyPositioned { coords ->
                         // 顶栏实测高度 = 内容首屏内缩量（px → dp）
-                        topBarHeight = with(density) { coords.size.height.toFloat().toDp() }
+                        topBarHeightState.value = with(density) { coords.size.height.toFloat().toDp() }
                     },
             )
         }

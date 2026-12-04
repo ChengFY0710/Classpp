@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
@@ -109,6 +110,7 @@ import com.fangyi.classpp.ui.settings.DefaultHomePage
 import com.fangyi.classpp.ui.settings.DefaultHomePagePreferences
 import com.fangyi.classpp.ui.settings.GlassPreferences
 import com.fangyi.classpp.ui.settings.LocalSettingsFreezeEpoch
+import com.fangyi.classpp.ui.settings.LocalSettingsTopBarMeasured
 import com.fangyi.classpp.ui.settings.OverlayTopBarPreferences
 import com.fangyi.classpp.ui.settings.SettingsScreen
 import com.fangyi.freshui.theme.FreshTheme
@@ -131,6 +133,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -146,6 +149,9 @@ private const val CardHeightSettleMillis = 300L
  * 打开设置通常远晚于此。
  */
 private const val SettingsPrewarmDelayMillis = 1000L
+
+/** 设置页预 warm 的顶栏量高等待上限（≈4 帧@60Hz）：超时照常收尾，不拖死预 warm。 */
+private const val SettingsPrewarmReadyTimeoutMillis = 64L
 
 /**
  * 冷启动首次通知排期的延迟：等首帧与 tab/设置预热先落定，避免数据就绪后 500ms
@@ -489,6 +495,12 @@ class MainActivity : ComponentActivity() {
                     // 设置页冻结帧代际：离开 RESUMED 递增（窗口不可见后系统可能清空
                     // 冻结层显示列表；设置页隐藏期不录制，旧帧会变空帧）
                     var settingsFreezeEpoch by remember { mutableStateOf(0) }
+                    // 设置根页顶栏实测高度（dp）：空闲预 warm 等它 >0 再收尾，预热帧的
+                    // 冻结键（含顶栏高度）才与打开时一致
+                    val settingsRootTopBarHeight = remember { mutableStateOf(0.dp) }
+                    // 子页首次打开预 warm 的「顶栏量高就绪」信号：设置树内各顶栏完成
+                    // 有尺寸布局时写入（LocalSettingsTopBarMeasured），等待方在 SettingsScreen
+                    val settingsSubPrewarmMeasured = remember { mutableStateOf(false) }
                     // 设置页直达子页标志：课表页教务导入浮层的「账号与同步」跳转先置真再开
                     // 设置页，账号与同步子页随之展开（SettingsScreen 消费后回调复位）
                     var settingsOpenAccountSync by rememberSaveable { mutableStateOf(false) }
@@ -838,9 +850,16 @@ class MainActivity : ComponentActivity() {
                         }
                         settingsPrewarm = true
                         try {
+                            // 预热帧 1：预热态首次绘制（Haze 初始化 + 首轮冻结帧录制）
                             withFrameNanos { }
-                            // 两帧预热态绘制：首帧完成组合/Haze 初始化/冻结层录制，
-                            // 第二帧留出效果出图与录制的余量
+                            // 等根页顶栏实测高度就绪（正常启动时首帧已量过，这里是防御；
+                            // 超时兜底不拖死预 warm）——冻结键含顶栏高度，量高前录的帧
+                            // 与打开态键不一致
+                            withTimeoutOrNull(SettingsPrewarmReadyTimeoutMillis) {
+                                snapshotFlow { settingsRootTopBarHeight.value > 0.dp }
+                                    .first { it }
+                            }
+                            // 按真实高度重录 + 出图/录制余量各一帧
                             withFrameNanos { }
                             withFrameNanos { }
                         } finally {
@@ -1244,9 +1263,12 @@ class MainActivity : ComponentActivity() {
                                         // 胶囊误走玻璃分支
                                         backdrop = if (useGlass) navBackdrop else null,
                                         // 退场动画期间仍在组合中，挡掉点击：编辑中途或浮层打开时不许切 tab。
-                                        // 待办页已选中时胶囊即「新建」入口：再点呼起新建待办浮层
+                                        // 设置页是模态覆盖层：打开与转场期间导航不切页（否则设置会盖着
+                                        // 背后新 tab，状态不一致）。待办页已选中时胶囊即「新建」入口
                                         onTabSelected = { tab ->
-                                            if (!editing && !navBarHiddenByOverlay && !aiChatMounted) {
+                                            if (!editing && !navBarHiddenByOverlay && !aiChatMounted &&
+                                                !showSettings && !settingsOverlayState.isTransforming
+                                            ) {
                                                 if (tab == pagerState.selectedTab && tab == AppTab.Todo) {
                                                     showNewTodoSheet = true
                                                 } else {
@@ -1255,10 +1277,12 @@ class MainActivity : ComponentActivity() {
                                             }
                                         },
                                         // 长按已选中的胶囊呼出 AI 对话浮层（AI 设置页可关，默认开启）：
-                                        // 与点击同款闸门，编辑态/页内浮层退场期间不响应
+                                        // 与点击同款闸门，编辑态/页内浮层退场/设置页模态期间不响应
                                         onTabLongPress = if (navAiLongPressEnabled) {
                                             { _ ->
-                                                if (!editing && !navBarHiddenByOverlay && !aiChatMounted) {
+                                                if (!editing && !navBarHiddenByOverlay && !aiChatMounted &&
+                                                    !showSettings && !settingsOverlayState.isTransforming
+                                                ) {
                                                     onOpenAiChat()
                                                 }
                                             }
@@ -1297,8 +1321,10 @@ class MainActivity : ComponentActivity() {
                     ) {
                         // 冻结帧代际：各屏顶栏的冻结键读它；离开 RESUMED 后自动失效，
                         // 避免重放被系统清空的旧帧
+                        // 顶栏量高就绪信号：子页首次打开预 warm 等它（见 SettingsScreen）
                         CompositionLocalProvider(
                             LocalSettingsFreezeEpoch provides settingsFreezeEpoch,
+                            LocalSettingsTopBarMeasured provides settingsSubPrewarmMeasured,
                         ) {
                             SettingsScreen(
                                 onClose = onCloseSettings,
@@ -1359,6 +1385,8 @@ class MainActivity : ComponentActivity() {
                                 onDefaultHomeChange = onSettingsDefaultHomeChange,
                                 // 设置页根页顶栏的冻结层要读外层覆盖层进度
                                 overlayTransitionState = settingsOverlayState,
+                                // 根页顶栏实测高度：空闲预 warm 据此等「量高就绪」
+                                rootTopBarHeightState = settingsRootTopBarHeight,
                                 modifier = settingsModifier,
                             )
                         }
