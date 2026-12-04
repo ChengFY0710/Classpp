@@ -1154,6 +1154,9 @@ class MainActivity : ComponentActivity() {
                                                         scheduleBackground = scheduleBackgroundState,
                                                         // 跟随台历图片的首帧快照（日程页快照投影）
                                                         dayImage = dayImageSnapshot,
+                                                        // 页内 OverlaySheet 家族跟应用主题：颜色模式
+                                                        // 只覆盖课表页内容，浮层深浅与壁纸无关
+                                                        overlayDarkTheme = darkTheme,
                                                     )
                                                 }
                                             }

@@ -113,9 +113,9 @@ import com.fangyi.classpp.ui.note.rememberTodoAttachmentOpener
 import com.fangyi.classpp.ui.note.todoAttachmentSources
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
-import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.theme.rememberGlassBackdrop
+import com.fangyi.freshui.theme.themeAccent
 import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -211,6 +211,10 @@ fun ScheduleScreen(
     // 日程页图库首帧快照（跟随模式用）：有它首帧就能直接解析当日图片，之后页内监听
     // 日程页图库变更（见 rememberScheduleFollowDayImage）
     dayImage: DayImageSnapshot? = null,
+    // 页内 OverlaySheet 家族的深浅主题（应用全局深浅，MainActivity 传 app 级 darkTheme）：
+    // 背景图颜色模式只覆盖课表页内容与导航栏，浮层不随壁纸深浅——叠层选择卡/输入卡
+    // 随所属浮层同源（见 ScheduleOverlayTheme）
+    overlayDarkTheme: Boolean = false,
 ) {
     // get() 返回即 bootstrap 完成，此分支仅首帧毫秒级；早返回后下方 smart cast 为非空
     if (repository == null) {
@@ -1310,37 +1314,40 @@ fun ScheduleScreen(
             if (panelRequest != null) mountedRequest = panelRequest
             mountedRequest?.let { request ->
                 key(request) {
-                    AddCoursePanel(
-                        visible = panelRequest != null,
-                        day = request.day,
-                        slot = request.slot,
-                        schedule = schedule,
-                        draftCourses = editSession?.courses.orEmpty(),
-                        // 草稿调课：校验口径与 ScheduleEditSession 一致，仓库已保存的
-                        // 旧调课不参与判定
-                        adjustments = editSession?.adjustments.orEmpty(),
-                        existing = request.existing,
-                        alternateFrom = request.alternateFrom,
-                        onDismiss = {
-                            editTargetId = ""
-                            addTarget = emptyList()
-                            alternateSourceId = ""
-                        },
-                        onDismissed = { mountedRequest = null },
-                        onConfirm = { entry ->
-                            val existingId = request.existing?.id
-                            if (existingId != null) editSession?.update(existingId, entry) else editSession?.add(entry)
-                            editTargetId = ""
-                            addTarget = emptyList()
-                            alternateSourceId = ""
-                        },
-                        onDelete = request.existing?.let { existing ->
-                            {
-                                editSession?.remove(existing.id)
+                    // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+                    ScheduleOverlayTheme(overlayDarkTheme) {
+                        AddCoursePanel(
+                            visible = panelRequest != null,
+                            day = request.day,
+                            slot = request.slot,
+                            schedule = schedule,
+                            draftCourses = editSession?.courses.orEmpty(),
+                            // 草稿调课：校验口径与 ScheduleEditSession 一致，仓库已保存的
+                            // 旧调课不参与判定
+                            adjustments = editSession?.adjustments.orEmpty(),
+                            existing = request.existing,
+                            alternateFrom = request.alternateFrom,
+                            onDismiss = {
                                 editTargetId = ""
-                            }
-                        },
-                    )
+                                addTarget = emptyList()
+                                alternateSourceId = ""
+                            },
+                            onDismissed = { mountedRequest = null },
+                            onConfirm = { entry ->
+                                val existingId = request.existing?.id
+                                if (existingId != null) editSession?.update(existingId, entry) else editSession?.add(entry)
+                                editTargetId = ""
+                                addTarget = emptyList()
+                                alternateSourceId = ""
+                            },
+                            onDelete = request.existing?.let { existing ->
+                                {
+                                    editSession?.remove(existing.id)
+                                    editTargetId = ""
+                                }
+                            },
+                        )
+                    }
                 }
             }
 
@@ -1373,18 +1380,18 @@ fun ScheduleScreen(
                 }
             }
             // 标签配色表（标签名 → 颜色，与待办页/日程页同源）：用户标签取 TagEntry.colorArgb
-            // （null 跟随主题 Primary），课程标签取与主题相反的课程卡配色；两表合并，撞名时
-            // 以课程卡配色为准（待办详情浮层的标签行胶囊据此着色）
-            val darkTheme = MaterialTheme.isDarkTheme
+            // （null 跟随主题 Primary——浮层跟应用主题，取应用深浅下的主色），课程标签取与
+            // 主题相反的课程卡配色；两表合并，撞名时以课程卡配色为准（待办详情浮层的标签
+            // 行胶囊据此着色，配色口径与浮层内的应用主题一致）
             val userTagEntries by remember(tagRepository) {
                 tagRepository?.tags ?: MutableStateFlow(emptyList())
             }.collectAsState()
-            val primaryColor = MaterialTheme.colorScheme.primary
+            val primaryColor = MaterialTheme.themeAccent.primary(overlayDarkTheme)
             val userTagColorMap = remember(userTagEntries, primaryColor) {
                 userTagEntries.associate { it.name to (it.colorArgb?.let(::Color) ?: primaryColor) }
             }
-            val tagColorMap = remember(userTagColorMap, schedule, darkTheme) {
-                userTagColorMap + schedule.courseTagColors(darkTheme)
+            val tagColorMap = remember(userTagColorMap, schedule, overlayDarkTheme) {
+                userTagColorMap + schedule.courseTagColors(overlayDarkTheme)
             }
 
             // 课程详情浮层：浏览态点课卡进入。条目从当前课表反查（浏览态无草稿），
@@ -1417,82 +1424,87 @@ fun ScheduleScreen(
                 val keyboard = LocalSoftwareKeyboardController.current
                 val saveFailedMessage = stringResource(R.string.todo_error_save_failed)
                 key(detail.id) {
-                    CourseDetailSheet(
-                        visible = detailEntry != null,
-                        entry = detail,
-                        schedule = schedule,
-                        todos = courseTodos,
-                        adjustment = detailAdjustment,
-                        // 新建课程待办浮层、待办详情浮层（待办卡点进，走下方宿主块）盖上
-                        // 来时本层缩小后退；covered 用期望态，收上层时同帧反向恢复
-                        covered = courseTodoVisible || todoDetailTargetId != "",
-                        onTodoCheckedChange = { todo, checked ->
-                            // 同 TodoScreen：异步提交，Err（如已被删）静默忽略。分期副本
-                            // dates[0] 即所勾分期日期，走逐期结算；普通待办整条完成
-                            scope.launch {
-                                if (todo.repeat.type != RepeatType.None) {
-                                    todo.dates.firstOrNull()?.let { date ->
-                                        todoRepository?.setOccurrenceCompleted(todo.id, date, checked)
-                                    }
-                                } else {
-                                    todoRepository?.setCompleted(todo.id, checked)
-                                }
-                            }
-                        },
-                        // 待办卡整卡点击进待办详情：记 id + 分期日期（分期副本 dates 首位），
-                        // 宿主块按 id 反查原始待办、按分期日期折算当期截止
-                        onTodoClick = { todo ->
-                            todoDetailTargetId = todo.id
-                            todoDetailTargetDate = todo.dates.firstOrNull()?.toString().orEmpty()
-                        },
-                        onNoteSave = { note ->
-                            val cleaned = note.trim()
-                            if (cleaned != detail.note) {
+                    // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+                    ScheduleOverlayTheme(overlayDarkTheme) {
+                        CourseDetailSheet(
+                            visible = detailEntry != null,
+                            entry = detail,
+                            schedule = schedule,
+                            todos = courseTodos,
+                            adjustment = detailAdjustment,
+                            // 新建课程待办浮层、待办详情浮层（待办卡点进，走下方宿主块）盖上
+                            // 来时本层缩小后退；covered 用期望态，收上层时同帧反向恢复
+                            covered = courseTodoVisible || todoDetailTargetId != "",
+                            onTodoCheckedChange = { todo, checked ->
+                                // 同 TodoScreen：异步提交，Err（如已被删）静默忽略。分期副本
+                                // dates[0] 即所勾分期日期，走逐期结算；普通待办整条完成
                                 scope.launch {
-                                    val result = repository.upsertCourse(schedule.id, detail.copy(note = cleaned))
-                                    if (result is OpResult.Err) {
-                                        Toast.makeText(
-                                            context,
-                                            result.error.toEditMessage(context),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
+                                    if (todo.repeat.type != RepeatType.None) {
+                                        todo.dates.firstOrNull()?.let { date ->
+                                            todoRepository?.setOccurrenceCompleted(todo.id, date, checked)
+                                        }
+                                    } else {
+                                        todoRepository?.setCompleted(todo.id, checked)
                                     }
                                 }
-                            }
-                        },
-                        // 左上「新建」：收键盘后挂载新建课程待办浮层（入口进弹层的通用约定）
-                        onCreateTodoClick = {
-                            keyboard?.hide()
-                            courseTodoMounted = true
-                            courseTodoVisible = true
-                        },
-                        onDismiss = {
-                            detailTargetId = ""
-                            detailAdjustmentId = ""
-                        },
-                        onDismissed = { detailMounted = null },
-                    )
+                            },
+                            // 待办卡整卡点击进待办详情：记 id + 分期日期（分期副本 dates 首位），
+                            // 宿主块按 id 反查原始待办、按分期日期折算当期截止
+                            onTodoClick = { todo ->
+                                todoDetailTargetId = todo.id
+                                todoDetailTargetDate = todo.dates.firstOrNull()?.toString().orEmpty()
+                            },
+                            onNoteSave = { note ->
+                                val cleaned = note.trim()
+                                if (cleaned != detail.note) {
+                                    scope.launch {
+                                        val result = repository.upsertCourse(schedule.id, detail.copy(note = cleaned))
+                                        if (result is OpResult.Err) {
+                                            Toast.makeText(
+                                                context,
+                                                result.error.toEditMessage(context),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            },
+                            // 左上「新建」：收键盘后挂载新建课程待办浮层（入口进弹层的通用约定）
+                            onCreateTodoClick = {
+                                keyboard?.hide()
+                                courseTodoMounted = true
+                                courseTodoVisible = true
+                            },
+                            onDismiss = {
+                                detailTargetId = ""
+                                detailAdjustmentId = ""
+                            },
+                            onDismissed = { detailMounted = null },
+                        )
+                    }
                 }
                 // 新建课程待办浮层：画在详情浮层之后（组合顺序即绘制顺序）叠层，返回键
                 // 后注册先响应（先于详情浮层的关闭拦截）。确认落库：Ok 关浮层回详情（新
                 // 待办带课程名标签，回流后即出现在上方待办卡列表）；Err Toast 不关，可改后重试
                 if (courseTodoMounted) {
-                    CourseTodoSheet(
-                        visible = courseTodoVisible,
-                        entry = detail,
-                        schedule = schedule,
-                        onConfirm = { todo ->
-                            scope.launch {
-                                when (todoRepository?.addTodo(todo)) {
-                                    is TodoReadResult.Ok -> courseTodoVisible = false
-                                    is TodoReadResult.Err -> AppToasts.show(context, saveFailedMessage)
-                                    null -> Unit
+                    ScheduleOverlayTheme(overlayDarkTheme) {
+                        CourseTodoSheet(
+                            visible = courseTodoVisible,
+                            entry = detail,
+                            schedule = schedule,
+                            onConfirm = { todo ->
+                                scope.launch {
+                                    when (todoRepository?.addTodo(todo)) {
+                                        is TodoReadResult.Ok -> courseTodoVisible = false
+                                        is TodoReadResult.Err -> AppToasts.show(context, saveFailedMessage)
+                                        null -> Unit
+                                    }
                                 }
-                            }
-                        },
-                        onDismiss = { courseTodoVisible = false },
-                        onDismissed = { courseTodoMounted = false },
-                    )
+                            },
+                            onDismiss = { courseTodoVisible = false },
+                            onDismissed = { courseTodoMounted = false },
+                        )
+                    }
                 }
             }
             // 浮层（课程详情/待办详情/编辑待办）在场（含收场动画期间）就请调用方藏导航栏；
@@ -1527,138 +1539,141 @@ fun ScheduleScreen(
                     onDownloadFailed = { AppToasts.show(context, attachmentDownloadFailedMessage) },
                 )
                 key(todo.id) {
-                    TodoDetailSheet(
-                        visible = todoDetailEntry != null,
-                        // 编辑浮层盖上来时本层缩小后退，清 id（确认/取消/删除）的瞬间同步回位
-                        covered = todoEditTargetId != "",
-                        todo = todo,
-                        tagColors = tagColorMap,
-                        occurrenceDate = IsoDate.parseOrNull(todoDetailTargetDate),
-                        onDismiss = {
-                            todoDetailTargetId = ""
-                            todoDetailTargetDate = ""
-                        },
-                        onDismissed = { todoDetailMounted = null },
-                        // 备注随任意关闭路径落盘：未改动零开销；Err 仅剩校验不过等异常（Toast 提示）。
-                        // 写路径按 id 从原始列表取——todos 是带派生课程标签的展示列表，直接写回
-                        // 会把课程标签固化成用户标签；只改 note、其余字段原样
-                        onNoteSave = { note ->
-                            val cleaned = note.trim()
-                            if (cleaned != todo.note) {
-                                val raw = rawTodos.firstOrNull { it.id == todo.id }
-                                if (raw != null) {
-                                    scope.launch {
-                                        if (todoRepo.updateTodo(raw.copy(note = cleaned)) is TodoOpResult.Err) {
-                                            AppToasts.show(context, todoSaveFailedMessage)
+                    // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+                    ScheduleOverlayTheme(overlayDarkTheme) {
+                        TodoDetailSheet(
+                            visible = todoDetailEntry != null,
+                            // 编辑浮层盖上来时本层缩小后退，清 id（确认/取消/删除）的瞬间同步回位
+                            covered = todoEditTargetId != "",
+                            todo = todo,
+                            tagColors = tagColorMap,
+                            occurrenceDate = IsoDate.parseOrNull(todoDetailTargetDate),
+                            onDismiss = {
+                                todoDetailTargetId = ""
+                                todoDetailTargetDate = ""
+                            },
+                            onDismissed = { todoDetailMounted = null },
+                            // 备注随任意关闭路径落盘：未改动零开销；Err 仅剩校验不过等异常（Toast 提示）。
+                            // 写路径按 id 从原始列表取——todos 是带派生课程标签的展示列表，直接写回
+                            // 会把课程标签固化成用户标签；只改 note、其余字段原样
+                            onNoteSave = { note ->
+                                val cleaned = note.trim()
+                                if (cleaned != todo.note) {
+                                    val raw = rawTodos.firstOrNull { it.id == todo.id }
+                                    if (raw != null) {
+                                        scope.launch {
+                                            if (todoRepo.updateTodo(raw.copy(note = cleaned)) is TodoOpResult.Err) {
+                                                AppToasts.show(context, todoSaveFailedMessage)
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        },
-                        // 详情保留在下层不关：最新快照（含未落盘备注）直接当表单初值挂载
-                        // 编辑浮层（叠在详情之上），确认/取消后回到详情
-                        onEdit = { latest ->
-                            todoEditMounted = latest
-                            todoEditTargetId = latest.id
-                        },
-                        // 步骤新增/勾选：各自落库（addStep 现铸步骤 id、setStepDone 按 id 定点切换），
-                        // Err（待办已删/空标题等异常）Toast 提示；列表随仓库回流自动刷新
-                        onStepAdd = { title ->
-                            scope.launch {
-                                if (todoRepo.addStep(todo.id, title) is TodoOpResult.Err) {
-                                    AppToasts.show(context, todoSaveFailedMessage)
-                                }
-                            }
-                        },
-                        onStepToggle = { stepId, done ->
-                            scope.launch {
-                                if (todoRepo.setStepDone(todo.id, stepId, done) is TodoOpResult.Err) {
-                                    AppToasts.show(context, todoSaveFailedMessage)
-                                }
-                            }
-                        },
-                        // 步骤侧滑删除：松手过阈值即删（removeStep 按 todo+step 双 id 定点滤除），
-                        // 成功 Toast 反馈；Err Toast 提示、卡片由侧滑层自动滑回
-                        onStepDelete = { stepId ->
-                            scope.launch {
-                                when (todoRepo.removeStep(todo.id, stepId)) {
-                                    TodoOpResult.Ok -> AppToasts.show(context, stepDeletedMessage)
-                                    is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
-                                }
-                            }
-                        },
-                        // 附件：多选 URI 交仓库复制进私有目录并落库；点击本机附件直接打开，
-                        // 同步附件先下载再打开（下载浮层在详情之后）；长按删除仅本机附件
-                        onAttachmentsAdd = { uris ->
-                            scope.launch {
-                                val sources = todoAttachmentSources(context, uris)
-                                if (sources.isNotEmpty() &&
-                                    todoRepo.addAttachments(todo.id, sources) is TodoOpResult.Err
-                                ) {
-                                    AppToasts.show(context, todoSaveFailedMessage)
-                                }
-                            }
-                        },
-                        onAttachmentOpen = attachmentOpener.open,
-                        onAttachmentDelete = { attachmentId ->
-                            scope.launch {
-                                when (todoRepo.removeAttachment(todo.id, attachmentId)) {
-                                    TodoOpResult.Ok -> AppToasts.show(context, attachmentDeletedMessage)
-                                    is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
-                                }
-                            }
-                        },
-                        // 完成情况浮层里的绿/红球切换：按所点分期落库（补完成先归账逾期、
-                        // 取消完成出完成集合）；Err Toast 提示
-                        onOccurrenceCompletedChange = { date, completed ->
-                            scope.launch {
-                                if (todoRepo.setOccurrenceCompleted(todo.id, date, completed) is TodoOpResult.Err) {
-                                    AppToasts.show(context, todoSaveFailedMessage)
-                                }
-                            }
-                        },
-                        // 倒计时开关：落库后课程详情的待办卡左区显示剩余天数（详情菜单文案随
-                        // 仓库回流自动切换）
-                        onCountdownToggle = { enabled ->
-                            scope.launch {
-                                if (todoRepo.setCountdown(todo.id, enabled) is TodoOpResult.Err) {
-                                    AppToasts.show(context, todoSaveFailedMessage)
-                                }
-                            }
-                        },
-                        // 「添加到日历」（详情菜单项）：权限/账户选择/写入由 calendarAdd 编排；
-                        // 重复待办把「当期副本」（dates = 所点分期，由课程详情的分期卡带入）
-                        // 交给日历——事件落在所点期次而不是锚日期；副本只供日历规划，不进
-                        // 落库路径。非重复待办或无逐期上下文时维持原始快照
-                        onAddToCalendar = {
-                            val occurrence = IsoDate.parseOrNull(todoDetailTargetDate)
-                            val calendarTodo = if (todo.repeat.type != RepeatType.None && occurrence != null) {
-                                todo.copy(dates = listOf(occurrence))
-                            } else {
-                                todo
-                            }
-                            calendarAdd.begin(listOf(calendarTodo))
-                        },
-                        // 「添加到闹钟」（详情菜单项）：按截止时刻（优先）或开始时刻把待办
-                        // 写入系统时钟的一次性闹钟，跳转与 Toast 由 AddToAlarmFlow 编排
-                        onAddToAlarm = { addToAlarm(todo) },
-                        // 「归档」（详情菜单项）：落库后待办移入已归档页，本浮层随活跃列表反查
-                        // 落空自动收起（同待办页详情的收场路径）；目标 id 同步显式清空——归档
-                        // 条目取消归档后会重回活跃列表，残留 id 会让浮层凭空重新弹出；
-                        // Err Toast 提示、浮层保持打开
-                        onArchive = {
-                            scope.launch {
-                                when (todoRepo.archiveTodo(todo.id)) {
-                                    TodoOpResult.Ok -> {
-                                        todoDetailTargetId = ""
-                                        todoDetailTargetDate = ""
-                                        AppToasts.show(context, todoArchivedMessage)
+                            },
+                            // 详情保留在下层不关：最新快照（含未落盘备注）直接当表单初值挂载
+                            // 编辑浮层（叠在详情之上），确认/取消后回到详情
+                            onEdit = { latest ->
+                                todoEditMounted = latest
+                                todoEditTargetId = latest.id
+                            },
+                            // 步骤新增/勾选：各自落库（addStep 现铸步骤 id、setStepDone 按 id 定点切换），
+                            // Err（待办已删/空标题等异常）Toast 提示；列表随仓库回流自动刷新
+                            onStepAdd = { title ->
+                                scope.launch {
+                                    if (todoRepo.addStep(todo.id, title) is TodoOpResult.Err) {
+                                        AppToasts.show(context, todoSaveFailedMessage)
                                     }
-                                    is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
                                 }
-                            }
-                        },
-                    )
+                            },
+                            onStepToggle = { stepId, done ->
+                                scope.launch {
+                                    if (todoRepo.setStepDone(todo.id, stepId, done) is TodoOpResult.Err) {
+                                        AppToasts.show(context, todoSaveFailedMessage)
+                                    }
+                                }
+                            },
+                            // 步骤侧滑删除：松手过阈值即删（removeStep 按 todo+step 双 id 定点滤除），
+                            // 成功 Toast 反馈；Err Toast 提示、卡片由侧滑层自动滑回
+                            onStepDelete = { stepId ->
+                                scope.launch {
+                                    when (todoRepo.removeStep(todo.id, stepId)) {
+                                        TodoOpResult.Ok -> AppToasts.show(context, stepDeletedMessage)
+                                        is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
+                                    }
+                                }
+                            },
+                            // 附件：多选 URI 交仓库复制进私有目录并落库；点击本机附件直接打开，
+                            // 同步附件先下载再打开（下载浮层在详情之后）；长按删除仅本机附件
+                            onAttachmentsAdd = { uris ->
+                                scope.launch {
+                                    val sources = todoAttachmentSources(context, uris)
+                                    if (sources.isNotEmpty() &&
+                                        todoRepo.addAttachments(todo.id, sources) is TodoOpResult.Err
+                                    ) {
+                                        AppToasts.show(context, todoSaveFailedMessage)
+                                    }
+                                }
+                            },
+                            onAttachmentOpen = attachmentOpener.open,
+                            onAttachmentDelete = { attachmentId ->
+                                scope.launch {
+                                    when (todoRepo.removeAttachment(todo.id, attachmentId)) {
+                                        TodoOpResult.Ok -> AppToasts.show(context, attachmentDeletedMessage)
+                                        is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
+                                    }
+                                }
+                            },
+                            // 完成情况浮层里的绿/红球切换：按所点分期落库（补完成先归账逾期、
+                            // 取消完成出完成集合）；Err Toast 提示
+                            onOccurrenceCompletedChange = { date, completed ->
+                                scope.launch {
+                                    if (todoRepo.setOccurrenceCompleted(todo.id, date, completed) is TodoOpResult.Err) {
+                                        AppToasts.show(context, todoSaveFailedMessage)
+                                    }
+                                }
+                            },
+                            // 倒计时开关：落库后课程详情的待办卡左区显示剩余天数（详情菜单文案随
+                            // 仓库回流自动切换）
+                            onCountdownToggle = { enabled ->
+                                scope.launch {
+                                    if (todoRepo.setCountdown(todo.id, enabled) is TodoOpResult.Err) {
+                                        AppToasts.show(context, todoSaveFailedMessage)
+                                    }
+                                }
+                            },
+                            // 「添加到日历」（详情菜单项）：权限/账户选择/写入由 calendarAdd 编排；
+                            // 重复待办把「当期副本」（dates = 所点分期，由课程详情的分期卡带入）
+                            // 交给日历——事件落在所点期次而不是锚日期；副本只供日历规划，不进
+                            // 落库路径。非重复待办或无逐期上下文时维持原始快照
+                            onAddToCalendar = {
+                                val occurrence = IsoDate.parseOrNull(todoDetailTargetDate)
+                                val calendarTodo = if (todo.repeat.type != RepeatType.None && occurrence != null) {
+                                    todo.copy(dates = listOf(occurrence))
+                                } else {
+                                    todo
+                                }
+                                calendarAdd.begin(listOf(calendarTodo))
+                            },
+                            // 「添加到闹钟」（详情菜单项）：按截止时刻（优先）或开始时刻把待办
+                            // 写入系统时钟的一次性闹钟，跳转与 Toast 由 AddToAlarmFlow 编排
+                            onAddToAlarm = { addToAlarm(todo) },
+                            // 「归档」（详情菜单项）：落库后待办移入已归档页，本浮层随活跃列表反查
+                            // 落空自动收起（同待办页详情的收场路径）；目标 id 同步显式清空——归档
+                            // 条目取消归档后会重回活跃列表，残留 id 会让浮层凭空重新弹出；
+                            // Err Toast 提示、浮层保持打开
+                            onArchive = {
+                                scope.launch {
+                                    when (todoRepo.archiveTodo(todo.id)) {
+                                        TodoOpResult.Ok -> {
+                                            todoDetailTargetId = ""
+                                            todoDetailTargetDate = ""
+                                            AppToasts.show(context, todoArchivedMessage)
+                                        }
+                                        is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
                 LoadingOverlay(
                     visible = attachmentOpener.downloading,
@@ -1666,51 +1681,57 @@ fun ScheduleScreen(
                 )
             }
             // 日历账户选择卡：详情菜单「添加到日历」的编排收口，画在详情浮层之后
-            //（组合顺序即绘制顺序，盖在详情之上），磨砂采样源同页面顶栏
-            CalendarPickerHost(calendarAdd, hazeState = hazeState)
+            //（组合顺序即绘制顺序，盖在详情之上），磨砂采样源同页面顶栏。
+            // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+            ScheduleOverlayTheme(overlayDarkTheme) {
+                CalendarPickerHost(calendarAdd, hazeState = hazeState)
+            }
             // 编辑待办浮层：详情顶栏「编辑」进入，画在详情之后（组合顺序即绘制顺序）叠在
             // 详情之上。todoEditTargetId 是期望目标（空 = 关），todoEditMounted 是挂载时的
             // 快照（表单初值只取一次）；visible 从当前列表反查：待办被删反查落空 → 自动收起
             val todoEditEntry = todos.firstOrNull { it.id == todoEditTargetId }
             todoEditMounted?.let { initial ->
                 key(initial.id) {
-                    NewTodoSheet(
-                        visible = todoEditEntry != null,
-                        onDismissed = { todoEditMounted = null },
-                        onDismiss = { todoEditTargetId = "" },
-                        tagRepository = tagRepository,
-                        scheduleRepository = repository,
-                        groups = groups,
-                        todos = todos,
-                        // 选择分组浮层的「新建」走同一套整表写回（落盘失败 Toast 由 commitGroups 统一弹）
-                        onGroupsChange = commitGroups,
-                        existing = initial,
-                        onConfirm = { updated ->
-                            scope.launch {
-                                when (todoRepository?.updateTodo(updated)) {
-                                    TodoOpResult.Ok -> todoEditTargetId = ""
-                                    is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
-                                    null -> Unit
-                                }
-                            }
-                        },
-                        onDelete = {
-                            scope.launch {
-                                when (todoRepository?.removeTodo(initial.id)) {
-                                    TodoOpResult.Ok -> {
-                                        // 反查落空本会让两个浮层自动收起，这里显式清 id 收尾
-                                        //（删除的条目取消归档后会重回活跃列表，残留 id 会让
-                                        // 浮层凭空重新弹出）
-                                        todoEditTargetId = ""
-                                        todoDetailTargetId = ""
-                                        todoDetailTargetDate = ""
+                    // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+                    ScheduleOverlayTheme(overlayDarkTheme) {
+                        NewTodoSheet(
+                            visible = todoEditEntry != null,
+                            onDismissed = { todoEditMounted = null },
+                            onDismiss = { todoEditTargetId = "" },
+                            tagRepository = tagRepository,
+                            scheduleRepository = repository,
+                            groups = groups,
+                            todos = todos,
+                            // 选择分组浮层的「新建」走同一套整表写回（落盘失败 Toast 由 commitGroups 统一弹）
+                            onGroupsChange = commitGroups,
+                            existing = initial,
+                            onConfirm = { updated ->
+                                scope.launch {
+                                    when (todoRepository?.updateTodo(updated)) {
+                                        TodoOpResult.Ok -> todoEditTargetId = ""
+                                        is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
+                                        null -> Unit
                                     }
-                                    is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
-                                    null -> Unit
                                 }
-                            }
-                        },
-                    )
+                            },
+                            onDelete = {
+                                scope.launch {
+                                    when (todoRepository?.removeTodo(initial.id)) {
+                                        TodoOpResult.Ok -> {
+                                            // 反查落空本会让两个浮层自动收起，这里显式清 id 收尾
+                                            //（删除的条目取消归档后会重回活跃列表，残留 id 会让
+                                            // 浮层凭空重新弹出）
+                                            todoEditTargetId = ""
+                                            todoDetailTargetId = ""
+                                            todoDetailTargetDate = ""
+                                        }
+                                        is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
+                                        null -> Unit
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
             }
 
@@ -1740,36 +1761,41 @@ fun ScheduleScreen(
             var switcherMounted by remember { mutableStateOf(false) }
             if (switcherVisible) switcherMounted = true
             if (switcherMounted) {
-                ScheduleSwitcherSheet(
-                    visible = switcherVisible,
-                    onDismissed = { switcherMounted = false },
-                    // 全部课表流无条件收集于页面顶部（退让回流信号同源）
-                    schedules = schedulesState.value,
-                    activeScheduleId = schedule.id,
-                    // 「新建」= 打开表单浮层（复用 NewScheduleSheet）；盖上来时本浮层经
-                    // covered 缩小后退，清开关（取消/确认）的瞬间同步回位
-                    onCreate = { switcherCreateVisible = true },
-                    // 新建表单盖上来时本浮层缩小后退（分层动效与待办详情→编辑一致）
-                    covered = switcherCreateVisible,
-                    onDismiss = { switcherVisible = false },
-                    onSwitch = requestSwitch,
-                    onDelete = onDeleteSchedule,
-                    onExport = onExport,
-                    // 删除 / 新建落库回流窗口内整条 Haze 链退让（列表行增删即采样源重写）
-                    hazeEnabled = !switcherHazeRetreat.suspended,
-                )
+                // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+                ScheduleOverlayTheme(overlayDarkTheme) {
+                    ScheduleSwitcherSheet(
+                        visible = switcherVisible,
+                        onDismissed = { switcherMounted = false },
+                        // 全部课表流无条件收集于页面顶部（退让回流信号同源）
+                        schedules = schedulesState.value,
+                        activeScheduleId = schedule.id,
+                        // 「新建」= 打开表单浮层（复用 NewScheduleSheet）；盖上来时本浮层经
+                        // covered 缩小后退，清开关（取消/确认）的瞬间同步回位
+                        onCreate = { switcherCreateVisible = true },
+                        // 新建表单盖上来时本浮层缩小后退（分层动效与待办详情→编辑一致）
+                        covered = switcherCreateVisible,
+                        onDismiss = { switcherVisible = false },
+                        onSwitch = requestSwitch,
+                        onDelete = onDeleteSchedule,
+                        onExport = onExport,
+                        // 删除 / 新建落库回流窗口内整条 Haze 链退让（列表行增删即采样源重写）
+                        hazeEnabled = !switcherHazeRetreat.suspended,
+                    )
+                }
             }
             // 新建表单浮层：叠在切换课表之上（同待办详情→编辑的接线与动效）。
             // 确认创建 → 关表单回列表再走切换（脏则弹确认）；取消/返回只收表单
             var switcherCreateMounted by remember { mutableStateOf(false) }
             if (switcherCreateVisible) switcherCreateMounted = true
             if (switcherCreateMounted) {
-                NewScheduleSheet(
-                    visible = switcherCreateVisible,
-                    onDismissed = { switcherCreateMounted = false },
-                    onDismiss = { switcherCreateVisible = false },
-                    onConfirm = onCreateConfirm,
-                )
+                ScheduleOverlayTheme(overlayDarkTheme) {
+                    NewScheduleSheet(
+                        visible = switcherCreateVisible,
+                        onDismissed = { switcherCreateMounted = false },
+                        onDismiss = { switcherCreateVisible = false },
+                        onConfirm = onCreateConfirm,
+                    )
+                }
             }
 
             // 课表设置浮层：内容自设置页迁入（改即时提交仓库，失败 Toast）。
@@ -1778,29 +1804,32 @@ fun ScheduleScreen(
             var settingsSheetMounted by remember { mutableStateOf(false) }
             if (settingsSheetVisible) settingsSheetMounted = true
             if (settingsSheetMounted) {
-                ScheduleSettingsSheet(
-                    schedule = schedule,
-                    // 设置浮层只在编辑态打开：课程/调课草稿才是网格真源，合并输入取草稿；
-                    // 合并落库成功后同步回草稿，避免保存编辑用旧 span/旧节次覆盖结果
-                    mergeCourses = editSession?.courses ?: schedule.courses,
-                    adjustments = editSession?.adjustments ?: schedule.adjustments,
-                    repository = repository,
-                    visible = settingsSheetVisible,
-                    onDismissed = { settingsSheetMounted = false },
-                    onDismiss = { settingsSheetVisible = false },
-                    onCoursesMerged = { merged -> editSession?.replaceAll(merged) },
-                    onAdjustmentsMerged = { merged -> editSession?.replaceAdjustments(merged) },
-                    onOpenAdjustments = {
-                        adjustListMounted = true
-                        adjustListVisible = true
-                    },
-                    onOpenDayAdjust = {
-                        dayAdjustMounted = true
-                        dayAdjustVisible = true
-                    },
-                    extraCovered = adjustListVisible || adjustCourseId.isNotEmpty() ||
-                        dayAdjustVisible,
-                )
+                // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+                ScheduleOverlayTheme(overlayDarkTheme) {
+                    ScheduleSettingsSheet(
+                        schedule = schedule,
+                        // 设置浮层只在编辑态打开：课程/调课草稿才是网格真源，合并输入取草稿；
+                        // 合并落库成功后同步回草稿，避免保存编辑用旧 span/旧节次覆盖结果
+                        mergeCourses = editSession?.courses ?: schedule.courses,
+                        adjustments = editSession?.adjustments ?: schedule.adjustments,
+                        repository = repository,
+                        visible = settingsSheetVisible,
+                        onDismissed = { settingsSheetMounted = false },
+                        onDismiss = { settingsSheetVisible = false },
+                        onCoursesMerged = { merged -> editSession?.replaceAll(merged) },
+                        onAdjustmentsMerged = { merged -> editSession?.replaceAdjustments(merged) },
+                        onOpenAdjustments = {
+                            adjustListMounted = true
+                            adjustListVisible = true
+                        },
+                        onOpenDayAdjust = {
+                            dayAdjustMounted = true
+                            dayAdjustVisible = true
+                        },
+                        extraCovered = adjustListVisible || adjustCourseId.isNotEmpty() ||
+                            dayAdjustVisible,
+                    )
+                }
             }
 
             // 有效课表（编辑态 = 课程/调课草稿）：调课列表与编辑面板的校验口径。
@@ -1815,19 +1844,22 @@ fun ScheduleScreen(
             // 否则列表不渲染、设置浮层还因 extraCovered 停在「被覆盖」的缩小态
             if (adjustListVisible) adjustListMounted = true
             if (adjustListMounted) {
-                AdjustmentListSheet(
-                    visible = adjustListVisible,
-                    schedule = effectiveSchedule,
-                    covered = adjustCourseId.isNotEmpty(),
-                    onDismiss = { adjustListVisible = false },
-                    onDismissed = { adjustListMounted = false },
-                    onEdit = { adjustment ->
-                        adjustCourseId = adjustment.courseId
-                        adjustFromWeek = adjustment.fromWeek
-                        adjustExistingId = adjustment.id
-                    },
-                    onDelete = { adjustment -> editSession?.removeAdjustment(adjustment.id) },
-                )
+                // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+                ScheduleOverlayTheme(overlayDarkTheme) {
+                    AdjustmentListSheet(
+                        visible = adjustListVisible,
+                        schedule = effectiveSchedule,
+                        covered = adjustCourseId.isNotEmpty(),
+                        onDismiss = { adjustListVisible = false },
+                        onDismissed = { adjustListMounted = false },
+                        onEdit = { adjustment ->
+                            adjustCourseId = adjustment.courseId
+                            adjustFromWeek = adjustment.fromWeek
+                            adjustExistingId = adjustment.id
+                        },
+                        onDelete = { adjustment -> editSession?.removeAdjustment(adjustment.id) },
+                    )
+                }
             }
 
             // 调课编辑浮层：长按菜单 / 列表点击 / 点调课卡都汇到这里。
@@ -1841,37 +1873,40 @@ fun ScheduleScreen(
             if (adjustRequest != null) mountedAdjustRequest = adjustRequest
             mountedAdjustRequest?.let { request ->
                 key(request) {
-                    AdjustCourseSheet(
-                        visible = adjustRequest != null,
-                        schedule = effectiveSchedule,
-                        courseId = request.courseId,
-                        initialFromWeek = request.fromWeek,
-                        existingId = request.existingId.takeIf { it.isNotEmpty() },
-                        onDismiss = {
-                            adjustCourseId = ""
-                            adjustFromWeek = 0
-                            adjustExistingId = ""
-                        },
-                        onDismissed = { mountedAdjustRequest = null },
-                        onConfirm = { adjustment ->
-                            if (editSession?.adjustments?.any { it.id == adjustment.id } == true) {
-                                editSession.updateAdjustment(adjustment.id, adjustment)
-                            } else {
-                                editSession?.addAdjustment(adjustment)
-                            }
-                            adjustCourseId = ""
-                            adjustFromWeek = 0
-                            adjustExistingId = ""
-                        },
-                        onDelete = request.existingId.takeIf { it.isNotEmpty() }?.let { id ->
-                            {
-                                editSession?.removeAdjustment(id)
+                    // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+                    ScheduleOverlayTheme(overlayDarkTheme) {
+                        AdjustCourseSheet(
+                            visible = adjustRequest != null,
+                            schedule = effectiveSchedule,
+                            courseId = request.courseId,
+                            initialFromWeek = request.fromWeek,
+                            existingId = request.existingId.takeIf { it.isNotEmpty() },
+                            onDismiss = {
                                 adjustCourseId = ""
                                 adjustFromWeek = 0
                                 adjustExistingId = ""
-                            }
-                        },
-                    )
+                            },
+                            onDismissed = { mountedAdjustRequest = null },
+                            onConfirm = { adjustment ->
+                                if (editSession?.adjustments?.any { it.id == adjustment.id } == true) {
+                                    editSession.updateAdjustment(adjustment.id, adjustment)
+                                } else {
+                                    editSession?.addAdjustment(adjustment)
+                                }
+                                adjustCourseId = ""
+                                adjustFromWeek = 0
+                                adjustExistingId = ""
+                            },
+                            onDelete = request.existingId.takeIf { it.isNotEmpty() }?.let { id ->
+                                {
+                                    editSession?.removeAdjustment(id)
+                                    adjustCourseId = ""
+                                    adjustFromWeek = 0
+                                    adjustExistingId = ""
+                                }
+                            },
+                        )
+                    }
                 }
             }
 
@@ -1880,28 +1915,31 @@ fun ScheduleScreen(
             // 初值：原周 = 当前浏览周；原星期 = 浏览今周时取今天，否则周一
             if (dayAdjustVisible) dayAdjustMounted = true
             if (dayAdjustMounted) {
-                DayAdjustSheet(
-                    visible = dayAdjustVisible,
-                    schedule = effectiveSchedule,
-                    initialWeek = week.coerceIn(1, schedule.totalWeeks.coerceAtLeast(1)),
-                    initialDay = if (week == todayWeek) todayIso.isoDayOfWeek() else 1,
-                    onDismiss = { dayAdjustVisible = false },
-                    onDismissed = { dayAdjustMounted = false },
-                    onConfirm = { upserts, removals ->
-                        val session = editSession
-                        if (session != null) {
-                            removals.forEach(session::removeAdjustment)
-                            upserts.forEach { adjustment ->
-                                if (session.adjustments.any { it.id == adjustment.id }) {
-                                    session.updateAdjustment(adjustment.id, adjustment)
-                                } else {
-                                    session.addAdjustment(adjustment)
+                // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+                ScheduleOverlayTheme(overlayDarkTheme) {
+                    DayAdjustSheet(
+                        visible = dayAdjustVisible,
+                        schedule = effectiveSchedule,
+                        initialWeek = week.coerceIn(1, schedule.totalWeeks.coerceAtLeast(1)),
+                        initialDay = if (week == todayWeek) todayIso.isoDayOfWeek() else 1,
+                        onDismiss = { dayAdjustVisible = false },
+                        onDismissed = { dayAdjustMounted = false },
+                        onConfirm = { upserts, removals ->
+                            val session = editSession
+                            if (session != null) {
+                                removals.forEach(session::removeAdjustment)
+                                upserts.forEach { adjustment ->
+                                    if (session.adjustments.any { it.id == adjustment.id }) {
+                                        session.updateAdjustment(adjustment.id, adjustment)
+                                    } else {
+                                        session.addAdjustment(adjustment)
+                                    }
                                 }
                             }
-                        }
-                        dayAdjustVisible = false
-                    },
-                )
+                            dayAdjustVisible = false
+                        },
+                    )
+                }
             }
 
             // 长按卡片的上下文菜单（Popup 独立窗口，位置由卡片坐标决定）。
@@ -2012,48 +2050,54 @@ fun ScheduleScreen(
         // 导入浮层盖上来时本浮层缩小后退（分层动效同其他浮层叠层）
         if (newScheduleVisible) newScheduleMounted = true
         if (newScheduleMounted) {
-            NewScheduleSheet(
-                visible = newScheduleVisible,
-                onDismissed = { newScheduleMounted = false },
-                onDismiss = { newScheduleVisible = false },
-                onImport = { importSheetVisible = true },
-                covered = importSheetVisible,
-                onConfirm = { name, start, end ->
-                    scope.launch {
-                        when (val r = repository.createSchedule(name, start, end)) {
-                            // 无激活课表时 createSchedule 自动激活新课表，空态自行翻转为网格
-                            is ReadResult.Ok -> newScheduleVisible = false
-                            // 失败（名称非法等）走系统 Toast，表单保持原样便于修正
-                            is ReadResult.Err -> AppToasts.show(context, r.error.toEditMessage(context))
+            // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+            ScheduleOverlayTheme(overlayDarkTheme) {
+                NewScheduleSheet(
+                    visible = newScheduleVisible,
+                    onDismissed = { newScheduleMounted = false },
+                    onDismiss = { newScheduleVisible = false },
+                    onImport = { importSheetVisible = true },
+                    covered = importSheetVisible,
+                    onConfirm = { name, start, end ->
+                        scope.launch {
+                            when (val r = repository.createSchedule(name, start, end)) {
+                                // 无激活课表时 createSchedule 自动激活新课表，空态自行翻转为网格
+                                is ReadResult.Ok -> newScheduleVisible = false
+                                // 失败（名称非法等）走系统 Toast，表单保持原样便于修正
+                                is ReadResult.Err -> AppToasts.show(context, r.error.toEditMessage(context))
+                            }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
         // 导入课表浮层家族：编辑栏「导入」（有课表）与新建浮层「导入」卡（空态）共用同一
         // 宿主，挂在页面最末——组合序在所有浮层之后：子浮层与教务课表网页页画在最上层，
         // 返回键也先于本页其他浮层收到（网页页 → 确认框 → 输入浮层 → AI 识别 → 导入入口
-        // 浮层）。子浮层可见性/导入运行态/学校会话派生全由宿主自持，本页只持有入口浮层开关
-        ScheduleImportSheets(
-            visible = importSheetVisible,
-            onDismiss = { importSheetVisible = false },
-            repository = repository,
-            schools = schools,
-            aiChatRepository = aiChatRepository,
-            // AI 设置出口：宿主已收起自身浮层串（含入口浮层），本页直转设置页 AI 子页
-            onOpenAiSettings = onOpenAiSettings,
-            // 账号与同步出口：宿主已收起自身浮层串（含入口浮层），这里收切换浮层与
-            // 编辑态（整库回滚，同编辑栏取消）后转页
-            onOpenAccountSync = {
-                switcherVisible = false
-                if (editing) cancelEdit()
-                onOpenAccountSync()
-            },
-            onNavBarOverlayChange = { importNavOverlayActive = it },
-            onImported = onImportedSchedule,
-            aiWebTransition = aiWebTransition,
-            schoolWebTransition = schoolWebTransition,
-        )
+        // 浮层）。子浮层可见性/导入运行态/学校会话派生全由宿主自持，本页只持有入口浮层开关。
+        // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+        ScheduleOverlayTheme(overlayDarkTheme) {
+            ScheduleImportSheets(
+                visible = importSheetVisible,
+                onDismiss = { importSheetVisible = false },
+                repository = repository,
+                schools = schools,
+                aiChatRepository = aiChatRepository,
+                // AI 设置出口：宿主已收起自身浮层串（含入口浮层），本页直转设置页 AI 子页
+                onOpenAiSettings = onOpenAiSettings,
+                // 账号与同步出口：宿主已收起自身浮层串（含入口浮层），这里收切换浮层与
+                // 编辑态（整库回滚，同编辑栏取消）后转页
+                onOpenAccountSync = {
+                    switcherVisible = false
+                    if (editing) cancelEdit()
+                    onOpenAccountSync()
+                },
+                onNavBarOverlayChange = { importNavOverlayActive = it },
+                onImported = onImportedSchedule,
+                aiWebTransition = aiWebTransition,
+                schoolWebTransition = schoolWebTransition,
+            )
+        }
         // 脏草稿确认：切换/导入落库成功而有未保存草稿时弹出（requestSwitch 置
         // pendingSwitchId）。挂页面末尾（导入宿主之后）：导入落库关浮层串的同时弹出，
         // 确认框盖在退场中的浮层串上；返回键也先于其他浮层收到（优先级最高，同原
@@ -2212,10 +2256,25 @@ private fun EmptyScheduleContent(
     }
 }
 
+/**
+ * 课表页 OverlaySheet 家族的主题作用域（包裹浮层调用，不进页面内容）：课表页内容
+ * 随背景图颜色模式覆盖深浅（壁纸明暗 / 手动指定），浮层统一改取应用全局主题的深浅
+ * （[darkTheme] = MainActivity 的 app 级 light/dark），与壁纸无关；浮层上叠的选择卡
+ * 与输入卡位于浮层组合内，随所属浮层同源。长按菜单、淡入确认框这类小浮层不在此列，
+ * 仍跟课表页深浅。
+ */
+@Composable
+private fun ScheduleOverlayTheme(
+    darkTheme: Boolean,
+    content: @Composable () -> Unit,
+) {
+    FreshTheme(darkTheme = darkTheme, accent = MaterialTheme.themeAccent, content = content)
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun ScheduleScreenPreview() {
     FreshTheme {
-        ScheduleScreen()
+        ScheduleScreen(overlayDarkTheme = false)
     }
 }
