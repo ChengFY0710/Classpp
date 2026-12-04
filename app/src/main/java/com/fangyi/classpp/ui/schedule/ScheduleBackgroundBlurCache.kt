@@ -78,7 +78,14 @@ internal object ScheduleBlurCache {
         expectBackground: Boolean,
     ): ScheduleBlurredBitmaps? {
         synchronized(lock) {
-            if (memoryKey == key) return memoryValue
+            if (memoryKey == key) {
+                val memory = memoryValue
+                // 内存结论也要匹配「本次是否该有背景档」：模糊度极小、半径取整为 0 时烘焙
+                // 只产出卡片档，不能被当成合法的背景纹理返回（否则会一直显示清晰原图）
+                if (memory != null && (!expectBackground || memory.background != null)) {
+                    return memory
+                }
+            }
         }
         val dir = dir(context)
         val cardFile = File(dir, blurCacheFileName(key, CardSuffix))

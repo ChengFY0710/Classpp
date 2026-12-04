@@ -27,9 +27,9 @@ class ScheduleBackgroundBlurCacheTest {
 
     @Test
     fun `blurIsQuantizedToSliderStep`() {
-        // 滑条步进 1%：同一格内的浮点噪声不应让缓存失效
+        // 滑条步进 1%：同一格内的浮点噪声不应让缓存失效，相邻两格必须换键
         assertEquals(key(blur = 0.101f), key(blur = 0.104f))
-        assertEquals(key(blur = 0.1f), key(blur = 0.1f))
+        assertNotEquals(key(blur = 0.1f), key(blur = 0.11f))
         assertNotEquals(key(blur = 0.1f), key(blur = 0.2f))
     }
 

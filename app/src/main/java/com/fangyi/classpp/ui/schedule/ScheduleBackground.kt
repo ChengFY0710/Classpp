@@ -286,8 +286,11 @@ internal fun ScheduleBackgroundLayer(
             }
         }
     }
+    // 缓存命中的纹理不等效应落定：本次组合即接管底图。否则 holder 与 probing 在同一次
+    // 状态更新里到位，中间会有一帧落进下面的原图分支——旋转后 Coil 的内存缓存仍在时，
+    // 那一帧会画出全屏清晰图，随后硬切到模糊
+    val settled = if (textureCached) texture else settledTexture
     Box(modifier = modifier.fillMaxSize()) {
-        val settled = settledTexture
         if (settled != null) {
             // 预模糊位图：绘制期读共享滤镜，直接贴图（FillBounds 等价全屏拉伸）
             Box(
