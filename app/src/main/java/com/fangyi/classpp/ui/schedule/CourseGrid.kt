@@ -323,6 +323,9 @@ fun CourseGrid(
     // 课表样式（个性化页选择行，State 实例传递纪律同上）：值在下方读取一次，
     // 经 WeekPage/GridRow 传给各课程卡片
     cardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
+    // 课程卡片圆角（个性化页滑条，State 实例传递纪律同上）：值在下方读取一次为 Dp，
+    // 经 WeekPage/GridRow 传给各课程卡片与添加卡
+    cardCornerRadius: State<Float> = mutableStateOf(CourseCardCornerPreferences.DefaultRadius),
     // 课表页背景图是否在场：在场时网格底与退场层让出底色、日期带不再垫页面底、
     // 网格线改取 onPrimaryContainer，露出根层的背景图（见 background 槽）；
     // 课程卡另按 cardHazeState 走磨砂
@@ -354,6 +357,9 @@ fun CourseGrid(
     val showGridLinesOnGrid = showGridLines.value
     // 课表样式：同 showTeacher 在本组件读取一次，向下传纯枚举
     val cardStyleOnCard = cardStyle.value
+    // 卡片圆角：同 showTeacher 在本组件读取一次，向下传纯 Dp（圆角只影响卡片自身绘制，
+    // 不参与行高/页高推导）
+    val cornerRadius = cardCornerRadius.value.dp
     // 页面底：简约高级 background、明快清新 surface（与展开态顶栏带互换）
     val pageBackground = cardStyleOnCard.pageBackground()
     // 内容下限随教师开关、系统字号与网格线开关变；页高/跨节卡高度自动跟随
@@ -433,6 +439,7 @@ fun CourseGrid(
                 showTeacher = showTeacherOnCard,
                 showGridLines = showGridLinesOnGrid,
                 cardStyle = cardStyleOnCard,
+                cardCornerRadius = cornerRadius,
                 backgroundImageVisible = backgroundImageVisible,
                 cardHazeState = cardHazeState,
                 showDates = showDates,
@@ -485,6 +492,7 @@ fun CourseGrid(
                         showTeacher = showTeacherOnCard,
                         showGridLines = showGridLinesOnGrid,
                         cardStyle = cardStyleOnCard,
+                        cardCornerRadius = cornerRadius,
                         backgroundImageVisible = backgroundImageVisible,
                         cardHazeState = cardHazeState,
                         seamVisible = seamVisible,
@@ -559,6 +567,7 @@ private fun WeekExitLayer(
     showTeacher: Boolean,
     showGridLines: Boolean,
     cardStyle: ScheduleCardStyle,
+    cardCornerRadius: Dp,
     backgroundImageVisible: Boolean,
     // 课程卡磨砂的采样源：无背景图时为 null（卡保持不透明）
     cardHazeState: HazeState?,
@@ -628,6 +637,7 @@ private fun WeekExitLayer(
                     showTeacher = showTeacher,
                     showGridLines = showGridLines,
                     cardStyle = cardStyle,
+                    cardCornerRadius = cardCornerRadius,
                     backgroundImageVisible = backgroundImageVisible,
                     cardHazeState = cardHazeState,
                     seamVisible = seamVisible,
@@ -680,6 +690,8 @@ private fun WeekPage(
     showTeacher: Boolean,
     showGridLines: Boolean,
     cardStyle: ScheduleCardStyle,
+    // 课程卡与添加卡的圆角（个性化页滑条，[CourseGrid] 读取后下传）
+    cardCornerRadius: Dp,
     // 背景图在场：日期带不再垫页面底（图片整幅透出），网格线改取 onPrimaryContainer
     backgroundImageVisible: Boolean,
     // 课程卡磨砂的采样源（只含背景图）；null = 无背景图，卡保持不透明
@@ -751,6 +763,7 @@ private fun WeekPage(
                     rowHeight = rowHeights[index],
                     showTeacher = showTeacher,
                     showGridLines = showGridLines,
+                    cardCornerRadius = cardCornerRadius,
                     backgroundImageVisible = backgroundImageVisible,
                     cardHazeState = cardHazeState,
                     cardStyle = cardStyle,
@@ -802,6 +815,7 @@ private fun WeekPage(
                                     showTeacher = showTeacher,
                                     style = cardStyle,
                                     endTime = timeSlots[lastIdx].endTime,
+                                    cornerRadius = cardCornerRadius,
                                     // 背景图在场：跨节卡与单节卡同样磨砂
                                     hazeState = cardHazeState,
                                     // 必须 required：单元格内容区最高只有一行（行高 − 内边距），
@@ -1000,6 +1014,8 @@ private fun GridRow(
     rowHeight: Dp,
     showTeacher: Boolean,
     showGridLines: Boolean,
+    // 课程卡与添加卡的圆角（个性化页滑条，WeekPage 下传）
+    cardCornerRadius: Dp,
     // 背景图在场：网格线改取 onPrimaryContainer（照片上更稳）
     backgroundImageVisible: Boolean,
     // 课程卡磨砂的采样源；null = 无背景图，卡保持不透明
@@ -1053,7 +1069,8 @@ private fun GridRow(
                     course == null && addCardsMounted && !covered -> AddCourseCard(
                         slot = slot,
                         onClick = add ?: {},
-                        // 背景图在场：添加卡与课程卡同样磨砂
+                        // 添加卡与课程卡同圆角、同磨砂
+                        cornerRadius = cardCornerRadius,
                         hazeState = cardHazeState,
                         // 长按粘贴菜单的锚点取添加卡片自身窗口坐标（填满格 = 格坐标）；
                         // 回调仅在编辑态传入（同下方课程卡），菜单是否弹出由调用方按剪贴板决定
@@ -1086,6 +1103,7 @@ private fun GridRow(
                         slot = slot,
                         showTeacher = showTeacher,
                         style = cardStyle,
+                        cornerRadius = cardCornerRadius,
                         // 背景图在场：单节卡磨砂（与跨节卡、日期带下的卡同一处理）
                         hazeState = cardHazeState,
                         modifier = Modifier

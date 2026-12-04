@@ -87,6 +87,7 @@ import com.fangyi.classpp.ui.note.TodoInboxPreferences
 import com.fangyi.classpp.ui.note.TodoScreen
 import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
+import com.fangyi.classpp.ui.schedule.CourseCardCornerPreferences
 import com.fangyi.classpp.ui.schedule.DayImageSnapshot
 import com.fangyi.classpp.ui.schedule.GridLinePreferences
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
@@ -318,6 +319,8 @@ class MainActivity : ComponentActivity() {
         // 课程卡片高度倍率：与主题同为 SharedPreferences 真源，冷启动读一次
         // （load 内按范围钳制；旧版本存的绝对 dp 行高在 load 内自动换算迁移）
         val savedCardScales = CardHeightPreferences.load(this)
+        // 课程卡片圆角半径（dp）：同为 SharedPreferences 真源，冷启动读一次（load 内钳范围）
+        val savedCardCornerRadius = CourseCardCornerPreferences.load(this)
         // 课程卡片「显示教师」开关：同为 SharedPreferences 真源，冷启动读一次
         val savedShowTeacher = TeacherDisplayPreferences.load(this)
         // 课表网格线显示开关：同为 SharedPreferences 真源，冷启动读一次
@@ -402,6 +405,20 @@ class MainActivity : ComponentActivity() {
                 snapshotFlow { cardHeightsState.value }
                     .debounce(CardHeightSettleMillis)
                     .collect { gridCardHeightsState.value = it }
+            }
+            // 课程卡片圆角状态：prefs 真源、重建时重读；即时态喂个性化页滑条（全程跟手），
+            // 去抖态喂课表页网格——网格在设置页覆盖层背后仍常驻组合，拖动中逐帧改圆角
+            // 会让所有课程卡白重组，停顿落定后一次性应用（与 cardHeights 同一条纪律）。
+            // 落盘同拍去抖：拖动中只改内存
+            val cardCornerRadiusState = remember { mutableStateOf(savedCardCornerRadius) }
+            val gridCardCornerRadiusState = remember { mutableStateOf(savedCardCornerRadius) }
+            LaunchedEffect(cardCornerRadiusState, gridCardCornerRadiusState) {
+                snapshotFlow { cardCornerRadiusState.value }
+                    .debounce(CardHeightSettleMillis)
+                    .collect { radius ->
+                        gridCardCornerRadiusState.value = radius
+                        CourseCardCornerPreferences.save(this@MainActivity, radius)
+                    }
             }
             // 「显示教师」开关状态：prefs 真源、重建时重读；布尔翻转无连续变化，
             // 落盘在回调里即时完成（同 themeMode），无需去抖
@@ -668,6 +685,10 @@ class MainActivity : ComponentActivity() {
                     }
                     val onSettingsCardHeightsChange = remember {
                         { scales: CardHeightScales -> cardHeightsState.value = scales }
+                    }
+                    // 只改内存即时生效；落盘与网格跟随由上方去抖 LaunchedEffect 完成
+                    val onSettingsCardCornerRadiusChange = remember {
+                        { radius: Float -> cardCornerRadiusState.value = radius }
                     }
                     val onSettingsShowTeacherChange = remember {
                         { show: Boolean ->
@@ -1127,6 +1148,8 @@ class MainActivity : ComponentActivity() {
                                                         showGridLines = showGridLinesState,
                                                         // 课表样式（个性化页选择行写入）：顶栏与课程卡配色
                                                         cardStyle = scheduleCardStyleState,
+                                                        // 卡片圆角读去抖跟随态（拖动滑条不带动网格逐帧重组）
+                                                        cardCornerRadius = gridCardCornerRadiusState,
                                                         // 课表页背景图（个性化页「课表背景图」写入）
                                                         scheduleBackground = scheduleBackgroundState,
                                                         // 跟随台历图片的首帧快照（日程页快照投影）
@@ -1273,6 +1296,9 @@ class MainActivity : ComponentActivity() {
                                 cardHeights = cardHeightsState,
                                 // 只改内存即时生效；落盘由上方 LaunchedEffect 去抖完成
                                 onCardHeightsChange = onSettingsCardHeightsChange,
+                                cardCornerRadius = cardCornerRadiusState,
+                                // 只改内存即时生效；落盘与网格跟随由上方 LaunchedEffect 去抖完成
+                                onCardCornerRadiusChange = onSettingsCardCornerRadiusChange,
                                 showTeacher = showTeacherState,
                                 // 只改内存即时生效 + 即时落盘（布尔翻转无连续变化，无需去抖）
                                 onShowTeacherChange = onSettingsShowTeacherChange,

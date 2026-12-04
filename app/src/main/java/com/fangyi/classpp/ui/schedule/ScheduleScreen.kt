@@ -197,6 +197,9 @@ fun ScheduleScreen(
     // 课表样式（MainActivity 持有、个性化页写入）：State 实例透传纪律同上。
     // 网格在 CourseGrid 内读取（叶片读值），顶栏只需离散切换的纯枚举
     cardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
+    // 课程卡片圆角（MainActivity 持有、个性化页滑条写入）：State 实例透传纪律同上，
+    // 值只在 CourseGrid 内读取
+    cardCornerRadius: State<Float> = mutableStateOf(CourseCardCornerPreferences.DefaultRadius),
     // 课表页背景图设置（MainActivity 持有、个性化页写入）：背景是整页离散切换，
     // 模式/图片变化时本屏随整体重组一次，值在组合期读取
     scheduleBackground: State<ScheduleBackgroundSettings> =
@@ -1101,6 +1104,7 @@ fun ScheduleScreen(
                     showTeacher = showTeacher,
                     showGridLines = showGridLines,
                     cardStyle = cardStyle,
+                    cardCornerRadius = cardCornerRadius,
                     // 背景图在场：网格底/日期带让出底色，根层画背景图（与网格同处
                     // 本组件的 Haze 采样节点，折叠顶栏模糊能采到图片）
                     backgroundImageVisible = backgroundImageVisible,

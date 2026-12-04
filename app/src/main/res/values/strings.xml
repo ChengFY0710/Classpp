@@ -627,6 +627,9 @@
     <string name="card_height_desc">随每节课时间自动伸缩</string>
     <string name="card_height_default">默认</string>
     <string name="card_height_value">%1$d%%</string>
+    <string name="card_corner_label">课程卡片圆角</string>
+    <string name="card_corner_desc">越大越圆润</string>
+    <string name="card_corner_value">%1$ddp</string>
     <string name="show_teacher">显示教师</string>
     <string name="show_grid_lines">显示网格线</string>
     <string name="schedule_card_style">课表样式</string>

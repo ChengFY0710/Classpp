@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.freshui.effect.hazeCardStyle
@@ -55,11 +55,11 @@ import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.darkened
 import com.fangyi.freshui.theme.isDarkTheme
+import com.kyant.shapes.RoundedRectangle
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
 
-private val CardShape = RoundedCornerShape(6.dp)
 private val BarWidth = 3.dp
 
 /** 背景图在场时的磨砂卡：卡底保留原色但只留 60% 不透明度，露出卡下模糊后的照片 */
@@ -300,6 +300,10 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
  * 模糊，再叠半透明卡底（原卡色 ×[CardFrostAlpha]）；模糊层在卡底之下，文字/竖条仍是实色。
  * 纱色：「简约高级」沿用主题白/黑纱（18%）；「明快清新」改取当前板课程色（置灰卡随
  * [barColor] 变灰纱），浓度加深一档（[CardFrostCourseTintAlpha]）。
+ *
+ * [cornerRadius] = 卡片圆角（个性化页「课程卡片圆角」滑条，经 CourseGrid 下传）：走
+ * shapes 库 [RoundedRectangle] 的连续曲率圆滑圆角（闭合、裁剪与按压反馈三处同形），
+ * 默认 [CourseCardCornerPreferences.DefaultRadius] 与接入滑条前的 6dp 观感一致。
  */
 @Composable
 fun CourseCard(
@@ -311,8 +315,11 @@ fun CourseCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     endTime: String = slot.endTime,
+    cornerRadius: Dp = CourseCardCornerPreferences.DefaultRadius.dp,
     hazeState: HazeState? = null,
 ) {
+    // shapes 库连续曲率形状：equals 稳定，半径不变时重组恒得同一实例
+    val cardShape = remember(cornerRadius) { RoundedRectangle(cornerRadius) }
     val inactiveColor = MaterialTheme.freshColors.negative
     val dark = MaterialTheme.isDarkTheme
     val freshStyle = style == ScheduleCardStyle.BrightFresh
@@ -394,9 +401,9 @@ fun CourseCard(
         )
         else -> Modifier
     }
-    // 按压反馈只在真的可点时接，且接在 clip 之前：缩放连圆角裁剪一起放大，提亮范围与 CardShape 对齐
+    // 按压反馈只在真的可点时接，且接在 clip 之前：缩放连圆角裁剪一起放大，提亮范围与卡形对齐
     val pressModifier = if (onLongClick != null || onClick != null) {
-        Modifier.pressFeedback(interactionSource = pressInteraction, shape = CardShape)
+        Modifier.pressFeedback(interactionSource = pressInteraction, shape = cardShape)
     } else {
         Modifier
     }
@@ -404,7 +411,7 @@ fun CourseCard(
     Row(
         modifier = modifier
             .then(pressModifier)
-            .clip(CardShape)
+            .clip(cardShape)
             // 磨砂层画在卡底之下：采样背景图专用源（只含图片），先模糊再叠半透明卡底，
             // 于是卡面是「磨砂玻璃」、卡上文字仍是实色
             .then(
@@ -632,6 +639,9 @@ internal fun addCardContentHeightDp(
  * [hazeState] 非空 = 课表页背景图在场：与 [CourseCard] 同配方磨砂——卡下先画背景图专用源
  * 的模糊，半透明卡底（`surface` ×[CardFrostAlpha]）+ 主题白/黑纱（[CardFrostTintAlpha]）；
  * 添加卡没有课程色，两种课表样式都用中性纱色。
+ *
+ * [cornerRadius] 与 [CourseCard] 同源：个性化页「课程卡片圆角」滑条下传，添加卡与课程卡
+ * 圆角观感一致。
  */
 @Composable
 fun AddCourseCard(
@@ -639,8 +649,10 @@ fun AddCourseCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    cornerRadius: Dp = CourseCardCornerPreferences.DefaultRadius.dp,
     hazeState: HazeState? = null,
 ) {
+    val cardShape = remember(cornerRadius) { RoundedRectangle(cornerRadius) }
     // 按压与点击同源共用按压源（涟漪由按压反馈取代）
     val pressInteraction = remember { MutableInteractionSource() }
     val clickModifier = if (onLongClick != null) {
@@ -670,12 +682,12 @@ fun AddCourseCard(
     }
     BoxWithConstraints(
         modifier = modifier
-            // 按压反馈接在 clip 之前：缩放连圆角裁剪一起放大，提亮范围与 CardShape 对齐
+            // 按压反馈接在 clip 之前：缩放连圆角裁剪一起放大，提亮范围与卡形对齐
             .pressFeedback(
                 interactionSource = pressInteraction,
-                shape = CardShape,
+                shape = cardShape,
             )
-            .clip(CardShape)
+            .clip(cardShape)
             .then(
                 if (hazeState != null) {
                     Modifier.hazeBlur(

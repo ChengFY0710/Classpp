@@ -58,6 +58,7 @@ import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
 import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
+import com.fangyi.classpp.ui.schedule.CourseCardCornerPreferences
 import com.fangyi.classpp.ui.schedule.DefaultTimeSlots
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
@@ -98,7 +99,9 @@ import kotlin.math.roundToInt
  * 滑条可调下限 = 当前课表最短一节与「显示教师」开关触发卡片最低高度所需倍率，
  * 见 [ScheduleSection]；
  * 5 天 / 7 天模式各存一份，由 [repository] 激活课表的天数决定当前编辑哪份）
- * 与「显示教师」开关（[showTeacher] / [onShowTeacherChange]，控制课程卡片上教师行的显隐）；
+ * 与课程卡片圆角滑条（[cardCornerRadius] / [onCardCornerRadiusChange]，0–16dp、
+ * 默认 6dp，走 shapes 库连续曲率圆滑圆角，见 [ScheduleSection]）
+ * 及「显示教师」开关（[showTeacher] / [onShowTeacherChange]，控制课程卡片上教师行的显隐）；
  * 背景图在场时另有「课表颜色模式」选择行（[scheduleColorMode] /
  * [onScheduleColorModeChange]，跟随壁纸/浅色/深色，见 [ScheduleSection]）。
  * 「待办」分组为收集箱「瀑布流视图」开关（[todoMasonry] / [onTodoMasonryChange]）：
@@ -127,6 +130,9 @@ fun PersonalizationScreen(
     // 拖动滑条时本页整体 skip，只有滑条卡片子树每帧重组
     cardHeights: State<CardHeightScales> = mutableStateOf(CardHeightScales()),
     onCardHeightsChange: (CardHeightScales) -> Unit = {},
+    // 课程卡片圆角（dp；State 实例透传纪律同上，值只在 ScheduleSection 叶子内读）
+    cardCornerRadius: State<Float> = mutableStateOf(CourseCardCornerPreferences.DefaultRadius),
+    onCardCornerRadiusChange: (Float) -> Unit = {},
     // 课程卡片「显示教师」开关（State 实例透传纪律同上）
     showTeacher: State<Boolean> = mutableStateOf(true),
     onShowTeacherChange: (Boolean) -> Unit = {},
@@ -218,6 +224,7 @@ fun PersonalizationScreen(
                         epoch = freezeEpoch,
                         inputs = listOf(
                             cardHeights.value,
+                            cardCornerRadius.value,
                             showTeacher.value,
                             showGridLines.value,
                             scheduleCardStyle.value,
@@ -270,6 +277,8 @@ fun PersonalizationScreen(
                     slots = slots,
                     cardHeights = cardHeights,
                     onCardHeightsChange = onCardHeightsChange,
+                    cardCornerRadius = cardCornerRadius,
+                    onCardCornerRadiusChange = onCardCornerRadiusChange,
                     showTeacher = showTeacher,
                     onShowTeacherChange = onShowTeacherChange,
                     showGridLines = showGridLines,
@@ -400,15 +409,19 @@ private fun GeneralSection(
 }
 
 /**
- * 「课表」分组：课程卡片高度滑条 + 「显示教师」「显示网格线」双开关 + 课表样式选择行，
- * 滑条与开关卡、样式卡各占一张独立卡片（CardSection 卡间距分隔）。滑条调节**用户倍率**
+ * 「课表」分组：课程卡片高度滑条 + 课程卡片圆角滑条 + 「显示教师」「显示网格线」双开关
+ * + 课表样式选择行，两条滑条同卡（「卡片外观」），开关卡与样式卡各占一张独立卡片
+ * （CardSection 卡间距分隔）。高度滑条调节**用户倍率**
  * （可存储范围 [CardHeightPreferences.Range]，0.1–1.5，默认 1.0 = 基准行高）：网格行高
  * 随每节课实际时长伸缩（见 [com.fangyi.classpp.ui.schedule.slotRowHeight]），倍率整体缩放。
  * 可调下限由当前课表最短一节、「显示教师」与「显示网格线」开关共同决定（[cardHeightMinScale]）：它是让卡片高度
  * 刚好触发当前最低高度的倍率，再低只会让短节被行高下限钳住、更长节继续缩小而破坏时间比例。
  * 显示值与网格渲染都不低于该下限；自动抬高不写库，课表变长/短节移除后自动回落。
  * 值等于 100% 时右上显示「默认」，否则显示百分比。5 天 / 7 天模式各存一份倍率
- * （[daysPerWeek] 决定当前编辑哪份），切换模式互不覆盖。开关控制课程卡片上教师行的显隐
+ * （[daysPerWeek] 决定当前编辑哪份），切换模式互不覆盖。圆角滑条（[cardCornerRadius] /
+ * [onCardCornerRadiusChange]）为全局单值 0–16dp、默认 6dp，以 1dp 为步进，右上显示
+ * 「6dp」形式的当前值；课程卡与编辑态添加卡共用同一圆角（shapes 库连续曲率）。
+ * 开关控制课程卡片上教师行的显隐
  * （[TeacherDisplayPreferences]），关闭后地点行上移、行高预算自动归还课程名/地点，
  * 最低高度（60→44dp）与滑条下限同步降低。网格线开关（[com.fangyi.classpp.ui.schedule.GridLinePreferences]）
  * 控制课表页列分隔、行分隔、日期带分隔线与翻页接缝线的显隐，默认开启。
@@ -430,6 +443,8 @@ private fun ScheduleSection(
     slots: List<TimeSlot>,
     cardHeights: State<CardHeightScales>,
     onCardHeightsChange: (CardHeightScales) -> Unit,
+    cardCornerRadius: State<Float>,
+    onCardCornerRadiusChange: (Float) -> Unit,
     showTeacher: State<Boolean>,
     onShowTeacherChange: (Boolean) -> Unit,
     showGridLines: State<Boolean>,
@@ -444,6 +459,9 @@ private fun ScheduleSection(
 ) {
     // 值读取点（叶子）：拖动时只有本函数及其子树（卡片/滑条）每帧重组
     val sevenDay = daysPerWeek > 5
+    // 圆角滑条值与课表页网格读取的状态是两份（网格只读去抖后的跟随态），
+    // 这里读即时态保证滑条全程跟手
+    val cornerRadiusDp = cardCornerRadius.value
     val showTeacherOnCard = showTeacher.value
     val showGridLinesOnGrid = showGridLines.value
     val cardStyleOnCard = scheduleCardStyle.value
@@ -526,6 +544,28 @@ private fun ScheduleSection(
                     // 下限高于 100% 时默认标记/吸附点跟着抬到下限，避免吸附出不可选的值
                     defaultValue = maxOf(CardHeightPreferences.DefaultScale, minScale),
                     valueRange = valueRange,
+                ),
+                // 课程卡片圆角：0–16dp（默认 6dp，与接入滑条前的固定圆角一致），
+                // 以 1dp 为步进；拖动即时生效，网格侧读去抖后的跟随态（见 MainActivity）
+                SettingsCardItem.Slider(
+                    label = stringResource(R.string.card_corner_label),
+                    description = stringResource(R.string.card_corner_desc),
+                    value = cornerRadiusDp,
+                    onValueChange = { value ->
+                        val rounded = value.roundToInt().toFloat()
+                        onCardCornerRadiusChange(
+                            rounded.coerceIn(
+                                CourseCardCornerPreferences.Range.start,
+                                CourseCardCornerPreferences.Range.endInclusive,
+                            ),
+                        )
+                    },
+                    valueText = stringResource(
+                        R.string.card_corner_value,
+                        cornerRadiusDp.roundToInt(),
+                    ),
+                    defaultValue = CourseCardCornerPreferences.DefaultRadius,
+                    valueRange = CourseCardCornerPreferences.Range,
                 ),
             ),
         )

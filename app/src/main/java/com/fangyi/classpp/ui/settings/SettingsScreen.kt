@@ -52,6 +52,7 @@ import com.fangyi.freshui.motion.ProvideOverscroll
 import com.fangyi.freshui.motion.rememberPageOverlayTransitionState
 import com.fangyi.freshui.motion.rubberBandVerticalScroll
 import com.fangyi.classpp.ui.schedule.CardHeightScales
+import com.fangyi.classpp.ui.schedule.CourseCardCornerPreferences
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.ScheduleColorMode
@@ -245,6 +246,9 @@ fun SettingsScreen(
     // State 实例透传（本层不读 .value）：滑条拖动时本屏与个性化页整体 skip，只重组值的叶子
     cardHeights: State<CardHeightScales> = mutableStateOf(CardHeightScales()),
     onCardHeightsChange: (CardHeightScales) -> Unit = {},
+    // 课程卡片圆角（dp；同 cardHeights 的透传纪律）
+    cardCornerRadius: State<Float> = mutableStateOf(CourseCardCornerPreferences.DefaultRadius),
+    onCardCornerRadiusChange: (Float) -> Unit = {},
     // 课程卡片「显示教师」开关（同 cardHeights 的透传纪律）
     showTeacher: State<Boolean> = mutableStateOf(true),
     onShowTeacherChange: (Boolean) -> Unit = {},
@@ -616,6 +620,8 @@ fun SettingsScreen(
                                                 repository = repository,
                                                 cardHeights = cardHeights,
                                                 onCardHeightsChange = onCardHeightsChange,
+                                                cardCornerRadius = cardCornerRadius,
+                                                onCardCornerRadiusChange = onCardCornerRadiusChange,
                                                 showTeacher = showTeacher,
                                                 onShowTeacherChange = onShowTeacherChange,
                                                 showGridLines = showGridLines,
