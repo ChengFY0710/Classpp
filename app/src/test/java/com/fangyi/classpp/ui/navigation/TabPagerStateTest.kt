@@ -1,10 +1,14 @@
 package com.fangyi.classpp.ui.navigation
 
 import androidx.compose.runtime.saveable.SaverScope
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -48,5 +52,20 @@ class TabPagerStateTest {
 
         assertEquals(AppTab.Todo, state.selectedTab)
         assertSame(state.transitionFor(AppTab.Todo), state.transitionFor(AppTab.Todo))
+    }
+
+    @Test
+    fun firstDrawSignalIsOneShotAndIdempotent() = runBlocking {
+        val page = TabPageState(0f)
+
+        assertFalse(page.hasDrawn)
+        // 未置位：限时等待落空（selectTab 侧有超时兜底，不会无限等）
+        assertNull(withTimeoutOrNull(20) { page.awaitDrawn() })
+
+        page.markDrawn()
+        page.markDrawn() // 幂等
+
+        assertTrue(page.hasDrawn)
+        assertNotNull(withTimeoutOrNull(20) { page.awaitDrawn() })
     }
 }

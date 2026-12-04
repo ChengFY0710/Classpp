@@ -293,6 +293,8 @@ fun AISettingsScreen(
                         glassBackdrop = glassBackdrop,
                         topPadding = topBarHeight + TopBarContentGap,
                         bottomPadding = navBarPadding + SheetBottomSlack,
+                        // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
+                        scrollBlocked = settingsTransforming,
                     ) {
                         // Keystore 不可用：置顶提示（Key 无法保存，连接与方案仍可落盘）
                         if (!secureAvailable) {

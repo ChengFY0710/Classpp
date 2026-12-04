@@ -152,6 +152,8 @@ fun AboutScreen(
                 glassBackdrop = glassBackdrop,
                 topPadding = topBarHeight + TopBarContentGap,
                 bottomPadding = navBarPadding + SheetBottomSlack,
+                // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
+                scrollBlocked = settingsTransforming,
             ) {
                 // 顶部无题分组：应用信息 + 作者 + 版本（检查更新 / 更新日志）+ 致谢，组内卡间距走默认
                 CardSection {

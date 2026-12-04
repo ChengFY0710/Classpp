@@ -250,6 +250,8 @@ fun PersonalizationScreen(
                 glassBackdrop = glassBackdrop,
                 topPadding = topBarHeight + TopBarContentGap,
                 bottomPadding = navBarPadding + SheetBottomSlack,
+                // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
+                scrollBlocked = settingsTransforming,
             ) {
                 ColorModeSection(
                     mode = themeMode,

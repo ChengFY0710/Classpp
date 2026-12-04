@@ -81,6 +81,7 @@ import com.fangyi.classpp.ui.navigation.AppTab
 import com.fangyi.classpp.ui.navigation.BottomNavBar
 import com.fangyi.classpp.ui.navigation.NavBarTransitionHeadroom
 import com.fangyi.classpp.ui.navigation.TabPager
+import com.fangyi.classpp.ui.navigation.TabPagerState
 import com.fangyi.classpp.ui.navigation.rememberTabPagerState
 import com.fangyi.classpp.ui.note.LocalTodoSourceBadges
 import com.fangyi.classpp.ui.note.TodoInboxPreferences
@@ -794,12 +795,19 @@ class MainActivity : ComponentActivity() {
                     }
 
                     // 首帧之后空闲预热：提前组合其余页面并录好停靠冻结帧，首次切页只剩
-                    // 矩阵动画 + 整帧重放。日程页依赖预读快照，等它就绪再预热（此时页面
-                    // 才能完整组合，冻结帧才录得到真实画面）。已挂载/选中的页自动跳过
+                    // 矩阵动画 + 整帧重放。依赖拆分：待办/课表页只依赖容器（仓库为 null
+                    // 时页面只画加载指示，提前预热没有意义），日程页才依赖预读快照
+                    // dayInitial（快照就绪前 Agenda 分支根本不组合 DayScreen）。
+                    // 两段互斥列表，prewarm 内部对 mountedTabs 判重，并发安全
+                    LaunchedEffect(pagerState, repository, todoRepository) {
+                        if (repository == null || todoRepository == null) return@LaunchedEffect
+                        withFrameNanos { }
+                        pagerState.prewarm(listOf(AppTab.Todo, AppTab.Timetable))
+                    }
                     LaunchedEffect(pagerState, dayInitial) {
                         if (dayInitial == null) return@LaunchedEffect
                         withFrameNanos { }
-                        pagerState.prewarm(listOf(AppTab.Agenda, AppTab.Todo, AppTab.Timetable))
+                        pagerState.prewarm(listOf(AppTab.Agenda))
                     }
 
                     // 设置页覆盖层预热帧：等 tab 预热与首批重录落定后再做，避免与切页/
@@ -1036,22 +1044,16 @@ class MainActivity : ComponentActivity() {
                     // 系统栏外观：主题切换（含设置页即时改选）后重设；enableEdgeToEdge 幂等。
                     // 课表页颜色模式覆盖时（选中课表页、无根级浮层遮挡），状态栏/导航栏图标
                     // 跟随课表页深浅；其余情况跟全局主题（DayScreen 在日程页内按台历状态
-                    // 再覆写状态栏图标）。根部每次重组都重写，内层覆写不会被此处打回
-                    val systemBarsDark = if (
-                        pagerState.selectedTab == AppTab.Timetable &&
-                        scheduleOverrideDark != null &&
-                        !showSettings && !aiChatMounted
-                    ) {
-                        scheduleOverrideDark
-                    } else {
-                        darkTheme
-                    }
-                    SideEffect {
-                        this@MainActivity.enableEdgeToEdge(
-                            statusBarStyle = systemBarStyle(systemBarsDark),
-                            navigationBarStyle = systemBarStyle(systemBarsDark),
-                        )
-                    }
+                    // 再覆写状态栏图标）。宿主每次重组都重写，内层覆写不会被此处打回；
+                    // selectedTab 收进宿主内读取，切 tab 不再让屏幕级 lambda 整体失效
+                    SystemBarsEffect(
+                        activity = this@MainActivity,
+                        pagerState = pagerState,
+                        scheduleOverrideDark = scheduleOverrideDark,
+                        settingsOpen = showSettings,
+                        aiChatMounted = aiChatMounted,
+                        globalDark = darkTheme,
+                    )
 
                     // 设置页覆盖层完整转场（ui.motion 的 PageOverlayTransition）：下层让位视差、
                     // 压暗遮罩、右滑进出场与转场期左缘圆角都在其中，与个性化子页共用同一实现
@@ -1105,9 +1107,15 @@ class MainActivity : ComponentActivity() {
                                                     DayScreen(
                                                         initialData = initial,
                                                         modifier = pageModifier,
-                                                        // 仅用于状态栏图标在非 Agenda tab 恢复主题默认；
-                                                        // 不参与转场，也不改导航栏布局
-                                                        active = tab == pagerState.selectedTab,
+                                                        // 是否选中 tab：State 形态透传——组合期只建
+                                                        // 派生状态，真实读取收在日程页内部的小宿主
+                                                        //（视差/状态栏/预优化/手势门控），切 tab 不再
+                                                        // 让本页函数体重组
+                                                        active = remember(tab) {
+                                                            derivedStateOf {
+                                                                tab == pagerState.selectedTab
+                                                            }
+                                                        },
                                                         // 日历卡待办小点的数据源（网格窗口内取覆盖日期）
                                                         todoRepository = todoRepository,
                                                         // 上课提醒卡数据源：今天该上的课 + 当前时刻 →
@@ -1395,6 +1403,40 @@ private fun systemBarStyle(dark: Boolean): SystemBarStyle =
     } else {
         SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
     }
+
+/**
+ * 系统栏加载微宿主：[TabPagerState.selectedTab] 的读取收进独立 restart scope——
+ * 切 tab 只失效这里，承载页面世界的屏幕级内容 lambda 不再每次切换都重跑组合入口。
+ * 保留 SideEffect（而非一次性 LaunchedEffect）：每次重组都重写系统栏，日程页等
+ * 内层覆写不会被打回；选中页 / 课表深浅覆盖 / 设置页与 AI 浮层在场态 / 全局深浅
+ * 任一变化时宿主重组并重新断言，覆盖范围与原根部逻辑一致。
+ */
+@Composable
+private fun SystemBarsEffect(
+    activity: ComponentActivity,
+    pagerState: TabPagerState,
+    scheduleOverrideDark: Boolean?,
+    settingsOpen: Boolean,
+    aiChatMounted: Boolean,
+    globalDark: Boolean,
+) {
+    // 只在本小作用域内读 selectedTab：写在调用点会让屏幕级 lambda 整体失效
+    val dark = if (
+        pagerState.selectedTab == AppTab.Timetable &&
+        scheduleOverrideDark != null &&
+        !settingsOpen && !aiChatMounted
+    ) {
+        scheduleOverrideDark
+    } else {
+        globalDark
+    }
+    SideEffect {
+        activity.enableEdgeToEdge(
+            statusBarStyle = systemBarStyle(dark),
+            navigationBarStyle = systemBarStyle(dark),
+        )
+    }
+}
 
 /**
  * 底部导航栏的壁纸联动配色：两个联动页各自把「壁纸深浅」贡献给导航栏明暗——

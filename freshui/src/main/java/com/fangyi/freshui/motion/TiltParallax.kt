@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +40,7 @@ import kotlin.math.exp
  * 才被唤醒——运动全程满帧率、静止零帧开销。位移只在 [tiltParallax] 的 graphicsLayer
  * 里读，倾斜全程零重组。
  *
- * 传感器注册由 [rememberTiltParallax] 全权管理：页面侧门控 [active]、用户开关
+ * 传感器注册由 [TiltParallaxEffects] 全权管理：页面侧门控 active、用户开关
  * [enabled]、生命周期 RESUMED 与设备有传感器同时满足才注册，任一失效即注销——
  * active 失效（浮层打开/切后台/离开 01）画面**定格原地**不跳变，enabled 失效
  * （用户关开关）平滑滑回中心；后台零传感器耗电不依赖调用方自觉。重力传感器
@@ -116,7 +117,7 @@ class TiltParallaxState {
 
     /**
      * 消费一帧重力采样（m/s²，设备自然竖屏坐标系；加速度计回退时应先做重力分离滤波
-     * 再喂进来）。只算目标、不写渲染值，注册/滤波归 [rememberTiltParallax] 管。
+     * 再喂进来）。只算目标、不写渲染值，注册/滤波归 [TiltParallaxEffects] 管。
      */
     fun consume(gravityX: Float, gravityY: Float) {
         val nx = gravityX / GravityNorm
@@ -224,17 +225,35 @@ class TiltParallaxState {
 }
 
 /**
- * 创建视差状态并管理传感器注册。仅当 [active]（页面侧门控——本页可见、浮层未开、
- * 停在出效果的停留态）、[enabled]（用户开关）、宿主 RESUMED 且设备有可用传感器同时
- * 满足才注册。[active] 失效即注销并 [TiltParallaxState.pause]——画面定格原地（浮层
- * 打开时背景静止不跳变），重挂后从当下姿态重新定基准平滑续接；[enabled] 失效即注销
- * 并 [TiltParallaxState.runGlideHome]——关掉效果画面平滑回正。采样率 SENSOR_DELAY_UI
- * （约 16Hz）：手持倾斜是 ~1Hz 级的慢运动，目标更新的粒度由帧循环的逐帧追踪铺满
- * 渲染帧率，又比 GAME（50Hz）省下持续唤醒；真机若嫌目标响应迟钝可上调采样率。
+ * 创建视差状态（无副作用）。传感器注册与帧循环由 [TiltParallaxEffects] 管理。
+ *
+ * 拆两段而不是一个「建状态 + 读 active」的返回值型 composable：返回值型 composable
+ * 不生成 restart scope，在函数体内读 State 会把订阅并回调用方作用域——调用方就无法
+ * 把 active 的读取收进小宿主。拆开后调用方拿到稳定实例，读取留在 Unit 型副作用宿主里。
  */
 @Composable
-fun rememberTiltParallax(active: Boolean, enabled: Boolean): TiltParallaxState {
-    val state = remember { TiltParallaxState() }
+fun rememberTiltParallaxState(): TiltParallaxState = remember { TiltParallaxState() }
+
+/**
+ * 视差副作用宿主（Unit 返回，自成 restart scope）：仅当 [active]（页面侧门控——本页
+ * 可见、浮层未开、停在出效果的停留态）、[enabled]（用户开关）、宿主 RESUMED 且设备
+ * 有可用传感器同时满足才注册重力传感器与帧循环。[active] 失效即注销并
+ * [TiltParallaxState.pause]——画面定格原地（浮层打开时背景静止不跳变），重挂后从
+ * 当下姿态重新定基准平滑续接；[enabled] 失效即注销并
+ * [TiltParallaxState.runGlideHome]——关掉效果画面平滑回正。采样率 SENSOR_DELAY_UI
+ * （约 16Hz）：手持倾斜是 ~1Hz 级的慢运动，目标更新的粒度由帧循环的逐帧追踪铺满
+ * 渲染帧率，又比 GAME（50Hz）省下持续唤醒；真机若嫌目标响应迟钝可上调采样率。
+ *
+ * [active] 以 [State] 传入并在本函数体内读取：翻转只失效本宿主，调用方页面主体不
+ * 参与；宿主内直接传值 Boolean 也可（Boolean 变化会正常触发本函数重组）。
+ */
+@Composable
+fun TiltParallaxEffects(
+    state: TiltParallaxState,
+    active: State<Boolean>,
+    enabled: Boolean,
+) {
+    val activeValue = active.value
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var resumed by remember {
@@ -254,14 +273,14 @@ fun rememberTiltParallax(active: Boolean, enabled: Boolean): TiltParallaxState {
     // 帧循环与传感器同生命周期：门控全开时逐帧追踪；仅 active 失效（浮层/切后台/
     // 离开 01）什么都不做——画面定格由传感器注销侧的 pause 完成；enabled 失效则
     // 平滑滑回中心（关掉效果画面该回正，不能钉在半路）
-    LaunchedEffect(state, active, enabled, resumed) {
+    LaunchedEffect(state, activeValue, enabled, resumed) {
         when {
-            active && enabled && resumed -> state.runFrameLoop()
+            activeValue && enabled && resumed -> state.runFrameLoop()
             !enabled -> state.runGlideHome()
             else -> Unit
         }
     }
-    DisposableEffect(context, active, enabled, resumed) {
+    DisposableEffect(context, activeValue, enabled, resumed) {
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val gravity = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
         val accelerometer = if (gravity == null) {
@@ -303,7 +322,6 @@ fun rememberTiltParallax(active: Boolean, enabled: Boolean): TiltParallaxState {
             }
         }
     }
-    return state
 }
 
 /**

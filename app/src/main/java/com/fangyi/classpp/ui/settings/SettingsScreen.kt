@@ -49,6 +49,7 @@ import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.PageOverlayTransition
 import com.fangyi.freshui.motion.PageOverlayTransitionState
 import com.fangyi.freshui.motion.ProvideOverscroll
+import com.fangyi.freshui.motion.blockScrollWhile
 import com.fangyi.freshui.motion.rememberPageOverlayTransitionState
 import com.fangyi.freshui.motion.rubberBandVerticalScroll
 import com.fangyi.classpp.ui.schedule.CardHeightScales
@@ -814,6 +815,8 @@ private fun SettingsHomePage(
                                     Modifier
                                 },
                             )
+                            // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
+                            .blockScrollWhile(settingsTransforming)
                             // 橡皮筋增强版 verticalScroll：入口卡不足一屏的大屏上也能拉出
                             // 橡皮筋（ui.motion 的 rubberBandVerticalScroll）
                             .rubberBandVerticalScroll(scrollState)

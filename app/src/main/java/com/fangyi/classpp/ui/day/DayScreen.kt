@@ -3,6 +3,7 @@ package com.fangyi.classpp.ui.day
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -147,14 +148,16 @@ import com.fangyi.freshui.motion.FreezeFrame
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.OffsetOverscrollEffect
+import com.fangyi.freshui.motion.PageOverlayTransitionState
 import com.fangyi.freshui.motion.ProvideOverscroll
 import com.fangyi.freshui.motion.RubberBandLazyColumn
 import com.fangyi.freshui.motion.TabTransitionState
+import com.fangyi.freshui.motion.TiltParallaxEffects
 import com.fangyi.freshui.motion.TiltParallaxState
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rememberDeviceCornerRadius
-import com.fangyi.freshui.motion.rememberTiltParallax
+import com.fangyi.freshui.motion.rememberTiltParallaxState
 import com.fangyi.freshui.motion.sharePointerInputWithSiblings
 import com.fangyi.freshui.motion.tiltParallax
 import com.fangyi.freshui.motion.transitionFreeze
@@ -250,8 +253,12 @@ private const val DayListTypeContent = "content"
  * [DayGeometry]，每帧只在 layout/draw 阶段读进度，拖拽不触发重组。
  *
  * 背景图仍是唯一图片源（[DayImageStore]）；ic_image 仍呼起 [DayImageSheet]，浮层
- * 在场时继续藏底部导航栏。[active] 由调用方按当前 tab 透传，仅用于状态栏图标在
- * 非 Agenda 页恢复主题默认，不参与转场与导航栏布局。
+ * 在场时继续藏底部导航栏。
+ *
+ * [active]：本页是否为选中 tab，由宿主以 `derivedStateOf { tab == pagerState.selectedTab }`
+ * 提供 **State**。读取全部收口在页内小宿主（视差 / 失活清理 / 状态栏图标 / 预组合 /
+ * 手势门控 / 换图按钮）与两处事件期读取（根级 nestedScroll 与 pointerInput）里，
+ * 切 tab 不重执行本页函数体，只有对应小宿主失效。
  *
  * [todoRepository] 喂日历卡的待办小点与日历卡下方的待办提醒卡（DayTodoAlert）：前者
  * 按 DayCalendar 回报的网格窗口取覆盖日期（[datesCoveredWithin]），后者按截止窗口
@@ -280,7 +287,7 @@ internal fun DayScreen(
     /** 启动时经 IO 预读的持久化快照：首挂载不再在主线程读盘/解析 JSON */
     initialData: DayInitialData,
     modifier: Modifier = Modifier,
-    active: Boolean = true,
+    active: State<Boolean> = remember { mutableStateOf(true) },
     todoRepository: TodoRepository? = null,
     scheduleRepository: ScheduleRepository? = null,
     tagRepository: TagRepository? = null,
@@ -292,6 +299,36 @@ internal fun DayScreen(
     tabTransition: TabTransitionState? = null,
     /** 台历图 → 底部导航栏联动快照（宿主持有）：本页镜像全屏覆盖率与当前图明暗 */
     navImageState: DayNavBarImageState? = null,
+) {
+    // 薄外壳：不读 active、不持有页面状态；主体自成 restart scope
+    DayScreenContent(
+        initialData = initialData,
+        modifier = modifier,
+        active = active,
+        todoRepository = todoRepository,
+        scheduleRepository = scheduleRepository,
+        tagRepository = tagRepository,
+        showOverdueTodos = showOverdueTodos,
+        onOpenAiChat = onOpenAiChat,
+        onOverlayOverNavBarChange = onOverlayOverNavBarChange,
+        tabTransition = tabTransition,
+        navImageState = navImageState,
+    )
+}
+
+@Composable
+private fun DayScreenContent(
+    initialData: DayInitialData,
+    modifier: Modifier,
+    active: State<Boolean>,
+    todoRepository: TodoRepository?,
+    scheduleRepository: ScheduleRepository?,
+    tagRepository: TagRepository?,
+    showOverdueTodos: State<Boolean>,
+    onOpenAiChat: () -> Unit,
+    onOverlayOverNavBarChange: (Boolean) -> Unit,
+    tabTransition: TabTransitionState?,
+    navImageState: DayNavBarImageState?,
 ) {
     val context = LocalContext.current
     val today = LocalToday
@@ -447,15 +484,15 @@ internal fun DayScreen(
     // 否则 shiftX/shiftY 逐帧变化会让冻结键失配、转场期回退实时 Haze
     val overlayTransform = LocalPageOverlayTransform.current
     // 壁纸视差（01 态专属）：仅「本页活跃 + 图片浮层未开 + 停在 01 + 没有整页 transform」
-    // 才注册重力传感器（rememberTiltParallax 内部再叠加生命周期 RESUMED 门控，切后台必
+    // 才注册重力传感器（TiltParallaxEffects 内部再叠加生命周期 RESUMED 门控，切后台必
     // 注销），转场离开 01 即注销定格，02/04 态不空转。位移效果不靠注销收敛——靠图片层的
     // gate（1 - open）随转场进度收敛到 0，落位像素精确回到几何落位（见 DayBackgroundImage
-    // 接线处）。remember 带上 key：active/tabTransition/overlayTransform 是组合值，
-    // 若不作为 key 会被闭包冻结在首次组合，切走 tab 后传感器不会注销
-    val tiltActive by remember(active, tabTransition, overlayTransform) {
+    // 接线处）。这里只建派生 State、不读值；active 的读取收在 TiltParallaxEffects 内，
+    // sheetMounted/stage 由 derivedStateOf 自身订阅快照，不冻结在首次组合
+    val tiltActive: State<Boolean> = remember(active, tabTransition, overlayTransform) {
         derivedStateOf {
             isDayTiltActive(
-                active = active,
+                active = active.value,
                 sheetMounted = sheetMounted,
                 stage = transition.stage,
                 pageTransforming = tabTransition?.isTransitioning == true ||
@@ -464,8 +501,11 @@ internal fun DayScreen(
         }
     }
     // active 管暂停（浮层/切 tab/离开 01 → 画面定格原地），enabled 管用户开关
-    // （关闭 → 画面平滑滑回中心），两种失效走向不同，见 rememberTiltParallax
-    val tilt = rememberTiltParallax(active = tiltActive, enabled = tiltEnabled)
+    // （关闭 → 画面平滑滑回中心），两种失效走向不同，见 TiltParallaxEffects。
+    // 状态常驻创建、传感器/帧循环的 active 读取收在 Unit 型副作用宿主内
+    //（返回值型 composable 无 restart scope，不能在宿主里读 State 再返回）
+    val tilt = rememberTiltParallaxState()
+    TiltParallaxEffects(state = tilt, active = tiltActive, enabled = tiltEnabled)
     // 04 内容卡（DayCalendar）的折叠进度：与 open/collapse 同一驱动口径（跟手同步直写
     // + 松手吸附），由下方根级转场手势在 04 统一驱动——上滑先折叠日历、下滑先展开折叠
     // 再过渡 02（见手势块注释），02 阶段恒为展开态。
@@ -516,6 +556,22 @@ internal fun DayScreen(
                 deviceCornerAlpha = transition.deviceCornerAlpha,
                 tiltX = tilt.shiftX,
                 tiltY = tilt.shiftY,
+                settled = backgroundVisualSettled,
+            )
+        }
+    }
+    // 稳定键（转场期只比较这一层）：剔除 tilt 位移——转场排空传感器要收敛几帧，
+    // 留在比较里会让冻结层在整个转场期回退实时绘制。settled 保留：排除换图淡入
+    // 半程录下的帧（重录停靠页时可能撞上 cross-dissolve）
+    val imageFreezeStableKey: () -> Any = remember(backgroundImage, darkTheme, transition) {
+        {
+            DayImageFreezeStableKey(
+                backgroundImage = backgroundImage,
+                darkTheme = darkTheme,
+                stage = transition.stage,
+                open = transition.open,
+                collapse = transition.collapse,
+                deviceCornerAlpha = transition.deviceCornerAlpha,
                 settled = backgroundVisualSettled,
             )
         }
@@ -660,29 +716,20 @@ internal fun DayScreen(
         if (transition.stage != DayStage.Compact) compactOverscroll.reset()
     }
     // 切到其它 tab 时手势会中断，过滚动也要立即归零，回页时不带残余位移。
-    LaunchedEffect(active) {
-        if (!active) compactOverscroll.reset()
-    }
+    // active 的读取收在宿主内：切 tab 只失效本宿主，页面主体不参与
+    DayDeactivateEffect(active = active, compactOverscroll = compactOverscroll)
 
     // 状态栏图标：01 图片上强制浅色；02/04 随主题（浅色主题深图标），浮层恢复主题。
-    // onCalendarVisual 必须作为 DisposableEffect 的 key 被组合读取：只写在 SideEffect 里
-    // 不会订阅该 derivedStateOf，状态从 01 切到 02 时图标会停在浅色。
-    // 只在当前页活跃时覆写：非活跃不写、退场也不回写——根部 SideEffect 每次重组都按
-    // 选中 tab 兜底（全局主题 / 课表页颜色模式覆盖），切页时两处不抢最后一次写入。
-    val onCalendarVisual by remember {
-        derivedStateOf {
-            transition.stage == DayStage.Calendar ||
-                transition.open < DayCalendarIconSwitch
-        }
-    }
-    DisposableEffect(active, sheetMounted, onCalendarVisual, darkTheme) {
-        val window = activity?.window
-        if (window != null && active) {
-            val lightIcons = if (!sheetMounted && onCalendarVisual) false else !darkTheme
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = lightIcons
-        }
-        onDispose { }
-    }
+    // 派生与 effect 一并下沉到宿主：onCalendarVisual 必须被组合读取（DisposableEffect
+    // key）才能订阅 derivedStateOf，读取与 active 一起收在小作用域
+    DayStatusBarIconsEffect(
+        active = active,
+        activity = activity,
+        view = view,
+        transition = transition,
+        sheetMounted = sheetMounted,
+        darkTheme = darkTheme,
+    )
 
     // 日期组淡出后图片 icon 仍会参与命中测试：用 derivedStateOf 在跨过淡出终点时
     // 只重组一次，把不可见的按钮一并禁用，避免 04 过滚动露出区域还能点开换图浮层。
@@ -706,6 +753,9 @@ internal fun DayScreen(
         )
     }
 
+    // active 是 State 实例：key 稳定，回调在事件期读实时值——切 tab 不再重建连接对象
+    //（旧写法把 Boolean 值放进 key，是因为值会被闭包冻结；State 实例本身不会）。
+    // 拒绝时机不变：从「下次重组后」提前到同一帧的下一段 delta，只会更早停
     val nestedScrollConnection = remember(
         transition,
         listState,
@@ -716,7 +766,7 @@ internal fun DayScreen(
     ) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!active || overlayMounted || transition.isAnimating) return Offset.Zero
+                if (!active.value || overlayMounted || transition.isAnimating) return Offset.Zero
                 // 只跟手；fling 阶段由 onPreFling 统一收束，避免同一手势被写两次
                 if (source != NestedScrollSource.UserInput) return Offset.Zero
                 val deltaY = available.y
@@ -746,7 +796,7 @@ internal fun DayScreen(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (!active || overlayMounted) return Velocity.Zero
+                if (!active.value || overlayMounted) return Velocity.Zero
                 // 吸附/重播中合入的速度一律吃掉，别让内容再起一场无意义 fling
                 if (transition.isAnimating) return Velocity(0f, available.y)
                 val canMove = when {
@@ -807,13 +857,13 @@ internal fun DayScreen(
             // 竖向起手可直接接管（停住动画、从当前进度继续跟手）。抬手速度仍在这里
             // 统一交给 settle（04 仍在 1 时跳过，避免打断橡皮筋）。
             .pointerInput(
+                // active 传 State 实例：切 tab 不重启协程，活跃判定移入手势起手/逐事件
                 active,
                 overlayMounted,
                 flingThresholdPx,
                 dragDistancePx,
                 compactOverscroll,
             ) {
-                if (!active || overlayMounted) return@pointerInput
                 val tracker = VelocityTracker()
 
                 // 02 端点的整组过滚动：向下全收；向上只收到当前拉出量归零，
@@ -842,6 +892,8 @@ internal fun DayScreen(
                         requireUnconsumed = false,
                         pass = PointerEventPass.Initial,
                     )
+                    // 起手读实时活跃态：失活或浮层在场整场放过，不消费任何事件
+                    if (!active.value || overlayMounted) return@awaitEachGesture
                     // 吸附/重播期间不接新手势，避免整组过滚动在转场动画上再叠位移。
                     // 例外：02↔04 吸附允许新手势接管（canTakeOverSnap），其余动画整段屏蔽。
                     if (transition.isAnimating && !transition.canTakeOverSnap) {
@@ -889,6 +941,9 @@ internal fun DayScreen(
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        // 中途切走 tab：本场手势作废（等价旧实现里键变化导致协程重启取消），
+                        // 直接结束、不走 settle——否则会在屏外继续吸附
+                        if (!active.value) return@awaitEachGesture
                         tracker.addPosition(change.uptimeMillis, change.position)
                         val dx = change.position.x - lastX
                         lastX = change.position.x
@@ -1107,50 +1162,27 @@ internal fun DayScreen(
             derivedStateOf { dayFrame.value.bandHeight > 0f }
         }
 
-        // 01 态预组合内容区：内容区在屏幕下方不可见、列表手势关闭，但首次上滑那帧
-        // 才组合 LazyColumn/日历/三页横滑代价太大。本页活跃且 01 落定后 idle 置真，
-        // 让首挂载发生在这里；挂载后常驻，回 01 也不反复卸载重挂。
-        // 先等 tab 转场/设置页视差落定，再留 200ms idle，避免首挂载落在转场帧
+        // 01 态预组合内容区 + 02 态预挂载顶栏：两个 idle 挂载 effect 收在宿主内
+        //（active 读取不落在页面主体，细节见 DayPrewarmEffects KDoc）
         var contentMounted by remember { mutableStateOf(false) }
-        LaunchedEffect(active, transition.stage, overlayMounted) {
-            if (!active || transition.stage != DayStage.Calendar || overlayMounted) {
-                return@LaunchedEffect
-            }
-            snapshotFlow {
-                tabTransition?.isTransitioning == true || overlayTransform?.isTransforming == true
-            }.first { !it }
-            delay(ContentPrewarmDelayMillis)
-            contentMounted = true
-        }
-
-        // 02 态预挂载顶栏：collapse=0 时顶栏两层 alpha 都为 0、位移 -24dp，不可见；
-        // 但第一次 02→04 上滑那帧才组合 DayTopBar + 它的 Haze，正好落在手势里。
-        // 02 落定后 idle 挂载，首挂载/文本测量/Haze 初始化移出手势帧；挂载后常驻
-        //（回 02 只变为不可见，不反复卸载重挂）
         var topBarMounted by remember { mutableStateOf(false) }
-        LaunchedEffect(active, transition.stage, overlayMounted) {
-            if (!active || transition.stage != DayStage.Compact || overlayMounted) {
-                return@LaunchedEffect
-            }
-            snapshotFlow {
-                tabTransition?.isTransitioning == true || overlayTransform?.isTransforming == true
-            }.first { !it }
-            delay(TopBarPrewarmDelayMillis)
-            topBarMounted = true
-        }
+        DayPrewarmEffects(
+            active = active,
+            transition = transition,
+            overlayMounted = overlayMounted,
+            tabTransition = tabTransition,
+            overlayTransform = overlayTransform,
+            onContentReady = { contentMounted = true },
+            onTopBarReady = { topBarMounted = true },
+        )
 
-        val gestureAllowed = active && !overlayMounted && !transition.isAnimating
+        // 手势总闸：只建派生 State、不读值——读取收在门控宿主内，切 tab 不让内容区重组。
         // 01 的上滑仍由整屏 draggable 负责；02/04 的转场跟手由根级 pointerInput 统一驱动
         // （02 恒由根级接管、不依赖内容是否可滚，见 shouldDriveCollapse），不再额外挂
-        // Schedule 的整屏层，避免同一次拖动被写两遍。
-        val fullScreenGestureEnabled =
-            gestureAllowed && transition.stage == DayStage.Calendar
-        // 02 图片卡手势层只保留点击重播：竖向跟手与白卡一致归根级 pointerInput，不再挂
-        // draggable 兜底，避免与根级形成双驱动（含双指各按一处的场景）。
-        val cardGestureEnabled = gestureAllowed && transition.stage == DayStage.Compact
-        // 04 完全收起后才启用内容区滚动/OverScroll；02/03 的内容区由根级转场手势接管。
-        val contentUserScrollEnabled =
-            gestureAllowed && transition.stage == DayStage.Schedule
+        // Schedule 的整屏层，避免同一次拖动被写两遍
+        val gestureAllowed: State<Boolean> = remember(active, overlayMounted, transition) {
+            derivedStateOf { active.value && !overlayMounted && !transition.isAnimating }
+        }
 
         val fullScreenDragState = rememberDraggableState { delta ->
             transition.dragOpenBy(delta, dragDistancePx)
@@ -1259,6 +1291,7 @@ internal fun DayScreen(
                                             layer = bandFreezeLayer,
                                             frame = bandFreezeFrame,
                                             key = imageFreezeKey,
+                                            stableKey = imageFreezeStableKey,
                                             isTransforming = pageTransforming,
                                         )
                                     } else {
@@ -1346,6 +1379,7 @@ internal fun DayScreen(
                                     layer = topScrimFreezeLayer,
                                     frame = topScrimFreezeFrame,
                                     key = imageFreezeKey,
+                                    stableKey = imageFreezeStableKey,
                                     isTransforming = pageTransforming,
                                 )
                             } else {
@@ -1393,36 +1427,41 @@ internal fun DayScreen(
             }
 
             // 5) 整屏手势层：01 上滑开台历 / 04 下滑收顶栏；透明、不画内容。
-            if (fullScreenGestureEnabled) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .draggable(
-                            state = fullScreenDragState,
-                            orientation = Orientation.Vertical,
-                        ),
-                )
+            // 门控读取收在 DayGestureGate 内：切 tab / 阶段翻转只失效该宿主
+            DayGestureGate(gestureAllowed, transition.stage, DayStage.Calendar) { enabled ->
+                if (enabled) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .draggable(
+                                state = fullScreenDragState,
+                                orientation = Orientation.Vertical,
+                            ),
+                    )
+                }
             }
 
             // 6) 02 图片卡手势层：点击原路重播回 01（竖向跟手归根级 pointerInput 统一驱动）；
             // 固定在 02 卡片矩形。
-            if (cardGestureEnabled) {
-                Box(
-                    Modifier
-                        .offset(x = compactCard.left.dp, y = compactCard.top.dp)
-                        .width(compactCard.width.dp)
-                        .height(compactCard.height.dp)
-                        .clickable(
-                            enabled = cardGestureEnabled,
-                            role = Role.Button,
-                            onClickLabel = cardBackLabel,
-                            onClick = {
-                                compactOverscroll.reset()
-                                transition.replayToCalendar()
-                            },
-                        )
-                        .semantics { contentDescription = cardBackLabel },
-                )
+            DayGestureGate(gestureAllowed, transition.stage, DayStage.Compact) { enabled ->
+                if (enabled) {
+                    Box(
+                        Modifier
+                            .offset(x = compactCard.left.dp, y = compactCard.top.dp)
+                            .width(compactCard.width.dp)
+                            .height(compactCard.height.dp)
+                            .clickable(
+                                enabled = enabled,
+                                role = Role.Button,
+                                onClickLabel = cardBackLabel,
+                                onClick = {
+                                    compactOverscroll.reset()
+                                    transition.replayToCalendar()
+                                },
+                            )
+                            .semantics { contentDescription = cardBackLabel },
+                    )
+                }
             }
 
             // 7) 日期组：01 左下 → 02 卡内左下 → 02→04 随卡下移；日期行尺寸不变。
@@ -1505,21 +1544,15 @@ internal fun DayScreen(
                             )
                         }
                         Spacer(Modifier.weight(1f))
-                        Icon(
-                            imageVector = FreshIcons.Image,
-                            contentDescription = stringResource(R.string.cd_day_background),
-                            tint = Color.White,
-                            modifier = Modifier
-                                .size(30.dp)
-                                .pressClickable(
-                                    shape = CircleShape,
-                                    scale = 1.10f,
-                                    enabled = active && !transition.isAnimating && dateIconVisible,
-                                ) {
-                                    compactOverscroll.reset()
-                                    sheetMounted = true
-                                    sheetVisible = true
-                                },
+                        DayImagePickIcon(
+                            active = active,
+                            transition = transition,
+                            visible = dateIconVisible,
+                            onClick = {
+                                compactOverscroll.reset()
+                                sheetMounted = true
+                                sheetVisible = true
+                            },
                         )
                     }
                 }
@@ -1552,114 +1585,128 @@ internal fun DayScreen(
                         .sharePointerInputWithSiblings(),
                 ) {
                     ProvideOverscroll {
-                        RubberBandLazyColumn(
-                            state = listState,
-                            userScrollEnabled = contentUserScrollEnabled,
-                            // 滚动余量与课表页同口径：滚动到底时时间轴末线停在导航栏胶囊上方，
-                            // 底部渐变遮罩之下不露内容断茬。内距只在导航栏高度变化时换实例，
-                            // 转场逐帧的 offset 重绘不连带把整列内容判成变化。
-                            contentPadding = remember(navBarDp) {
-                                PaddingValues(bottom = navBarDp.dp + NavReserve)
-                            },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .offset {
-                                    val frame = dayFrame.value
-                                    // 视口顶 = 白卡顶 − 顶栏高度，与恒高的首条 spacer 相加
-                                    // 恒等于 frame.content.top；collapse 越大视口越早覆盖
-                                    // 顶栏区域，内容才有机会进入顶栏下面。
-                                    val viewportTop =
-                                        frame.content.top - metrics.contentTopSchedule()
-                                    IntOffset(0, (viewportTop * pxPerDp).roundToInt())
+                        // 04 内容列表滚动门控收在宿主内：切 tab / 阶段翻转只失效该宿主
+                        DayGestureGate(
+                            gestureAllowed,
+                            transition.stage,
+                            DayStage.Schedule,
+                        ) { scrollEnabled ->
+                            RubberBandLazyColumn(
+                                state = listState,
+                                userScrollEnabled = scrollEnabled,
+                                // 滚动余量与课表页同口径：滚动到底时时间轴末线停在导航栏胶囊上方，
+                                // 底部渐变遮罩之下不露内容断茬。内距只在导航栏高度变化时换实例，
+                                // 转场逐帧的 offset 重绘不连带把整列内容判成变化。
+                                contentPadding = remember(navBarDp) {
+                                    PaddingValues(bottom = navBarDp.dp + NavReserve)
                                 },
-                        ) {
-                            // 首条 spacer：恒为 04 顶栏高度（状态栏 + 标题行 + 间距），把白卡
-                            // 顶边垫到 frame.content.top。高度绝不能随 collapse 归零——02 态
-                            // 若 spacer 高 0，LazyList 会把这个 0 高的 firstVisibleItem 规范化
-                            // 跳过（firstVisibleItemIndex 推进到日历、占位被永久丢弃），之后
-                            // 02→04 落位时日历贴屏幕顶、内容整体上移一个顶栏高度。
-                            item(key = "contentTopSpacer", contentType = DayListTypeSpacer) {
-                                Spacer(
-                                    Modifier.height(metrics.contentTopSchedule().dp),
-                                )
-                            }
-                            // 第二条 = 日历卡：白卡占位已替换为 DayCalendar 组件（自带 surface
-                            // 卡壳与 DayCardShape，高度随月/周折叠形态自适应）；折叠进度由根级
-                            // 转场手势统一驱动（calendarFold），组件内不自挂手势。后续日程条目
-                            // 继续 item { } 追加。
-                            item(key = "dayCard", contentType = DayListTypeCalendar) {
-                                DayCalendar(
-                                    selectedDate = selectedDate,
-                                    markedDates = todoMarkedDates,
-                                    // 02/04 态点选/回到今天走跳日指令（相邻日回放手势滑动、
-                                    // 非相邻日整页滑入，与课表页跨多周跳转同款），日期在
-                                    // 转场起步时提交；01 台历页照旧直接换日（内容不在
-                                    // 视野内，无需动画）
-                                    onDateClick = { date ->
-                                        if (transition.stage != DayStage.Calendar && date != selectedDate) {
-                                            jumpSession += 1
-                                            jumpTargetDate = date
-                                        } else {
-                                            selectedDate = date
-                                        }
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .offset {
+                                        val frame = dayFrame.value
+                                        // 视口顶 = 白卡顶 − 顶栏高度，与恒高的首条 spacer 相加
+                                        // 恒等于 frame.content.top；collapse 越大视口越早覆盖
+                                        // 顶栏区域，内容才有机会进入顶栏下面。
+                                        val viewportTop =
+                                            frame.content.top - metrics.contentTopSchedule()
+                                        IntOffset(0, (viewportTop * pxPerDp).roundToInt())
                                     },
-                                    onBackToToday = {
-                                        if (transition.stage != DayStage.Calendar && today != selectedDate) {
-                                            jumpSession += 1
-                                            jumpTargetDate = today
-                                        } else {
-                                            selectedDate = today
-                                        }
-                                    },
-                                    onGridRangeChange = { firstDate, lastDate ->
-                                        calendarRange = firstDate to lastDate
-                                    },
-                                    foldState = calendarFold,
-                                    today = today,
-                                    modifier = Modifier.padding(horizontal = PageHorizontalSpacing),
-                                )
-                            }
-                            // 第三条 = 日历下方内容组（横滑切日）：上课提醒卡 + 待办提醒卡 +
-                            // 时间轴合并为同一个 item，交给 DayContentSwipe 预组合昨天/选中日/
-                            // 明天三页并跟手横滑（手感同课表页课表内容的 HorizontalPager）。
-                            // 日历卡本身不在滑轨内，横滑只认日历下方的这块内容；竖向滚动与
-                            // 日历折叠仍归根级手势/LazyColumn，互不干扰。三页各按自己的日期
-                            // 现算提醒与时间轴，横滑途中相邻日实时滑入。
-                            item(key = "dayContent", contentType = DayListTypeContent) {
-                                DayContentSwipe(
-                                    selectedDate = selectedDate,
-                                    onDateChange = { selectedDate = it },
-                                    enabled = contentUserScrollEnabled,
-                                    // 日历点选跳日指令：相邻日回放手势滑动、非相邻日先退后进
-                                    // 的整页滑入（旧日先淡出，淡出尾声新日再滑入，时序见
-                                    // DayContentSwipe 的 DayJump* 常量）
-                                    jumpTargetDate = jumpTargetDate,
-                                    jumpSession = jumpSession,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { viewDate, revision ->
-                                    DayDateContent(
-                                        viewDate = viewDate,
-                                        revision = revision,
-                                        schedule = scheduleState?.value,
-                                        todos = todos,
-                                        today = today,
-                                        nowMinute = nowMinute,
-                                        tagColors = tagColorMap,
-                                        showOverdueTodos = showOverdueTodos.value,
-                                        onCompleteTodo = completeAlertTodo,
-                                        onToggleTodo = toggleTaskTodo,
-                                        onTodoClick = openTodoDetail,
-                                        onCourseClick = { courseId, adjustmentId ->
-                                            detailTargetId = courseId
-                                            detailAdjustmentId = adjustmentId.orEmpty()
-                                        },
+                            ) {
+                                // 首条 spacer：恒为 04 顶栏高度（状态栏 + 标题行 + 间距），把白卡
+                                // 顶边垫到 frame.content.top。高度绝不能随 collapse 归零——02 态
+                                // 若 spacer 高 0，LazyList 会把这个 0 高的 firstVisibleItem 规范化
+                                // 跳过（firstVisibleItemIndex 推进到日历、占位被永久丢弃），之后
+                                // 02→04 落位时日历贴屏幕顶、内容整体上移一个顶栏高度。
+                                item(key = "contentTopSpacer", contentType = DayListTypeSpacer) {
+                                    Spacer(
+                                        Modifier.height(metrics.contentTopSchedule().dp),
                                     )
                                 }
-                            }
-                            // 第六条 = 尾部留白（TrailingScrollSpace）：纯占位，扩大可滚动
-                            // 范围，与课表页末行之后的留白同构。
-                            item(key = "trailingScrollSpace", contentType = DayListTypeSpacer) {
-                                Spacer(Modifier.height(TrailingScrollSpace))
+                                // 第二条 = 日历卡：白卡占位已替换为 DayCalendar 组件（自带 surface
+                                // 卡壳与 DayCardShape，高度随月/周折叠形态自适应）；折叠进度由根级
+                                // 转场手势统一驱动（calendarFold），组件内不自挂手势。后续日程条目
+                                // 继续 item { } 追加。
+                                item(key = "dayCard", contentType = DayListTypeCalendar) {
+                                    DayCalendar(
+                                        selectedDate = selectedDate,
+                                        markedDates = todoMarkedDates,
+                                        // 02/04 态点选/回到今天走跳日指令（相邻日回放手势滑动、
+                                        // 非相邻日整页滑入，与课表页跨多周跳转同款），日期在
+                                        // 转场起步时提交；01 台历页照旧直接换日（内容不在
+                                        // 视野内，无需动画）
+                                        onDateClick = { date ->
+                                            if (transition.stage != DayStage.Calendar && date != selectedDate) {
+                                                jumpSession += 1
+                                                jumpTargetDate = date
+                                            } else {
+                                                selectedDate = date
+                                            }
+                                        },
+                                        onBackToToday = {
+                                            if (transition.stage != DayStage.Calendar && today != selectedDate) {
+                                                jumpSession += 1
+                                                jumpTargetDate = today
+                                            } else {
+                                                selectedDate = today
+                                            }
+                                        },
+                                        onGridRangeChange = { firstDate, lastDate ->
+                                            calendarRange = firstDate to lastDate
+                                        },
+                                        foldState = calendarFold,
+                                        today = today,
+                                        modifier = Modifier.padding(horizontal = PageHorizontalSpacing),
+                                    )
+                                }
+                                // 第三条 = 日历下方内容组（横滑切日）：上课提醒卡 + 待办提醒卡 +
+                                // 时间轴合并为同一个 item，交给 DayContentSwipe 预组合昨天/选中日/
+                                // 明天三页并跟手横滑（手感同课表页课表内容的 HorizontalPager）。
+                                // 日历卡本身不在滑轨内，横滑只认日历下方的这块内容；竖向滚动与
+                                // 日历折叠仍归根级手势/LazyColumn，互不干扰。三页各按自己的日期
+                                // 现算提醒与时间轴，横滑途中相邻日实时滑入。
+                                item(key = "dayContent", contentType = DayListTypeContent) {
+                                    // 横滑切日门控同样收在宿主内（与列表滚动同源门控）
+                                    DayGestureGate(
+                                        gestureAllowed,
+                                        transition.stage,
+                                        DayStage.Schedule,
+                                    ) { swipeEnabled ->
+                                        DayContentSwipe(
+                                            selectedDate = selectedDate,
+                                            onDateChange = { selectedDate = it },
+                                            enabled = swipeEnabled,
+                                            // 日历点选跳日指令：相邻日回放手势滑动、非相邻日先退后进
+                                            // 的整页滑入（旧日先淡出，淡出尾声新日再滑入，时序见
+                                            // DayContentSwipe 的 DayJump* 常量）
+                                            jumpTargetDate = jumpTargetDate,
+                                            jumpSession = jumpSession,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) { viewDate, revision ->
+                                            DayDateContent(
+                                                viewDate = viewDate,
+                                                revision = revision,
+                                                schedule = scheduleState?.value,
+                                                todos = todos,
+                                                today = today,
+                                                nowMinute = nowMinute,
+                                                tagColors = tagColorMap,
+                                                showOverdueTodos = showOverdueTodos.value,
+                                                onCompleteTodo = completeAlertTodo,
+                                                onToggleTodo = toggleTaskTodo,
+                                                onTodoClick = openTodoDetail,
+                                                onCourseClick = { courseId, adjustmentId ->
+                                                    detailTargetId = courseId
+                                                    detailAdjustmentId = adjustmentId.orEmpty()
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                                // 第六条 = 尾部留白（TrailingScrollSpace）：纯占位，扩大可滚动
+                                // 范围，与课表页末行之后的留白同构。
+                                item(key = "trailingScrollSpace", contentType = DayListTypeSpacer) {
+                                    Spacer(Modifier.height(TrailingScrollSpace))
+                                }
                             }
                         }
                     }
@@ -2060,6 +2107,125 @@ internal fun DayScreen(
     }
 }
 
+/** 切走 tab 时过滚动归零的宿主：active 读取收在这里（切 tab 只失效本宿主）。 */
+@Composable
+private fun DayDeactivateEffect(active: State<Boolean>, compactOverscroll: OffsetOverscrollEffect) {
+    LaunchedEffect(active.value) {
+        if (!active.value) compactOverscroll.reset()
+    }
+}
+
+/**
+ * 状态栏图标宿主：onCalendarVisual 必须作为 DisposableEffect 的 key 被组合读取才能
+ * 订阅 derivedStateOf（只写在 SideEffect 里会让图标停在浅色），故派生与 effect 一并
+ * 下沉，active 读取不落在页面主体。只在当前页活跃时覆写：非活跃不写、退场也不回写
+ * ——根部 SystemBarsEffect 每次重组都按选中 tab 兜底，切页时两处不抢最后一次写入。
+ */
+@Composable
+private fun DayStatusBarIconsEffect(
+    active: State<Boolean>,
+    activity: Activity?,
+    view: View,
+    transition: DayTransitionState,
+    sheetMounted: Boolean,
+    darkTheme: Boolean,
+) {
+    val onCalendarVisual by remember {
+        derivedStateOf {
+            transition.stage == DayStage.Calendar ||
+                transition.open < DayCalendarIconSwitch
+        }
+    }
+    DisposableEffect(active.value, sheetMounted, onCalendarVisual, darkTheme) {
+        val window = activity?.window
+        if (window != null && active.value) {
+            val lightIcons = if (!sheetMounted && onCalendarVisual) false else !darkTheme
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = lightIcons
+        }
+        onDispose { }
+    }
+}
+
+/**
+ * 01 内容区 / 02 顶栏的空闲预挂载宿主：active 读取收在 effect key 里，切 tab 只失效
+ * 本宿主。两段的既有纪律：
+ * - 内容区在屏幕下方不可见，但首次上滑那帧才组合 LazyColumn/日历/三页横滑代价太大；
+ *   本页活跃且 01 落定后 idle 置真，挂载后常驻、回 01 不反复卸载重挂。先等 tab 转场/
+ *   设置页视差落定，再留 200ms idle，避免首挂载落在转场帧；
+ * - 顶栏在 collapse=0 时不可见，第一次 02→04 上滑那帧才组合 DayTopBar + 它的 Haze；
+ *   02 落定后 idle 挂载，首挂载/文本测量/Haze 初始化移出手势帧。
+ */
+@Composable
+private fun DayPrewarmEffects(
+    active: State<Boolean>,
+    transition: DayTransitionState,
+    overlayMounted: Boolean,
+    tabTransition: TabTransitionState?,
+    overlayTransform: PageOverlayTransitionState?,
+    onContentReady: () -> Unit,
+    onTopBarReady: () -> Unit,
+) {
+    val contentReady by rememberUpdatedState(onContentReady)
+    val topBarReady by rememberUpdatedState(onTopBarReady)
+    LaunchedEffect(active.value, transition.stage, overlayMounted) {
+        if (!active.value || transition.stage != DayStage.Calendar || overlayMounted) {
+            return@LaunchedEffect
+        }
+        snapshotFlow {
+            tabTransition?.isTransitioning == true || overlayTransform?.isTransforming == true
+        }.first { !it }
+        delay(ContentPrewarmDelayMillis)
+        contentReady()
+    }
+    LaunchedEffect(active.value, transition.stage, overlayMounted) {
+        if (!active.value || transition.stage != DayStage.Compact || overlayMounted) {
+            return@LaunchedEffect
+        }
+        snapshotFlow {
+            tabTransition?.isTransitioning == true || overlayTransform?.isTransforming == true
+        }.first { !it }
+        delay(TopBarPrewarmDelayMillis)
+        topBarReady()
+    }
+}
+
+/**
+ * 手势门控宿主：读取 [allowed] 与阶段后只在自身作用域给出 Boolean——
+ * 切 tab / 阶段翻转 / 吸附动画起止只失效对应门控，页面主体不参与。
+ */
+@Composable
+private fun DayGestureGate(
+    allowed: State<Boolean>,
+    stage: DayStage,
+    enabledStage: DayStage,
+    content: @Composable (enabled: Boolean) -> Unit,
+) {
+    content(allowed.value && stage == enabledStage)
+}
+
+/** 日期组的换图按钮：enabled 里的 active 读取收在本叶子内，切 tab 只重组这一处。 */
+@Composable
+private fun DayImagePickIcon(
+    active: State<Boolean>,
+    transition: DayTransitionState,
+    visible: Boolean,
+    onClick: () -> Unit,
+) {
+    Icon(
+        imageVector = FreshIcons.Image,
+        contentDescription = stringResource(R.string.cd_day_background),
+        tint = Color.White,
+        modifier = Modifier
+            .size(30.dp)
+            .pressClickable(
+                shape = CircleShape,
+                scale = 1.10f,
+                enabled = active.value && !transition.isAnimating && visible,
+                onClick = onClick,
+            ),
+    )
+}
+
 /**
  * 日历下方单日内容（横滑三页中的一页）：上课提醒卡 + 待办提醒卡 + 全天任务提醒卡 + 时间轴。
  *
@@ -2319,6 +2485,21 @@ private data class DayImageFreezeKey(
     val deviceCornerAlpha: Float,
     val tiltX: Float,
     val tiltY: Float,
+    val settled: Boolean,
+)
+
+/**
+ * 冻结键的稳定层：从 [DayImageFreezeKey] 剔除 tilt 位移。转场期只比较稳定键——
+ * 视差排空不进判定，冻结层不会因 tilt 收敛而回退实时绘制。契约见
+ * `FreezeFrame.stableKey`：完整键相同则稳定键必相同。
+ */
+private data class DayImageFreezeStableKey(
+    val backgroundImage: String?,
+    val darkTheme: Boolean,
+    val stage: DayStage,
+    val open: Float,
+    val collapse: Float,
+    val deviceCornerAlpha: Float,
     val settled: Boolean,
 )
 

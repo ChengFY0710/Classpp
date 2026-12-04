@@ -767,6 +767,8 @@ private fun AccountSyncContent(
                 glassBackdrop = glassBackdrop,
                 topPadding = topBarHeight + TopBarContentGap,
                 bottomPadding = navBarPadding + SheetBottomSlack,
+                // 转场期禁滚（含登录页左右换页）：冻结键含滚动位置，滚动会让键失配回退实时 Haze
+                scrollBlocked = { settingsTransforming() || loginTransition.isTransforming },
                 // 网页登录页进/退场：账号页正文与顶栏一起左移 1/3 让位
                 //（设置页覆盖层同款视差）
                 modifier = Modifier.pageOverlayParallax(loginTransition),

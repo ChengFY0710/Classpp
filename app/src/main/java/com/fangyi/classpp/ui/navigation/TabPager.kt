@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -31,9 +32,13 @@ import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.rememberDeviceCornerRadius
 import com.kyant.shapes.UnevenRoundedRectangle
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * tab 页转场状态机：惰性挂载 + 常驻不销毁的页面仓库与切页动画驱动（原内联在
@@ -101,10 +106,17 @@ class TabPagerState internal constructor(initialTab: AppTab) {
         pageStates.getValue(tab).zIndex = zIndexTick
         val spec = tween<Float>(durationMillis = Motion.TabMillis, easing = Motion.Overlay)
         val incoming = pageStates.getValue(tab)
+        // 首绘制就绪：尚未画过一帧的页（本次才挂载）先把动画推迟到「首绘制 + 1 帧」，
+        // 让组合/布局/Haze 初始化落在不可见的帧里；上限 TabFirstDrawTimeoutMillis，
+        // 超时照常启动。只建一份信号、新旧两侧等同一个——两侧必须同帧起步；
+        // 已画过的页（预热挂载、二次切换）直通零等待
+        val drawReady: Deferred<Unit>? = if (incoming.hasDrawn) {
+            null
+        } else {
+            animationScope.async { awaitFirstDrawFrames(incoming) }
+        }
         animationScope.launch {
-            // 新页在屏外（x = ±1）等一帧：让首挂载、文本测量、Haze 初始化都落在
-            // 不可见的帧里，动画第一帧只剩图层矩阵。旧页同帧等待保持两侧同步
-            if (newlyMounted) withFrameNanos { }
+            drawReady?.await()
             val gen = ++incoming.generation
             if (incoming.alpha.value <= 0f) {
                 // 隐藏页停靠屏外：先把三属性摆到滑入起点（此刻不可见，无跳变），
@@ -123,8 +135,8 @@ class TabPagerState internal constructor(initialTab: AppTab) {
         }
         pageStates.getValue(from).let { outgoing ->
             animationScope.launch {
-                // 与新页同帧起步：新页挂载那一帧先不推进，只多看到旧页一帧
-                if (newlyMounted) withFrameNanos { }
+                // 与新页同帧起步：等同一个首绘制信号，新页挂载那一帧先不推进
+                drawReady?.await()
                 val gen = ++outgoing.generation
                 // 旧页原位不动（x 归 0 兜住中途被切换的残位）、居中缩小淡出，
                 // 与新页滑入同 spec 同帧；Animatable 互斥保证连点时各属性
@@ -277,6 +289,7 @@ fun TabPager(
     val tabShapes = remember(deviceCornerRadius) { TabShapes(deviceCornerRadius) }
     state.mountedPages.forEach { tab ->
         key(tab) {
+            val page = state.pageState(tab)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -284,7 +297,12 @@ fun TabPager(
                         if (tab == state.selectedTab) Modifier
                         else Modifier.clearAndSetSemantics { },
                     )
-                    .tabLayer(state.pageState(tab), tabShapes),
+                    .tabLayer(page, tabShapes)
+                    // 首绘制就绪：绘制走到这里说明本页整棵子树（含 Haze 节点）已画过一遍
+                    .drawWithContent {
+                        drawContent()
+                        page.markDrawn()
+                    },
             ) {
                 content(tab, state.transitionFor(tab))
             }
@@ -316,6 +334,24 @@ internal class TabPageState(initialX: Float) {
      * （转场期间重放就位帧、绕开 haze 的中间态几何重采样，见 ScheduleHeader）。
      */
     val transition = TabTransitionState(x, scale)
+
+    /**
+     * 首绘制就绪信号：[TabPager] 的页面转场层第一次走完绘制（整页含 Haze 效果节点
+     * 的绘制指令已录进图层）即完成，进程内一次性。预热挂载的页在预热帧里已完成，
+     * 之后切到它零等待；selectTab 对首次挂载的页据此把动画推迟到「首绘制 + 1 帧」。
+     */
+    private val firstDraw = CompletableDeferred<Unit>()
+
+    /** 首绘制是否已完成（供 selectTab 在事件期同步判定是否需要等待） */
+    internal val hasDrawn: Boolean get() = firstDraw.isCompleted
+
+    /** 由 [TabPager] 的页面层在每次绘制后调用（幂等，已完成即空转） */
+    internal fun markDrawn() {
+        if (!firstDraw.isCompleted) firstDraw.complete(Unit)
+    }
+
+    /** 等首绘制完成；耐心上限由调用方的 withTimeoutOrNull 给 */
+    internal suspend fun awaitDrawn() = firstDraw.await()
 }
 
 /** 旧页淡出后的屏外停靠位：多留 0.2 屏余量，任何缩放与像素圆整下都不会露边。 */
@@ -323,6 +359,21 @@ private const val TabParkFraction = 1.2f
 
 /** 预热停靠后补录冻结帧的延时：覆盖背景图 Coil 异步解码完成的时间。 */
 private const val PrewarmReRecordDelayMillis = 500L
+
+/** 切页首绘制等待上限（≈2 帧@60Hz）：超时直接启动动画，绝不牺牲点击响应。 */
+private const val TabFirstDrawTimeoutMillis = 32L
+
+/**
+ * 等页面转场层完成首绘制，再多等一帧：首绘制保证组合/布局/一次完整 draw（Haze 效果
+ * 节点随之初始化）；多一帧给 Haze 出图与首帧冻结录制留余量。超时封顶——页面迟迟
+ * 不画（窗口不可见、极端卡顿）时放行动画，最坏等价于改造前。
+ */
+private suspend fun awaitFirstDrawFrames(page: TabPageState) {
+    withTimeoutOrNull(TabFirstDrawTimeoutMillis) {
+        page.awaitDrawn()
+        withFrameNanos { }
+    }
+}
 
 /**
  * tab 页转场层：z 序 + 转场矩阵（平移/透明度/缩放）合并进同一个 graphicsLayer，

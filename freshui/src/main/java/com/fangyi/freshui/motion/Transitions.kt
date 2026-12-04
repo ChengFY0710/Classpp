@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -44,22 +45,48 @@ import kotlinx.coroutines.delay
  * 页内 Haze 冻结层通过 [LocalPageOverlayTransform] 拿到它，在覆盖层视差期间重放
  * 就位帧。[isTransforming] 只在绘制期读取（Animatable 是快照状态），逐帧只失效绘制、
  * 不触发重组。
+ *
+ * 除进度外还持有**目标可见性**：`visible` 翻转的那一帧进度仍停在端点，但视觉上转场
+ * 已经「开始」——冻结层必须从这一帧起整帧重放预热帧，不能把刚重新挂载、尚未完成
+ * 初始化的 Haze 画面录成新帧覆盖掉。[isTransforming] 因此等于「进度在开区间，或
+ * 目标可见但尚未就位」。
+ *
+ * 与 [PageOverlayTransition] 一一对应：一个 state 实例只交给一个转场组件使用
+ * （多实例共用会让目标可见性互相覆盖）。
  */
 @Stable
 class PageOverlayTransitionState {
     val progress = Animatable(0f)
 
-    /** 进度处于 (0,1) 开区间即视差转场进行中；隐藏(0)与就位(1)都返回 false。 */
+    /**
+     * 目标可见性：由 [PageOverlayTransition] 随 `visible` 参数在应用阶段同步置位。
+     * 只在绘制期 / 派生状态 / 事件期读取，组合期直接读会把每次开合变成一次重组。
+     */
+    private var targetVisible by mutableStateOf(false)
+
+    /**
+     * 是否处于转场中：进度在 (0,1)，或目标可见但进度还没离开 0（进场首帧）。
+     * - 完全隐藏：progress=0 且目标不可见 → false；
+     * - 进场首帧：progress=0、目标可见 → true；
+     * - 完全就位：progress=1 → false（落定后恢复录制/实时绘制）；
+     * - 退场首帧：progress=1、目标不可见 → false（内容与就位帧逐像素一致，
+     *   录一帧与重放等价），下一帧 progress<1 即回到 true。
+     */
     val isTransforming: Boolean
-        get() = isOverlayTransforming(progress.value)
+        get() = isOverlayTransforming(progress.value, targetVisible)
+
+    /** 只由 [PageOverlayTransition] 在启动动画前同步写；宿主不得调用。 */
+    internal fun markTargetVisible(visible: Boolean) {
+        if (targetVisible != visible) targetVisible = visible
+    }
 }
 
 /**
- * 覆盖层进度是否处于视差转场中间态。开区间：端点（隐藏/完全就位）不冻结，
- * 避免在端点误判。
+ * 覆盖层是否处于转场中间态（含「进场首帧」）：见 [PageOverlayTransitionState.isTransforming]。
+ * 端点（完全隐藏 / 完全就位）不冻结，避免在端点误判。
  */
-internal fun isOverlayTransforming(progress: Float): Boolean =
-    progress > 0f && progress < 1f
+internal fun isOverlayTransforming(progress: Float, targetVisible: Boolean): Boolean =
+    progress < 1f && (progress > 0f || targetVisible)
 
 @Composable
 fun rememberPageOverlayTransitionState(): PageOverlayTransitionState =
@@ -116,6 +143,10 @@ fun PageOverlayTransition(
     // 转场进度 0..1（0=隐藏、1=就位）：Animatable 驱动而非 AnimatedVisibility。
     // targetState 翻转即启动，时长/曲线取 Motion token——与遮罩、视差天然同一条曲线
     val progress = state.progress
+    // 目标可见性先于进度离开端点写回：visible 翻转这一帧（progress 仍为 0）就按转场中
+    // 处理，冻结层首帧即重放预热帧，不再把刚重挂载的 Haze 画面录成新帧覆盖掉。
+    // 用 SideEffect 而非 LaunchedEffect：侧效应在应用阶段同步执行，确定早于当帧绘制
+    SideEffect { state.markTargetVisible(visible) }
     // 空闲预热帧：仅在不处于正式打开时生效，visible 翻转即让位给正常转场
     val prewarmActive = prewarm && !visible
     LaunchedEffect(visible) {
@@ -294,11 +325,16 @@ class TabTransitionState(
 
 /**
  * 冻结帧的录制元数据：普通字段，只在绘制期读写，不参与快照与重组。
- * size 必须一起记：窗口尺寸/字体缩放/分屏变化但键未变时，旧帧尺寸已不对，必须重录。
+ * - [key] 完整键：静止期录制时写入，描述「这一帧到底是哪个画面状态」；
+ * - [stableKey] 稳定键：转场期判定重放用。契约：**必须是完整键的松弛投影**——
+ *   完整键相同则稳定键必相同；稳定键相同不要求完整键相同（转场开始后仍在收敛的
+ *   滚动位置、视差位移等只进完整键，不进稳定键）；
+ * - [size] 必须一起记：窗口尺寸/字体缩放/分屏变化但键未变时，旧帧尺寸已不对，必须重录。
  */
 class FreezeFrame {
     var hasFrame = false
     var key: Any? = null
+    var stableKey: Any? = null
     var size: IntSize? = null
 }
 
@@ -307,17 +343,23 @@ class FreezeFrame {
  *
  * - 图层尺寸无效（尚未绘制/已归零）→ 不重放；
  * - 无元数据（顶栏旧行为：每帧录制、不设键）→ 尺寸有效即重放；
- * - 有元数据 → 必须已录过帧、键相同、且录制尺寸与当前图层尺寸一致。
+ * - 有元数据 → 必须已录过帧、**稳定键相同**、且录制尺寸与当前图层尺寸一致。
+ *
+ * 转场期只比较稳定键：调用方把滚动位置、视差位移等「转场开始后仍在收敛」的输入
+ * 从稳定键剔除，否则这些输入一变就回退实时绘制，正是要避免的闪帧路径。完整键
+ * [FreezeFrame.key] 只在录制期写入，供诊断与后续「静止期按完整键跳过录制」的优化用。
  */
 internal fun shouldReplayFreeze(
     layerWidth: Int,
     layerHeight: Int,
     frame: FreezeFrame?,
-    key: Any?,
+    stableKey: Any?,
 ): Boolean {
     if (layerWidth < 1 || layerHeight < 1) return false
     if (frame == null) return true
-    return frame.hasFrame && frame.key == key && frame.size == IntSize(layerWidth, layerHeight)
+    return frame.hasFrame &&
+        frame.size == IntSize(layerWidth, layerHeight) &&
+        frame.stableKey == stableKey
 }
 
 /** 冻结修饰符本帧的动作：[Replay] 重放旧帧、[Record] 录制新帧、[Live] 直接实时绘制 */
@@ -345,7 +387,7 @@ internal fun freezeDrawAction(
  *
  * - [isTransforming] 为 true（绘制期读取快照值，逐帧只失效绘制、不触发重组）：
  *   冻结层有帧、尺寸有效时整帧重放 [layer]（含 Haze 模糊输出），不再执行内部绘制链；
- *   若提供了 [frame] 还要求录制键与尺寸都匹配，否则回退 `drawContent()`——最坏情况
+ *   若提供了 [frame] 还要求稳定键与尺寸都匹配，否则回退 `drawContent()`——最坏情况
  *   等于改造前，绝不重放过期帧。
  * - [isTransforming] 为 false：每帧录制后重放。绝不按「键未变」跳过录制：背景图异步
  *   解码、Coil 换帧等变化不一定体现在键上，跳过录制会让旧帧永久盖住新内容。
@@ -372,13 +414,15 @@ fun Modifier.transitionFreeze(
     layer: GraphicsLayer,
     frame: FreezeFrame? = null,
     key: () -> Any? = { Unit },
+    stableKey: () -> Any? = key,
     recordWhen: () -> Boolean = { true },
     isTransforming: () -> Boolean,
 ): Modifier = drawWithContent {
     val transforming = isTransforming()
-    // 只在转场期取键：静止期每帧录制时的键求值留在 record 之后，避免重复构造键对象
+    // 转场期只比较稳定键（并只在转场期求值）：静止期录制时的两把键都在 record 之后取，
+    // 避免每帧重复构造键对象。[stableKey] 契约见 [FreezeFrame]
     val canReplay = transforming &&
-        shouldReplayFreeze(layer.size.width, layer.size.height, frame, key())
+        shouldReplayFreeze(layer.size.width, layer.size.height, frame, stableKey())
     when (freezeDrawAction(transforming, recordWhen(), canReplay)) {
         FreezeDrawAction.Replay -> drawLayer(layer)
         FreezeDrawAction.Live -> drawContent()
@@ -389,6 +433,7 @@ fun Modifier.transitionFreeze(
             frame?.let {
                 it.hasFrame = true
                 it.key = key()
+                it.stableKey = stableKey()
                 it.size = layer.size
             }
             drawLayer(layer)

@@ -189,6 +189,8 @@ fun NotificationScreen(
                 glassBackdrop = glassBackdrop,
                 topPadding = topBarHeight + TopBarContentGap,
                 bottomPadding = navBarPadding + SheetBottomSlack,
+                // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
+                scrollBlocked = settingsTransforming,
             ) {
                 // 顶部两卡不带分组标题：无题 CardSection 收拢成组，组内 10dp 卡间距与
                 // 下方两个带题分组同节奏；组与组之间仍走页面的 SettingsSectionSpacing。

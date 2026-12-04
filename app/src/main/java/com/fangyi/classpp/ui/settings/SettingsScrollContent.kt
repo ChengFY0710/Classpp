@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.OffsetOverscrollEffect
+import com.fangyi.freshui.motion.blockScrollWhile
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.SettingsSectionSpacing
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -40,6 +41,8 @@ internal fun SettingsScrollContent(
     topPadding: Dp,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
+    // 转场期禁滚：顶栏冻结键含滚动位置，转场中滚动会让键失配回退实时 Haze
+    scrollBlocked: () -> Boolean = { false },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -56,6 +59,8 @@ internal fun SettingsScrollContent(
                         Modifier
                     },
                 )
+                // 必须在 verticalScroll 之前（祖先位）：pre 阶段整份消费滚动量
+                .blockScrollWhile(scrollBlocked)
                 .verticalScroll(
                     scrollState,
                     overscrollEffect = overscrollEffect,
