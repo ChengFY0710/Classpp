@@ -217,6 +217,8 @@ fun AISettingsScreen(
             val density = LocalDensity.current
             // 滚动状态上提：冻结键要读滚动位置
             val scrollState = rememberScrollState()
+            // 滚动位置不跨次留存：本页退场播完后滚回顶部，下次进入从顶部开始
+            ResetScrollWhenHidden(LocalPageOverlayActive.current, scrollState)
             // 标题渐显要把过滚动算进内容位移（可滚页面读边缘橡皮筋，不足一屏读整页橡皮筋）
             val overscrollEffect = rememberOffsetOverscrollEffect()
             // 预热帧也要挂 Haze；隐藏态不录制，保留上一次活跃期的就位帧

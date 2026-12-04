@@ -302,12 +302,13 @@ fun SettingsScreen(
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showWidgets by rememberSaveable { mutableStateOf(false) }
     // 子页懒挂载（P0）：从未打开过的页面不参与组合，冷启动只组合设置根页。
-    // 首次打开后保持挂载（退出动画、滚动位置、冻结帧复用），关闭设置只复位 visible。
+    // 首次打开后保持挂载（退出动画、冻结帧复用），关闭设置只复位 visible；
+    // 滚动位置不靠卸载丢弃，由各页的 ResetScrollWhenHidden 在退场播完后归零。
     //
     // 三条约定（改这里之前先读）：
     // 1. everXxx 只置真、不清零：用户访问过的子页会一直留在组合里，六个页都访问过后
     //    设置页回到「全量常驻」。收益只在「首次打开前」成立——这是与「关闭即卸载会
-    //    丢滚动位置/冻结帧/重播退出动画」之间的取舍，不是遗漏；
+    //    丢冻结帧/重播退出动画」之间的取舍，不是遗漏（滚动位置另由 ResetScrollWhenHidden 归零）；
     // 2. prewarmPage 是**一次性播放令牌**而非可见性：预热窗口内整层停在 x=0 近透明
     //    并消费触摸（见 PageOverlayTransition），所以只允许持续到顶栏量高就绪 + 2 帧；
     // 3. prewarmPage 不进 rememberSaveable：预热帧只有 3 帧，进程重建后无从续播，
@@ -501,7 +502,8 @@ fun SettingsScreen(
     }
 
     // 懒挂载条件：可见 / 已访问过 / 正在首次打开的预热帧。未访问过的子页不组合，
-    // 冷启动只保留设置根页一屏；访问过的保持挂载，退出动画与滚动状态不重来
+    // 冷启动只保留设置根页一屏；访问过的保持挂载，退出动画不重来（滚动位置由
+    // 各页的 ResetScrollWhenHidden 在退场播完后归零，不随重进保留）
     val personalizationMounted = showPersonalization || everPersonalization ||
         (overlayActive && prewarmPage == SettingsSubPage.Personalization)
     val notificationsMounted = showNotifications || everNotifications ||
@@ -770,6 +772,11 @@ private fun SettingsHomePage(
             val density = LocalDensity.current
             // 滚动状态上提：冻结键要读滚动位置，隐藏态停录后滚动变化会让旧帧失配
             val scrollState = rememberScrollState()
+            // 滚动位置不跨次留存：设置关闭（退场播完、整页停在屏外）后滚回顶部，
+            // 下次打开总是从第一张入口卡开始。代价见 ResetScrollWhenHidden 的 KDoc：
+            // 归零会让关闭前录的冻结帧失配，进场那一趟顶栏走实时绘制（顶部无内容可糊，
+            // 画面等价）
+            ResetScrollWhenHidden(overlayActive, scrollState)
             // 预热帧也要挂 Haze（否则录到的就位帧没有模糊）；隐藏态不录制保留上次的帧
             val hazeActive = overlayActive || LocalPageOverlayPrewarm.current
             // 冻结键：主题/顶栏高度/滚动位置/账号状态任一变化都回退实时绘制。

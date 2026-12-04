@@ -94,6 +94,8 @@ fun AboutScreen(
             var topBarHeight by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
             val scrollState = rememberScrollState()
+            // 滚动位置不跨次留存：本页退场播完后滚回顶部，下次进入从顶部开始
+            ResetScrollWhenHidden(overlayActive, scrollState)
             // 标题渐显要把过滚动算进内容位移（可滚页面读边缘橡皮筋，不足一屏读整页橡皮筋）
             val overscrollEffect = rememberOffsetOverscrollEffect()
             // 预热帧也要挂 Haze；隐藏态不挂、也不录制（同其余子页）

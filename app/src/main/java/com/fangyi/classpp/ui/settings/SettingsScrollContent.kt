@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,6 +73,35 @@ internal fun SettingsScrollContent(
             verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
             content = content,
         )
+    }
+}
+
+/**
+ * 设置页「不记录滚动位置」：本页覆盖层关闭（退场动画播完、整页停在屏外）后把滚动位置
+ * 归零，下次进入总是从顶部开始。
+ *
+ * 归零放在「已隐藏」而不是「即将显示」：`LocalPageOverlayActive` 的语义是
+ * `visible || !hidden`（`hidden` 为进度已归零），退场期间它仍为真，所以归零发生在页面
+ * 已经移出屏幕之后，用户看不到内容跳动；若改成进场那一帧归零，滑入的首帧还会带着
+ * 上一次的位置。
+ *
+ * 设置页各屏都是常驻组合（见 `SettingsScreen` 的懒挂载说明：已访问过的子页保持挂载、
+ * 根页整层常驻），滚动位置不会因退出重进而自然丢失，必须显式清。
+ *
+ * 已知副作用（可接受，勿当缺陷清理）：各页顶栏冻结键 `SettingsTopBarFreezeKey` 含滚动
+ * 位置，归零后与「关闭前录下的就位帧」失配，进场那一趟顶栏改走
+ * `transitionFreeze` 的实时绘制兜底（不再重放冻结帧）。从顶部进场时顶栏背后只有
+ * `SettingsScrollContent` 的顶部内缩空白，实时绘制出的仍是同一块兜底色，逐像素等价；
+ * 代价只是这一趟进场的顶栏模糊要逐帧重采样。落定后冻结帧即按 scroll = 0 重录，
+ * 之后不再滚动的话，再进就恢复重放。
+ *
+ * @param active 本页覆盖层的活跃标志（根页传 `overlayActive`，子页传各自的
+ *   `LocalPageOverlayActive`）
+ */
+@Composable
+internal fun ResetScrollWhenHidden(active: Boolean, scrollState: ScrollState) {
+    LaunchedEffect(active) {
+        if (!active) scrollState.scrollTo(0)
     }
 }
 

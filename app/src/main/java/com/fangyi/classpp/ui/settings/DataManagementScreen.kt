@@ -289,6 +289,8 @@ fun DataManagementScreen(
             var topBarHeight by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
             val scrollState = rememberScrollState()
+            // 滚动位置不跨次留存：本页退场播完后滚回顶部，下次进入从顶部开始
+            ResetScrollWhenHidden(overlayActive, scrollState)
             val overscrollEffect = rememberOffsetOverscrollEffect()
             // 预热帧也要挂 Haze；确认/进度叠层在场或本页隐藏时不挂、也不录制
             // （同账号与同步页：Haze 效果层在全屏 alpha 动画期间增删会触发 RenderThread 递归）
