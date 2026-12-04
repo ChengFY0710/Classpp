@@ -52,8 +52,8 @@ class ScheduleBackgroundBlurTest {
     }
 
     @Test
-    fun `cardFrostRadiusDefaultsToLegacyHazeRadius`() {
-        // 旧版逐卡 Haze 磨砂固定 14dp：卡片档烘焙半径必须与之一致
-        assertEquals(14f, CardFrostBlurRadius.value, 0f)
+    fun `cardFrostRadiusIsEightDp`() {
+        // 课程卡磨砂的固有半径（背景模糊之上的再模糊档）
+        assertEquals(8f, CardFrostBlurRadius.value, 0f)
     }
 }

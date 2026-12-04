@@ -153,7 +153,7 @@ class BackupManager(private val context: Context) {
                 scheduleBackground.mode.name
             },
             image = scheduleImageName,
-            dim = scheduleBackground.dim,
+            brightness = scheduleBackground.brightness,
             blur = scheduleBackground.blur,
         )
         val manifest = BackupManifest(
@@ -341,10 +341,10 @@ class BackupManager(private val context: Context) {
                     ScheduleBackgroundSettings(
                         mode = scheduleBackgroundModeFromStorage(scheduleBackground.mode),
                         image = scheduleImageName,
-                        // 包外字段按边界输入对待：钳入滑条范围再落库
-                        dim = scheduleBackground.dim.coerceIn(
-                            0f,
-                            ScheduleBackgroundSettings.DimMax,
+                        // 包外字段按边界输入对待：亮度（含旧备份压暗迁移值）钳入滑条范围再落库
+                        brightness = scheduleBackground.effectiveBrightness().coerceIn(
+                            ScheduleBackgroundSettings.BrightnessMin,
+                            ScheduleBackgroundSettings.BrightnessMax,
                         ),
                         blur = scheduleBackground.blur.coerceIn(
                             0f,

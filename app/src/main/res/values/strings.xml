@@ -652,9 +652,9 @@
     <string name="schedule_background_blur">背景模糊</string>
     <string name="schedule_background_blur_desc">模糊背景图，柔化照片细节</string>
     <string name="schedule_background_blur_value">%1$d%%</string>
-    <string name="schedule_background_dim">背景压暗</string>
-    <string name="schedule_background_dim_desc">压暗背景图，提升课表可读性</string>
-    <string name="schedule_background_dim_value">%1$d%%</string>
+    <string name="schedule_background_brightness">背景亮度</string>
+    <string name="schedule_background_brightness_desc">压暗或提亮背景图，调整照片明暗</string>
+    <string name="schedule_background_brightness_value">%1$s%%</string>
     <!-- 待办（个性化页） -->
     <string name="section_todo">待办</string>
     <string name="todo_masonry_view">瀑布流视图</string>

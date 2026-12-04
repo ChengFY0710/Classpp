@@ -66,19 +66,28 @@ data class BackupDayImages(
  * 相互独立：应用内切到「无背景 / 跟随台历图片」后自定义图副本仍保留（供切回时复用），
  * 备份同样保留，恢复后行为一致。
  *
- * [dim] / [blur] 是背景调节的增量字段，不升 [BACKUP_FORMAT_VERSION]：旧备份缺该字段
- * 按 0 读——导出时那版应用还没有对应能力，恢复后重现当时的原图观感；旧版本应用读
- * 新备份靠 `ignoreUnknownKeys` 忽略本字段。
+ * [dim] / [blur] / [brightness] 是背景调节的增量字段，不升 [BACKUP_FORMAT_VERSION]：
+ * 旧备份缺该字段按默认读——导出时那版应用还没有对应能力，恢复后重现当时的原图观感；
+ * 旧版本应用读新备份靠 `ignoreUnknownKeys` 忽略本字段。
+ *
+ * [dim] 是旧版「压暗浓度」（0–0.6），仅为读取旧备份保留，新导出只写 [brightness]；
+ * 恢复时亮度字段优先，缺失则按「压暗 d = 亮度 -d」迁移，两个字段都缺 = 原图直出。
  */
 @Serializable
 data class BackupScheduleBackground(
     val formatVersion: Int = BACKUP_FORMAT_VERSION,
     val mode: String = "None",
     val image: String? = null,
+    /** 旧版压暗浓度：仅兼容读取，新导出不再写入 */
     val dim: Float = 0f,
     /** 模糊度比例（0–1，满值 30dp）；缺省 0 = 不模糊 */
     val blur: Float = 0f,
+    /** 背景亮度（-0.6–0.6，负数压暗、正数提亮）；缺省（旧备份）回退 -[dim] */
+    val brightness: Float? = null,
 )
+
+/** 有效背景亮度：新字段优先，旧备份按「压暗 d = 亮度 -d」迁移，两者都缺为 0（原图） */
+fun BackupScheduleBackground.effectiveBrightness(): Float = brightness ?: -dim
 
 /** manifest 是否可被当前版本读取：类型正确且版本不高于当前 */
 fun BackupManifest.isSupported(): Boolean =

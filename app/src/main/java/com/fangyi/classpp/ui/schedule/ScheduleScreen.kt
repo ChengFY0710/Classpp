@@ -474,8 +474,8 @@ fun ScheduleScreen(
     // 页面底（明快清新取 surface，与展开态顶栏带互换）：Scaffold、玻璃采样底色与底部
     // 渐隐遮罩共用；样式为离散切换，这里读一次值、切换时随整屏重组一次
     val pageBackground = cardStyle.value.pageBackground()
-    // 背景图：mode / image 为离散切换、压暗与模糊为滑条连续值——各用派生 State
-    // 收窄订阅：mode / image 变化才重组本页；压暗与模糊值只经 State 下传、背景层绘制期读，
+    // 背景图：mode / image 为离散切换、亮度与模糊为滑条连续值——各用派生 State
+    // 收窄订阅：mode / image 变化才重组本页；亮度与模糊值只经 State 下传、背景层绘制期读，
     // 拖动滑条不重组整页
     val backgroundMode by remember(scheduleBackground) {
         derivedStateOf { scheduleBackground.value.mode }
@@ -483,8 +483,8 @@ fun ScheduleScreen(
     val backgroundImage by remember(scheduleBackground) {
         derivedStateOf { scheduleBackground.value.image }
     }
-    val backgroundDim = remember(scheduleBackground) {
-        derivedStateOf { scheduleBackground.value.dim }
+    val backgroundBrightness = remember(scheduleBackground) {
+        derivedStateOf { scheduleBackground.value.brightness }
     }
     val backgroundBlur = remember(scheduleBackground) {
         derivedStateOf { scheduleBackground.value.blur }
@@ -507,14 +507,14 @@ fun ScheduleScreen(
     val backgroundLayerPosition = remember { mutableStateOf<IntOffset?>(null) }
     // 课程卡磨砂绘制源：背景图在场即非空（位图未就绪/低版本时 bitmap 为 null，
     // 卡片只留半透明卡底）；位图或尺寸变化才换实例，滚动期不牵动网格重组
-    val cardFrost = remember(blurredBackground, backgroundDim, backgroundLayerPosition) {
+    val cardFrost = remember(blurredBackground, backgroundBrightness, backgroundLayerPosition) {
         if (!backgroundImageVisible) {
             null
         } else {
             ScheduleCardFrost(
                 bitmap = blurredBackground?.card,
                 screenSize = blurredBackground?.screenSize ?: IntSize.Zero,
-                dim = backgroundDim,
+                brightness = backgroundBrightness,
                 backgroundPosition = backgroundLayerPosition,
             )
         }
@@ -525,7 +525,7 @@ fun ScheduleScreen(
                 mode = backgroundMode,
                 customImage = backgroundImage,
                 followDayImage = followDayImage,
-                dim = backgroundDim,
+                brightness = backgroundBrightness,
                 blurred = blurredBackground,
                 modifier = Modifier.onGloballyPositioned { coords ->
                     backgroundLayerPosition.value = coords.positionInWindow().round()

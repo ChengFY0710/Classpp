@@ -39,8 +39,8 @@ import kotlinx.coroutines.withContext
  *   [ScheduleBackgroundSettings.BlurRadiusDp]（与旧 RenderEffect 同一映射）；
  *   模糊度为 0 时为 null——背景层回到原图直出（不做低分辨率拉伸）；
  * - 卡片档 [ScheduleBlurredBitmaps.card]：在背景档基础上再模糊 [CardFrostBlurRadius]
- *   （与旧卡面 Haze 的 14dp 同值，模糊度为 0 时即「原图 + 14dp」），课程卡按自身
- *   位置裁剪这张图做磨砂底。
+ *   （课程卡磨砂的固有半径，模糊度为 0 时即「原图 + 8dp」），课程卡按自身位置裁剪
+ *   这张图做磨砂底。
  *
  * 纹理长边压到 [BlurTextureLongSide]（模糊本身抹细节，拉伸回全屏观感一致），CPU 三次
  * 盒式模糊在此分辨率下毫秒级。产物只随「图源 / 模糊度 / 屏幕尺寸」重建，模糊度走
@@ -60,19 +60,20 @@ class ScheduleBlurredBitmaps(
 /**
  * 课程卡磨砂绘制源（背景图在场时由 ScheduleScreen 创建并下传）：
  * 卡片绘制期用「卡片窗口位置 − 背景层窗口位置」把 [bitmap] 平移进卡片裁剪区，
- * 再叠背景压暗 [dim] 与纱色——等价于旧版每卡 Haze 采样「背景图专用源」的观感。
- * [bitmap] 为 null（低版本 / 烘焙中）时卡片只保留半透明卡底。
+ * 贴图时套与背景层同口径的亮度滤镜（[brightnessColorFilter]），再叠纱色——等价于
+ * 旧版每卡 Haze 采样「背景图专用源」的观感。[bitmap] 为 null（低版本 / 烘焙中）时
+ * 卡片只保留半透明卡底。
  */
 class ScheduleCardFrost(
     val bitmap: ImageBitmap?,
     val screenSize: IntSize,
-    val dim: State<Float>,
+    val brightness: State<Float>,
     /** 背景图层窗口位置：背景层 onGloballyPositioned 写入（普通快照态，卡片绘制期读） */
     val backgroundPosition: State<IntOffset?>,
 )
 
-/** 卡面磨砂在背景模糊之上再叠的模糊半径（与旧版逐卡 Haze 的半径同值） */
-internal val CardFrostBlurRadius: Dp = 14.dp
+/** 卡面磨砂在背景模糊之上再叠的模糊半径（课程卡磨砂的固有半径，不再与旧 Haze 的 14dp 同值） */
+internal val CardFrostBlurRadius: Dp = 8.dp
 
 /** 预模糊纹理长边上限：越大越清晰、烘焙越慢，640 在相机照片与纯色底上观感与全屏一致 */
 internal const val BlurTextureLongSide = 640

@@ -121,7 +121,7 @@ class BackupArchiveTest {
                 BackupScheduleBackground(
                     mode = if (scheduleImageNames.isEmpty()) "None" else "Custom",
                     image = scheduleImageNames.firstOrNull(),
-                    dim = 0.35f,
+                    brightness = -0.35f,
                     blur = 0.6f,
                 ),
             ),
@@ -179,7 +179,7 @@ class BackupArchiveTest {
         )
         assertEquals("Custom", scheduleBackground.mode)
         assertEquals("bg.jpg", scheduleBackground.image)
-        assertEquals(0.35f, scheduleBackground.dim, 0f)
+        assertEquals(-0.35f, scheduleBackground.effectiveBrightness(), 0f)
         assertEquals(0.6f, scheduleBackground.blur, 0f)
 
         names.forEach { name ->
@@ -361,5 +361,23 @@ class BackupArchiveTest {
             listOf("a.jpg", "b.jpg"),
             original.conversations.single().messages.first().images,
         )
+    }
+
+    @Test
+    fun `schedule background brightness migrates legacy dim`() {
+        // 新字段优先
+        assertEquals(
+            0.25f,
+            BackupScheduleBackground(dim = 0.35f, brightness = 0.25f).effectiveBrightness(),
+            0f,
+        )
+        // 旧备份只有压暗浓度：压暗 d = 亮度 -d
+        assertEquals(
+            -0.35f,
+            BackupScheduleBackground(dim = 0.35f).effectiveBrightness(),
+            0f,
+        )
+        // 两个字段都缺 = 原图直出
+        assertEquals(0f, BackupScheduleBackground().effectiveBrightness(), 0f)
     }
 }

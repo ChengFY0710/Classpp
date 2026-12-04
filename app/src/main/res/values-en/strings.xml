@@ -527,9 +527,9 @@
     <string name="schedule_background_blur">Background blur</string>
     <string name="schedule_background_blur_desc">Blur the photo to soften its details</string>
     <string name="schedule_background_blur_value">%1$d%%</string>
-    <string name="schedule_background_dim">Background dimming</string>
-    <string name="schedule_background_dim_desc">Dim the photo to improve timetable readability</string>
-    <string name="schedule_background_dim_value">%1$d%%</string>
+    <string name="schedule_background_brightness">Background brightness</string>
+    <string name="schedule_background_brightness_desc">Darken or brighten the photo</string>
+    <string name="schedule_background_brightness_value">%1$s%%</string>
     <!-- Todo (Personalization) -->
     <string name="section_todo">Todo</string>
     <string name="todo_masonry_view">Waterfall view</string>

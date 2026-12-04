@@ -563,7 +563,7 @@ class MainActivity : ComponentActivity() {
                     // 暗壁纸 → 深色），null = 不覆盖、沿用全局主题。跟随模式的当日图片与
                     // 课表页同源解析（同一 prefs 监听，随机轮播按日命中），壁纸明暗在 IO
                     // 线程按缩略图平均亮度判定。
-                    // mode / image 是个性化页的离散字段：派生 State 收窄订阅——压暗遮罩
+                    // mode / image 是个性化页的离散字段：派生 State 收窄订阅——背景亮度
                     // 滑条的连续拖动不改这两项，不重组根组合
                     val scheduleBackgroundMode by remember {
                         derivedStateOf { scheduleBackgroundState.value.mode }
@@ -713,7 +713,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    // 课表背景设置：只改内存即时生效 + 即时落盘（压暗滑条连续拖动由
+                    // 课表背景设置：只改内存即时生效 + 即时落盘（亮度/模糊滑条连续拖动由
                     // apply 异步合并写盘）；换自定义图片后异步清理旧副本，避免反复换图
                     // 累积孤儿文件
                     val onSettingsScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit =

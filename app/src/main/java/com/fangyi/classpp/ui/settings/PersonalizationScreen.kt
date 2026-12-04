@@ -432,10 +432,10 @@ private fun GeneralSection(
  * 背景图卡片（[scheduleBackground]）在背景生效后追加「课表颜色模式」选择行
  * （[scheduleColorMode] / [onScheduleColorModeChange]）：跟随壁纸/浅色/深色，
  * 决定课表页与课表页选中时底部导航栏的深浅覆盖（见
- * [com.fangyi.classpp.ui.schedule.ScheduleColorMode]），以及「背景模糊」「背景压暗」
+ * [com.fangyi.classpp.ui.schedule.ScheduleColorMode]），以及「背景模糊」「背景亮度」
  * 两条滑条行：模糊度 0–100%、默认 10%（API 31+ 才显示，见
- * [ScheduleBackgroundSettings.blur]），黑色遮罩浓度 0–60%、默认 20%
- * （[ScheduleBackgroundSettings.dim]），拖动即时生效。
+ * [ScheduleBackgroundSettings.blur]），亮度 -60%–+60%、默认 -20%
+ * （负数压暗、正数提亮，见 [ScheduleBackgroundSettings.brightness]），拖动即时生效。
  */
 @Composable
 private fun ScheduleSection(
@@ -481,7 +481,7 @@ private fun ScheduleSection(
                 ScheduleBackgroundStore.importImage(context, uri)
             }
             if (name != null) {
-                // 用当前设置 copy：换图保留已有的压暗浓度（新建实例会重置回默认值）
+                // 用当前设置 copy：换图保留已有的背景亮度（新建实例会重置回默认值）
                 onScheduleBackgroundChange(
                     scheduleBackground.value.copy(
                         mode = ScheduleBackgroundMode.Custom,
@@ -608,7 +608,7 @@ private fun ScheduleSection(
         // 独立一张卡片：课表页背景图。选择「自定义图片」时已有副本直接切回、没有则
         // 拉起系统相册（导入成功才落为自定义）；自定义模式下多一行「更换 / 从相册选择」；
         // 背景生效后（任一模式非「无背景」）追加「课表颜色模式」选择行与「背景模糊 /
-        // 背景压暗」滑条行——颜色模式跟随壁纸时按壁纸明暗自动适配课表页深浅，选中即
+        // 背景亮度」滑条行——颜色模式跟随壁纸时按壁纸明暗自动适配课表页深浅，选中即
         // 交回并落盘；两条滑条连续拖动只更新背景层绘制
         SettingsCard(
             hazeState = hazeState,
@@ -679,7 +679,7 @@ private fun ScheduleSection(
                                 description = stringResource(R.string.schedule_background_blur_desc),
                                 value = backgroundOnCard.blur,
                                 onValueChange = { value ->
-                                    // 四舍五入到 1%（与压暗同一最小步进），并钳入滑条范围
+                                    // 四舍五入到 1%（与亮度同一最小步进），并钳入滑条范围
                                     val rounded = (value * 100).roundToInt() / 100f
                                     onScheduleBackgroundChange(
                                         scheduleBackground.value.copy(
@@ -699,32 +699,40 @@ private fun ScheduleSection(
                             ),
                         )
                     }
-                    // 背景压暗滑条：黑色遮罩浓度 0–60%（默认 20%），拖动即时生效；
-                    // 滑条值与网格渲染同源（ScheduleBackgroundSettings.dim）
+                    // 背景亮度滑条：-60%–+60%（默认 -20%，负数压暗、正数提亮），
+                    // 拖动即时生效；滑条值与网格渲染同源（ScheduleBackgroundSettings.brightness）
+                    val brightnessPercent = (backgroundOnCard.brightness * 100).roundToInt()
                     add(
                         SettingsCardItem.Slider(
-                            label = stringResource(R.string.schedule_background_dim),
-                            description = stringResource(R.string.schedule_background_dim_desc),
-                            value = backgroundOnCard.dim,
+                            label = stringResource(R.string.schedule_background_brightness),
+                            description = stringResource(
+                                R.string.schedule_background_brightness_desc,
+                            ),
+                            value = backgroundOnCard.brightness,
                             onValueChange = { value ->
                                 // 四舍五入到 1%（百分比的最小步进），并钳入滑条范围；
                                 // 用 State 当前值 copy，避免捕获过期快照
                                 val rounded = (value * 100).roundToInt() / 100f
                                 onScheduleBackgroundChange(
                                     scheduleBackground.value.copy(
-                                        dim = rounded.coerceIn(
-                                            0f,
-                                            ScheduleBackgroundSettings.DimMax,
+                                        brightness = rounded.coerceIn(
+                                            ScheduleBackgroundSettings.BrightnessMin,
+                                            ScheduleBackgroundSettings.BrightnessMax,
                                         ),
                                     ),
                                 )
                             },
                             valueText = stringResource(
-                                R.string.schedule_background_dim_value,
-                                (backgroundOnCard.dim * 100).roundToInt(),
+                                R.string.schedule_background_brightness_value,
+                                if (brightnessPercent > 0) {
+                                    "+$brightnessPercent"
+                                } else {
+                                    brightnessPercent.toString()
+                                },
                             ),
-                            defaultValue = ScheduleBackgroundSettings.DimDefault,
-                            valueRange = 0f..ScheduleBackgroundSettings.DimMax,
+                            defaultValue = ScheduleBackgroundSettings.BrightnessDefault,
+                            valueRange = ScheduleBackgroundSettings.BrightnessMin..
+                                ScheduleBackgroundSettings.BrightnessMax,
                         ),
                     )
                 }

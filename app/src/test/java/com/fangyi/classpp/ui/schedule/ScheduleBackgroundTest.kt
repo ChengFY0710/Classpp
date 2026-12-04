@@ -41,16 +41,45 @@ class ScheduleBackgroundTest {
     }
 
     @Test
-    fun `defaultDimSitsInsideSliderRange`() {
+    fun `defaultBrightnessSitsInsideSliderRange`() {
         // 默认值必须落在滑条范围内：吸附默认值的标记球按范围定位
         assertTrue(
-            ScheduleBackgroundSettings.DimDefault >= 0f &&
-                ScheduleBackgroundSettings.DimDefault <= ScheduleBackgroundSettings.DimMax,
+            ScheduleBackgroundSettings.BrightnessDefault >=
+                ScheduleBackgroundSettings.BrightnessMin &&
+                ScheduleBackgroundSettings.BrightnessDefault <=
+                ScheduleBackgroundSettings.BrightnessMax,
         )
         assertEquals(
-            ScheduleBackgroundSettings.DimDefault,
-            ScheduleBackgroundSettings().dim,
+            ScheduleBackgroundSettings.BrightnessDefault,
+            ScheduleBackgroundSettings().brightness,
             0f,
+        )
+        // 默认轻度压暗（-20%，与旧「压暗 20%」观感一致）
+        assertEquals(-0.2f, ScheduleBackgroundSettings().brightness, 0f)
+    }
+
+    @Test
+    fun `brightnessScaleFactorScalesRgbProportionally`() {
+        // 乘性亮度：RGB 按比例缩放，基于图片自身明暗而不是叠黑白纱
+        assertEquals(1f, brightnessScaleFactor(0f), 0f)
+        assertEquals(0.8f, brightnessScaleFactor(-0.2f), 0.0001f)
+        assertEquals(1.3f, brightnessScaleFactor(0.3f), 0.0001f)
+    }
+
+    @Test
+    fun `brightnessScaleFactorClampsToValidRange`() {
+        // 越界钳入 0–2；滑条两端映射到 0.4x / 1.6x
+        assertEquals(0f, brightnessScaleFactor(-3f), 0f)
+        assertEquals(2f, brightnessScaleFactor(3f), 0f)
+        assertEquals(
+            0.4f,
+            brightnessScaleFactor(ScheduleBackgroundSettings.BrightnessMin),
+            0.0001f,
+        )
+        assertEquals(
+            1.6f,
+            brightnessScaleFactor(ScheduleBackgroundSettings.BrightnessMax),
+            0.0001f,
         )
     }
 
