@@ -130,6 +130,9 @@ val LocalPageOverlayTransform = compositionLocalOf<PageOverlayTransitionState?> 
  *   画一两帧，让页内 Haze 完成初始化并把带模糊的就位帧录进冻结层，随后由调用方关掉。
  *   预热期 behind 不视差、遮罩不出现、覆盖层子树不参与命中（Initial 阶段消费触摸），
  *   正式打开（[visible]=true）时立即让位给正常转场。
+ * - [blockBehindTouches]：behind 层是否在转场期拦触摸。默认 true；behind 为空
+ *   （[PageSlideOverlay] 这类「下层不由本组件承载」的用法）**必须关掉**，否则空的全屏
+ *   命中节点会截走宿主页面世界的全部触摸。
  */
 @Composable
 fun PageOverlayTransition(
@@ -137,6 +140,15 @@ fun PageOverlayTransition(
     modifier: Modifier = Modifier,
     state: PageOverlayTransitionState = rememberPageOverlayTransitionState(),
     prewarm: Boolean = false,
+    /**
+     * behind 层是否在转场期（含进场首帧）拦截触摸，默认 true。
+     *
+     * 只在 behind 就是「被覆盖的页面世界」时开启（设置页覆盖层）。behind 为空时**必须传
+     * false**：空 behind 层是一个铺满整屏、无任何内容的命中节点，叠在宿主内容之上会按
+     * 「重叠兄弟只派给最上层命中节点」把宿主页面世界的触摸全部截走——表现为整页点不动，
+     * 且不消费任何事件、从冷启动起就失效（[PageSlideOverlay] 的用法见其 KDoc）。
+     */
+    blockBehindTouches: Boolean = true,
     behind: @Composable BoxScope.() -> Unit,
     overlay: @Composable BoxScope.() -> Unit,
 ) {
@@ -191,17 +203,25 @@ fun PageOverlayTransition(
                 // 转场期（含进场首帧，见 [PageOverlayTransitionState.isTransforming]）在
                 // Initial 阶段消费下层触摸：覆盖层滑动中露出的页面世界不响应点击/手势。
                 // 覆盖层内容在另一条命中路径上，不经过本层；导航栏在任何覆盖层之外。
-                // 判定在事件期读 State，不参与组合；落定/隐藏后链路逐字节恢复
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (state.isTransforming) {
-                                event.changes.forEach { it.consume() }
+                // 判定在事件期读 State，不参与组合；落定/隐藏后链路逐字节恢复。
+                // 只在 behind 承载的是真实页面世界时挂载（见 [blockBehindTouches]）——
+                // 空 behind 挂上它就是一道全屏空命中层，会截走宿主内容的全部触摸
+                .then(
+                    if (blockBehindTouches) {
+                        Modifier.pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (state.isTransforming) {
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
                             }
                         }
-                    }
-                }
+                    } else {
+                        Modifier
+                    },
+                )
                 .graphicsLayer {
                     translationX = if (prewarmActive) {
                         0f
@@ -281,6 +301,10 @@ fun PageOverlayTransition(
  * 内容；需要设置页同款的下层让位时，由宿主把当前可见的底层内容套上
  * [pageOverlayParallax] 并传入同一个 state。
  *
+ * 下层不由本组件承载，所以 behind 层**不拦触摸**（[PageOverlayTransition] 的
+ * `blockBehindTouches = false`）：转场期间露出的宿主页面世界照常响应。若在这里挂拦截，
+ * 空的全屏命中节点会一直叠在宿主内容之上、从组合那刻起截走整页触摸（见该参数的 KDoc）。
+ *
  * 内容只在覆盖层活跃期（[LocalPageOverlayActive]：可见或退场进行中）组合：
  * - 隐藏态不保留内容，WebView 全屏页不会在屏外常驻；
  * - 退场动画播完（进度归零）才卸载，页面内的 DisposableEffect 到这时才销毁 WebView，
@@ -298,6 +322,7 @@ fun PageSlideOverlay(
         visible = visible,
         modifier = modifier,
         state = state,
+        blockBehindTouches = false,
         // 空 behind：不移动任何下层内容，只保留遮罩 + 页面滑动 + 左缘圆角
         behind = {},
     ) {
