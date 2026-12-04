@@ -63,7 +63,6 @@ import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.Correct
 import com.fangyi.freshui.theme.Error
 import com.fangyi.freshui.theme.PillShape
-import dev.chrisbanes.haze.HazeState
 import java.util.Date
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -328,14 +327,14 @@ fun CourseGrid(
     cardCornerRadius: State<Float> = mutableStateOf(CourseCardCornerPreferences.DefaultRadius),
     // 课表页背景图是否在场：在场时网格底与退场层让出底色、日期带不再垫页面底、
     // 网格线改取 onPrimaryContainer，露出根层的背景图（见 background 槽）；
-    // 课程卡另按 cardHazeState 走磨砂
+    // 课程卡另按 cardFrost 走位图裁剪磨砂
     backgroundImageVisible: Boolean = false,
     // 根层背景图（自定义图片 / 跟随日程页台历图）：画在网格与旧周快照之下、随本组件
     // 根容器一起被顶栏 Haze 采样，折叠后顶栏模糊能采到图片
     background: (@Composable () -> Unit)? = null,
-    // 课程卡磨砂的采样源（只含背景图的独立 HazeState，由宿主 remember）：
-    // 非 null 时课程卡改磨砂（卡下模糊照片 + 半透明卡底）；null = 无背景图，卡保持不透明
-    cardHazeState: HazeState? = null,
+    // 课程卡磨砂绘制源（宿主按背景图烘焙的预模糊位图 + 背景层窗口位置）：
+    // 非 null 时课程卡改磨砂（卡下裁剪位图 + 半透明卡底）；null = 无背景图，卡保持不透明
+    cardFrost: ScheduleCardFrost? = null,
     onAddClick: ((day: Int, slot: TimeSlot) -> Unit)? = null,
     // adjustmentId 非空 = 被点的是调课卡（编辑态据此打开调课面板而不是课程面板）
     onEditClick: ((courseId: String, adjustmentId: String?) -> Unit)? = null,
@@ -441,7 +440,7 @@ fun CourseGrid(
                 cardStyle = cardStyleOnCard,
                 cardCornerRadius = cornerRadius,
                 backgroundImageVisible = backgroundImageVisible,
-                cardHazeState = cardHazeState,
+                cardFrost = cardFrost,
                 showDates = showDates,
                 dateBandHeight = dateBandHeight,
                 editProgress = editProgress,
@@ -494,7 +493,7 @@ fun CourseGrid(
                         cardStyle = cardStyleOnCard,
                         cardCornerRadius = cornerRadius,
                         backgroundImageVisible = backgroundImageVisible,
-                        cardHazeState = cardHazeState,
+                        cardFrost = cardFrost,
                         seamVisible = seamVisible,
                         listState = state,
                         showDates = showDates,
@@ -569,8 +568,8 @@ private fun WeekExitLayer(
     cardStyle: ScheduleCardStyle,
     cardCornerRadius: Dp,
     backgroundImageVisible: Boolean,
-    // 课程卡磨砂的采样源：无背景图时为 null（卡保持不透明）
-    cardHazeState: HazeState?,
+    // 课程卡磨砂绘制源：无背景图时为 null（卡保持不透明）
+    cardFrost: ScheduleCardFrost?,
     showDates: Boolean,
     dateBandHeight: Dp,
     editProgress: State<Float>,
@@ -639,7 +638,7 @@ private fun WeekExitLayer(
                     cardStyle = cardStyle,
                     cardCornerRadius = cardCornerRadius,
                     backgroundImageVisible = backgroundImageVisible,
-                    cardHazeState = cardHazeState,
+                    cardFrost = cardFrost,
                     seamVisible = seamVisible,
                     listState = listState,
                     showDates = showDates,
@@ -694,8 +693,8 @@ private fun WeekPage(
     cardCornerRadius: Dp,
     // 背景图在场：日期带不再垫页面底（图片整幅透出），网格线改取 onPrimaryContainer
     backgroundImageVisible: Boolean,
-    // 课程卡磨砂的采样源（只含背景图）；null = 无背景图，卡保持不透明
-    cardHazeState: HazeState?,
+    // 课程卡磨砂绘制源（预模糊位图）；null = 无背景图，卡保持不透明
+    cardFrost: ScheduleCardFrost?,
     seamVisible: State<Boolean>,
     listState: LazyListState,
     showDates: Boolean,
@@ -765,7 +764,7 @@ private fun WeekPage(
                     showGridLines = showGridLines,
                     cardCornerRadius = cardCornerRadius,
                     backgroundImageVisible = backgroundImageVisible,
-                    cardHazeState = cardHazeState,
+                    cardFrost = cardFrost,
                     cardStyle = cardStyle,
                     editProgress = editProgress,
                     addCardsMounted = addCardsMounted,
@@ -817,7 +816,7 @@ private fun WeekPage(
                                     endTime = timeSlots[lastIdx].endTime,
                                     cornerRadius = cardCornerRadius,
                                     // 背景图在场：跨节卡与单节卡同样磨砂
-                                    hazeState = cardHazeState,
+                                    frost = cardFrost,
                                     // 必须 required：单元格内容区最高只有一行（行高 − 内边距），
                                     // 普通 height() 会被父约束钳回单行高度，跨不出去。
                                     // requiredHeight 对被钳掉的超高内容默认居中放置（卡顶偏上 (H−行高)/2），
@@ -1018,8 +1017,8 @@ private fun GridRow(
     cardCornerRadius: Dp,
     // 背景图在场：网格线改取 onPrimaryContainer（照片上更稳）
     backgroundImageVisible: Boolean,
-    // 课程卡磨砂的采样源；null = 无背景图，卡保持不透明
-    cardHazeState: HazeState?,
+    // 课程卡磨砂绘制源（预模糊位图）；null = 无背景图，卡保持不透明
+    cardFrost: ScheduleCardFrost?,
     cardStyle: ScheduleCardStyle,
     editProgress: State<Float>,
     addCardsMounted: Boolean,
@@ -1071,7 +1070,7 @@ private fun GridRow(
                         onClick = add ?: {},
                         // 添加卡与课程卡同圆角、同磨砂
                         cornerRadius = cardCornerRadius,
-                        hazeState = cardHazeState,
+                        frost = cardFrost,
                         // 长按粘贴菜单的锚点取添加卡片自身窗口坐标（填满格 = 格坐标）；
                         // 回调仅在编辑态传入（同下方课程卡），菜单是否弹出由调用方按剪贴板决定
                         modifier = Modifier
@@ -1105,7 +1104,7 @@ private fun GridRow(
                         style = cardStyle,
                         cornerRadius = cardCornerRadius,
                         // 背景图在场：单节卡磨砂（与跨节卡、日期带下的卡同一处理）
-                        hazeState = cardHazeState,
+                        frost = cardFrost,
                         modifier = Modifier
                             .fillMaxSize()
                             // 长按菜单的锚点取卡片自身窗口坐标（填满格 = 格坐标）

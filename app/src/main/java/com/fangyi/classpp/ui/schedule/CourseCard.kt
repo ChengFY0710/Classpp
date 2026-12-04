@@ -22,12 +22,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -44,10 +51,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
-import com.fangyi.freshui.effect.hazeCardStyle
-import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -56,23 +62,44 @@ import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.darkened
 import com.fangyi.freshui.theme.isDarkTheme
 import com.kyant.shapes.RoundedRectangle
-import dev.chrisbanes.haze.HazePerformanceMode
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.hazeBlur
 
 private val BarWidth = 3.dp
 
 /** 背景图在场时的磨砂卡：卡底保留原色但只留 60% 不透明度，露出卡下模糊后的照片 */
 private const val CardFrostAlpha = 0.60f
 
-/** 磨砂卡的模糊半径：卡面小于半屏，半径不必与顶栏（25dp）同量级 */
-private val CardFrostBlurRadius = 14.dp
-
 /** 磨砂卡的白/黑纱浓度（叠在模糊之上，压一档照片对比） */
 private const val CardFrostTintAlpha = 0.18f
 
 /** 「明快清新」磨砂卡的课程色纱浓度：纱色换成课程色，取 15% 轻纱，照片透出更多 */
 private const val CardFrostCourseTintAlpha = 0.15f
+
+/**
+ * 磨砂底绘制：把预模糊位图按「自身窗口位置 − 背景层窗口位置」反向平移后贴进卡片
+ * 裁剪区（卡片本地原点对齐背景层的 [ScheduleCardFrost.backgroundPosition]），再叠
+ * 背景压暗与纱色。位置来自两处 onGloballyPositioned 的窗口坐标差——滚动、翻周、
+ * 编辑转场等布局位移会随放置回调逐帧刷新；跨周跳转的纯图层位移（不触发布局）期间
+ * 存在最多一帧滞后，转场时长内可忽略。位图未就绪（低版本/烘焙中）时不画。
+ */
+private fun Modifier.frostBackdrop(
+    frost: ScheduleCardFrost,
+    selfPosition: State<IntOffset?>,
+    tint: Color,
+): Modifier = drawBehind {
+    val bitmap = frost.bitmap ?: return@drawBehind
+    val background = frost.backgroundPosition.value ?: return@drawBehind
+    val self = selfPosition.value ?: return@drawBehind
+    withTransform({
+        translate(
+            left = (background.x - self.x).toFloat(),
+            top = (background.y - self.y).toFloat(),
+        )
+    }) {
+        drawImage(bitmap, dstSize = frost.screenSize)
+    }
+    drawRect(Color.Black, alpha = frost.dim.value.coerceIn(0f, 1f))
+    drawRect(tint)
+}
 
 /** 「明快清新」卡底混色比例：课程色 15% 预混到页面底色，预混结果为不透明色（网格线不透出） */
 internal const val ScheduleCardTintAlpha = 0.15f
@@ -296,10 +323,13 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
  * （编辑态进编辑面板、浏览态开课程详情浮层，由调用方路由），仅当调用方根本不响应点击时为 null。
  * [endTime] 覆盖底部结束时间：跨节卡传末结束节次的时间，单节默认取 [slot] 的结束时间。
  *
- * [hazeState] 非空 = 课表页背景图在场：卡面改磨砂——卡下先画一层该采样源（只含背景图）的
- * 模糊，再叠半透明卡底（原卡色 ×[CardFrostAlpha]）；模糊层在卡底之下，文字/竖条仍是实色。
- * 纱色：「简约高级」沿用主题白/黑纱（18%）；「明快清新」改取当前板课程色（置灰卡随
- * [barColor] 变灰纱），浓度加深一档（[CardFrostCourseTintAlpha]）。
+ * [frost] 非空 = 课表页背景图在场：卡面改磨砂——绘制期按「卡片窗口位置 − 背景层窗口
+ * 位置」裁剪预模糊位图（背景层已由 IO 线程烘焙好，含卡面档模糊），再叠背景压暗与纱色，
+ * 最后盖半透明卡底（原卡色 ×[CardFrostAlpha]）；磨砂层在卡底之下，文字/竖条仍是实色。
+ * 不再逐卡 Haze 实时采样模糊（见 ScheduleBackgroundBlur.kt）。纱色：「简约高级」沿用
+ * 主题白/黑纱（18%）；「明快清新」改取当前板课程色（置灰卡随 [barColor] 变灰纱），
+ * 浓度加深一档（[CardFrostCourseTintAlpha]）。位图未就绪（低版本/烘焙中）时只保留
+ * 半透明卡底，与旧版低版本不启用模糊的行为一致。
  *
  * [cornerRadius] = 卡片圆角（个性化页「课程卡片圆角」滑条，经 CourseGrid 下传）：走
  * shapes 库 [RoundedRectangle] 的连续曲率圆滑圆角（闭合、裁剪与按压反馈三处同形），
@@ -316,7 +346,7 @@ fun CourseCard(
     onLongClick: (() -> Unit)? = null,
     endTime: String = slot.endTime,
     cornerRadius: Dp = CourseCardCornerPreferences.DefaultRadius.dp,
-    hazeState: HazeState? = null,
+    frost: ScheduleCardFrost? = null,
 ) {
     // shapes 库连续曲率形状：equals 稳定，半径不变时重组恒得同一实例
     val cardShape = remember(cornerRadius) { RoundedRectangle(cornerRadius) }
@@ -357,19 +387,16 @@ fun CourseCard(
         MaterialTheme.colorScheme.surface
     }
     val primaryColor = MaterialTheme.colorScheme.primary
-    // 磨砂卡（背景图在场）：模糊层采背景图专用源，卡底沿用原卡色但只留 CardFrostAlpha，
-    // 模糊从半透明卡底下透出来；无背景图时卡底仍是原来的不透明实色。
-    // 纱色：明快清新改取当前板课程色（置灰卡随 barColor 变灰纱），简约高级沿用主题白/黑纱
-    val frostStyle = if (hazeState != null) {
-        hazeCardStyle(
-            radius = CardFrostBlurRadius,
-            tintAlpha = if (freshStyle) CardFrostCourseTintAlpha else CardFrostTintAlpha,
-            tint = if (freshStyle) barColor else MaterialTheme.freshColors.hazeTint,
-        )
+    // 磨砂卡（背景图在场）：卡底沿用原卡色但只留 CardFrostAlpha，磨砂位图从半透明卡底
+    // 下透出来；无背景图时卡底仍是原来的不透明实色。纱色：明快清新取当前板课程色
+    // （置灰卡随 barColor 变灰纱），简约高级沿用主题白/黑纱
+    val frostTint = if (freshStyle) {
+        barColor.copy(alpha = CardFrostCourseTintAlpha)
     } else {
-        null
+        MaterialTheme.freshColors.hazeTint.copy(alpha = CardFrostTintAlpha)
     }
-    val cardSurface = if (hazeState != null) cardColor.copy(alpha = CardFrostAlpha) else cardColor
+    val frostSelfPosition = remember { mutableStateOf<IntOffset?>(null) }
+    val cardSurface = if (frost != null) cardColor.copy(alpha = CardFrostAlpha) else cardColor
     val namePrefix = if (course.adjustmentId != null) {
         stringResource(R.string.course_adjusted_prefix)
     } else {
@@ -412,15 +439,15 @@ fun CourseCard(
         modifier = modifier
             .then(pressModifier)
             .clip(cardShape)
-            // 磨砂层画在卡底之下：采样背景图专用源（只含图片），先模糊再叠半透明卡底，
+            // 磨砂层画在卡底之下：按卡片相对背景层的位置裁剪预模糊位图，再叠半透明卡底，
             // 于是卡面是「磨砂玻璃」、卡上文字仍是实色
             .then(
-                if (hazeState != null) {
-                    Modifier.hazeBlur(
-                        input = hazeSources(hazeState),
-                        style = checkNotNull(frostStyle),
-                        performanceMode = HazePerformanceMode.Balanced,
-                    )
+                if (frost != null) {
+                    Modifier
+                        .onGloballyPositioned { coords ->
+                            frostSelfPosition.value = coords.positionInWindow().round()
+                        }
+                        .frostBackdrop(frost, frostSelfPosition, frostTint)
                 } else {
                     Modifier
                 },
@@ -636,9 +663,9 @@ internal fun addCardContentHeightDp(
  * [onLongClick] 仅编辑态且剪贴板有课时会传（长按出"粘贴课程"菜单，见 ScheduleScreen）；
  * 与 [CourseCard] 同源：长按与点击都在 clip 之内（圆角外的点击被裁掉），按压反馈共用按压源。
  *
- * [hazeState] 非空 = 课表页背景图在场：与 [CourseCard] 同配方磨砂——卡下先画背景图专用源
- * 的模糊，半透明卡底（`surface` ×[CardFrostAlpha]）+ 主题白/黑纱（[CardFrostTintAlpha]）；
- * 添加卡没有课程色，两种课表样式都用中性纱色。
+ * [frost] 非空 = 课表页背景图在场：与 [CourseCard] 同配方磨砂——按卡片相对背景层的
+ * 位置裁剪预模糊位图，半透明卡底（`surface` ×[CardFrostAlpha]）+ 主题白/黑纱
+ * （[CardFrostTintAlpha]）；添加卡没有课程色，两种课表样式都用中性纱色。
  *
  * [cornerRadius] 与 [CourseCard] 同源：个性化页「课程卡片圆角」滑条下传，添加卡与课程卡
  * 圆角观感一致。
@@ -650,7 +677,7 @@ fun AddCourseCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     cornerRadius: Dp = CourseCardCornerPreferences.DefaultRadius.dp,
-    hazeState: HazeState? = null,
+    frost: ScheduleCardFrost? = null,
 ) {
     val cardShape = remember(cornerRadius) { RoundedRectangle(cornerRadius) }
     // 按压与点击同源共用按压源（涟漪由按压反馈取代）
@@ -669,13 +696,10 @@ fun AddCourseCard(
             onClick = onClick,
         )
     }
-    // 磨砂卡（背景图在场）：与课程卡同一模糊半径与白/黑纱；无背景图时保持不透明实色
-    val frostStyle = if (hazeState != null) {
-        hazeCardStyle(radius = CardFrostBlurRadius, tintAlpha = CardFrostTintAlpha)
-    } else {
-        null
-    }
-    val cardSurface = if (hazeState != null) {
+    // 磨砂卡（背景图在场）：与课程卡同款位图裁剪磨砂、中性白/黑纱；无背景图时保持不透明实色
+    val frostTint = MaterialTheme.freshColors.hazeTint.copy(alpha = CardFrostTintAlpha)
+    val frostSelfPosition = remember { mutableStateOf<IntOffset?>(null) }
+    val cardSurface = if (frost != null) {
         MaterialTheme.colorScheme.surface.copy(alpha = CardFrostAlpha)
     } else {
         MaterialTheme.colorScheme.surface
@@ -689,12 +713,12 @@ fun AddCourseCard(
             )
             .clip(cardShape)
             .then(
-                if (hazeState != null) {
-                    Modifier.hazeBlur(
-                        input = hazeSources(hazeState),
-                        style = checkNotNull(frostStyle),
-                        performanceMode = HazePerformanceMode.Balanced,
-                    )
+                if (frost != null) {
+                    Modifier
+                        .onGloballyPositioned { coords ->
+                            frostSelfPosition.value = coords.positionInWindow().round()
+                        }
+                        .frostBackdrop(frost, frostSelfPosition, frostTint)
                 } else {
                     Modifier
                 },

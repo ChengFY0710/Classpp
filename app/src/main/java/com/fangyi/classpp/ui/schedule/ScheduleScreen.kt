@@ -45,16 +45,20 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
@@ -467,9 +471,6 @@ fun ScheduleScreen(
 
     val listState = rememberLazyListState()
     val hazeState = rememberHazeState()
-    // 背景图专用采样源：只挂背景图图层（不含网格与卡片），课程卡的磨砂按它采样，
-    // 卡下就是模糊后的照片；与页面级 hazeState 分开，卡内效果不会把整块网格采进去
-    val imageHazeState = rememberHazeState()
     // 页面底（明快清新取 surface，与展开态顶栏带互换）：Scaffold、玻璃采样底色与底部
     // 渐隐遮罩共用；样式为离散切换，这里读一次值、切换时随整屏重组一次
     val pageBackground = cardStyle.value.pageBackground()
@@ -494,6 +495,30 @@ fun ScheduleScreen(
         today = todayIso,
         initial = dayImage,
     )
+    // 预模糊位图：IO 线程烘焙背景档/卡片档纹理，模糊度去抖（见 ScheduleBackgroundBlur.kt）。
+    // 不再有全屏 RenderEffect 与逐卡 Haze 模糊，绘制期只贴图
+    val blurredBackground = rememberScheduleBlurredBitmaps(
+        mode = backgroundMode,
+        customImage = backgroundImage,
+        followDayImage = followDayImage,
+        blur = backgroundBlur,
+    )
+    // 背景图层窗口位置：背景层布局回调写入，课程卡按「卡片窗口位置 − 它」裁剪磨砂位图
+    val backgroundLayerPosition = remember { mutableStateOf<IntOffset?>(null) }
+    // 课程卡磨砂绘制源：背景图在场即非空（位图未就绪/低版本时 bitmap 为 null，
+    // 卡片只留半透明卡底）；位图或尺寸变化才换实例，滚动期不牵动网格重组
+    val cardFrost = remember(blurredBackground, backgroundDim, backgroundLayerPosition) {
+        if (!backgroundImageVisible) {
+            null
+        } else {
+            ScheduleCardFrost(
+                bitmap = blurredBackground?.card,
+                screenSize = blurredBackground?.screenSize ?: IntSize.Zero,
+                dim = backgroundDim,
+                backgroundPosition = backgroundLayerPosition,
+            )
+        }
+    }
     val backgroundLayer: (@Composable () -> Unit)? = if (backgroundImageVisible) {
         {
             ScheduleBackgroundLayer(
@@ -501,8 +526,10 @@ fun ScheduleScreen(
                 customImage = backgroundImage,
                 followDayImage = followDayImage,
                 dim = backgroundDim,
-                blur = backgroundBlur,
-                hazeState = imageHazeState,
+                blurred = blurredBackground,
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    backgroundLayerPosition.value = coords.positionInWindow().round()
+                },
             )
         }
     } else {
@@ -1109,8 +1136,8 @@ fun ScheduleScreen(
                     // 本组件的 Haze 采样节点，折叠顶栏模糊能采到图片）
                     backgroundImageVisible = backgroundImageVisible,
                     background = backgroundLayer,
-                    // 有背景图时课程卡磨砂：采样源只含背景图（背景图图层挂的 imageHazeState）
-                    cardHazeState = if (backgroundImageVisible) imageHazeState else null,
+                    // 有背景图时课程卡磨砂：预模糊位图 + 背景层窗口位置（见 ScheduleCardFrost）
+                    cardFrost = cardFrost,
                     onAddClick = onAddClick,
                     onEditClick = onEditClick,
                     onCourseLongClick = onCourseLongClick,

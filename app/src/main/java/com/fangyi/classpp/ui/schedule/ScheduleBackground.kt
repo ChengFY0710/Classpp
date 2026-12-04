@@ -2,7 +2,6 @@ package com.fangyi.classpp.ui.schedule
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -17,14 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
@@ -32,8 +27,6 @@ import com.fangyi.classpp.data.preferences.UiPrefs
 import com.fangyi.classpp.data.store.BackgroundImageImporter
 import com.fangyi.classpp.ui.day.DayImageStore
 import com.fangyi.classpp.ui.day.pickRandomDayImage
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -174,21 +167,20 @@ internal fun resolveFollowDayImage(
     }
 
 /**
- * 课表页背景图图层：铺满内容区画图片（可模糊），再叠一层黑色压暗遮罩（浓度 [dim]）——
- * 图片不再原样透出，网格线、日期带与课程卡各自负责自身可读性（网格线在图片上另取
- * `onPrimaryContainer`，课程卡走磨砂）。遮罩画在图片之上、打磨砂采样之内：课程卡与
- * 顶栏的磨砂采到的就是压暗后的照片。
+ * 课表页背景图图层：铺满内容区画图片（预模糊位图或原图），再叠一层黑色压暗遮罩
+ * （浓度 [dim]）——图片不再原样透出，网格线、日期带与课程卡各自负责自身可读性
+ * （网格线在图片上另取 `onPrimaryContainer`，课程卡按预模糊位图裁剪做磨砂）。
  * 跟随模式复用日程页图库文件（文件缺失回退默认台历图），自定义模式只认自己的副本
  * （缺失时不画图，整层留空）。
  *
- * [dim] / [blur] 传 State 而非 Float：滑条拖动是连续变化，值在绘制期读取——只重绘
- * 本层，不重组背景与课表整页。[blur] 只虚化照片本身（压暗遮罩叠在模糊之上不受影响），
- * 按比例映射 0–[ScheduleBackgroundSettings.BlurRadiusDp] dp 模糊半径；API 31 以下
- * 没有 RenderEffect，原图直出（设置页同时隐藏模糊滑条）。
+ * 模糊不再走全屏 RenderEffect：由 [rememberScheduleBlurredBitmaps] 在 IO 线程按当前
+ * 模糊度烘焙低分辨率纹理（[blurred]），本层只贴图；模糊度为 0 或纹理未就绪（首帧、
+ * API 31 以下）时原图直出，观感与旧版一致。贴图用 [ContentScale.FillBounds]：纹理
+ * 按烘焙时的屏幕宽高比做 cover 裁剪，拉伸回全屏不产生形变。
  *
- * [hazeState] 非空时把本层注册成独立采样源（只含图片与遮罩，不含网格与卡片）：课程卡的
- * 磨砂效果按这个 state 采样，卡下就是模糊后的照片；与页面级采样源（顶栏磨砂用）
- * 分开，卡内效果不会把整块网格采进去。
+ * [dim] 传 State 而非 Float：滑条拖动是连续变化，值在绘制期读取——只重绘本层，
+ * 不重组背景与课表整页。遮罩叠在图片之上，课程卡的磨砂位图与卡片压暗各自合成，
+ * 与旧版「磨砂采样含压暗遮罩」的可读性口径一致。
  */
 @Composable
 internal fun ScheduleBackgroundLayer(
@@ -196,23 +188,22 @@ internal fun ScheduleBackgroundLayer(
     customImage: String?,
     followDayImage: String?,
     dim: State<Float>,
-    blur: State<Float>,
+    blurred: ScheduleBlurredBitmaps?,
     modifier: Modifier = Modifier,
-    hazeState: HazeState? = null,
 ) {
     if (mode == ScheduleBackgroundMode.None) return
     val context = LocalContext.current
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier),
-    ) {
-        // 图片子树整体虚化：压暗遮罩是兄弟节点，叠在模糊之上
-        Box(
-            Modifier
-                .fillMaxSize()
-                .backgroundBlur(blur),
-        ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        val blurredBackground = blurred?.background
+        if (blurredBackground != null) {
+            Image(
+                bitmap = blurredBackground,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            // 原图直出：模糊为 0 / 纹理烘焙中 / API 31 以下（设置页同时隐藏模糊滑条）
             when (mode) {
                 ScheduleBackgroundMode.Custom -> {
                     val file = remember(customImage) {
@@ -266,28 +257,6 @@ internal fun ScheduleBackgroundLayer(
         )
     }
 }
-
-/**
- * 背景图模糊：API 31+（RenderEffect）按 [blur] 比例虚化，半径 0–30dp
- * （[ScheduleBackgroundSettings.BlurRadiusDp]）。值在 graphicsLayer 块内读取（绘制期），
- * 滑块拖动只失效本图层、不重组页面。边缘用 [TileMode.Clamp]：照片铺满整层，模糊取样
- * 到边界时沿用边缘像素，不会在屏幕边缘出现半透明渐隐。API 31 以下无 RenderEffect，
- * 原图直出。
- */
-private fun Modifier.backgroundBlur(blur: State<Float>): Modifier =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        graphicsLayer {
-            val fraction = blur.value.coerceIn(0f, ScheduleBackgroundSettings.BlurMax)
-            val blurPx = ScheduleBackgroundSettings.BlurRadiusDp.dp.toPx() * fraction
-            renderEffect = if (blurPx > 0.01f) {
-                BlurEffect(blurPx, blurPx, TileMode.Clamp)
-            } else {
-                null
-            }
-        }
-    } else {
-        this
-    }
 
 /**
  * 跟随模式当前台历图片文件名：首次取宿主快照（与 DayScreen 同口径的纯计算），之后
