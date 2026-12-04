@@ -1152,8 +1152,9 @@ class MainActivity : ComponentActivity() {
                                                         cardCornerRadius = gridCardCornerRadiusState,
                                                         // 课表页背景图（个性化页「课表背景图」写入）
                                                         scheduleBackground = scheduleBackgroundState,
-                                                        // 跟随台历图片的首帧快照（日程页快照投影）
-                                                        dayImage = dayImageSnapshot,
+                                                        // 跟随模式当日台历图：根层已统一解析（配色与
+                                                        // 页内渲染共用），下传免去页内二次监听与解析
+                                                        followDayImage = scheduleFollowDayImage,
                                                         // 页内 OverlaySheet 家族跟应用主题：颜色模式
                                                         // 只覆盖课表页内容，浮层深浅与壁纸无关
                                                         overlayDarkTheme = darkTheme,

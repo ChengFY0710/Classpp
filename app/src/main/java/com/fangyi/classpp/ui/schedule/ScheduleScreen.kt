@@ -58,7 +58,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
@@ -208,9 +207,9 @@ fun ScheduleScreen(
     // 模式/图片变化时本屏随整体重组一次，值在组合期读取
     scheduleBackground: State<ScheduleBackgroundSettings> =
         mutableStateOf(ScheduleBackgroundSettings()),
-    // 日程页图库首帧快照（跟随模式用）：有它首帧就能直接解析当日图片，之后页内监听
-    // 日程页图库变更（见 rememberScheduleFollowDayImage）
-    dayImage: DayImageSnapshot? = null,
+    // 跟随模式的当日台历图片：根层（rememberScheduleFollowDayImage）统一解析后下传，
+    // 根层配色与页内渲染共用同一份结果，不再各开一条 prefs 监听与一次 IO 解析
+    followDayImage: String? = null,
     // 页内 OverlaySheet 家族的深浅主题（应用全局深浅，MainActivity 传 app 级 darkTheme）：
     // 背景图颜色模式只覆盖课表页内容与导航栏，浮层不随壁纸深浅——叠层选择卡/输入卡
     // 随所属浮层同源（见 ScheduleOverlayTheme）
@@ -500,13 +499,9 @@ fun ScheduleScreen(
         derivedStateOf { scheduleBackground.value.blur }
     }
     val backgroundImageVisible = backgroundMode != ScheduleBackgroundMode.None
-    val followDayImage = rememberScheduleFollowDayImage(
-        mode = backgroundMode,
-        today = todayIso,
-        initial = dayImage,
-    )
     // 预模糊位图：IO 线程烘焙背景档/卡片档纹理，模糊度去抖（见 ScheduleBackgroundBlur.kt）。
-    // 不再有全屏 RenderEffect 与逐卡 Haze 模糊，绘制期只贴图
+    // 不再有全屏 RenderEffect 与逐卡 Haze 模糊，绘制期只贴图。[blurredBackground] 是
+    // 稳定 State：烘焙完成只重构背景层自身与各卡绘制，不触发本屏/网格整树重组
     val blurredBackground = rememberScheduleBlurredBitmaps(
         mode = backgroundMode,
         customImage = backgroundImage,
@@ -515,15 +510,14 @@ fun ScheduleScreen(
     )
     // 背景图层窗口位置：背景层布局回调写入，课程卡按「卡片窗口位置 − 它」裁剪磨砂位图
     val backgroundLayerPosition = remember { mutableStateOf<IntOffset?>(null) }
-    // 课程卡磨砂绘制源：背景图在场即非空（位图未就绪/低版本时 bitmap 为 null，
-    // 卡片只留半透明卡底）；位图或尺寸变化才换实例，滚动期不牵动网格重组
+    // 课程卡磨砂绘制源：背景图在场即非空（纹理经 State 在绘制期读，未就绪/低版本时
+    // 只留半透明卡底）；实例只随设置对象变化，滚动与烘焙完成都不牵动网格重组
     val cardFrost = remember(blurredBackground, backgroundFilter, backgroundLayerPosition) {
         if (!backgroundImageVisible) {
             null
         } else {
             ScheduleCardFrost(
-                bitmap = blurredBackground?.card,
-                screenSize = blurredBackground?.screenSize ?: IntSize.Zero,
+                blurred = blurredBackground,
                 brightnessFilter = backgroundFilter,
                 backgroundPosition = backgroundLayerPosition,
             )

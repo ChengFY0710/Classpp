@@ -226,7 +226,8 @@ internal fun brightnessColorFilter(brightness: Float): ColorFilter? {
  * 模糊不再走全屏 RenderEffect：由 [rememberScheduleBlurredBitmaps] 在 IO 线程按当前
  * 模糊度烘焙低分辨率纹理（[blurred]），本层只贴图；模糊度为 0 或纹理未就绪（首帧、
  * API 31 以下）时原图直出，观感与旧版一致。贴图按烘焙时的屏幕宽高比做 cover 裁剪，
- * 拉伸回全屏不产生形变。
+ * 拉伸回全屏不产生形变。[blurred] 以 State 下传：烘焙完成只重组本层（读值驱动淡入
+ * 状态机），不牵动课表页其余部分；课程卡在绘制期自行读同一 State。
  *
  * 首帧仍显示解码原图（不做空白占位），纹理烘焙完成时不再瞬切：原图满强度垫底，
  * 纹理自 0 单向淡入盖上（[Motion.ScheduleImageFadeMillis] + [Motion.Overlay]，同
@@ -245,12 +246,12 @@ internal fun ScheduleBackgroundLayer(
     customImage: String?,
     followDayImage: String?,
     brightnessFilter: State<ColorFilter?>,
-    blurred: ScheduleBlurredBitmaps?,
+    blurred: State<ScheduleBlurredBitmaps?>,
     modifier: Modifier = Modifier,
 ) {
     if (mode == ScheduleBackgroundMode.None) return
     val context = LocalContext.current
-    val texture = blurred?.background
+    val texture = blurred.value?.background
     // 满强度底图（null = 原图直出仍是底图）；首次出纹理时纹理自 0 淡入，播完接管
     var settledTexture by remember { mutableStateOf<ImageBitmap?>(null) }
     // 在途淡入进度按纹理实例记忆：新纹理首帧恒从 0 起（不依赖效应启动时序，避免闪一帧全量纹理）

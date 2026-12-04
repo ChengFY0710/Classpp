@@ -465,39 +465,6 @@ private fun ScheduleSection(
     val showTeacherOnCard = showTeacher.value
     val showGridLinesOnGrid = showGridLines.value
     val cardStyleOnCard = scheduleCardStyle.value
-    val backgroundOnCard = scheduleBackground.value
-    val colorModeOnCard = scheduleColorMode.value
-    // 系统相册（Photo Picker）：ImageOnly 只出图片；选择结果在 IO 线程导入本地副本，
-    // 成功后落为自定义背景（旧副本由宿主的落盘回调清理），失败弹 Toast 保持原设置
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val importFailedMessage = stringResource(R.string.schedule_background_import_failed)
-    val pickerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val name = withContext(Dispatchers.IO) {
-                ScheduleBackgroundStore.importImage(context, uri)
-            }
-            if (name != null) {
-                // 用当前设置 copy：换图保留已有的背景亮度（新建实例会重置回默认值）
-                onScheduleBackgroundChange(
-                    scheduleBackground.value.copy(
-                        mode = ScheduleBackgroundMode.Custom,
-                        image = name,
-                    ),
-                )
-            } else {
-                AppToasts.show(context, importFailedMessage)
-            }
-        }
-    }
-    val launchPicker = {
-        pickerLauncher.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-        )
-    }
     // 当前课表下卡片触发最低高度所需的倍率 = 滑条可调下限；最低高度随教师/网格线开关变
     val fontScale = LocalDensity.current.fontScale
     val minScale = remember(slots, daysPerWeek, fontScale, showTeacherOnCard, showGridLinesOnGrid) {
@@ -605,140 +572,195 @@ private fun ScheduleSection(
                 ),
             ),
         )
-        // 独立一张卡片：课表页背景图。选择「自定义图片」时已有副本直接切回、没有则
-        // 拉起系统相册（导入成功才落为自定义）；自定义模式下多一行「更换 / 从相册选择」；
-        // 背景生效后（任一模式非「无背景」）追加「课表颜色模式」选择行与「背景模糊 /
-        // 背景亮度」滑条行——颜色模式跟随壁纸时按壁纸明暗自动适配课表页深浅，选中即
-        // 交回并落盘；两条滑条连续拖动只更新背景层绘制
-        SettingsCard(
+        // 独立一张卡片：课表页背景图。值为叶子读取（ScheduleBackgroundCard 内部）：
+        // 模糊/亮度滑条拖动只重组本卡，不牵动同分区的其它三张卡与整段 buildList
+        ScheduleBackgroundCard(
+            scheduleBackground = scheduleBackground,
+            onScheduleBackgroundChange = onScheduleBackgroundChange,
+            scheduleColorMode = scheduleColorMode,
+            onScheduleColorModeChange = onScheduleColorModeChange,
             hazeState = hazeState,
-            items = buildList {
+        )
+    }
+}
+
+/**
+ * 「课表背景图」卡片（叶子读值，独立组件只为收窄重组范围）：
+ * 选择「自定义图片」时已有副本直接切回、没有则拉起系统相册（导入成功才落为自定义）；
+ * 自定义模式下多一行「更换 / 从相册选择」；背景生效后（任一模式非「无背景」）追加
+ * 「课表颜色模式」选择行与「背景模糊 / 背景亮度」滑条行——颜色模式跟随壁纸时按壁纸
+ * 明暗自动适配课表页深浅，选中即交回并落盘；两条滑条连续拖动只更新背景层绘制。
+ */
+@Composable
+private fun ScheduleBackgroundCard(
+    scheduleBackground: State<ScheduleBackgroundSettings>,
+    onScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit,
+    scheduleColorMode: State<ScheduleColorMode>,
+    onScheduleColorModeChange: (ScheduleColorMode) -> Unit,
+    hazeState: HazeState,
+) {
+    // 值读取点（本卡）：背景滑条每个 onValueChange 只重组这张卡
+    val backgroundOnCard = scheduleBackground.value
+    val colorModeOnCard = scheduleColorMode.value
+    // 系统相册（Photo Picker）：ImageOnly 只出图片；选择结果在 IO 线程导入本地副本，
+    // 成功后落为自定义背景（旧副本由宿主的落盘回调清理），失败弹 Toast 保持原设置
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val importFailedMessage = stringResource(R.string.schedule_background_import_failed)
+    val pickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val name = withContext(Dispatchers.IO) {
+                ScheduleBackgroundStore.importImage(context, uri)
+            }
+            if (name != null) {
+                // 用当前设置 copy：换图保留已有的背景亮度（新建实例会重置回默认值）
+                onScheduleBackgroundChange(
+                    scheduleBackground.value.copy(
+                        mode = ScheduleBackgroundMode.Custom,
+                        image = name,
+                    ),
+                )
+            } else {
+                AppToasts.show(context, importFailedMessage)
+            }
+        }
+    }
+    val launchPicker = {
+        pickerLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+        )
+    }
+    SettingsCard(
+        hazeState = hazeState,
+        items = buildList {
+            add(
+                SettingsCardItem.Select(
+                    label = stringResource(R.string.schedule_background),
+                    description = stringResource(R.string.schedule_background_desc),
+                    value = stringResource(backgroundOnCard.mode.labelRes),
+                    items = ScheduleBackgroundMode.entries.map { mode ->
+                        mode.labelRes to stringResource(mode.labelRes)
+                    },
+                    selectedId = backgroundOnCard.mode.labelRes,
+                    onPick = { labelRes ->
+                        val mode = ScheduleBackgroundMode.entries
+                            .firstOrNull { it.labelRes == labelRes }
+                        if (mode != null) {
+                            if (mode == ScheduleBackgroundMode.Custom &&
+                                backgroundOnCard.image == null
+                            ) {
+                                launchPicker()
+                            } else {
+                                onScheduleBackgroundChange(
+                                    backgroundOnCard.copy(mode = mode),
+                                )
+                            }
+                        }
+                    },
+                ),
+            )
+            if (backgroundOnCard.mode == ScheduleBackgroundMode.Custom) {
+                add(
+                    SettingsCardItem.Nav(
+                        label = stringResource(
+                            if (backgroundOnCard.image == null) {
+                                R.string.schedule_background_pick
+                            } else {
+                                R.string.schedule_background_change
+                            },
+                        ),
+                        onClick = launchPicker,
+                    ),
+                )
+            }
+            if (backgroundOnCard.mode != ScheduleBackgroundMode.None) {
                 add(
                     SettingsCardItem.Select(
-                        label = stringResource(R.string.schedule_background),
-                        description = stringResource(R.string.schedule_background_desc),
-                        value = stringResource(backgroundOnCard.mode.labelRes),
-                        items = ScheduleBackgroundMode.entries.map { mode ->
+                        label = stringResource(R.string.schedule_color_mode),
+                        description = stringResource(R.string.schedule_color_mode_desc),
+                        value = stringResource(colorModeOnCard.labelRes),
+                        items = ScheduleColorMode.entries.map { mode ->
                             mode.labelRes to stringResource(mode.labelRes)
                         },
-                        selectedId = backgroundOnCard.mode.labelRes,
+                        selectedId = colorModeOnCard.labelRes,
                         onPick = { labelRes ->
-                            val mode = ScheduleBackgroundMode.entries
+                            ScheduleColorMode.entries
                                 .firstOrNull { it.labelRes == labelRes }
-                            if (mode != null) {
-                                if (mode == ScheduleBackgroundMode.Custom &&
-                                    backgroundOnCard.image == null
-                                ) {
-                                    launchPicker()
-                                } else {
-                                    onScheduleBackgroundChange(
-                                        backgroundOnCard.copy(mode = mode),
-                                    )
-                                }
-                            }
+                                ?.let(onScheduleColorModeChange)
                         },
                     ),
                 )
-                if (backgroundOnCard.mode == ScheduleBackgroundMode.Custom) {
-                    add(
-                        SettingsCardItem.Nav(
-                            label = stringResource(
-                                if (backgroundOnCard.image == null) {
-                                    R.string.schedule_background_pick
-                                } else {
-                                    R.string.schedule_background_change
-                                },
-                            ),
-                            onClick = launchPicker,
-                        ),
-                    )
-                }
-                if (backgroundOnCard.mode != ScheduleBackgroundMode.None) {
-                    add(
-                        SettingsCardItem.Select(
-                            label = stringResource(R.string.schedule_color_mode),
-                            description = stringResource(R.string.schedule_color_mode_desc),
-                            value = stringResource(colorModeOnCard.labelRes),
-                            items = ScheduleColorMode.entries.map { mode ->
-                                mode.labelRes to stringResource(mode.labelRes)
-                            },
-                            selectedId = colorModeOnCard.labelRes,
-                            onPick = { labelRes ->
-                                ScheduleColorMode.entries
-                                    .firstOrNull { it.labelRes == labelRes }
-                                    ?.let(onScheduleColorModeChange)
-                            },
-                        ),
-                    )
-                    // 背景模糊滑条：0–100%（默认 10%），满值映射 30dp 模糊半径，
-                    // 拖动即时生效；值同样在背景层绘制期读取，拖动不重组课表页
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        add(
-                            SettingsCardItem.Slider(
-                                label = stringResource(R.string.schedule_background_blur),
-                                description = stringResource(R.string.schedule_background_blur_desc),
-                                value = backgroundOnCard.blur,
-                                onValueChange = { value ->
-                                    // 四舍五入到 1%（与亮度同一最小步进），并钳入滑条范围
-                                    val rounded = (value * 100).roundToInt() / 100f
-                                    onScheduleBackgroundChange(
-                                        scheduleBackground.value.copy(
-                                            blur = rounded.coerceIn(
-                                                0f,
-                                                ScheduleBackgroundSettings.BlurMax,
-                                            ),
-                                        ),
-                                    )
-                                },
-                                valueText = stringResource(
-                                    R.string.schedule_background_blur_value,
-                                    (backgroundOnCard.blur * 100).roundToInt(),
-                                ),
-                                defaultValue = ScheduleBackgroundSettings.BlurDefault,
-                                valueRange = 0f..ScheduleBackgroundSettings.BlurMax,
-                            ),
-                        )
-                    }
-                    // 背景亮度滑条：-60%–+60%（默认 -20%，负数压暗、正数提亮），
-                    // 拖动即时生效；滑条值与网格渲染同源（ScheduleBackgroundSettings.brightness）
-                    val brightnessPercent = (backgroundOnCard.brightness * 100).roundToInt()
+                // 背景模糊滑条：0–100%（默认 10%），满值映射 30dp 模糊半径，
+                // 拖动即时生效；值同样在背景层绘制期读取，拖动不重组课表页
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     add(
                         SettingsCardItem.Slider(
-                            label = stringResource(R.string.schedule_background_brightness),
-                            description = stringResource(
-                                R.string.schedule_background_brightness_desc,
-                            ),
-                            value = backgroundOnCard.brightness,
+                            label = stringResource(R.string.schedule_background_blur),
+                            description = stringResource(R.string.schedule_background_blur_desc),
+                            value = backgroundOnCard.blur,
                             onValueChange = { value ->
-                                // 四舍五入到 1%（百分比的最小步进），并钳入滑条范围；
-                                // 用 State 当前值 copy，避免捕获过期快照
+                                // 四舍五入到 1%（与亮度同一最小步进），并钳入滑条范围
                                 val rounded = (value * 100).roundToInt() / 100f
                                 onScheduleBackgroundChange(
                                     scheduleBackground.value.copy(
-                                        brightness = rounded.coerceIn(
-                                            ScheduleBackgroundSettings.BrightnessMin,
-                                            ScheduleBackgroundSettings.BrightnessMax,
+                                        blur = rounded.coerceIn(
+                                            0f,
+                                            ScheduleBackgroundSettings.BlurMax,
                                         ),
                                     ),
                                 )
                             },
                             valueText = stringResource(
-                                R.string.schedule_background_brightness_value,
-                                if (brightnessPercent > 0) {
-                                    "+$brightnessPercent"
-                                } else {
-                                    brightnessPercent.toString()
-                                },
+                                R.string.schedule_background_blur_value,
+                                (backgroundOnCard.blur * 100).roundToInt(),
                             ),
-                            defaultValue = ScheduleBackgroundSettings.BrightnessDefault,
-                            valueRange = ScheduleBackgroundSettings.BrightnessMin..
-                                ScheduleBackgroundSettings.BrightnessMax,
+                            defaultValue = ScheduleBackgroundSettings.BlurDefault,
+                            valueRange = 0f..ScheduleBackgroundSettings.BlurMax,
                         ),
                     )
                 }
-            },
-        )
-    }
+                // 背景亮度滑条：-60%–+60%（默认 -20%，负数压暗、正数提亮），
+                // 拖动即时生效；滑条值与网格渲染同源（ScheduleBackgroundSettings.brightness）
+                val brightnessPercent = (backgroundOnCard.brightness * 100).roundToInt()
+                add(
+                    SettingsCardItem.Slider(
+                        label = stringResource(R.string.schedule_background_brightness),
+                        description = stringResource(
+                            R.string.schedule_background_brightness_desc,
+                        ),
+                        value = backgroundOnCard.brightness,
+                        onValueChange = { value ->
+                            // 四舍五入到 1%（百分比的最小步进），并钳入滑条范围；
+                            // 用 State 当前值 copy，避免捕获过期快照
+                            val rounded = (value * 100).roundToInt() / 100f
+                            onScheduleBackgroundChange(
+                                scheduleBackground.value.copy(
+                                    brightness = rounded.coerceIn(
+                                        ScheduleBackgroundSettings.BrightnessMin,
+                                        ScheduleBackgroundSettings.BrightnessMax,
+                                    ),
+                                ),
+                            )
+                        },
+                        valueText = stringResource(
+                            R.string.schedule_background_brightness_value,
+                            if (brightnessPercent > 0) {
+                                "+$brightnessPercent"
+                            } else {
+                                brightnessPercent.toString()
+                            },
+                        ),
+                        defaultValue = ScheduleBackgroundSettings.BrightnessDefault,
+                        valueRange = ScheduleBackgroundSettings.BrightnessMin..
+                            ScheduleBackgroundSettings.BrightnessMax,
+                    ),
+                )
+            }
+        },
+    )
 }
 
 /**

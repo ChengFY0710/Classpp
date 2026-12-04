@@ -3,6 +3,7 @@ package com.fangyi.classpp.ui.schedule
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +29,8 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
@@ -60,14 +63,15 @@ class ScheduleBlurredBitmaps(
 
 /**
  * 课程卡磨砂绘制源（背景图在场时由 ScheduleScreen 创建并下传）：
- * 卡片绘制期用「卡片窗口位置 − 背景层窗口位置」把 [bitmap] 平移进卡片裁剪区，
- * 贴图时套与背景层共享的亮度滤镜（[brightnessFilter]，ScheduleScreen 按亮度派生的
- * 单一实例，绘制期只读不分配），再叠纱色——等价于旧版每卡 Haze 采样「背景图专用源」
- * 的观感。[bitmap] 为 null（低版本 / 烘焙中）时卡片只保留半透明卡底。
+ * 卡片绘制期用「卡片窗口位置 − 背景层窗口位置」把 [blurred] 卡片档纹理的对应子区域
+ * 贴进卡片裁剪区，贴图时套与背景层共享的亮度滤镜（[brightnessFilter]，ScheduleScreen
+ * 按亮度派生的单一实例，绘制期只读不分配），再叠纱色——等价于旧版每卡 Haze 采样
+ * 「背景图专用源」的观感。[blurred] 以 State 下传、绘制期读值：烘焙完成只失效绘制，
+ * 不驱动课程卡/网格重组；纹理未就绪（低版本 / 烘焙中）时卡片只保留半透明卡底。
  */
 class ScheduleCardFrost(
-    val bitmap: ImageBitmap?,
-    val screenSize: IntSize,
+    /** 预模糊纹理（背景档 + 卡片档）：绘制期读取，烘焙完成不触发网格重组 */
+    val blurred: State<ScheduleBlurredBitmaps?>,
     val brightnessFilter: State<ColorFilter?>,
     /** 背景图层窗口位置：背景层 onGloballyPositioned 写入（普通快照态，卡片绘制期读） */
     val backgroundPosition: State<IntOffset?>,
@@ -119,6 +123,9 @@ internal fun blurTextureRadiusPx(
  * 生成背景图两级预模糊纹理：图源解析（自定义副本 / 台历图文件 / 默认台历图资源）→
  * 按屏幕宽高比 cover 裁剪并降采样 → CPU 模糊。图源缺失（自定义图被删）返回 null，
  * 背景层按「不画图」处理，与旧版一致。
+ *
+ * 返回 `State` 而非即时值：课表页组合期不读产物（烘焙完成只让背景层自身与各卡绘制
+ * 失效，不触发整页/网格重组）；卡片在绘制期读 [ScheduleBlurredBitmaps.card]。
  */
 @Composable
 internal fun rememberScheduleBlurredBitmaps(
@@ -126,9 +133,10 @@ internal fun rememberScheduleBlurredBitmaps(
     customImage: String?,
     followDayImage: String?,
     blur: State<Float>,
-): ScheduleBlurredBitmaps? {
+): State<ScheduleBlurredBitmaps?> {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mode == ScheduleBackgroundMode.None) {
-        return null
+        // 无烘焙（低版本 / 无背景）：恒为空的稳定 State，调用方按 State 透传
+        return remember { mutableStateOf<ScheduleBlurredBitmaps?>(null) }
     }
     val context = LocalContext.current
     val resources = context.resources
@@ -159,7 +167,8 @@ internal fun rememberScheduleBlurredBitmaps(
             .debounce(BackgroundBlurSettleMillis)
             .collect { settledBlur = it }
     }
-    // 烘焙产物：重建期间保留旧值（换图/调模糊度不闪原图），完成后整体替换
+    // 烘焙产物：重建期间保留旧值（换图/调模糊度不闪原图），完成后整体替换。
+    // 烘焙内部逐行带取消检查：拖动滑条/换图让本效应重启时，旧任务及时停算，不叠加占用 CPU
     val holder = remember { mutableStateOf<ScheduleBlurredBitmaps?>(null) }
     val blurFraction = settledBlur
     LaunchedEffect(source, blurFraction, screenSize, density) {
@@ -174,7 +183,7 @@ internal fun rememberScheduleBlurredBitmaps(
         }
         holder.value = built
     }
-    return holder.value
+    return holder
 }
 
 /** 图源：本地文件（自定义副本 / 台历图）或打包资源（默认台历图兜底） */
@@ -184,7 +193,7 @@ private sealed interface BackgroundSource {
 }
 
 /** IO 线程烘焙：解码 → 降采样 cover 裁剪 → 背景档模糊 → 卡片档再模糊 */
-private fun buildBlurredBitmaps(
+private suspend fun buildBlurredBitmaps(
     resources: Resources,
     source: BackgroundSource,
     blurFraction: Float,
@@ -193,11 +202,14 @@ private fun buildBlurredBitmaps(
 ): ScheduleBlurredBitmaps? {
     val texture = blurTextureSize(screen.width, screen.height)
     val cover = decodeCoverBitmap(resources, source, texture.width, texture.height) ?: return null
+    currentCoroutineContext().ensureActive()
     val width = cover.width
     val height = cover.height
     val pixels = IntArray(width * height)
     cover.getPixels(pixels, 0, width, 0, 0, width, height)
     cover.recycle()
+    // 背景档与卡片档共用一块 scratch（每次模糊原样分配同尺寸数组的两倍内存）
+    val scratch = IntArray(pixels.size)
     val backgroundRadius = blurTextureRadiusPx(
         radiusDp = ScheduleBackgroundSettings.BlurRadiusDp * blurFraction.coerceIn(0f, 1f),
         density = density,
@@ -206,7 +218,7 @@ private fun buildBlurredBitmaps(
     )
     // 模糊度为 0：背景档不产出（原图直出），卡片档仍按「原图 + 卡面半径」走 CPU 模糊
     val background = if (backgroundRadius > 0) {
-        blurPixels(pixels, width, height, backgroundRadius)
+        blurPixels(pixels, scratch, width, height, backgroundRadius)
         bitmapFromPixels(pixels, width, height)
     } else {
         null
@@ -217,7 +229,7 @@ private fun buildBlurredBitmaps(
         screen = screen,
         texture = texture,
     )
-    if (cardRadius > 0) blurPixels(pixels, width, height, cardRadius)
+    if (cardRadius > 0) blurPixels(pixels, scratch, width, height, cardRadius)
     val card = bitmapFromPixels(pixels, width, height)
     return ScheduleBlurredBitmaps(
         background = background?.asImageBitmap(),
@@ -226,7 +238,11 @@ private fun buildBlurredBitmaps(
     )
 }
 
-/** 解码图源并按「cover + 居中裁剪」缩到目标纹理尺寸；文件缺失/解码失败返回 null */
+/**
+ * 解码图源并按「cover + 居中裁剪」缩到目标纹理尺寸；文件缺失/解码失败返回 null。
+ * 缩放与裁剪由矩阵一步完成（`createBitmap(...) + Matrix`），不再产生中间放大位图——
+ * 最坏峰值从 3 张降到 2 张（解码图 + 结果图）。
+ */
 private fun decodeCoverBitmap(
     resources: Resources,
     source: BackgroundSource,
@@ -252,14 +268,14 @@ private fun decodeCoverBitmap(
         targetWidth.toFloat() / decoded.width,
         targetHeight.toFloat() / decoded.height,
     )
-    val scaledWidth = (decoded.width * scale).roundToInt().coerceAtLeast(targetWidth)
-    val scaledHeight = (decoded.height * scale).roundToInt().coerceAtLeast(targetHeight)
-    val scaled = Bitmap.createScaledBitmap(decoded, scaledWidth, scaledHeight, true)
-    if (scaled !== decoded) decoded.recycle()
-    val x = ((scaled.width - targetWidth) / 2).coerceAtLeast(0)
-    val y = ((scaled.height - targetHeight) / 2).coerceAtLeast(0)
-    val cropped = Bitmap.createBitmap(scaled, x, y, targetWidth, targetHeight)
-    if (cropped !== scaled) scaled.recycle()
+    // 源坐标下的居中裁剪窗：放大后恰好覆盖目标纹理
+    val sourceWidth = (targetWidth / scale).roundToInt().coerceIn(1, decoded.width)
+    val sourceHeight = (targetHeight / scale).roundToInt().coerceIn(1, decoded.height)
+    val x = (decoded.width - sourceWidth) / 2
+    val y = (decoded.height - sourceHeight) / 2
+    val matrix = Matrix().apply { setScale(scale, scale) }
+    val cropped = Bitmap.createBitmap(decoded, x, y, sourceWidth, sourceHeight, matrix, true)
+    if (cropped !== decoded) decoded.recycle()
     return cropped
 }
 
@@ -281,21 +297,34 @@ private fun bitmapFromPixels(pixels: IntArray, width: Int, height: Int): Bitmap 
 
 /**
  * CPU 模糊：三次「水平 + 垂直」滑动窗口盒式平均，近似高斯（移动求和，O(像素数)）。
- * 输入为不透明照片（JPEG/PNG 解码），只模糊 RGB，保留每像素原 alpha。
+ * 输入为不透明照片（JPEG/PNG 解码），只模糊 RGB，保留每像素原 alpha。scratch 由
+ * 调用方提供并复用；每 32 行检查一次协程取消——快速拖动模糊滑条/换图时旧烘焙及时停算。
  */
-private fun blurPixels(pixels: IntArray, width: Int, height: Int, radius: Int) {
+private suspend fun blurPixels(
+    pixels: IntArray,
+    scratch: IntArray,
+    width: Int,
+    height: Int,
+    radius: Int,
+) {
     if (radius < 1 || width < 1 || height < 1) return
-    val scratch = IntArray(pixels.size)
     repeat(BlurPasses) {
         boxBlurHorizontal(pixels, scratch, width, height, radius)
         boxBlurVertical(scratch, pixels, width, height, radius)
     }
 }
 
-private fun boxBlurHorizontal(src: IntArray, dst: IntArray, width: Int, height: Int, radius: Int) {
+private suspend fun boxBlurHorizontal(
+    src: IntArray,
+    dst: IntArray,
+    width: Int,
+    height: Int,
+    radius: Int,
+) {
     val div = radius * 2 + 1
     val lastX = width - 1
     for (y in 0 until height) {
+        if (y % 32 == 0) currentCoroutineContext().ensureActive()
         val row = y * width
         var rSum = 0
         var gSum = 0
@@ -319,10 +348,17 @@ private fun boxBlurHorizontal(src: IntArray, dst: IntArray, width: Int, height: 
     }
 }
 
-private fun boxBlurVertical(src: IntArray, dst: IntArray, width: Int, height: Int, radius: Int) {
+private suspend fun boxBlurVertical(
+    src: IntArray,
+    dst: IntArray,
+    width: Int,
+    height: Int,
+    radius: Int,
+) {
     val div = radius * 2 + 1
     val lastY = height - 1
     for (x in 0 until width) {
+        if (x % 32 == 0) currentCoroutineContext().ensureActive()
         var rSum = 0
         var gSum = 0
         var bSum = 0

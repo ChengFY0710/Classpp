@@ -32,7 +32,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -52,6 +51,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.freshui.icon.FreshIcons
@@ -62,6 +62,7 @@ import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.darkened
 import com.fangyi.freshui.theme.isDarkTheme
 import com.kyant.shapes.RoundedRectangle
+import kotlin.math.roundToInt
 
 private val BarWidth = 3.dp
 
@@ -81,30 +82,63 @@ private const val CardFrostSecondaryInkAlphaDark = 0.75f
 private const val CardFrostCourseTintAlpha = 0.15f
 
 /**
- * 磨砂底绘制：把预模糊位图按「自身窗口位置 − 背景层窗口位置」反向平移后贴进卡片
- * 裁剪区（卡片本地原点对齐背景层的 [ScheduleCardFrost.backgroundPosition]），贴图时
- * 套与背景层共享的亮度滤镜实例（[ScheduleCardFrost.brightnessFilter]，亮度不变时
+ * 磨砂底绘制：把预模糊卡片档纹理中「卡片覆盖的那块子区域」贴进卡形裁剪区——
+ * 纹理像素按「卡片窗口位置 − 背景层窗口位置」映射，换算到卡片本地坐标后只采样
+ * 卡片大小的一小块（不再整屏贴图靠裁剪丢弃），采样量从整屏降到卡片级。贴图套与
+ * 背景层共享的亮度滤镜实例（[ScheduleCardFrost.brightnessFilter]，亮度不变时
  * 零分配），再叠纱色。位置来自两处 onGloballyPositioned 的窗口坐标差——滚动、翻周、
  * 编辑转场等布局位移会随放置回调逐帧刷新；跨周跳转的纯图层位移（不触发布局）期间
- * 存在最多一帧滞后，转场时长内可忽略。位图未就绪（低版本/烘焙中）时不画。
+ * 存在最多一帧滞后，转场时长内可忽略。翻周转场中相邻周卡片瞬时移出屏幕纹理范围，
+ * 越界部分裁掉（与整屏贴图按卡片裁剪的口径一致）。纹理未就绪（低版本/烘焙中）时不画。
  */
 private fun Modifier.frostBackdrop(
     frost: ScheduleCardFrost,
     selfPosition: State<IntOffset?>,
     tint: Color,
 ): Modifier = drawBehind {
-    val bitmap = frost.bitmap ?: return@drawBehind
+    val bitmaps = frost.blurred.value ?: return@drawBehind
     val background = frost.backgroundPosition.value ?: return@drawBehind
     val self = selfPosition.value ?: return@drawBehind
-    withTransform({
-        translate(
-            left = (background.x - self.x).toFloat(),
-            top = (background.y - self.y).toFloat(),
-        )
-    }) {
+    val screen = bitmaps.screenSize
+    if (screen.width <= 0 || screen.height <= 0) return@drawBehind
+    val bitmap = bitmaps.card
+    val scaleX = bitmap.width.toFloat() / screen.width
+    val scaleY = bitmap.height.toFloat() / screen.height
+    val srcX = ((self.x - background.x) * scaleX).roundToInt()
+    val srcY = ((self.y - background.y) * scaleY).roundToInt()
+    val srcWidth = (size.width * scaleX).roundToInt().coerceAtLeast(1)
+    val srcHeight = (size.height * scaleY).roundToInt().coerceAtLeast(1)
+    // 与纹理边界求交：越界部分不画（dst 同步内缩），而不是钳边采样
+    val left = srcX.coerceAtLeast(0)
+    val top = srcY.coerceAtLeast(0)
+    val right = (srcX + srcWidth).coerceAtMost(bitmap.width)
+    val bottom = (srcY + srcHeight).coerceAtMost(bitmap.height)
+    if (right > left && bottom > top) {
+        val fullyInside = left == srcX && top == srcY &&
+            right - left == srcWidth && bottom - top == srcHeight
+        // 常规（完全覆盖）：dst 直接用卡片像素尺寸，避免取整后边缘 1px 接缝
+        val dstOffset = if (fullyInside) {
+            IntOffset.Zero
+        } else {
+            IntOffset(
+                ((left - srcX) / scaleX).roundToInt(),
+                ((top - srcY) / scaleY).roundToInt(),
+            )
+        }
+        val dstSize = if (fullyInside) {
+            IntSize(size.width.roundToInt(), size.height.roundToInt())
+        } else {
+            IntSize(
+                ((right - left) / scaleX).roundToInt().coerceAtLeast(1),
+                ((bottom - top) / scaleY).roundToInt().coerceAtLeast(1),
+            )
+        }
         drawImage(
-            bitmap,
-            dstSize = frost.screenSize,
+            image = bitmap,
+            srcOffset = IntOffset(left, top),
+            srcSize = IntSize(right - left, bottom - top),
+            dstOffset = dstOffset,
+            dstSize = dstSize,
             colorFilter = frost.brightnessFilter.value,
         )
     }
