@@ -71,6 +71,12 @@ private const val CardFrostAlpha = 0.60f
 /** 磨砂卡的白/黑纱浓度（叠在模糊之上，压一档照片对比） */
 private const val CardFrostTintAlpha = 0.18f
 
+/** 背景图在场时「简约高级」教师/地点的墨色浓度：浅色 36%（轻墨，观感与 secondaryText 同档） */
+private const val CardFrostSecondaryInkAlphaLight = 0.36f
+
+/** 背景图在场时「简约高级」教师/地点的墨色浓度：深色 75%（近白墨，固定灰阶在深色磨砂卡上过暗） */
+private const val CardFrostSecondaryInkAlphaDark = 0.75f
+
 /** 「明快清新」磨砂卡的课程色纱浓度：纱色换成课程色，取 15% 轻纱，照片透出更多 */
 private const val CardFrostCourseTintAlpha = 0.15f
 
@@ -331,6 +337,9 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
  * 位置」裁剪预模糊位图（背景层已由 IO 线程烘焙好，含卡面档模糊），贴图时套与背景层
  * 同口径的亮度滤镜（[brightnessColorFilter]），再叠纱色，最后盖半透明卡底
  * （原卡色 ×[CardFrostAlpha]）；磨砂层在卡底之下，文字/竖条仍是实色。
+ * 「简约高级」下教师/地点改取主题墨色透明度（`onSurface`，浅 [CardFrostSecondaryInkAlphaLight]
+ * 轻墨、深 [CardFrostSecondaryInkAlphaDark] 近白墨）——照片明暗不可控，固定灰阶 `secondaryText`
+ * 会随照片明暗失真（浅色暗部糊掉、深色整体过暗）。
  * 不再逐卡 Haze 实时采样模糊（见 ScheduleBackgroundBlur.kt）。纱色：「简约高级」沿用
  * 主题白/黑纱（18%）；「明快清新」改取当前板课程色（置灰卡随 [barColor] 变灰纱），
  * 浓度加深一档（[CardFrostCourseTintAlpha]）。位图未就绪（低版本/烘焙中）时只保留
@@ -363,10 +372,14 @@ fun CourseCard(
     } else {
         inactiveColor
     }
-    // 教师/地点：明快清新取当前板课程色（与起止时间同色），原作维持次级文字色；置灰卡恒 negative
+    // 教师/地点：明快清新取当前板课程色（与起止时间同色），原作维持次级文字色；置灰卡恒 negative；
+    // 原作 + 背景图时改主题墨色透明度（浅 36% / 深 75%）——照片明暗不可控，固定灰阶会随照片失真
     val secondaryColor = when {
         !course.active -> inactiveColor
         freshStyle -> barColor
+        frost != null -> MaterialTheme.colorScheme.onSurface.copy(
+            alpha = if (dark) CardFrostSecondaryInkAlphaDark else CardFrostSecondaryInkAlphaLight,
+        )
         else -> MaterialTheme.freshColors.secondaryText
     }
     // 调课卡在课程名前内联一个 Primary 色的「调」字：与课名同排同行，不再占角标宽度；
