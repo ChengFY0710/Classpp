@@ -512,12 +512,16 @@ fun ScheduleScreen(
     val backgroundLayerPosition = remember { mutableStateOf<IntOffset?>(null) }
     // 课程卡磨砂绘制源：背景图在场即非空（纹理经 State 在绘制期读，未就绪/低版本时
     // 只留半透明卡底）；实例只随设置对象变化，滚动与烘焙完成都不牵动网格重组
-    val cardFrost = remember(blurredBackground, backgroundFilter, backgroundLayerPosition) {
+    val cardFrost = remember(
+        blurredBackground.bitmaps,
+        backgroundFilter,
+        backgroundLayerPosition,
+    ) {
         if (!backgroundImageVisible) {
             null
         } else {
             ScheduleCardFrost(
-                blurred = blurredBackground,
+                blurred = blurredBackground.bitmaps,
                 brightnessFilter = backgroundFilter,
                 backgroundPosition = backgroundLayerPosition,
             )
@@ -530,7 +534,8 @@ fun ScheduleScreen(
                 customImage = backgroundImage,
                 followDayImage = followDayImage,
                 brightnessFilter = backgroundFilter,
-                blurred = blurredBackground,
+                blurred = blurredBackground.bitmaps,
+                probing = blurredBackground.probing,
                 modifier = Modifier.onGloballyPositioned { coords ->
                     backgroundLayerPosition.value = coords.positionInWindow().round()
                 },

@@ -16,6 +16,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -59,6 +60,11 @@ class ScheduleBlurredBitmaps(
     val card: ImageBitmap,
     /** 烘焙时的屏幕像素尺寸：绘制期把纹理拉伸到这个尺寸，再按窗口偏移裁剪 */
     val screenSize: IntSize,
+    /**
+     * 是否来自磁盘缓存（[ScheduleBlurCache]）。缓存命中时背景层跳过首次淡入、直接以
+     * 纹理接管：淡入只为掩盖「清晰原图 → 模糊」的跳变，缓存路径没有清晰原图要过渡。
+     */
+    val cached: Boolean = false,
 )
 
 /**
@@ -120,12 +126,26 @@ internal fun blurTextureRadiusPx(
 }
 
 /**
+ * 背景纹理解析的两个下传量：
+ * - [bitmaps]：烘焙 / 缓存产物。绘制期读值，完成只让背景层与各卡绘制失效，不牵动整页重组；
+ * - [probing]：首次缓存探测中。为 true 时背景层不组合原图分支——缓存命中前先画一帧清晰
+ *   原图，贴图瞬间就会硬切到模糊（旧版 450ms 淡入正好掩盖了这个跳变，缓存路径不再淡入），
+ *   宁可用页面底色多等探测的几毫秒，也不闪一下清晰图。
+ */
+class ScheduleBlurState(
+    val bitmaps: State<ScheduleBlurredBitmaps?>,
+    val probing: State<Boolean>,
+)
+
+/**
  * 生成背景图两级预模糊纹理：图源解析（自定义副本 / 台历图文件 / 默认台历图资源）→
  * 按屏幕宽高比 cover 裁剪并降采样 → CPU 模糊。图源缺失（自定义图被删）返回 null，
  * 背景层按「不画图」处理，与旧版一致。
  *
- * 返回 `State` 而非即时值：课表页组合期不读产物（烘焙完成只让背景层自身与各卡绘制
- * 失效，不触发整页/网格重组）；卡片在绘制期读 [ScheduleBlurredBitmaps.card]。
+ * 先查 [ScheduleBlurCache]：命中直接返回缓存纹理（省掉解码原图、降采样与 CPU 模糊），
+ * 未命中才烘焙，烘焙完成后异步落盘给下次冷启动。返回 `State` 而非即时值：课表页组合期
+ * 不读产物，烘焙完成只让背景层自身与各卡绘制失效，不触发整页/网格重组；卡片在绘制期读
+ * [ScheduleBlurredBitmaps.card]。
  */
 @Composable
 internal fun rememberScheduleBlurredBitmaps(
@@ -133,16 +153,38 @@ internal fun rememberScheduleBlurredBitmaps(
     customImage: String?,
     followDayImage: String?,
     blur: State<Float>,
-): State<ScheduleBlurredBitmaps?> {
+): ScheduleBlurState {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mode == ScheduleBackgroundMode.None) {
         // 无烘焙（低版本 / 无背景）：恒为空的稳定 State，调用方按 State 透传
-        return remember { mutableStateOf<ScheduleBlurredBitmaps?>(null) }
+        return remember {
+            ScheduleBlurState(
+                bitmaps = mutableStateOf<ScheduleBlurredBitmaps?>(null),
+                probing = mutableStateOf(false),
+            )
+        }
     }
     val context = LocalContext.current
     val resources = context.resources
     val density = LocalDensity.current.density
+    val configuration = LocalConfiguration.current
     val containerSize = LocalWindowInfo.current.containerSize
-    val screenSize = IntSize(containerSize.width, containerSize.height)
+    // 容器尺寸首帧可能仍为 0（折叠态/多窗口切换）：退回配置里的屏幕尺寸，避免白跑一次
+    // 效应再重启、多等一帧才出纹理
+    val screenSize = remember(
+        containerSize,
+        configuration.screenWidthDp,
+        configuration.screenHeightDp,
+        density,
+    ) {
+        if (containerSize.width > 0 && containerSize.height > 0) {
+            IntSize(containerSize.width, containerSize.height)
+        } else {
+            IntSize(
+                (configuration.screenWidthDp * density).roundToInt(),
+                (configuration.screenHeightDp * density).roundToInt(),
+            )
+        }
+    }
     val source = remember(mode, customImage, followDayImage) {
         when (mode) {
             ScheduleBackgroundMode.Custom -> customImage
@@ -170,26 +212,74 @@ internal fun rememberScheduleBlurredBitmaps(
     // 烘焙产物：重建期间保留旧值（换图/调模糊度不闪原图），完成后整体替换。
     // 烘焙内部逐行带取消检查：拖动滑条/换图让本效应重启时，旧任务及时停算，不叠加占用 CPU
     val holder = remember { mutableStateOf<ScheduleBlurredBitmaps?>(null) }
+    // 缓存探测中标记：背景层据此暂不组合原图分支（见 [ScheduleBlurState.probing]）
+    val probing = remember { mutableStateOf(true) }
     val blurFraction = settledBlur
     LaunchedEffect(source, blurFraction, screenSize, density) {
-        if (source == null || blurFraction == null ||
-            screenSize.width <= 0 || screenSize.height <= 0
-        ) {
+        probing.value = true
+        if (source == null) {
             holder.value = null
+            probing.value = false
             return@LaunchedEffect
         }
+        // 去抖初值尚未落定：保持探测态等下一次效应重启。此处若放开 probing，会有一帧
+        // 走进原图分支，Coil 抢在缓存前画出的清晰图在贴图瞬间硬切（缓存路径不播淡入）
+        if (blurFraction == null) return@LaunchedEffect
+        if (screenSize.width <= 0 || screenSize.height <= 0) {
+            holder.value = null
+            probing.value = false
+            return@LaunchedEffect
+        }
+        val cacheKey = blurCacheKey(
+            sourceId = source.cacheId(),
+            blurFraction = blurFraction,
+            screenWidth = screenSize.width,
+            screenHeight = screenSize.height,
+            density = density,
+        )
+        // 先查磁盘缓存：命中即贴图，省掉「解码原图 → 降采样 → CPU 模糊」整条链路。
+        // 缓存键含图源（路径+大小+修改时间）、模糊度与屏幕尺寸，任一变化自然落空重烘
+        val cached = withContext(Dispatchers.IO) {
+            ScheduleBlurCache.load(
+                context = context,
+                key = cacheKey,
+                screenSize = screenSize,
+                expectBackground = blurFraction > 0f,
+            )
+        }
+        if (cached != null) {
+            holder.value = cached
+            probing.value = false
+            return@LaunchedEffect
+        }
+        // 探测落空：原图分支可以出场了（清晰原图垫底 + 烘焙完成后淡入，与旧行为一致）
+        probing.value = false
         val built = withContext(Dispatchers.IO) {
             buildBlurredBitmaps(resources, source, blurFraction, density, screenSize)
         }
         holder.value = built
+        // 落盘留给下次冷启动：编码在本对象的写协程里串行执行，不拖慢本次贴图
+        if (built != null) ScheduleBlurCache.requestSave(context, cacheKey, built)
     }
-    return holder
+    return remember { ScheduleBlurState(bitmaps = holder, probing = probing) }
 }
 
 /** 图源：本地文件（自定义副本 / 台历图）或打包资源（默认台历图兜底） */
 private sealed interface BackgroundSource {
-    class FileSource(val file: File) : BackgroundSource
-    class ResourceSource(val id: Int) : BackgroundSource
+    /**
+     * 缓存键里的图源标识：文件取「绝对路径 + 大小 + 修改时间」（同名换内容自然失效，
+     * 与 WallpaperTone.fileKey 同口径），打包资源取资源 id（换图需递增 [BlurCacheVersion]）。
+     */
+    fun cacheId(): String
+
+    class FileSource(val file: File) : BackgroundSource {
+        override fun cacheId(): String =
+            "f|${file.absolutePath}|${file.length()}|${file.lastModified()}"
+    }
+
+    class ResourceSource(val id: Int) : BackgroundSource {
+        override fun cacheId(): String = "r|$id"
+    }
 }
 
 /** IO 线程烘焙：解码 → 降采样 cover 裁剪 → 背景档模糊 → 卡片档再模糊 */

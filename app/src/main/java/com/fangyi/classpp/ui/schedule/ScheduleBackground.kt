@@ -240,6 +240,10 @@ internal fun brightnessColorFilter(brightness: Float): ColorFilter? {
  * 图层退出组合（释放 Coil 解码的位图）。只有「首次出纹理」淡入——纹理替换（换图 /
  * 改模糊度重烘焙）与回退原图直接切换，这两类都发生在设置页覆盖层之下，不可见。
  *
+ * 冷启动优先走磁盘缓存（[ScheduleBlurCache]）：命中时纹理带 `cached` 标记，直接接管
+ * 底图、不播淡入，也不再组合原图分支——「解码全屏原图 + 烘焙」两道开销一并省掉，
+ * 打开课表页即是烘焙好的模糊底图。
+ *
  * [brightnessFilter] 是 ScheduleScreen 按亮度值派生的共享滤镜 State（亮度不变时复用
  * 同一 ColorFilter 实例）：预模糊位图在绘制期读取（拖动滑条只重绘、不重组、不逐帧
  * 分配）；仅原图直出路径（无位图可贴）在组合期读值，粒度限于本子树。滤镜只作用于
@@ -252,21 +256,27 @@ internal fun ScheduleBackgroundLayer(
     followDayImage: String?,
     brightnessFilter: State<ColorFilter?>,
     blurred: State<ScheduleBlurredBitmaps?>,
+    /** 磁盘缓存探测中：此时不组合原图分支，避免命中前闪一帧清晰图（见 [ScheduleBlurState]） */
+    probing: State<Boolean>,
     modifier: Modifier = Modifier,
 ) {
     if (mode == ScheduleBackgroundMode.None) return
     val context = LocalContext.current
-    val texture = blurred.value?.background
+    val bitmaps = blurred.value
+    val texture = bitmaps?.background
+    // 缓存命中的纹理贴上去就是最终态：没有清晰原图要过渡，不播淡入
+    val textureCached = bitmaps?.cached == true
     // 满强度底图（null = 原图直出仍是底图）；首次出纹理时纹理自 0 淡入，播完接管
     var settledTexture by remember { mutableStateOf<ImageBitmap?>(null) }
     // 在途淡入进度按纹理实例记忆：新纹理首帧恒从 0 起（不依赖效应启动时序，避免闪一帧全量纹理）
     val incomingFade = remember(texture) { Animatable(0f) }
-    LaunchedEffect(texture) {
+    LaunchedEffect(texture, textureCached) {
         val incoming = texture
         when {
             incoming == null -> settledTexture = null
             settledTexture == incoming -> Unit
             settledTexture != null -> settledTexture = incoming
+            textureCached -> settledTexture = incoming
             else -> {
                 incomingFade.animateTo(
                     targetValue = 1f,
@@ -285,8 +295,10 @@ internal fun ScheduleBackgroundLayer(
                     .fillMaxSize()
                     .drawBehind { drawBlurredTexture(settled, brightnessFilter.value) },
             )
-        } else {
+        } else if (!probing.value) {
             // 原图直出：模糊为 0 / 纹理烘焙中 / API 31 以下（设置页同时隐藏模糊滑条）。
+            // 缓存探测中（probing）不组合本分支：命中前先出清晰原图会在贴图瞬间硬切，
+            // 缓存路径又不播淡入，宁可多等探测的几毫秒也不要闪这一帧。
             // 滤镜随组合读共享派生值——本分支只在无位图时走到，滑条拖动只重组本子树
             val imageFilter = brightnessFilter.value
             when (mode) {
