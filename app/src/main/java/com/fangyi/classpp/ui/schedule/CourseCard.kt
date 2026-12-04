@@ -83,10 +83,10 @@ private const val CardFrostCourseTintAlpha = 0.15f
 /**
  * 磨砂底绘制：把预模糊位图按「自身窗口位置 − 背景层窗口位置」反向平移后贴进卡片
  * 裁剪区（卡片本地原点对齐背景层的 [ScheduleCardFrost.backgroundPosition]），贴图时
- * 套与背景层同口径的亮度滤镜（[brightnessColorFilter]，乘性压暗/提亮），再叠纱色。
- * 位置来自两处 onGloballyPositioned 的窗口坐标差——滚动、翻周、编辑转场等布局位移
- * 会随放置回调逐帧刷新；跨周跳转的纯图层位移（不触发布局）期间存在最多一帧滞后，
- * 转场时长内可忽略。位图未就绪（低版本/烘焙中）时不画。
+ * 套与背景层共享的亮度滤镜实例（[ScheduleCardFrost.brightnessFilter]，亮度不变时
+ * 零分配），再叠纱色。位置来自两处 onGloballyPositioned 的窗口坐标差——滚动、翻周、
+ * 编辑转场等布局位移会随放置回调逐帧刷新；跨周跳转的纯图层位移（不触发布局）期间
+ * 存在最多一帧滞后，转场时长内可忽略。位图未就绪（低版本/烘焙中）时不画。
  */
 private fun Modifier.frostBackdrop(
     frost: ScheduleCardFrost,
@@ -105,7 +105,7 @@ private fun Modifier.frostBackdrop(
         drawImage(
             bitmap,
             dstSize = frost.screenSize,
-            colorFilter = brightnessColorFilter(frost.brightness.value),
+            colorFilter = frost.brightnessFilter.value,
         )
     }
     drawRect(tint)
@@ -335,7 +335,8 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
  *
  * [frost] 非空 = 课表页背景图在场：卡面改磨砂——绘制期按「卡片窗口位置 − 背景层窗口
  * 位置」裁剪预模糊位图（背景层已由 IO 线程烘焙好，含卡面档模糊），贴图时套与背景层
- * 同口径的亮度滤镜（[brightnessColorFilter]），再叠纱色，最后盖半透明卡底
+ * 共享的亮度滤镜实例（[brightnessColorFilter] 在 ScheduleScreen 派生，绘制期只读、
+ * 零分配），再叠纱色，最后盖半透明卡底
  * （原卡色 ×[CardFrostAlpha]）；磨砂层在卡底之下，文字/竖条仍是实色。
  * 「简约高级」下教师/地点改取主题墨色透明度（`onSurface`，浅 [CardFrostSecondaryInkAlphaLight]
  * 轻墨、深 [CardFrostSecondaryInkAlphaDark] 近白墨）——照片明暗不可控，固定灰阶 `secondaryText`

@@ -85,6 +85,15 @@ object Motion {
     const val AgendaImageFadeMillis = 450
 
     /**
+     * 课表背景「解码原图 → 预模糊纹理」的淡入时长：纹理烘焙完成时新纹理在解码原图
+     * 上单向淡入（与日程页换图 [AgendaImageFadeMillis] 同一 cross-dissolve 手法——
+     * 底图恒满强度垫底、新纹理盖上淡入，消除清晰→模糊的瞬切），配合 [Overlay]。
+     * 只用于首次出纹理；纹理替换（换图 / 改模糊度重烘焙）与回退原图直接切换，这两类
+     * 都发生在设置页覆盖层之下。独立成 token——调这里不动日程页换图节奏。
+     */
+    const val ScheduleImageFadeMillis = 450
+
+    /**
      * 日历卡（DayCalendar）换页横滑时长：展开态箭头翻月/跨月跳转时整月网格横向滑动
      * 换页，折叠态箭头翻周同样横滑换行——新旧两层同帧启动、共用 [Overlay] 一条曲线，
      * 前重后轻，与台历吸附（[AgendaSnapMillis]）同族节奏。月切换时外框高度在 5/6 行

@@ -490,6 +490,12 @@ fun ScheduleScreen(
     val backgroundBrightness = remember(scheduleBackground) {
         derivedStateOf { scheduleBackground.value.brightness }
     }
+    // 亮度滤镜：按亮度值派生一次、亮度不变时复用同一 ColorFilter 实例。背景层与所有
+    // 课程卡在绘制期共享读取（见 ScheduleBackgroundLayer / ScheduleCardFrost），滚动与
+    // 任何重绘帧不再各自新建 ColorMatrix / ColorFilter（含 native 对象）
+    val backgroundFilter = remember(backgroundBrightness) {
+        derivedStateOf { brightnessColorFilter(backgroundBrightness.value) }
+    }
     val backgroundBlur = remember(scheduleBackground) {
         derivedStateOf { scheduleBackground.value.blur }
     }
@@ -511,14 +517,14 @@ fun ScheduleScreen(
     val backgroundLayerPosition = remember { mutableStateOf<IntOffset?>(null) }
     // 课程卡磨砂绘制源：背景图在场即非空（位图未就绪/低版本时 bitmap 为 null，
     // 卡片只留半透明卡底）；位图或尺寸变化才换实例，滚动期不牵动网格重组
-    val cardFrost = remember(blurredBackground, backgroundBrightness, backgroundLayerPosition) {
+    val cardFrost = remember(blurredBackground, backgroundFilter, backgroundLayerPosition) {
         if (!backgroundImageVisible) {
             null
         } else {
             ScheduleCardFrost(
                 bitmap = blurredBackground?.card,
                 screenSize = blurredBackground?.screenSize ?: IntSize.Zero,
-                brightness = backgroundBrightness,
+                brightnessFilter = backgroundFilter,
                 backgroundPosition = backgroundLayerPosition,
             )
         }
@@ -529,7 +535,7 @@ fun ScheduleScreen(
                 mode = backgroundMode,
                 customImage = backgroundImage,
                 followDayImage = followDayImage,
-                brightness = backgroundBrightness,
+                brightnessFilter = backgroundFilter,
                 blurred = blurredBackground,
                 modifier = Modifier.onGloballyPositioned { coords ->
                     backgroundLayerPosition.value = coords.positionInWindow().round()

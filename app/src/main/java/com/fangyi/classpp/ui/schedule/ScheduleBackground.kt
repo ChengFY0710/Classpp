@@ -3,14 +3,18 @@ package com.fangyi.classpp.ui.schedule
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -18,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -29,6 +36,7 @@ import com.fangyi.classpp.data.preferences.UiPrefs
 import com.fangyi.classpp.data.store.BackgroundImageImporter
 import com.fangyi.classpp.ui.day.DayImageStore
 import com.fangyi.classpp.ui.day.pickRandomDayImage
+import com.fangyi.freshui.motion.Motion
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -220,43 +228,61 @@ internal fun brightnessColorFilter(brightness: Float): ColorFilter? {
  * API 31 以下）时原图直出，观感与旧版一致。贴图按烘焙时的屏幕宽高比做 cover 裁剪，
  * 拉伸回全屏不产生形变。
  *
- * [brightness] 传 State 而非 Float：预模糊位图在绘制期读取亮度（拖动滑条只重绘、
- * 不重组）；仅原图直出路径（无位图可贴）在组合期求值滤镜，粒度限于本子树。亮度滤镜
- * 只作用于照片本身，课程卡的磨砂位图按同一系数缩放，卡片裁剪区的明暗始终与背景一致。
+ * 首帧仍显示解码原图（不做空白占位），纹理烘焙完成时不再瞬切：原图满强度垫底，
+ * 纹理自 0 单向淡入盖上（[Motion.ScheduleImageFadeMillis] + [Motion.Overlay]，同
+ * 日程页换图 cross-dissolve 手法），消除清晰→模糊的跳变；播完纹理成为底图、原图
+ * 图层退出组合（释放 Coil 解码的位图）。只有「首次出纹理」淡入——纹理替换（换图 /
+ * 改模糊度重烘焙）与回退原图直接切换，这两类都发生在设置页覆盖层之下，不可见。
+ *
+ * [brightnessFilter] 是 ScheduleScreen 按亮度值派生的共享滤镜 State（亮度不变时复用
+ * 同一 ColorFilter 实例）：预模糊位图在绘制期读取（拖动滑条只重绘、不重组、不逐帧
+ * 分配）；仅原图直出路径（无位图可贴）在组合期读值，粒度限于本子树。滤镜只作用于
+ * 照片本身，课程卡的磨砂位图读同一实例，卡片裁剪区的明暗始终与背景一致。
  */
 @Composable
 internal fun ScheduleBackgroundLayer(
     mode: ScheduleBackgroundMode,
     customImage: String?,
     followDayImage: String?,
-    brightness: State<Float>,
+    brightnessFilter: State<ColorFilter?>,
     blurred: ScheduleBlurredBitmaps?,
     modifier: Modifier = Modifier,
 ) {
     if (mode == ScheduleBackgroundMode.None) return
     val context = LocalContext.current
+    val texture = blurred?.background
+    // 满强度底图（null = 原图直出仍是底图）；首次出纹理时纹理自 0 淡入，播完接管
+    var settledTexture by remember { mutableStateOf<ImageBitmap?>(null) }
+    // 在途淡入进度按纹理实例记忆：新纹理首帧恒从 0 起（不依赖效应启动时序，避免闪一帧全量纹理）
+    val incomingFade = remember(texture) { Animatable(0f) }
+    LaunchedEffect(texture) {
+        val incoming = texture
+        when {
+            incoming == null -> settledTexture = null
+            settledTexture == incoming -> Unit
+            settledTexture != null -> settledTexture = incoming
+            else -> {
+                incomingFade.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(Motion.ScheduleImageFadeMillis, easing = Motion.Overlay),
+                )
+                settledTexture = incoming
+            }
+        }
+    }
     Box(modifier = modifier.fillMaxSize()) {
-        val blurredBackground = blurred?.background
-        if (blurredBackground != null) {
-            // 预模糊位图：绘制期读亮度，带滤镜直接贴图（FillBounds 等价全屏拉伸）
+        val settled = settledTexture
+        if (settled != null) {
+            // 预模糊位图：绘制期读共享滤镜，直接贴图（FillBounds 等价全屏拉伸）
             Box(
                 Modifier
                     .fillMaxSize()
-                    .drawBehind {
-                        drawImage(
-                            image = blurredBackground,
-                            dstSize = IntSize(
-                                size.width.roundToInt(),
-                                size.height.roundToInt(),
-                            ),
-                            colorFilter = brightnessColorFilter(brightness.value),
-                        )
-                    },
+                    .drawBehind { drawBlurredTexture(settled, brightnessFilter.value) },
             )
         } else {
             // 原图直出：模糊为 0 / 纹理烘焙中 / API 31 以下（设置页同时隐藏模糊滑条）。
-            // 滤镜随组合求值——本分支只在无位图时走到，滑条拖动只重组本子树
-            val imageFilter = brightnessColorFilter(brightness.value)
+            // 滤镜随组合读共享派生值——本分支只在无位图时走到，滑条拖动只重组本子树
+            val imageFilter = brightnessFilter.value
             when (mode) {
                 ScheduleBackgroundMode.Custom -> {
                     val file = remember(customImage) {
@@ -303,7 +329,26 @@ internal fun ScheduleBackgroundLayer(
                 ScheduleBackgroundMode.None -> Unit
             }
         }
+        // 烘焙完成后的首个纹理：在原图垫底之上淡入；播完 settledTexture 接管、本层退场
+        if (settled == null && texture != null) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    // 淡入进度只在绘制阶段读，逐帧动画不触发重组
+                    .graphicsLayer { alpha = incomingFade.value }
+                    .drawBehind { drawBlurredTexture(texture, brightnessFilter.value) },
+            )
+        }
     }
+}
+
+/** 预模糊纹理贴图：拉伸到图层尺寸（cover 裁剪已在烘焙期完成），绘制期读共享亮度滤镜 */
+private fun DrawScope.drawBlurredTexture(image: ImageBitmap, filter: ColorFilter?) {
+    drawImage(
+        image = image,
+        dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+        colorFilter = filter,
+    )
 }
 
 /**

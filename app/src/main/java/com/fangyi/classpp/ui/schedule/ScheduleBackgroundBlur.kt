@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -60,14 +61,14 @@ class ScheduleBlurredBitmaps(
 /**
  * 课程卡磨砂绘制源（背景图在场时由 ScheduleScreen 创建并下传）：
  * 卡片绘制期用「卡片窗口位置 − 背景层窗口位置」把 [bitmap] 平移进卡片裁剪区，
- * 贴图时套与背景层同口径的亮度滤镜（[brightnessColorFilter]），再叠纱色——等价于
- * 旧版每卡 Haze 采样「背景图专用源」的观感。[bitmap] 为 null（低版本 / 烘焙中）时
- * 卡片只保留半透明卡底。
+ * 贴图时套与背景层共享的亮度滤镜（[brightnessFilter]，ScheduleScreen 按亮度派生的
+ * 单一实例，绘制期只读不分配），再叠纱色——等价于旧版每卡 Haze 采样「背景图专用源」
+ * 的观感。[bitmap] 为 null（低版本 / 烘焙中）时卡片只保留半透明卡底。
  */
 class ScheduleCardFrost(
     val bitmap: ImageBitmap?,
     val screenSize: IntSize,
-    val brightness: State<Float>,
+    val brightnessFilter: State<ColorFilter?>,
     /** 背景图层窗口位置：背景层 onGloballyPositioned 写入（普通快照态，卡片绘制期读） */
     val backgroundPosition: State<IntOffset?>,
 )
