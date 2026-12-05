@@ -20,6 +20,9 @@ local.properties
 # 本地工具产物：Windows 文件权限修复记录/报告 + 临时量距脚本（不属于项目代码）
 .dsh-acl-reports/
 
+# Python 工具脚本运行产生的字节码缓存（tools/*.py 导入时生成，不属于项目代码）
+__pycache__/
+
 # 本地 AI 编码工具产物（plans/、node_modules 等，不属于项目代码）
 .mimocode/
 .zcode/
