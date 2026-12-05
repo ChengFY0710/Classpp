@@ -56,6 +56,7 @@ import com.fangyi.classpp.data.PersistFailureBus
 import com.fangyi.classpp.data.LoadState
 import com.fangyi.classpp.data.ai.AiChatRepository
 import com.fangyi.classpp.data.ai.AiImageStore
+import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.notification.NotificationAlarmReceiver
 import com.fangyi.classpp.data.notification.NotificationScheduler
 import com.fangyi.classpp.data.update.AppUpdateChecker
@@ -93,6 +94,7 @@ import com.fangyi.classpp.ui.schedule.CourseCardCornerPreferences
 import com.fangyi.classpp.ui.schedule.DayImageSnapshot
 import com.fangyi.classpp.ui.schedule.GridLinePreferences
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
+import com.fangyi.classpp.ui.schedule.ScheduleBackgroundPreload
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
@@ -337,6 +339,15 @@ class MainActivity : ComponentActivity() {
         val savedScheduleCardStyle = ScheduleCardStylePreferences.load(this)
         // 课表页背景设置（无背景 / 自定义图片 / 跟随日程页台历图）：同为 prefs 真源，读一次
         val savedScheduleBackground = ScheduleBackgroundStore.load(this)
+        // 跟随台历图模式的背景图名来自日程图库快照：量小（一个 prefs 文件 + 文件名列表
+        // JSON），冷启动同步预读一次，背景预载与首帧明暗判定才能按当日用户图解析；
+        // 其余模式不读（日程页自己的快照预读仍走下方启动协程）
+        val savedDayInitial =
+            if (savedScheduleBackground.mode == ScheduleBackgroundMode.FollowDay) {
+                DayInitialData.load(this)
+            } else {
+                null
+            }
         // 课表颜色模式（跟随壁纸 / 浅色 / 深色）：同为 prefs 真源，读一次
         val savedScheduleColorMode = ScheduleColorModePreferences.load(this)
         // 玻璃材质开关（更高级的玻璃材质）：同为 SharedPreferences 真源，冷启动读一次
@@ -350,6 +361,16 @@ class MainActivity : ComponentActivity() {
         // 「默认首页」三选一：同为 SharedPreferences 真源，冷启动读一次（决定初始落页）
         val savedDefaultHome = DefaultHomePagePreferences.load(this)
         super.onCreate(savedInstanceState)
+        // 课表背景秒出（对齐 NexioSchedule 的首帧思路）：启动线程与下方 setContent 之后的
+        // 页面初始化并行，预解「纹理档（磁盘缓存小图）」或「原图档（屏幕像素 cover）」，
+        // 首帧组合只取结果——不再有「空白 → 突现」。旋转等重建会重新预载（同图源同尺寸
+        // 复用上次结论，不重复解码）
+        ScheduleBackgroundPreload.start(
+            activity = this,
+            settings = savedScheduleBackground,
+            dayInitial = savedDayInitial,
+            todayEpochDay = IsoDate.today().epochDay,
+        )
         // 系统栏外观随主题：状态栏/导航栏全透明、前景图标深浅按模式切换。
         // 必须显式 light 而非 auto：auto 会把 isNavigationBarContrastEnforced 置为 true，
         // 三键导航下系统会自动垫一层灰色遮罩。Compose 首帧后由 SideEffect 随 darkTheme
@@ -553,11 +574,15 @@ class MainActivity : ComponentActivity() {
                     val pagerState = rememberTabPagerState(initialTab = savedDefaultHome.appTab)
 
                     // 日程页首挂载所需的持久化快照：启动协程在 IO 线程预读，首次切到
-                    // 日程页时不再在主线程组合期读 5 项 prefs + 解析图片列表 JSON
-                    var dayInitial by remember { mutableStateOf<DayInitialData?>(null) }
+                    // 日程页时不再在主线程组合期读 5 项 prefs + 解析图片列表 JSON。
+                    // 「跟随台历图」模式下 onCreate 已同步预读（见 savedDayInitial），
+                    // 首帧即按当日用户图渲染，不再先闪默认台历图再切用户图
+                    var dayInitial by remember { mutableStateOf<DayInitialData?>(savedDayInitial) }
                     // 数据管理页导入备份后递增：重新预读快照，让日程页背景图/图库立即跟上
                     var dataRestoreEpoch by remember { mutableStateOf(0) }
                     LaunchedEffect(dataRestoreEpoch) {
+                        // 已有同步快照且不是恢复事件：跳过重复预读
+                        if (dataRestoreEpoch == 0 && dayInitial != null) return@LaunchedEffect
                         dayInitial = withContext(Dispatchers.IO) {
                             runCatching { DayInitialData.load(this@MainActivity.applicationContext) }
                                 .getOrDefault(DayInitialData())

@@ -535,6 +535,8 @@ fun ScheduleScreen(
                 followDayImage = followDayImage,
                 brightnessFilter = backgroundFilter,
                 blurred = blurredBackground.bitmaps,
+                // 模糊 0 / 低版本的冷启动预解码原图：首帧直接贴，不再等 Coil
+                sharp = blurredBackground.sharp,
                 probing = blurredBackground.probing,
                 modifier = Modifier.onGloballyPositioned { coords ->
                     backgroundLayerPosition.value = coords.positionInWindow().round()

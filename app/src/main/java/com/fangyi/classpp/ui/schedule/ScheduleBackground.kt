@@ -242,7 +242,9 @@ internal fun brightnessColorFilter(brightness: Float): ColorFilter? {
  *
  * 冷启动优先走磁盘缓存（[ScheduleBlurCache]）：命中时纹理带 `cached` 标记，直接接管
  * 底图、不播淡入，也不再组合原图分支——「解码全屏原图 + 烘焙」两道开销一并省掉，
- * 打开课表页即是烘焙好的模糊底图。
+ * 打开课表页即是烘焙好的模糊底图。更早一步的兜底来自冷启动预载
+ * （[ScheduleBackgroundPreload]）：Activity 启动线程已把纹理或屏幕级原图
+ * （[sharp]）解码好，`blurred` / `sharp` 的初值就带画面，首帧不再「空白 → 突现」。
  *
  * [brightnessFilter] 是 ScheduleScreen 按亮度值派生的共享滤镜 State（亮度不变时复用
  * 同一 ColorFilter 实例）：预模糊位图在绘制期读取（拖动滑条只重绘、不重组、不逐帧
@@ -256,6 +258,8 @@ internal fun ScheduleBackgroundLayer(
     followDayImage: String?,
     brightnessFilter: State<ColorFilter?>,
     blurred: State<ScheduleBlurredBitmaps?>,
+    /** 模糊度 0 / API 31 以下的冷启动预解码原图：屏幕像素 cover 裁剪，首帧直接贴成底图 */
+    sharp: ImageBitmap?,
     /** 磁盘缓存探测中：此时不组合原图分支，避免命中前闪一帧清晰图（见 [ScheduleBlurState]） */
     probing: State<Boolean>,
     modifier: Modifier = Modifier,
@@ -296,12 +300,23 @@ internal fun ScheduleBackgroundLayer(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .drawBehind { drawBlurredTexture(settled, brightnessFilter.value) },
+                    .drawBehind { drawBackdropBitmap(settled, brightnessFilter.value) },
             )
-        } else if (!probing.value) {
+        } else if (sharp != null) {
+            // 原图档（模糊 0 / 低版本）冷启动预解码：屏幕像素 cover 裁剪已是最终画面，
+            // 直接贴成底图，不再等 Coil 异步解码（首帧即清晰，无空白 → 突现）
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .drawBehind { drawBackdropBitmap(sharp, brightnessFilter.value) },
+            )
+        } else if (!probing.value || (bitmaps != null && texture == null)) {
             // 原图直出：模糊为 0 / 纹理烘焙中 / API 31 以下（设置页同时隐藏模糊滑条）。
             // 缓存探测中（probing）不组合本分支：命中前先出清晰原图会在贴图瞬间硬切，
             // 缓存路径又不播淡入，宁可多等探测的几毫秒也不要闪这一帧。
+            // 例外：纹理档已落定且没有背景档（模糊度为 0，[ScheduleBlurredBitmaps.background]
+            // 按约定为 null）时最终画面本就是原图，不存在硬切目标，探测期间直接放行，
+            // 免掉换图/跨天时「探测窗口内空白」的一帧。
             // 滤镜随组合读共享派生值——本分支只在无位图时走到，滑条拖动只重组本子树
             val imageFilter = brightnessFilter.value
             when (mode) {
@@ -357,14 +372,14 @@ internal fun ScheduleBackgroundLayer(
                     .fillMaxSize()
                     // 淡入进度只在绘制阶段读，逐帧动画不触发重组
                     .graphicsLayer { alpha = incomingFade.value }
-                    .drawBehind { drawBlurredTexture(texture, brightnessFilter.value) },
+                    .drawBehind { drawBackdropBitmap(texture, brightnessFilter.value) },
             )
         }
     }
 }
 
-/** 预模糊纹理贴图：拉伸到图层尺寸（cover 裁剪已在烘焙期完成），绘制期读共享亮度滤镜 */
-private fun DrawScope.drawBlurredTexture(image: ImageBitmap, filter: ColorFilter?) {
+/** 背景位图贴图：拉伸到图层尺寸（cover 裁剪已在烘焙/预解码期完成），绘制期读共享亮度滤镜 */
+private fun DrawScope.drawBackdropBitmap(image: ImageBitmap, filter: ColorFilter?) {
     drawImage(
         image = image,
         dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
