@@ -66,6 +66,10 @@ val LocalNavigationBarInsets = compositionLocalOf { WindowInsets() }
  * 在组合根部提供稳定的状态栏 / 导航栏让位（见 [LocalStatusBarHeight] 与
  * [LocalNavigationBarHeight] 的 KDoc）。由 [FreshTheme] 统一挂载，页面 / 浮层 /
  * 弹出菜单（Compose Popup 子组合会继承 CompositionLocal）一律从对应的 Local 取值。
+ *
+ * [FreshTheme] 支持页面级嵌套（如课表页颜色模式覆盖、浮层主题作用域），嵌套的提供者
+ * 必须延续外层已有的稳定值：小窗 / 自由窗口下 live inset 报 0，嵌套提供者若从 0 重新
+ * 起算，浮层顶部让位会归零，而同一页的顶栏仍读外层正值——表现为浮层不避让顶部。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -78,10 +82,15 @@ fun ProvideStableWindowInsets(content: @Composable () -> Unit) {
     val liveBottomHeight = with(density) {
         WindowInsets.navigationBarsIgnoringVisibility.getBottom(density).toDp()
     }
+    // 外层已提供的稳定值（根层为 0dp）：嵌套提供者在 live 报 0 的窗口形态下
+    // （小窗 / 自由窗口 / 跨应用转场）从外层正值起算，不把让位重置掉
+    val inheritedTop = LocalStatusBarHeight.current
+    val inheritedBottom = LocalNavigationBarHeight.current
     // 0 不覆盖已有正值（见文件 KDoc）：正值即时生效（与直读同帧，启动 / 旋转不落后一帧），
-    // 0 期间回落到最近一次正值；初值可能是首帧尚未派发 insets 的 0，首个真实高度到达后补齐
-    var lastPositiveTop by remember { mutableStateOf(liveTopHeight) }
-    var lastPositiveBottom by remember { mutableStateOf(liveBottomHeight) }
+    // 0 期间回落到最近一次正值与原值里较大者；初值可能是首帧尚未派发 insets 的 0，
+    // 首个真实高度到达后补齐
+    var lastPositiveTop by remember { mutableStateOf(maxOf(liveTopHeight, inheritedTop)) }
+    var lastPositiveBottom by remember { mutableStateOf(maxOf(liveBottomHeight, inheritedBottom)) }
     SideEffect {
         if (liveTopHeight > 0.dp) lastPositiveTop = liveTopHeight
         if (liveBottomHeight > 0.dp) lastPositiveBottom = liveBottomHeight
