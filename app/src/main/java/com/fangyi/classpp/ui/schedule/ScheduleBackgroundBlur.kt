@@ -1,5 +1,6 @@
 package com.fangyi.classpp.ui.schedule
 
+import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -126,14 +127,18 @@ internal fun blurTextureRadiusPx(
 }
 
 /**
- * 背景纹理解析的两个下传量：
+ * 背景纹理解析的三个下传量：
  * - [bitmaps]：烘焙 / 缓存产物。绘制期读值，完成只让背景层与各卡绘制失效，不牵动整页重组；
+ * - [sharp]：模糊度为 0 / API 31 以下的冷启动预解码原图（[ScheduleBackgroundPreload] 在
+ *   启动线程按屏幕像素 cover 解出），背景层首帧直接贴它，不再等 Coil 异步解码；
+ *   只对首次组合的图源有效，页内换图即作废（由调用方按图源比对后传 null）。
  * - [probing]：首次缓存探测中。为 true 时背景层不组合原图分支——缓存命中前先画一帧清晰
  *   原图，贴图瞬间就会硬切到模糊（旧版 450ms 淡入正好掩盖了这个跳变，缓存路径不再淡入），
  *   宁可用页面底色多等探测的几毫秒，也不闪一下清晰图。
  */
 class ScheduleBlurState(
     val bitmaps: State<ScheduleBlurredBitmaps?>,
+    val sharp: ImageBitmap?,
     val probing: State<Boolean>,
 )
 
@@ -142,10 +147,13 @@ class ScheduleBlurState(
  * 按屏幕宽高比 cover 裁剪并降采样 → CPU 模糊。图源缺失（自定义图被删）返回 null，
  * 背景层按「不画图」处理，与旧版一致。
  *
- * 先查 [ScheduleBlurCache]：命中直接返回缓存纹理（省掉解码原图、降采样与 CPU 模糊），
- * 未命中才烘焙，烘焙完成后异步落盘给下次冷启动。返回 `State` 而非即时值：课表页组合期
- * 不读产物，烘焙完成只让背景层自身与各卡绘制失效，不触发整页/网格重组；卡片在绘制期读
- * [ScheduleBlurredBitmaps.card]。
+ * 冷启动首帧优先取 [ScheduleBackgroundPreload] 的预载结果：Activity 启动阶段后台线程
+ * 已按「图源 + 模糊度」从磁盘缓存还原纹理（[bitmaps] 初值即预载产物，首帧直接贴图，
+ * 不再经历「空白 → 突现」），模糊度为 0 / 低版本则由预载线程按屏幕像素解出原图
+ * （[sharp]）直接垫底。之后组合期再走原有的磁盘探测：先查 [ScheduleBlurCache] 精确键，
+ * 命中直接返回缓存纹理（省掉解码原图、降采样与 CPU 模糊），未命中才烘焙，烘焙完成后
+ * 异步落盘给下次冷启动。返回 `State` 而非即时值：课表页组合期不读产物，烘焙完成只让
+ * 背景层自身与各卡绘制失效，不触发整页/网格重组；卡片在绘制期读 [ScheduleBlurredBitmaps.card]。
  */
 @Composable
 internal fun rememberScheduleBlurredBitmaps(
@@ -154,11 +162,12 @@ internal fun rememberScheduleBlurredBitmaps(
     followDayImage: String?,
     blur: State<Float>,
 ): ScheduleBlurState {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || mode == ScheduleBackgroundMode.None) {
-        // 无烘焙（低版本 / 无背景）：恒为空的稳定 State，调用方按 State 透传
+    if (mode == ScheduleBackgroundMode.None) {
+        // 无背景：恒为空的稳定 State，调用方按 State 透传
         return remember {
             ScheduleBlurState(
                 bitmaps = mutableStateOf<ScheduleBlurredBitmaps?>(null),
+                sharp = null,
                 probing = mutableStateOf(false),
             )
         }
@@ -186,17 +195,24 @@ internal fun rememberScheduleBlurredBitmaps(
         }
     }
     val source = remember(mode, customImage, followDayImage) {
-        when (mode) {
-            ScheduleBackgroundMode.Custom -> customImage
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { BackgroundSource.FileSource(ScheduleBackgroundStore.imageFile(context, it)) }
-
-            ScheduleBackgroundMode.FollowDay -> followDayImage
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { BackgroundSource.FileSource(DayImageStore.imageFile(context, it)) }
-                ?: BackgroundSource.ResourceSource(R.drawable.bg_day_default)
-
-            ScheduleBackgroundMode.None -> null
+        scheduleBackgroundSource(context, mode, customImage, followDayImage)
+    }
+    // 冷启动预载结果（Activity 启动线程与页面初始化并行准备）：图源一致才采用。
+    // 通常在首帧组合前已完成，`await` 立即返回；未完成时最多等几十毫秒，
+    // 宁可多等几毫秒也不闪一帧空白
+    val preloaded = remember {
+        ScheduleBackgroundPreload.await()?.takeIf { it.sourceId == source?.cacheId() }
+    }
+    // 预解码原图只对首次组合的图源有效：页内换图后 preloaded.sourceId 对不上，自动作废
+    val sharp = preloaded?.takeIf { it.sourceId == source?.cacheId() }?.sharp
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        // 低版本不烘焙纹理：预解码原图仍让首帧有图（卡片磨砂与旧版一致不启用）
+        return remember(preloaded, sharp) {
+            ScheduleBlurState(
+                bitmaps = mutableStateOf<ScheduleBlurredBitmaps?>(null),
+                sharp = sharp,
+                probing = mutableStateOf(false),
+            )
         }
     }
     // 模糊度去抖：只订阅不在组合期读值（读 .value 会让本组件逐帧重组）；
@@ -209,11 +225,17 @@ internal fun rememberScheduleBlurredBitmaps(
             .debounce(BackgroundBlurSettleMillis)
             .collect { settledBlur = it }
     }
-    // 烘焙产物：重建期间保留旧值（换图/调模糊度不闪原图），完成后整体替换。
-    // 烘焙内部逐行带取消检查：拖动滑条/换图让本效应重启时，旧任务及时停算，不叠加占用 CPU
-    val holder = remember { mutableStateOf<ScheduleBlurredBitmaps?>(null) }
-    // 缓存探测中标记：背景层据此暂不组合原图分支（见 [ScheduleBlurState.probing]）
-    val probing = remember { mutableStateOf(true) }
+    // 烘焙产物：初值取冷启动预载，首帧即贴；重建期间保留旧值（换图/调模糊度不闪原图），
+    // 完成后整体替换。烘焙内部逐行带取消检查：拖动滑条换图让本效应重启时，旧任务及时停算，
+    // 不叠加占用 CPU
+    val holder = remember { mutableStateOf<ScheduleBlurredBitmaps?>(preloaded?.bitmaps) }
+    // 缓存探测中标记：背景层据此暂不组合原图分支（见 [ScheduleBlurState.probing]）。
+    // 预载带回了画面（纹理或原图）就视为探测结束；预载落空（无缓存或无预载）仍按
+    // 旧行为等效应探测完再放行原图分支——首帧组合 Coil 随后又有帧被探测态拆掉，
+    // 会让同一次解码请求反复重来
+    val probing = remember {
+        mutableStateOf(preloaded?.bitmaps == null && preloaded?.sharp == null)
+    }
     val blurFraction = settledBlur
     LaunchedEffect(source, blurFraction, screenSize, density) {
         probing.value = true
@@ -230,22 +252,16 @@ internal fun rememberScheduleBlurredBitmaps(
             probing.value = false
             return@LaunchedEffect
         }
-        val cacheKey = blurCacheKey(
+        val entry = blurCacheEntry(
             sourceId = source.cacheId(),
             blurFraction = blurFraction,
-            screenWidth = screenSize.width,
-            screenHeight = screenSize.height,
+            screenSize = screenSize,
             density = density,
         )
         // 先查磁盘缓存：命中即贴图，省掉「解码原图 → 降采样 → CPU 模糊」整条链路。
         // 缓存键含图源（路径+大小+修改时间）、模糊度与屏幕尺寸，任一变化自然落空重烘
         val cached = withContext(Dispatchers.IO) {
-            ScheduleBlurCache.load(
-                context = context,
-                key = cacheKey,
-                screenSize = screenSize,
-                expectBackground = blurFraction > 0f,
-            )
+            ScheduleBlurCache.load(context, entry)
         }
         if (cached != null) {
             holder.value = cached
@@ -259,13 +275,15 @@ internal fun rememberScheduleBlurredBitmaps(
         }
         holder.value = built
         // 落盘留给下次冷启动：编码在本对象的写协程里串行执行，不拖慢本次贴图
-        if (built != null) ScheduleBlurCache.requestSave(context, cacheKey, built)
+        if (built != null) ScheduleBlurCache.requestSave(context, entry, built)
     }
-    return remember { ScheduleBlurState(bitmaps = holder, probing = probing) }
+    return remember(preloaded, sharp) {
+        ScheduleBlurState(bitmaps = holder, sharp = sharp, probing = probing)
+    }
 }
 
 /** 图源：本地文件（自定义副本 / 台历图）或打包资源（默认台历图兜底） */
-private sealed interface BackgroundSource {
+internal sealed interface BackgroundSource {
     /**
      * 缓存键里的图源标识：文件取「绝对路径 + 大小 + 修改时间」（同名换内容自然失效，
      * 与 WallpaperTone.fileKey 同口径），打包资源取资源 id（换图需递增 [BlurCacheVersion]）。
@@ -280,6 +298,29 @@ private sealed interface BackgroundSource {
     class ResourceSource(val id: Int) : BackgroundSource {
         override fun cacheId(): String = "r|$id"
     }
+}
+
+/**
+ * 背景图源解析（与课表页渲染同口径）：自定义副本 / 跟随台历图（文件缺失回退默认台历图
+ * 资源）。组合期与冷启动预载（[ScheduleBackgroundPreload]）共用同一函数，保证两边算出的
+ * 图源标识与缓存键完全一致。
+ */
+internal fun scheduleBackgroundSource(
+    context: Context,
+    mode: ScheduleBackgroundMode,
+    customImage: String?,
+    followDayImage: String?,
+): BackgroundSource? = when (mode) {
+    ScheduleBackgroundMode.Custom -> customImage
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { BackgroundSource.FileSource(ScheduleBackgroundStore.imageFile(context, it)) }
+
+    ScheduleBackgroundMode.FollowDay -> followDayImage
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { BackgroundSource.FileSource(DayImageStore.imageFile(context, it)) }
+        ?: BackgroundSource.ResourceSource(R.drawable.bg_day_default)
+
+    ScheduleBackgroundMode.None -> null
 }
 
 /** IO 线程烘焙：解码 → 降采样 cover 裁剪 → 背景档模糊 → 卡片档再模糊 */
@@ -329,11 +370,12 @@ private suspend fun buildBlurredBitmaps(
 }
 
 /**
- * 解码图源并按「cover + 居中裁剪」缩到目标纹理尺寸；文件缺失/解码失败返回 null。
+ * 解码图源并按「cover + 居中裁剪」缩到目标尺寸；文件缺失/解码失败返回 null。
  * 缩放与裁剪由矩阵一步完成（`createBitmap(...) + Matrix`），不再产生中间放大位图——
- * 最坏峰值从 3 张降到 2 张（解码图 + 结果图）。
+ * 最坏峰值从 3 张降到 2 张（解码图 + 结果图）。烘焙纹理（640 长边）与冷启动原图档
+ * （屏幕像素，见 [ScheduleBackgroundPreload]）共用这一条解码链路。
  */
-private fun decodeCoverBitmap(
+internal fun decodeCoverBitmap(
     resources: Resources,
     source: BackgroundSource,
     targetWidth: Int,

@@ -1,7 +1,10 @@
 package com.fangyi.classpp.ui.schedule
 
+import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -72,5 +75,60 @@ class ScheduleBackgroundBlurCacheTest {
         assertTrue(background.endsWith("-bg.webp"))
         // 不同键几乎不可能撞名（SHA-1 前 160 位）
         assertNotEquals(card, blurCacheFileName(key(blur = 0.2f), "card"))
+    }
+
+    @Test
+    fun `entryKeyMatchesLegacyKeyComputation`() {
+        // 缓存条目是落盘元数据与键的唯一口径：键必须与旧 blurCacheKey 完全一致
+        val entry = blurCacheEntry(
+            sourceId = "f|/data/bg.jpg|1024|1700000000000",
+            blurFraction = 0.1f,
+            screenSize = IntSize(1080, 2400),
+            density = 3f,
+        )
+        assertEquals(key(), entry.key)
+        assertEquals(10, entry.blurPercent)
+        assertEquals(300, entry.densityPercent)
+    }
+
+    @Test
+    fun `entryQuantizesBlurAndDensity`() {
+        // 1% 量化：同格浮点噪声得到同一键/百分比，相邻格必须不同
+        val a = blurCacheEntry("src", 0.101f, IntSize(1080, 2400), 2.751f)
+        val b = blurCacheEntry("src", 0.104f, IntSize(1080, 2400), 2.754f)
+        assertEquals(a.key, b.key)
+        assertEquals(10, a.blurPercent)
+        assertEquals(275, a.densityPercent)
+        assertNotEquals(a.blurPercent, blurCacheEntry("src", 0.11f, IntSize(1080, 2400), 2.75f).blurPercent)
+    }
+
+    @Test
+    fun `metaTextRoundTrips`() {
+        val entry = blurCacheEntry(
+            sourceId = "f|/data/some|dir/bg.jpg|1024|1700000000000",
+            blurFraction = 0.1f,
+            screenSize = IntSize(1080, 2400),
+            density = 3f,
+        )
+        val meta = parseBlurCacheMeta(blurCacheMetaText(entry))
+        assertNotNull(meta)
+        meta!!
+        assertEquals(entry.version, meta.version)
+        assertEquals(entry.blurPercent, meta.blurPercent)
+        assertEquals(entry.screenSize, meta.screenSize)
+        assertEquals(entry.densityPercent, meta.densityPercent)
+        // 图源标识自带 `|`（文件键），必须原样还原、不与键的分隔符混淆
+        assertEquals(entry.sourceId, meta.sourceId)
+        assertEquals(entry.key, meta.key)
+    }
+
+    @Test
+    fun `metaParsingRejectsMalformedText`() {
+        assertNull(parseBlurCacheMeta(""))
+        assertNull(parseBlurCacheMeta("2\n10\n1080\n2400"))
+        assertNull(parseBlurCacheMeta("2\nnotanumber\n1080\n2400\n300\nsrc\nkey"))
+        assertNull(parseBlurCacheMeta("2\n10\n0\n2400\n300\nsrc\nkey"))
+        assertNull(parseBlurCacheMeta("2\n101\n1080\n2400\n300\nsrc\nkey"))
+        assertNull(parseBlurCacheMeta("2\n10\n1080\n2400\n300\nsrc"))
     }
 }
