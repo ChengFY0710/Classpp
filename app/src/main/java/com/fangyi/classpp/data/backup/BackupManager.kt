@@ -2,6 +2,8 @@ package com.fangyi.classpp.data.backup
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.fangyi.classpp.appVersionName
 import com.fangyi.classpp.data.ScheduleJson
 import com.fangyi.classpp.data.ai.AI_CHAT_FORMAT_VERSION
@@ -28,6 +30,8 @@ import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore
 import com.fangyi.classpp.ui.schedule.scheduleBackgroundModeFromStorage
+import com.fangyi.classpp.ui.settings.SavedAccentColor
+import com.fangyi.classpp.ui.settings.SavedAccentColorsPreferences
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipException
@@ -63,7 +67,7 @@ enum class BackupError {
  * 保留原 ID，AI 对话里的 `todoIds` 与 XMU 同步映射的引用因此不会断。
  *
  * 备份范围 = 课表（含时间方案）、待办（含回收站/归档/分组/步骤/附件）、标签、日程背景图
- * 及图库元数据、课表页背景图及设置、AI 对话记录。**不含**任何账号凭据、WebView 数据、
+ * 及图库元数据、课表页背景图及设置、已保存自定义主题色、AI 对话记录。**不含**任何账号凭据、WebView 数据、
  * XMU 同步状态、其它应用偏好设置与可再下载的脚本缓存（见 [StorageUsage] 的口径说明）。
  * 待办附件文件随 `attachments/` entry 一并打包（元数据在 `todos.json` 里）；导出时收集
  * 仍存在的附件文件，缺失的本机附件元数据会从**备份内**的待办中剔除，避免生成打不开的
@@ -156,6 +160,16 @@ class BackupManager(private val context: Context) {
             brightness = scheduleBackground.brightness,
             blur = scheduleBackground.blur,
         )
+        // 已保存自定义主题色：名称 + 不透明 ARGB（无符号 32 位，便于包内直读）
+        val savedAccentColors = SavedAccentColorsPreferences.load(context)
+        val backupSavedAccentColors = BackupSavedAccentColors(
+            colors = savedAccentColors.map { saved ->
+                BackupSavedAccentColor(
+                    name = saved.name,
+                    argb = saved.seed.copy(alpha = 1f).toArgb().toUInt().toLong(),
+                )
+            },
+        )
         val manifest = BackupManifest(
             appVersionName = appVersionName(context),
             exportedAtMillis = System.currentTimeMillis(),
@@ -169,6 +183,7 @@ class BackupManager(private val context: Context) {
                 dayImages = dayImageNames.size,
                 attachments = attachmentRefs.size,
                 scheduleBackgroundImages = if (scheduleImageName != null) 1 else 0,
+                savedAccentColors = savedAccentColors.size,
             ),
         )
         val payload = BackupArchive.Payload(
@@ -181,6 +196,7 @@ class BackupManager(private val context: Context) {
             imageDir = DayImageStore.imageDir(context),
             imageNames = dayImageNames,
             scheduleBackgroundJson = ScheduleJson.encodeStorage(backupScheduleBackground),
+            savedAccentColorsJson = ScheduleJson.encodeStorage(backupSavedAccentColors),
             scheduleImageDir = ScheduleBackgroundStore.imageDir(context),
             scheduleImageNames = listOfNotNull(scheduleImageName),
             attachmentDir = attachmentDir,
@@ -232,6 +248,18 @@ class BackupManager(private val context: Context) {
             } else {
                 null
             }
+            // 已保存自定义主题色是 v4 新增成员：旧备份（v3 及更早）没有该 entry，
+            // 保持本机现状不动；entry 在但解析失败按损坏处理（同课表背景设置）
+            val savedAccentColors = if (
+                File(staging, BackupArchive.ENTRY_SAVED_ACCENT_COLORS).isFile
+            ) {
+                readEntry<BackupSavedAccentColors>(
+                    staging,
+                    BackupArchive.ENTRY_SAVED_ACCENT_COLORS,
+                ) ?: return@withContext BackupResult.Err(BackupError.InvalidArchive)
+            } else {
+                null
+            }
 
             val unsupported = schedules.formatVersion > SCHEDULE_FORMAT_VERSION ||
                 todos.formatVersion > TODO_FORMAT_VERSION ||
@@ -239,7 +267,9 @@ class BackupManager(private val context: Context) {
                 aiChat.formatVersion > AI_CHAT_FORMAT_VERSION ||
                 dayImages.formatVersion > BACKUP_FORMAT_VERSION ||
                 (scheduleBackground != null &&
-                    scheduleBackground.formatVersion > BACKUP_FORMAT_VERSION)
+                    scheduleBackground.formatVersion > BACKUP_FORMAT_VERSION) ||
+                (savedAccentColors != null &&
+                    savedAccentColors.formatVersion > BACKUP_FORMAT_VERSION)
             if (unsupported) {
                 return@withContext BackupResult.Err(BackupError.UnsupportedVersion)
             }
@@ -351,6 +381,25 @@ class BackupManager(private val context: Context) {
                             ScheduleBackgroundSettings.BlurMax,
                         ),
                     ),
+                )
+            }
+            // 已保存自定义主题色：边界输入逐条校验（空名 / 越界色值跳过），
+            // 旧备份没有该成员时保持本机现状（见上面的读取分支）
+            if (savedAccentColors != null) {
+                SavedAccentColorsPreferences.save(
+                    context,
+                    savedAccentColors.colors.mapNotNull { saved ->
+                        val name = saved.name.trim()
+                        // argb = 0 只可能是旧/坏条目缺字段（导出恒带不透明 alpha），一并跳过
+                        if (name.isEmpty() || saved.argb !in 1L..0xFFFFFFFFL) {
+                            null
+                        } else {
+                            SavedAccentColor(
+                                name = name,
+                                seed = Color(saved.argb.toInt() or (0xFF shl 24)),
+                            )
+                        }
+                    },
                 )
             }
             BackupResult.Ok(manifest)

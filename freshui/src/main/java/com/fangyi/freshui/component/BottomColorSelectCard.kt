@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -33,6 +35,10 @@ import com.fangyi.freshui.component.ColorSwatchCard
  * [extraSwatch] 在色板末尾追加一颗自定义入口（如主题色的「自定义」渐变球），选中高亮与
  * 普通球一致；宿主传 [onExtraSwatch] 时点它改为回调宿主（通常用于打开二级选色卡），
  * 不进入草稿选择——该索引（`colors.size`）只可能来自打开时的高亮位，确认时原样交回。
+ *
+ * [onLongSelect] 透传 [ColorSwatchCard] 的长按能力（索引 + 被长按球的窗口坐标），
+ * 宿主据此打开上下文菜单；长按不改草稿。宿主在弹卡打开期间改写 [colors]（如删除色球）时，
+ * 草稿高亮会随 [selectedIndex] / 数量变化重新对齐，保证确认交回的索引与高亮球一致。
  */
 @Composable
 fun BottomColorSelectCard(
@@ -52,6 +58,9 @@ fun BottomColorSelectCard(
     // 色板末尾的自定义入口（见 KDoc）：非空时有效索引多一颗，点它只回调 [onExtraSwatch]
     extraSwatch: (@Composable () -> Unit)? = null,
     onExtraSwatch: (() -> Unit)? = null,
+    // 长按回调（见 KDoc）：不传不挂长按手势；longSelectable 限定可长按的索引
+    onLongSelect: ((index: Int, anchor: Rect) -> Unit)? = null,
+    longSelectable: ((Int) -> Boolean)? = null,
     onConfirm: (index: Int) -> Unit,
     onDismissed: () -> Unit = {},
 ) {
@@ -61,6 +70,11 @@ fun BottomColorSelectCard(
     val totalCount = colors.size + if (extraSwatch != null) 1 else 0
     var draftIndex by remember {
         mutableIntStateOf(selectedIndex.coerceIn(0, (totalCount - 1).coerceAtLeast(0)))
+    }
+    // 宿主在弹卡打开期间改写色板（如长按菜单删除已保存色）时，草稿重对齐到宿主选中态：
+    // 高亮球与确认交回的索引始终一致（正常点选不改 selectedIndex，不会打断草稿）
+    LaunchedEffect(selectedIndex, totalCount) {
+        draftIndex = selectedIndex.coerceIn(0, (totalCount - 1).coerceAtLeast(0))
     }
     BottomSelectSheet(
         title = title,
@@ -92,6 +106,8 @@ fun BottomColorSelectCard(
                     }
                 },
                 extraSwatch = extraSwatch,
+                onLongSelect = onLongSelect,
+                longSelectable = longSelectable,
             )
         }
     }

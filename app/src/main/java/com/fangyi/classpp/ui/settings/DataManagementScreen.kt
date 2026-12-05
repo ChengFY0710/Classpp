@@ -431,6 +431,7 @@ fun DataManagementScreen(
                         manifest.counts.scheduleBackgroundImages,
                         manifest.counts.aiMessages,
                         manifest.counts.attachments,
+                        manifest.counts.savedAccentColors,
                     )
                 } else {
                     ""

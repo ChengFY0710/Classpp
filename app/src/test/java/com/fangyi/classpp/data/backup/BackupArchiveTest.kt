@@ -65,6 +65,7 @@ class BackupArchiveTest {
                     dayImages = imageNames.size,
                     attachments = attachments.size,
                     scheduleBackgroundImages = scheduleImageNames.size,
+                    savedAccentColors = 1,
                 ),
             ),
             schedulesJson = ScheduleJson.encodeStorage(
@@ -125,6 +126,13 @@ class BackupArchiveTest {
                     blur = 0.6f,
                 ),
             ),
+            savedAccentColorsJson = ScheduleJson.encodeStorage(
+                BackupSavedAccentColors(
+                    colors = listOf(
+                        BackupSavedAccentColor(name = "海盐绿", argb = 0xFF5AB949L),
+                    ),
+                ),
+            ),
             scheduleImageDir = scheduleImageDir,
             scheduleImageNames = scheduleImageNames,
             attachmentDir = attachmentDir,
@@ -182,6 +190,12 @@ class BackupArchiveTest {
         assertEquals(-0.35f, scheduleBackground.effectiveBrightness(), 0f)
         assertEquals(0.6f, scheduleBackground.blur, 0f)
 
+        val savedAccentColors = ScheduleJson.decodeStorage<BackupSavedAccentColors>(
+            File(target, BackupArchive.ENTRY_SAVED_ACCENT_COLORS).readText(),
+        )
+        assertEquals("海盐绿", savedAccentColors.colors.single().name)
+        assertEquals(0xFF5AB949L, savedAccentColors.colors.single().argb)
+
         names.forEach { name ->
             assertArrayEquals(
                 byteArrayOf(0x11, 0x22, 0x33),
@@ -208,6 +222,7 @@ class BackupArchiveTest {
         assertEquals(BACKUP_KIND, manifest?.kind)
         assertEquals(1, manifest?.counts?.dayImages)
         assertEquals(1, manifest?.counts?.attachments)
+        assertEquals(1, manifest?.counts?.savedAccentColors)
         assertTrue(manifest!!.isSupported())
     }
 

@@ -289,7 +289,7 @@
     <string name="about_thanks_source_han_serif">台历大日期衬线展示字体（SIL OFL 1.1）</string>
     <!-- 数据管理（存储用量 / 全量备份导出与导入） -->
     <string name="data_management_header_title">数据管理</string>
-    <string name="data_management_header_description">备份课表、待办、标签、日程背景图、课表背景图与 AI 对话记录（不含 AI 对话图片），并查看存储空间用量</string>
+    <string name="data_management_header_description">备份课表、待办、标签、日程背景图、课表背景图、自定义主题色与 AI 对话记录（不含 AI 对话图片），并查看存储空间用量</string>
     <string name="data_management_section_storage">存储空间用量</string>
     <string name="data_management_storage_app">应用大小</string>
     <string name="data_management_storage_user">用户数据</string>
@@ -304,7 +304,7 @@
     <string name="data_management_import">导入备份</string>
     <string name="data_management_import_desc">从备份文件恢复，将覆盖当前全部用户数据</string>
     <string name="data_management_import_confirm_title">导入备份？</string>
-    <string name="data_management_import_confirm_message">将用备份覆盖当前全部数据：课表 %1$d 个、待办 %2$d 条、标签 %3$d 个、日程背景图 %4$d 张、课表背景图 %5$d 张、AI 对话 %6$d 条、附件 %7$d 个，此操作不可撤销</string>
+    <string name="data_management_import_confirm_message">将用备份覆盖当前全部数据：课表 %1$d 个、待办 %2$d 条、标签 %3$d 个、日程背景图 %4$d 张、课表背景图 %5$d 张、AI 对话 %6$d 条、附件 %7$d 个、自定义主题色 %8$d 个，此操作不可撤销</string>
     <string name="data_management_import_confirm_action">覆盖导入</string>
     <string name="data_management_import_done">导入完成</string>
     <string name="data_management_import_failed">导入失败，当前数据未改动</string>
@@ -528,6 +528,10 @@
     <string name="appearance_accent_custom_title">自定义</string>
     <string name="appearance_accent_custom_hint_title">推荐使用明度低一些的颜色</string>
     <string name="appearance_accent_custom_hint_desc">太浅的颜色可读性较差，请注意</string>
+    <string name="appearance_accent_save_action">保存自定义颜色</string>
+    <string name="appearance_accent_naming_title">颜色命名</string>
+    <string name="appearance_accent_naming_hint">输入颜色名称</string>
+    <string name="appearance_accent_saved_toast">已保存「%1$s」</string>
     <string name="glass_material">更高级的玻璃材质</string>
     <string name="glass_material_desc">液态玻璃模糊与折射，需 Android 13 起，逐帧采样有性能开销，低端设备建议关闭</string>
     <string name="overlay_topbar_blur">浮层顶栏模糊</string>

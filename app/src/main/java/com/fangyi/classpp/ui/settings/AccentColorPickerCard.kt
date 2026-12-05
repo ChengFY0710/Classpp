@@ -31,9 +31,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
+import com.fangyi.freshui.component.ActionRowCard
 import com.fangyi.freshui.component.BottomSelectSheet
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.SheetCardPadding
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowShape
@@ -56,6 +58,9 @@ private val ThumbRadius = 9.dp
  * （页面底、卡片面、primary/onPrimary、次级文字），**确认胶囊才经 [onConfirm] 交回种子色**；
  * 宿主收起弹卡、等退场播完再全局应用（同模式选择卡），弹卡不会在退场途中先变色。
  * 取消/遮罩/返回键放弃草稿；重开时以 [initialColor] 重新取 HSV 初值。
+ *
+ * 分组末尾的「保存自定义颜色」行动作卡把当前草稿种子经 [onSaveRequested] 交宿主：
+ * 宿主收起本卡、退场播完再打开颜色命名输入弹卡（命名确认后保存并应用该颜色）。
  * 其余行为（两段式关闭、遮罩、键盘收起、卡片磨砂 [hazeState]、阴影参数）同
  * [BottomSelectSheet]。
  */
@@ -66,6 +71,7 @@ internal fun AccentColorPickerCard(
     darkTheme: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (Color) -> Unit,
+    onSaveRequested: (seed: Color) -> Unit,
     modifier: Modifier = Modifier,
     onDismissed: () -> Unit = {},
     hazeState: HazeState? = null,
@@ -114,6 +120,13 @@ internal fun AccentColorPickerCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(HueBarHeight),
+            )
+            // 保存入口：行动作白卡（待办「添加步骤」同款）；宿主收起本卡后再开命名弹卡
+            ActionRowCard(
+                label = stringResource(R.string.appearance_accent_save_action),
+                icon = FreshIcons.AddCircleRegular,
+                enabled = true,
+                onClick = { onSaveRequested(draft) },
             )
         }
     }

@@ -4,8 +4,9 @@ import kotlinx.serialization.Serializable
 
 /** 备份包格式版本；读取时拒绝更高版本（与各整库 formatVersion 同策略）。
  *  v2 起包内新增 `attachments/` entry；v3 起新增 `schedule_background.json` 与
- *  `schedule_images/`（课表页背景图）。旧版本应用会按不支持版本拒绝。 */
-const val BACKUP_FORMAT_VERSION = 3
+ *  `schedule_images/`（课表页背景图）；v4 起新增 `saved_accent_colors.json`
+ *  （已保存自定义主题色）。旧版本应用会按不支持版本拒绝。 */
+const val BACKUP_FORMAT_VERSION = 4
 
 /** 备份包类型标识：manifest 里与 formatVersion 一起构成合法性闸门 */
 const val BACKUP_KIND = "classpp.backup"
@@ -39,6 +40,8 @@ data class BackupCounts(
     val attachments: Int = 0,
     /** 课表页自定义背景图张数（0/1，v3 起）；旧备份缺失该字段按 0 读 */
     val scheduleBackgroundImages: Int = 0,
+    /** 已保存自定义主题色条数（v4 起）；旧备份缺失该字段按 0 读 */
+    val savedAccentColors: Int = 0,
 )
 
 /**
@@ -88,6 +91,26 @@ data class BackupScheduleBackground(
 
 /** 有效背景亮度：新字段优先，旧备份按「压暗 d = 亮度 -d」迁移，两者都缺为 0（原图） */
 fun BackupScheduleBackground.effectiveBrightness(): Float = brightness ?: -dim
+
+/**
+ * 已保存自定义主题色的备份投影（[com.fangyi.classpp.ui.settings.SavedAccentColorsPreferences]
+ * 的持久化字段）：每条 = 名称 + 不透明 ARGB（0..0xFFFFFFFF）。
+ *
+ * v4 新增成员：旧备份（v3 及更早）没有该 entry，恢复时保持本机已保存颜色不动；
+ * entry 在但解析失败按损坏处理（同课表背景设置）。
+ */
+@Serializable
+data class BackupSavedAccentColors(
+    val formatVersion: Int = BACKUP_FORMAT_VERSION,
+    val colors: List<BackupSavedAccentColor> = emptyList(),
+)
+
+/** 单条已保存自定义主题色：名称由单行输入弹卡产生，[argb] 为无符号 32 位颜色值 */
+@Serializable
+data class BackupSavedAccentColor(
+    val name: String = "",
+    val argb: Long = 0,
+)
 
 /** manifest 是否可被当前版本读取：类型正确且版本不高于当前 */
 fun BackupManifest.isSupported(): Boolean =

@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,14 +18,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.motion.pressFeedback
 
 /** 色球直径（选中环在其外侧，格子统一 46dp 保证行列对齐）。 */
 private val BallSize = 36.dp
@@ -49,6 +58,12 @@ private val RowGap = 6.dp
  * [extraSwatch] 在 [colors] 之后追加一颗自定义入口（如主题色的「自定义」渐变球）：
  * 占位与选中环同普通色球，索引 = `colors.size`（[onSelect] 会带出该索引），
  * 球面内容由宿主自绘（在 36dp 圆形槽内填充）。
+ *
+ * [onLongSelect] 非空时色球支持长按：回调带出被长按球的索引与窗口坐标矩形
+ * （[boundsInWindow]），宿主据此锚定上下文菜单；长按不触发 [onSelect]。
+ * [longSelectable] 进一步限定可长按的索引（如只有宿主追加的自定义色球有菜单），
+ * 不满足的球保留纯单击手势、长按不播触感；null = 全部可长按。
+ * [onLongSelect] 传 null（默认）时不挂长按手势，行为与旧版一致。
  */
 @Composable
 fun ColorSwatchCard(
@@ -57,6 +72,8 @@ fun ColorSwatchCard(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     extraSwatch: (@Composable () -> Unit)? = null,
+    onLongSelect: ((index: Int, anchor: Rect) -> Unit)? = null,
+    longSelectable: ((Int) -> Boolean)? = null,
 ) {
     SheetCard(
         modifier = modifier.fillMaxWidth(),
@@ -84,6 +101,12 @@ fun ColorSwatchCard(
                     ) {
                         rowIndices.forEach { index ->
                             val selected = index == selectedIndex
+                            // 长按菜单按「被长按球」锚定：逐球记录窗口坐标；按压反馈手动配对
+                            // （长按要 combinedClickable，pressClickable 只接单击）
+                            val supportsLongPress =
+                                onLongSelect != null && (longSelectable?.invoke(index) ?: true)
+                            val press = remember { MutableInteractionSource() }
+                            val bounds = remember { mutableStateOf(Rect.Zero) }
                             // 选中环透明度：选中渐现、取消渐隐（环始终在场，宽 2.5dp 恒定、只动 alpha）
                             val ringAlpha by animateFloatAsState(
                                 targetValue = if (selected) 1f else 0f,
@@ -94,7 +117,27 @@ fun ColorSwatchCard(
                                 modifier = Modifier
                                     .size(CellSize)
                                     // 按压反馈在 clip 之前：缩放不被圆形裁掉，提亮范围与 CircleShape 对齐
-                                    .pressClickable(CircleShape) { onSelect(index) }
+                                    .then(
+                                        if (supportsLongPress && onLongSelect != null) {
+                                            Modifier
+                                                .onGloballyPositioned {
+                                                    bounds.value = it.boundsInWindow()
+                                                }
+                                                .pressFeedback(press, CircleShape)
+                                                .combinedClickable(
+                                                    interactionSource = press,
+                                                    indication = null,
+                                                    onClick = { onSelect(index) },
+                                                    onLongClick = {
+                                                        onLongSelect(index, bounds.value)
+                                                    },
+                                                )
+                                        } else {
+                                            Modifier.pressClickable(CircleShape) {
+                                                onSelect(index)
+                                            }
+                                        },
+                                    )
                                     .clip(CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
