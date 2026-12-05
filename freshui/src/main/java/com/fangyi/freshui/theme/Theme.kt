@@ -102,20 +102,20 @@ data class FreshColors(
     val glassHighlightOutline: Color,
     /**
      * 玻璃 rim 光带强度载体：Haze 的 rim 颜色固定白，只取本色的 alpha 作强度。
-     * 浅 = 白 70% 绕四边，深 = 透明（关闭白色光带，轮廓只由 [glassHighlightOutline] 表达）。
+     * 浅 = 白 70% 绕四边，深 = onSurface（#E4E7EA）25% 的微光。
      */
     val glassRimHighlight: Color,
     /**
-     * 玻璃材质染纱（含 alpha）：浅 = 白 50% 奶白，深 = 黑 65%（加深，玻璃压出纯黑观感）。
+     * 玻璃材质染纱（含 alpha）：浅 = 白 50% 奶白，深 = 纯黑 50% 压暗。
      */
     val glassTint: Color,
     /**
      * 玻璃 specular 强度载体：Haze 的 specular 固定白，只取本色的 alpha 作强度。
-     * 浅 = 48%（与内建浅色预设同值），深 = 20%（压暗白光）。
+     * 浅 = 48%（与内建浅色预设同值），深 = onSurface 25%。
      */
     val glassSpecular: Color,
     /**
-     * 玻璃 ambient 响应强度载体：浅 = 15%（与内建浅色预设同值），深 = 4%。
+     * 玻璃 ambient 响应强度载体：浅 = 15%（与内建浅色预设同值），深 = onSurface 25%。
      */
     val glassAmbient: Color,
     /**
