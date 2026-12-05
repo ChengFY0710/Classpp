@@ -29,8 +29,10 @@ import dev.chrisbanes.haze.glass.OpticalSizeValue
  * - shape：16dp 连续圆角，与 MenuShape 同尺寸。Haze 只接受自己的
  *   RoundedCornerShape / ContinuousRoundedCornerShape，吃不了 kyant shapes 的
  *   RoundedRectangle，卡壳 clip 仍用 MenuShape，两者圆滑程度需视觉核对；
- * - optics：模糊半径固定 16dp，与旧版菜单毛玻璃（hazeCardStyle radius = 16dp）对齐，
- *   折射位移 / 深度沿用 regular 的响应式取值；
+ * - optics：模糊半径固定 16dp，与旧版菜单毛玻璃（hazeCardStyle radius = 16dp）对齐；
+ *   depth 固定 1（纯模糊输入）——内置 regular 的深度是按最短边响应式的（0.65→1），
+ *   弹层卡尺寸落在插值区，会把清晰背景按比例混进材质，背后文字出现「轮廓清晰的鬼影」；
+ *   折射位移 / 深度以外的光学参数沿用 regular；
  * - 染纱：取 `freshColors.glassTint`（含 alpha）——浅色白 50% 奶白，
  *   深色黑 65% 压出纯黑观感；
  * - specular / ambient：强度分别取 `freshColors.glassSpecular` /
@@ -67,7 +69,14 @@ fun popupGlassStyle(
             // 边光渐入因子：在 Style 求值内读取，状态变化逐帧重解析、零重组
             val edge = (edgeProgress?.invoke() ?: 1f).coerceIn(0f, 1f)
             shape(ContinuousRoundedCornerShape(cornerRadius))
-            optics { copy(blurRadius = OpticalSizeValue.Fixed(blurRadius)) }
+            optics {
+                copy(
+                    blurRadius = OpticalSizeValue.Fixed(blurRadius),
+                    // 纯模糊输入：不混入清晰背景（内置 regular 小尺寸会留 35% 清晰度，
+                    // 背后文字会出现轮廓鬼影）
+                    depth = OpticalSizeValue.Fixed(1f),
+                )
+            }
             // 染纱与高光强度全部取主题令牌（含 alpha），深浅只由令牌控制
             tint(glassTint)
             specularIntensity(glassSpecular.alpha * edge)
