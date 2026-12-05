@@ -76,7 +76,7 @@ import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.HazeTopBarTintAlpha
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
-import com.fangyi.freshui.effect.popupGlassStyle
+import com.fangyi.freshui.effect.hazeGlassStyle
 import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
@@ -1169,7 +1169,7 @@ private fun WeekPickerCardShell(
     // 玻璃材质（开关 + API 31+ 门控）：与菜单卡同一配方，玻璃形状取卡壳随等比缩放后的实际圆角；
     // 玻璃随卡壳缩放（不做采样补偿），边光常亮、随卡缩放
     val glassStyle = if (hazeState != null && isGlassStyleEnabled()) {
-        popupGlassStyle(cornerRadius = geometry.cardCorner)
+        hazeGlassStyle(cornerRadius = geometry.cardCorner)
     } else {
         null
     }

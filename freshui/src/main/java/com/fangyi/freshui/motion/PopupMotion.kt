@@ -21,34 +21,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import com.fangyi.freshui.effect.HazeGlassSurface
 import com.fangyi.freshui.effect.hazeCardStyle
 import com.fangyi.freshui.effect.hazeSources
-import com.fangyi.freshui.theme.freshColors
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.hazeGlass
 
 /**
  * 退场尾段整卡淡出兜底覆盖的 scale 区间长度：scale 走完最后这段时整卡淡到全透明。
@@ -77,14 +71,6 @@ private const val BlurSnapshotOverscanFactor = 2f
 
 /** 见 [BlurSnapshotOverscanFactor]：每边扩采边距 = (峰值 − 1) × 该系数。 */
 private val BlurSnapshotOverscan = (PopupJellyPeakScale - 1f) * BlurSnapshotOverscanFactor
-
-/**
- * 玻璃高光描边的线宽：颜色取主题令牌 `freshColors.glassHighlightOutline`
- * （浅白 50% / 深黑 20%），以 alpha 叠在玻璃面上——暗背景提亮、亮背景淡出，
- * 形成随背景感知变化的高光轮廓。Haze 的 edgeOutline 是固定色、且画在形状外侧，
- * 会被卡壳 clip 裁掉，故由 [PopupGlassCard] 在卡内自绘。
- */
-private val GlassHighlightOutlineWidth = 1.dp
 
 /** 进场上升段的阻尼比：0.64 → 过冲约 7% 步长（峰值 ≈1.05，与 [PopupJellyPeakScale] 对齐） */
 internal const val PopupEnterDampingRatio = 0.64f
@@ -404,13 +390,13 @@ fun Modifier.popupMotionScale(
  * 胶囊中心长出」）。恒等变换要求它与宿主缩放图层（[popupMotionScale] 的 origin，
  * 图层坐标 = 卡面 + 四周留白）指向同一个物理点：两边锚点相差一圈 padding 平移。
  *
- * 玻璃材质（[glassStyle] 与 [hazeState] 均非空）：[Modifier.hazeGlass] 作为卡面子层
- * （白底之上、内容之下），**随卡壳一起缩放、不做采样补偿**——材质轮廓与卡壳同帧一致、
- * 动画期间始终铺满卡片；代价是缩放期间玻璃采样与真实背景同倍率错位（玻璃里的背景随卡
- * 缩放），但各弹层行为一致、无后段突跳。历史原因：补偿只能覆盖生长段（s < 1），果冻
- * 回弹段（s > 1）仍是未补偿的——半程补偿会让背景在后段突然开始滑动，观感反而更差。
- * 边光（rim / specular / ambient）常亮、随卡壳一起缩放。Haze 的 edgeOutline 画在
- * 形状外侧会被卡壳 clip 裁掉，轮廓描边由卡壳自绘。
+ * 玻璃材质（[glassStyle] 与 [hazeState] 均非空）：复用 `effect/HazeGlass.kt` 的
+ * [com.fangyi.freshui.effect.HazeGlassSurface] 作为卡面子层（白底之上、内容之下，
+ * 玻璃材质 + 自绘高光描边一次接好），**随卡壳一起缩放、不做采样补偿**——材质轮廓与
+ * 卡壳同帧一致、动画期间始终铺满卡片；代价是缩放期间玻璃采样与真实背景同倍率错位
+ * （玻璃里的背景随卡缩放），但各弹层行为一致、无后段突跳。历史原因：补偿只能覆盖
+ * 生长段（s < 1），果冻回弹段（s > 1）仍是未补偿的——半程补偿会让背景在后段突然
+ * 开始滑动，观感反而更差。边光（rim / specular / ambient）常亮、随卡壳一起缩放。
  *
  * [propagateMinConstraints]：卡被外部 modifier 撑宽时内容至少跟着撑满（Surface 同款
  * 行为），玻璃模式菜单卡依赖它，换壳时不能丢。
@@ -433,8 +419,6 @@ fun PopupGlassCard(
     propagateMinConstraints: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    // 高光描边颜色取主题令牌：浅色白 50% / 深色黑 20%（见 FreshColors.glassHighlightOutline）
-    val highlightOutlineColor = MaterialTheme.freshColors.glassHighlightOutline
     Box(
         propagateMinConstraints = propagateMinConstraints,
         modifier = modifier
@@ -478,42 +462,13 @@ fun PopupGlassCard(
             )
         }
         if (hazeState != null && glassStyle != null) {
-            // 玻璃材质子层：随卡壳一起缩放，不做反向缩放/采样补偿（理由见上方 KDoc
-            // 玻璃段落）：材质轮廓与卡壳同帧一致、动画期间铺满卡片
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .hazeGlass(
-                        input = hazeSources(hazeState),
-                        style = glassStyle,
-                        performanceMode = HazePerformanceMode.Balanced,
-                    ),
-            )
-        }
-        // 玻璃高光描边：卡内自绘半透明白内描边（理由见上方 KDoc 玻璃段落）。
-        // 画在玻璃面上、内容之下；白色 alpha 叠加使描边在暗背景上提亮、亮背景上自然变淡
-        if (hazeState != null && glassStyle != null) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .drawBehind {
-                        val stroke = GlassHighlightOutlineWidth.toPx()
-                        val outline = shape.createOutline(
-                            size = Size(
-                                width = (size.width - stroke).coerceAtLeast(0f),
-                                height = (size.height - stroke).coerceAtLeast(0f),
-                            ),
-                            layoutDirection = layoutDirection,
-                            density = this,
-                        )
-                        translate(stroke / 2f, stroke / 2f) {
-                            drawOutline(
-                                outline = outline,
-                                color = highlightOutlineColor,
-                                style = Stroke(width = stroke),
-                            )
-                        }
-                    },
+            // 玻璃材质子层（复用 effect/HazeGlass.kt）：随卡壳一起缩放、不做采样补偿
+            // （理由见上方 KDoc 玻璃段落）；玻璃材质 + 自绘高光描边由 surface 统一接线
+            HazeGlassSurface(
+                input = hazeSources(hazeState),
+                shape = shape,
+                style = glassStyle,
+                modifier = Modifier.matchParentSize(),
             )
         }
         // 只淡内容：白底 + 毛玻璃壳在本组件内恒为满 alpha（整卡首尾淡入淡出由宿主缩放层统一做）
