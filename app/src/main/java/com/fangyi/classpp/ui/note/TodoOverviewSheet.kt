@@ -553,7 +553,7 @@ private fun WeekDayCell(
     }
 }
 
-/** 周柱高度：0 次留 3dp 基线，1..4 次每次加 4dp（封顶 4 次避免极端值撑破卡片） */
+/** 周柱高度：0 次留 4dp 基线，1..4 次每次加 8dp（封顶 4 次避免极端值撑破卡片） */
 private fun weekBarHeight(count: Int): Dp =
     if (count <= 0) WeekBarMinHeight else WeekBarMinHeight + WeekBarStep * min(count, 4)
 
@@ -794,13 +794,13 @@ private val OverviewRowIconSize = 24.dp
 /** 周列固定宽：7 列在卡片内容宽内居中，今天列底不会被拉成整格（32dp 在间距阶梯内） */
 private val WeekCellWidth = 32.dp
 
-/** 周柱宽：10dp，柱区高 24dp，柱底对齐 */
+/** 周柱宽：10dp，柱区高 45dp，柱底对齐 */
 private val WeekBarWidth = 10.dp
-private val WeekBarAreaHeight = 24.dp
+private val WeekBarAreaHeight = 45.dp
 
-/** 无完成日的基线高 3dp；每次完成加 4dp，最多按 4 次计 */
-private val WeekBarMinHeight = 3.dp
-private val WeekBarStep = 4.dp
+/** 无完成日的基线高 4dp；每次完成加 8dp，最多按 4 次计 */
+private val WeekBarMinHeight = 4.dp
+private val WeekBarStep = 8.dp
 
 /** 分布条高度：12dp，介于打卡条 6dp 与用量条 20dp 之间 */
 private val DistributionBarHeight = 12.dp
