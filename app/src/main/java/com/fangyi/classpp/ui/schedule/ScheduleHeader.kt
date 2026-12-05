@@ -103,6 +103,7 @@ import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.PillShape
+import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.kyant.backdrop.Backdrop
@@ -379,6 +380,8 @@ internal fun collapsedPillX(
  * （[TopBarTintAlphaOverImage]，白纱 30% 在照片上偏糊），随折叠进度淡出底部强度，
  * 收起时正好过渡到原有的渐变磨砂；同时周数胶囊从第一帧就是收起态材质
  * （玻璃开关开着用玻璃，否则恒为 surface 白底 + 投影），不再有展开态的扁平灰底。
+ * 深色页的周数选择弹窗随之把普通周数字换成课程卡教师/地点的近白墨——弹窗压在
+ * 照片上同样深浅不可控，固定灰阶在深色玻璃/卡底上过暗。
  *
  * [tabTransition] 非 null 时启用转场冻结层（[transitionFreeze]）；此外，宿主通过
  * [LocalPageOverlayTransform] 注入设置页覆盖层视差状态（或经 [overlayTransitionState]
@@ -1104,6 +1107,7 @@ private fun WeekPill(
                     selectedWeek = selectedWeek,
                     currentWeek = currentWeek,
                     weekRange = weekRange,
+                    overImage = overImage,
                     hazeState = hazeState,
                     geometry = geometry,
                     blurOrigin = { size ->
@@ -1160,6 +1164,7 @@ private fun WeekPickerCard(
     selectedWeek: Int,
     currentWeek: Int?,
     weekRange: IntRange,
+    overImage: Boolean,
     geometry: WeekPickerGeometry,
     onWeekSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -1169,6 +1174,16 @@ private fun WeekPickerCard(
     // 字号/行高仍只来自 token：等比缩放形态由 TextTokens 提供（业务代码不碰裸字号）
     val numberStyle = remember(geometry.visualScale) {
         FreshTextTokens.weekGridNumberScaled(geometry.visualScale)
+    }
+    // 深色 + 背景图：普通周数字改取课程卡教师/地点同款近白墨（onSurface 75%，系数与
+    // CourseCard 同源）——弹窗压在照片上深浅不可控，固定灰阶在深色玻璃/卡底上过暗；
+    // 选中格、本周格仍走各自语义色（白字 / 主题色）区分状态
+    val dark = MaterialTheme.isDarkTheme
+    val colors = MaterialTheme.colorScheme
+    val plainNumberColor = if (overImage && dark) {
+        colors.onSurface.copy(alpha = CardFrostSecondaryInkAlphaDark)
+    } else {
+        colors.onSurfaceVariant
     }
     // 矮到连可读下限都放不下时：卡片高度锁在预算内、网格内部滚动，绝不靠压缩底行硬塞
     val scrollModifier = if (geometry.scrollable) {
@@ -1195,6 +1210,7 @@ private fun WeekPickerCard(
                         size = geometry.cellSize,
                         shape = cellShape,
                         numberStyle = numberStyle,
+                        plainNumberColor = plainNumberColor,
                         onClick = { onWeekSelected(week) },
                     )
                 }
@@ -1216,6 +1232,7 @@ private fun WeekPickerCardShell(
     selectedWeek: Int,
     currentWeek: Int?,
     weekRange: IntRange,
+    overImage: Boolean,
     hazeState: HazeState?,
     geometry: WeekPickerGeometry,
     blurOrigin: (Size) -> TransformOrigin,
@@ -1272,6 +1289,7 @@ private fun WeekPickerCardShell(
                 selectedWeek = selectedWeek,
                 currentWeek = currentWeek,
                 weekRange = weekRange,
+                overImage = overImage,
                 geometry = geometry,
                 onWeekSelected = onWeekSelected,
             )
@@ -1293,7 +1311,10 @@ private data class PopupAnchorSnapshot(
     }
 }
 
-/** 周数网格中的一格：方形圆角（随 scale 缩放）；选中态主色底白字，本周（未选中）浅蓝底蓝字 */
+/**
+ * 周数网格中的一格：方形圆角（随 scale 缩放）；选中态主色底白字，本周（未选中）浅蓝底蓝字；
+ * 普通格数字色由调用方经 [plainNumberColor] 下发（深色 + 背景图取课程卡教师/地点近白墨）。
+ */
 @Composable
 private fun WeekCell(
     week: Int,
@@ -1302,6 +1323,7 @@ private fun WeekCell(
     size: Dp,
     shape: Shape,
     numberStyle: TextStyle,
+    plainNumberColor: Color,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -1333,7 +1355,7 @@ private fun WeekCell(
             color = when {
                 selected -> colors.onPrimary
                 isCurrent -> colors.primary
-                else -> colors.onSurfaceVariant
+                else -> plainNumberColor
             },
         )
     }

@@ -75,8 +75,11 @@ private const val CardFrostTintAlpha = 0.18f
 /** 背景图在场时「简约高级」教师/地点的墨色浓度：浅色 36%（轻墨，观感与 secondaryText 同档） */
 private const val CardFrostSecondaryInkAlphaLight = 0.36f
 
-/** 背景图在场时「简约高级」教师/地点的墨色浓度：深色 75%（近白墨，固定灰阶在深色磨砂卡上过暗） */
-private const val CardFrostSecondaryInkAlphaDark = 0.75f
+/**
+ * 背景图在场时「简约高级」教师/地点的墨色浓度：深色 75%（近白墨，固定灰阶在深色磨砂卡上过暗）。
+ * 周数选择弹窗的普通周数字复用同款近白墨（`ScheduleHeader` 的 `WeekCell`）。
+ */
+internal const val CardFrostSecondaryInkAlphaDark = 0.75f
 
 /** 「明快清新」磨砂卡的课程色纱浓度：纱色换成课程色，取 15% 轻纱，照片透出更多 */
 private const val CardFrostCourseTintAlpha = 0.15f
