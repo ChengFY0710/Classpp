@@ -1045,7 +1045,6 @@ private fun WeekPill(
                     blurScale = motion::blurScale,
                     contentAlpha = { motion.contentAlpha.value },
                     blurProgress = motion::blurProgress,
-                    glassEdgeProgress = motion::glassEdgeProgress,
                     // 排在外壳 padding/裁剪/投影/毛玻璃之外：整卡一起缩放（含退场尾淡），
                     // 缩放锚点 = 胶囊实际中心（在卡片上方、窗口外 → 负分数锚点），
                     // 卡片从胶囊中心向下「长」出来，胶囊移动时锚点随快照实时跟随
@@ -1146,16 +1145,15 @@ private fun WeekPickerCardShell(
     blurScale: () -> Float,
     contentAlpha: () -> Float,
     blurProgress: () -> Float,
-    glassEdgeProgress: () -> Float,
     onWeekSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cardShape = remember(geometry.cardCorner) { RoundedRectangle(geometry.cardCorner) }
     // 玻璃材质（开关 + API 31+ 门控）：与菜单卡同一配方，玻璃形状取卡壳随等比缩放后的实际圆角；
-    // 玻璃随卡壳缩放（不做采样补偿），边光在进场动画结束后渐入
+    // 玻璃随卡壳缩放（不做采样补偿），边光常亮、随卡缩放
     val glassStyle = if (hazeState != null && isGlassStyleEnabled()) {
-        popupGlassStyle(cornerRadius = geometry.cardCorner, edgeProgress = glassEdgeProgress)
+        popupGlassStyle(cornerRadius = geometry.cardCorner)
     } else {
         null
     }

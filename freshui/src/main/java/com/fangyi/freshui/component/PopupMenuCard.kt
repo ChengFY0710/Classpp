@@ -150,9 +150,6 @@ fun PopupMenuCard(
     contentAlpha: () -> Float = { 1f },
     blurScale: () -> Float = { 1f },
     blurOrigin: (Size) -> TransformOrigin = { TransformOrigin(0f, 0f) },
-    // 玻璃边光渐入进度（motion::glassEdgeProgress）：进场 scale 动画结束后才显形；
-    // 无动画宿主 / @Preview 默认恒 1
-    glassEdgeProgress: () -> Float = { 1f },
     interactive: Boolean = true,
     paneTitle: String? = null,
     focusFirstItem: Boolean = false,
@@ -167,7 +164,7 @@ fun PopupMenuCard(
         hazeState = hazeState,
         // 「更高级的玻璃材质」开关 + API 31+ 双门控（同按钮玻璃）；关闭或低版本回退毛玻璃
         glassStyle = if (hazeState != null && isGlassStyleEnabled()) {
-            popupGlassStyle(edgeProgress = glassEdgeProgress)
+            popupGlassStyle()
         } else {
             null
         },

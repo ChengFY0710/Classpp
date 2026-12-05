@@ -642,8 +642,6 @@ fun PopupMenuPopup(
                     blurProgress = motion::blurProgress,
                     contentAlpha = { motion.contentAlpha.value },
                     blurScale = motion::blurScale,
-                    // 玻璃边光在进场 scale 动画结束后再渐入（采样补偿期间边光不随卡缩放）
-                    glassEdgeProgress = motion::glassEdgeProgress,
                     // 生长锚点 = 最终卡片矩形上的锚点投影（翻转 / 钳位后自动正确）
                     blurOrigin = { menuAnchorFraction(geometry.cardRect, geometry.anchorCenter) ?: TransformOrigin(0f, 0f) },
                     // A2：退场期间行不可点、内容列不可滚

@@ -41,23 +41,17 @@ import dev.chrisbanes.haze.glass.OpticalSizeValue
  * - 描边：显式关掉 regular 内置的黑色 edgeOutline 与 edgeShadow（透明 + 0dp），
  *   轮廓描边由卡壳（PopupGlassCard）自绘：浅色白、深色黑；
  * - 轮廓高光：rimHighlight 绕四边（sides = 1，regular 只亮上下边），强度取
- *   `freshColors.glassRimHighlight` 的 alpha——浅色 70%，深色 0（关闭白色光带，
- *   轮廓只由卡壳自绘的黑色描边表达）。specular 方向对齐 backdrop 的
- *   Highlight.Default：exponent 24 → 10（光斑更宽更柔）、光源移左上形成斜向反光。
+ *   `freshColors.glassRimHighlight` 的 alpha（浅色 70% / 深色 onSurface 25%）。
+ *   specular 方向对齐 backdrop 的 Highlight.Default：exponent 24 → 10（光斑更宽更柔）、
+ *   光源移左上形成斜向反光。边光常亮、随卡壳一起缩放（不做渐入）。
  *
  * 同 [hazeTopBarStyle]：haze-glass 的 Style 按 identity（合并后按各部分）比较，
  * 每次重组新建会让效果重解析，必须 remember；参数变化才重建。
- *
- * [edgeProgress] 是玻璃边光的渐入进度（0~1，draw 阶段读取）：进场 scale 动画期间玻璃层
- * 被采样补偿反向缩放钉在最终几何上，rim / specular / ambient 若常亮会看起来不跟卡缩放；
- * 传弹层的收尾进度（`motion::glassEdgeProgress`）让边光在 scale 动画完成后才渐入。
- * 必须引用整个弹层生命周期稳定的状态源（motion），本函数按首次组合捕获该 lambda。
  */
 @Composable
 fun popupGlassStyle(
     blurRadius: Dp = 16.dp,
     cornerRadius: Dp = 16.dp,
-    edgeProgress: (() -> Float)? = null,
 ): GlassStyle {
     val glassTint = MaterialTheme.freshColors.glassTint
     val glassSpecular = MaterialTheme.freshColors.glassSpecular
@@ -65,8 +59,6 @@ fun popupGlassStyle(
     val glassRim = MaterialTheme.freshColors.glassRimHighlight
     return remember(blurRadius, cornerRadius, glassTint, glassSpecular, glassAmbient, glassRim) {
         GlassStyle.regular.then {
-            // 边光渐入因子：在 Style 求值内读取，状态变化逐帧重解析、零重组
-            val edge = (edgeProgress?.invoke() ?: 1f).coerceIn(0f, 1f)
             shape(ContinuousRoundedCornerShape(cornerRadius))
             optics {
                 copy(
@@ -77,8 +69,8 @@ fun popupGlassStyle(
             }
             // 染纱与高光强度全部取主题令牌（含 alpha），深浅只由令牌控制
             tint(glassTint)
-            specularIntensity(glassSpecular.alpha * edge)
-            ambientResponse(glassAmbient.alpha * edge)
+            specularIntensity(glassSpecular.alpha)
+            ambientResponse(glassAmbient.alpha)
             // 解耦 Haze 内建预设对系统 uiMode 的依赖：固定中性对比度 / 白点 / 彩度，
             // 去掉深色预设的 -0.31 / -0.23 / 1.25（会把玻璃往灰里压）
             contrast(0f)
@@ -87,8 +79,8 @@ fun popupGlassStyle(
             // 去掉黑色描边与暗边，轮廓描边由卡壳自绘（浅色白 / 深色黑）
             edgeOutline(Color.Transparent, 0.dp)
             edgeShadow(Color.Transparent)
-            // 白色轮廓高光绕四边：强度取令牌 alpha（浅 70% / 深 onSurface 25%），并随 [edgeProgress] 渐入
-            rimHighlight(glassRim.alpha * edge, 1.5.dp, sides = 1f)
+            // 白色轮廓高光绕四边：强度取令牌 alpha（浅 70% / 深 onSurface 25%）
+            rimHighlight(glassRim.alpha, 1.5.dp, sides = 1f)
             // 方向性柔光对齐 backdrop 的 Highlight.Default：
             // 默认 24 的光斑太锐，降到 10 沿边铺开；光源移左上形成斜向反光
             specularExponent(10f)
