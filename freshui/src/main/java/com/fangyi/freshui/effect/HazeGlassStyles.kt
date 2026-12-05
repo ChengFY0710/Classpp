@@ -29,13 +29,13 @@ import dev.chrisbanes.haze.glass.OpticalSizeValue
  * - shape：16dp 连续圆角，与 MenuShape 同尺寸。Haze 只接受自己的
  *   RoundedCornerShape / ContinuousRoundedCornerShape，吃不了 kyant shapes 的
  *   RoundedRectangle，卡壳 clip 仍用 MenuShape，两者圆滑程度需视觉核对；
- * - optics：模糊半径固定 16dp，与旧版菜单毛玻璃（hazeCardStyle radius = 16dp）对齐；
- *   depth 固定 1（纯模糊输入）——内置 regular 的深度是按最短边响应式的（0.65→1），
- *   弹层卡尺寸落在插值区会把清晰背景混进材质，背后文字出现「轮廓清晰的残影」；
+ * - optics：模糊半径固定 10dp，depth 固定 1（纯模糊输入）——内置 regular 的深度是按
+ *   最短边响应式的（0.65→1），弹层卡尺寸落在插值区会把清晰背景混进材质，背后文字
+ *   出现「轮廓清晰的残影」；
  * - 染纱：取 `freshColors.glassTint`（含 alpha）——浅色白 50% 奶白，
  *   深色纯黑 50% 压暗；
  * - specular / ambient：强度分别取 `freshColors.glassSpecular` /
- *   `glassAmbient` 的 alpha（浅 48% / 15%，深 onSurface 25% / 25%）；
+ *   `glassAmbient` 的 alpha（浅 48% / 15%，深 onSurface 20% / 20%）；
  * - contrast / whitePoint / chromaMultiplier 固定中性值（0 / 0 / 1），
  *   不再继承内建预设的深浅差异；
  * - 描边：显式关掉 regular 内置的黑色 edgeOutline 与 edgeShadow（透明 + 0dp），
@@ -50,7 +50,7 @@ import dev.chrisbanes.haze.glass.OpticalSizeValue
  */
 @Composable
 fun popupGlassStyle(
-    blurRadius: Dp = 16.dp,
+    blurRadius: Dp = 10.dp,
     cornerRadius: Dp = 16.dp,
 ): GlassStyle {
     val glassTint = MaterialTheme.freshColors.glassTint
@@ -79,7 +79,7 @@ fun popupGlassStyle(
             // 去掉黑色描边与暗边，轮廓描边由卡壳自绘（浅色白 / 深色黑）
             edgeOutline(Color.Transparent, 0.dp)
             edgeShadow(Color.Transparent)
-            // 白色轮廓高光绕四边：强度取令牌 alpha（浅 70% / 深 onSurface 25%）
+            // 白色轮廓高光绕四边：强度取令牌 alpha（浅 70% / 深 onSurface 20%）
             rimHighlight(glassRim.alpha, 1.5.dp, sides = 1f)
             // 方向性柔光对齐 backdrop 的 Highlight.Default：
             // 默认 24 的光斑太锐，降到 10 沿边铺开；光源移左上形成斜向反光

@@ -454,6 +454,9 @@ fun PopupMenuPopup(
         expanded = expanded,
         animateExit = animateExit,
         onExitFinished = onExitFinished,
+        // 起始缩放 0.5（默认 0.3 太远）：玻璃随卡缩放（无采样补偿），0.3 会让
+        // 生长段的背景放大感过强；与周数弹窗同一档位
+        enterStartScale = 0.5f,
     )
 
     val density = LocalDensity.current

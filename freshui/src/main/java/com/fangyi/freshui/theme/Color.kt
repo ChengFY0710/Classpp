@@ -143,21 +143,21 @@ val DarkHazeTint = Color.Black
 val GlassHighlightOutline = Color(0x80FFFFFF)
 val DarkGlassHighlightOutline = Color(0x33000000)
 
-/** 玻璃 rim 光带强度载体：Haze rim 颜色固定白、只取 alpha 作强度；浅白 70% / 深 onSurface 25% */
+/** 玻璃 rim 光带强度载体：Haze rim 颜色固定白、只取 alpha 作强度；浅白 70% / 深 onSurface 20% */
 val GlassRimHighlight = Color(0xB3FFFFFF)
-val DarkGlassRimHighlight = Color(0x40E4E7EA)
+val DarkGlassRimHighlight = Color(0x33E4E7EA)
 
 /** 玻璃材质染纱（含 alpha）：浅色白 50% 奶白，深色纯黑 50% 压暗 */
 val GlassTint = Color(0x80FFFFFF)
 val DarkGlassTint = Color(0x80000000)
 
-/** 玻璃 specular 强度载体：浅白 48%（regularLight 同值）/ 深 onSurface 25% */
+/** 玻璃 specular 强度载体：浅白 48%（regularLight 同值）/ 深 onSurface 20% */
 val GlassSpecular = Color(0x7AFFFFFF)
-val DarkGlassSpecular = Color(0x40E4E7EA)
+val DarkGlassSpecular = Color(0x33E4E7EA)
 
-/** 玻璃 ambient 强度载体：浅白 15%（regularLight 同值）/ 深 onSurface 25% */
+/** 玻璃 ambient 强度载体：浅白 15%（regularLight 同值）/ 深 onSurface 20% */
 val GlassAmbient = Color(0x26FFFFFF)
-val DarkGlassAmbient = Color(0x40E4E7EA)
+val DarkGlassAmbient = Color(0x33E4E7EA)
 
 // ===== 深色模式 =====
 // 与浅色同构的冷灰阶梯：Background 最深、Surface（卡片）亮一档、容器再亮——
