@@ -1,7 +1,6 @@
 package com.fangyi.freshui.component
 
 import android.os.SystemClock
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -50,7 +47,6 @@ import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
-import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
@@ -183,9 +179,13 @@ sealed interface SettingsCardItem {
  * - 间距：行高下限 [rowMinHeight]（默认 60dp = [SheetFieldHeight]）判在**整卡**而非单行，
  *   整卡内容不足时差额均摊给各行撑高（单行卡与旧「行高 min 60」规格渲染一致）；行内
  *   左右 16，内距画在交互区**内侧**；[SettingsCardItem.Custom] 行仍自带该下限兜底；
- * - 动效：Nav / Select 行值改写时走 [BlurText] 交叉模糊（旧字模糊淡出、新字从模糊中
- *   聚焦），右缘钉住（textAlign End）、过渡期宽度只向左让位，尾部箭头不漂；首帧只算
- *   「出现」不播动效，API 31 以下退化为直接换字；
+ * - 动效：label、描述与 Nav / Select 行值改写时均走 [BlurText] 交叉模糊（旧字模糊淡出、
+ *   新字从模糊中聚焦）；行值右缘钉住（textAlign End）、过渡期宽度只向左让位，尾部箭头
+ *   不漂；首帧只算「出现」不播动效，API 31 以下退化为直接换字；
+ * - 行增删动效（[SettingsCardRows]）：items 行数变化时按 label 识别稳定行——移除行原位
+ *   模糊谢幕（槽位保持全高）后再收拢，新增行先让位张开再从模糊中浮现，其余行逐帧跟随、
+ *   整卡高度渐变；行数不变的内容改写仍走原位 BlurText。首帧只算「出现」，API 31 以下
+ *   退化为无模糊的透明度 + 让位；
  * 颜色只取五处主题色：surface（卡底）、onSurface（label）、primary（箭头/开关轨道/行值，
  *   值经 fieldValue 角色）、freshColors.secondaryText（描述）、
  *   freshColors.secondaryGrey（纯文字行标题），深浅模式自动适配。
@@ -208,55 +208,19 @@ fun SettingsCard(
     // 选择行菜单的磨砂采样源（见 KDoc）：null = 菜单为不透明白卡
     hazeState: HazeState? = null,
 ) {
-    // 行高下限判在整卡而非单行：先按内容自然高度测各行，整卡不足 [rowMinHeight]
-    // 时把差额均摊给各行撑高——行变高后按压反馈仍铺满整卡、内容仍居中，单行卡与旧的
-    // 「行高 min 60dp」规格渲染一致；内容超出下限后各行保持自然高度
-    Layout(
-        content = {
-            items.forEach { item ->
-                when (item) {
-                    is SettingsCardItem.Custom -> CustomRow(item, rowMinHeight)
-                    is SettingsCardItem.Slider -> SliderRow(item)
-                    is SettingsCardItem.SliderGroup -> SliderGroupRow(item)
-                    else -> SettingsCardRow(item, hazeState)
-                }
-            }
-        },
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(SettingsCardShape)
-            .background(MaterialTheme.colorScheme.surface),
-    ) { measurables, constraints ->
-        val spacingPx = rowSpacing.roundToPx()
-        val minHeightPx = rowMinHeight.roundToPx()
-        val insetPx = contentVerticalPadding.roundToPx()
-        // 同一个 Measurable 一次布局只允许 measure() 一次：各行自然高度先用 intrinsic 查询
-        // （不产生正式测量），再带着算好的下限一次性正式测量
-        val width = constraints.maxWidth
-        val naturals = measurables.map { it.minIntrinsicHeight(width) }
-        val contentHeight = naturals.sum() + spacingPx * (naturals.size - 1).coerceAtLeast(0) +
-            insetPx * 2
-        // 空卡片不兜底；已达下限或超出的卡片各行维持自然高度
-        val cardHeight = if (naturals.isEmpty()) 0 else
-            contentHeight.coerceAtLeast(minHeightPx).coerceAtMost(constraints.maxHeight)
-        // 整卡不足下限时把差额均摊给各行（余数按行序 +1px 补齐），行高 = max(自然高, 均摊份额)；
-        // 行被撑高后按压反馈仍铺满整卡、内容仍居中，单行卡与旧「行高 min 60dp」规格渲染一致
-        val extra = cardHeight - contentHeight
-        val placeables = measurables.mapIndexed { index, measurable ->
-            val share = if (extra > 0) {
-                extra / measurables.size + if (index < extra % measurables.size) 1 else 0
-            } else 0
-            // 自然高可能超过父级给的最大高（如预览页面底部剩余空间不足），min 不得越过 max
-            measurable.measure(
-                constraints.copy(minHeight = (naturals[index] + share).coerceAtMost(constraints.maxHeight)),
-            )
-        }
-        layout(width, cardHeight) {
-            var y = insetPx
-            placeables.forEach { placeable ->
-                placeable.place(0, y)
-                y += placeable.height + spacingPx
-            }
+    SettingsCardRows(
+        items = items,
+        labelOf = { it.label },
+        modifier = modifier,
+        rowSpacing = rowSpacing,
+        rowMinHeight = rowMinHeight,
+        contentVerticalPadding = contentVerticalPadding,
+    ) { item ->
+        when (item) {
+            is SettingsCardItem.Custom -> CustomRow(item, rowMinHeight)
+            is SettingsCardItem.Slider -> SliderRow(item)
+            is SettingsCardItem.SliderGroup -> SliderGroupRow(item)
+            else -> SettingsCardRow(item, hazeState)
         }
     }
 }
@@ -490,6 +454,10 @@ private fun SliderGroupRow(item: SettingsCardItem.SliderGroup) {
  * 描述不再预留尾部 10dp 避让间隙，文字撑满整行可用宽；默认 false 维持原避让规格。
  * [labelColor] 覆盖标题颜色（默认 Unspecified = 随 LocalContentColor onSurface）：
  * 纯文字说明行传 freshColors.secondaryGrey 弱化层级（见 [CustomRow]）。
+ *
+ * 动效：label / 描述的内容改写走 [BlurText] 交叉模糊（旧字模糊淡出、新字从模糊中聚焦），
+ * 与行值同款；描述 null ↔ 非 null 是结构变化（节点增删、行高随之变化），不走模糊。
+ * 首帧只算「出现」不播动效，API 31 以下退化为直接换字。
  */
 @Composable
 fun SettingsRowText(
@@ -500,22 +468,31 @@ fun SettingsRowText(
     labelColor: Color = Color.Unspecified,
 ) {
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.freshTextStyles.fieldLabel,
-            color = labelColor,
-        )
+        BlurText(text = label) { text, textModifier ->
+            Text(
+                text = text,
+                modifier = textModifier,
+                style = MaterialTheme.freshTextStyles.fieldLabel,
+                color = labelColor,
+            )
+        }
         if (description != null) {
             Spacer(modifier = Modifier.size(3.dp))
-            Text(
+            BlurText(
                 text = description,
-                // 描述可能多行换行：20sp 行高，多行时行间节奏与 14sp 字号匹配
-                style = FreshTextTokens.settingsDescription.copy(
-                    color = MaterialTheme.freshColors.secondaryText,
-                ),
-                // 行右侧有控件时预留 10dp 避让间隙（换行不贴控件）；无控件时撑满可用宽
+                // 行右侧有控件时预留 10dp 避让间隙（换行不贴控件）；无控件时撑满可用宽。
+                // 内距挂在容器上（BlurText 布局契约：调用方 modifier 不贴 Text）
                 modifier = if (fillWidth) Modifier else Modifier.padding(end = 10.dp),
-            )
+            ) { text, textModifier ->
+                Text(
+                    text = text,
+                    // 描述可能多行换行：20sp 行高，多行时行间节奏与 14sp 字号匹配
+                    style = FreshTextTokens.settingsDescription.copy(
+                        color = MaterialTheme.freshColors.secondaryText,
+                    ),
+                    modifier = textModifier,
+                )
+            }
         }
     }
 }

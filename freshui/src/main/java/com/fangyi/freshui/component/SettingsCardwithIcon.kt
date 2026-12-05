@@ -1,7 +1,6 @@
 package com.fangyi.freshui.component
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
@@ -19,10 +18,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,7 +33,6 @@ import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
-import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
@@ -75,8 +71,12 @@ data class SettingsCardwithIconItem(
  * - 字体：label 走 fieldLabel（16sp SemiBold onSurface），描述走 fieldPlaceholder
  *   （14sp/20sp 行高 Normal secondaryText），行值走 fieldValue；
  * - 图标：24dp onSurface（随深浅色模式），与文字间距 12dp；
- * - 动效：行值改写时走 [BlurText] 交叉模糊（同 [SettingsCard]），右缘钉住（textAlign End）、
- *   过渡期宽度只向左让位，尾部图标不漂；首帧只算「出现」不播动效，API 31 以下直接换字；
+ * - 动效：label、描述与行值改写时走 [BlurText] 交叉模糊（同 [SettingsCard]），行值右缘
+ *   钉住（textAlign End）、过渡期宽度只向左让位，尾部图标不漂；首帧只算「出现」不播
+ *   动效，API 31 以下直接换字；
+ * - 行增删动效：items 行数变化时按 label 识别稳定行，移除行先模糊谢幕后收拢、新增行先
+ *   让位张开再浮现，其余行逐帧跟随、整卡高度渐变（同 [SettingsCard] 的
+ *   [SettingsCardRows] 编排）；
  * - 间距：行高下限 [rowMinHeight]（默认 60dp = [SheetFieldHeight]）判在**整卡**而非单行，
  *   整卡内容不足时差额均摊给各行撑高（单行卡与旧「行高 min 60」规格渲染一致）；行内
  *   左右 16，内距画在交互区**内侧**；
@@ -95,51 +95,15 @@ fun SettingsCardwithIcon(
     // 卡内内容的上下内距：首行之前与末行之后各留一份（默认 0，卡外四周不受影响）
     contentVerticalPadding: Dp = 0.dp,
 ) {
-    // 行高下限判在整卡而非单行：先按内容自然高度测各行，整卡不足 [rowMinHeight]
-    // 时把差额均摊给各行撑高——行变高后按压反馈仍铺满整卡、内容仍居中，单行卡与旧的
-    // 「行高 min 60dp」规格渲染一致；内容超出下限后各行保持自然高度
-    Layout(
-        content = {
-            items.forEach { item ->
-                SettingsCardwithIconRow(item)
-            }
-        },
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(SettingsCardShape)
-            .background(MaterialTheme.colorScheme.surface),
-    ) { measurables, constraints ->
-        val spacingPx = rowSpacing.roundToPx()
-        val minHeightPx = rowMinHeight.roundToPx()
-        val insetPx = contentVerticalPadding.roundToPx()
-        // 同一个 Measurable 一次布局只允许 measure() 一次：各行自然高度先用 intrinsic 查询
-        // （不产生正式测量），再带着算好的下限一次性正式测量
-        val width = constraints.maxWidth
-        val naturals = measurables.map { it.minIntrinsicHeight(width) }
-        val contentHeight = naturals.sum() + spacingPx * (naturals.size - 1).coerceAtLeast(0) +
-            insetPx * 2
-        // 空卡片不兜底；已达下限或超出的卡片各行维持自然高度
-        val cardHeight = if (naturals.isEmpty()) 0 else
-            contentHeight.coerceAtLeast(minHeightPx).coerceAtMost(constraints.maxHeight)
-        // 整卡不足下限时把差额均摊给各行（余数按行序 +1px 补齐），行高 = max(自然高, 均摊份额)；
-        // 行被撑高后按压反馈仍铺满整卡、内容仍居中，单行卡与旧「行高 min 60dp」规格渲染一致
-        val extra = cardHeight - contentHeight
-        val placeables = measurables.mapIndexed { index, measurable ->
-            val share = if (extra > 0) {
-                extra / measurables.size + if (index < extra % measurables.size) 1 else 0
-            } else 0
-            // 自然高可能超过父级给的最大高（如预览页面底部剩余空间不足），min 不得越过 max
-            measurable.measure(
-                constraints.copy(minHeight = (naturals[index] + share).coerceAtMost(constraints.maxHeight)),
-            )
-        }
-        layout(width, cardHeight) {
-            var y = insetPx
-            placeables.forEach { placeable ->
-                placeable.place(0, y)
-                y += placeable.height + spacingPx
-            }
-        }
+    SettingsCardRows(
+        items = items,
+        labelOf = { it.label },
+        modifier = modifier,
+        rowSpacing = rowSpacing,
+        rowMinHeight = rowMinHeight,
+        contentVerticalPadding = contentVerticalPadding,
+    ) { item ->
+        SettingsCardwithIconRow(item)
     }
 }
 

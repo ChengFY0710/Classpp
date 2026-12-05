@@ -236,6 +236,26 @@ object Motion {
     )
 
     /**
+     * [expandSpring] 的归一化比例（0..1）重载：曲线完全一致，只把吸附阈值改为显式
+     * 传入——弹簧默认阈值 0.01 在像素单位上不可见，但在**高度比例**上意味着收尾一帧
+     * 吸附掉总高的 1%~1.5%（机理见 [settle] 的 KDoc）：多行合计数百 dp 的槽位堆叠
+     * 会一帧跳变数个 dp，肉眼可见地顿一下。比例单位须传「不足一像素」的值
+     * （如 `0.5f / 像素高`）。
+     */
+    fun expandSpring(visibilityThreshold: Float): FiniteAnimationSpec<Float> = spring(
+        dampingRatio = 0.8f,
+        stiffness = Spring.StiffnessMediumLow,
+        visibilityThreshold = visibilityThreshold,
+    )
+
+    /** [collapseSpring] 的比例重载：曲线与 [collapseSpring] 一致，吸附阈值语义同 [expandSpring] 的比例重载。 */
+    fun collapseSpring(visibilityThreshold: Float): FiniteAnimationSpec<Float> = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+        visibilityThreshold = visibilityThreshold,
+    )
+
+    /**
      * 拖拽重排时长：条目避让位移（长按拖拽排序时其余条目让位）、拖拽浮层落位与缩放
      * 三条动画共用同一条时长——同一个松手事件触发的动画同帧启动、同帧收尾，
      * 浮层落点与其余条目就位才会严格对齐；配合 [Decelerate]。
