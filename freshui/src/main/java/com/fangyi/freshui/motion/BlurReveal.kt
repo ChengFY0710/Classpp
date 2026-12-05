@@ -146,9 +146,24 @@ fun rememberBlurRevealState(
 fun Modifier.blurRevealLayer(
     state: BlurRevealState,
     transform: Boolean = true,
+): Modifier = blurRevealLayer(progress = { state.value }, transform = transform)
+
+/**
+ * [blurRevealLayer] 的显式进度形态：传入 0..1 进度（0 = 完全隐去），供自管进度的
+ * 两段式编排复用同一套「透明度 + 上浮 + 缩放 + 散焦」几何与幅度（如 SelectionGrid
+ * 换组时的旧组谢幕 / 新组浮现），不另抄一份参数。
+ *
+ * 进度**只能在绘制阶段读**（graphicsLayer / drawWithContent 里），组合期读会变成
+ * 逐帧重组；稳态时调用方应撤掉本图层（动画停稳后 alpha 恒 1，留着徒增绘制节点）。
+ *
+ * @param transform 是否带上浮与缩放；false 只做透明度 + 模糊
+ */
+fun Modifier.blurRevealLayer(
+    progress: () -> Float,
+    transform: Boolean = true,
 ): Modifier = graphicsLayer {
     // 绘制阶段读：只失效本图层，不连累上层重组
-    val p = state.value
+    val p = progress()
     alpha = p
     if (transform) {
         translationY = (1f - p) * BlurRevealSpec.OFFSET_DP.dp.toPx()

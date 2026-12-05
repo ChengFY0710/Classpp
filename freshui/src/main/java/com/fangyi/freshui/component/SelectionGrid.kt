@@ -1,6 +1,7 @@
 package com.fangyi.freshui.component
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,8 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,8 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.blurRevealLayer
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.SettingsCardShape
@@ -61,10 +62,12 @@ private fun String.hasChinese(): Boolean = any { it in '\u4E00'..'\u9FFF' }
  * （pressClickable 取代涟漪）。
  *
  * 动效：首次组合直接落位——打开浮层 / 分组展开属于「出现」，不播动效（同 BlurReveal
- * 首帧约定）；之后 [values] 改写（换组，如重复设置切「周↔月↔年」）整组重播 [BlurReveal]
- * 全套浮现（透明度 + 上浮 + 缩放 + 散焦，新组从模糊中落定）；API 31 以下退化为纯透明度
- * 过渡。显隐本身（如切到「天」方格消失）由调用方套 [com.fangyi.freshui.motion.RevealExpandable]
- * 等编排处理，组件只负责内容换组。
+ * 首帧约定）。之后 [values] 改写（换组，如重复设置切「周↔月↔年」）走两段式：旧组先在
+ * 原位按 BlurReveal 退场风格模糊谢幕（透明度 + 下沉 + 缩放 + 散焦，
+ * [Motion.BlurRevealExitMillis]，期间画面保持旧内容、点按锁住），播完才落新组（高度在
+ * 不可见的这一帧切换），新组再以 [Motion.BlurRevealEnterMillis] 从模糊中浮现；API 31
+ * 以下退化为纯透明度过渡。显隐本身（如切到「天」方格消失）由调用方套
+ * [com.fangyi.freshui.motion.RevealExpandable] 等编排处理，组件只负责内容换组。
  */
 @Composable
 fun SelectionGrid(
@@ -75,29 +78,76 @@ fun SelectionGrid(
     modifier: Modifier = Modifier,
     blocked: Set<Int> = emptySet(),
 ) {
-    // 「首帧已过」标记：首次组合直接落位；之后才让换组重播模糊浮现。
-    // 写入发生在组合后的 effect 里，首次组合读到的恒为 false，与 BlurReveal 的
-    // 「首帧只算出现」约定同拍
-    var animateReveal by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { animateReveal = true }
-    key(values) {
-        BlurReveal(
-            visible = true,
-            animateEnter = animateReveal,
-            modifier = modifier,
-        ) {
-            SelectionGridCard(
-                values = values,
-                labels = labels,
-                selected = selected,
-                onToggle = onToggle,
-                blocked = blocked,
-            )
+    // 展示快照：换组时旧组先谢幕、播完才落新组——旧内容有完整的模糊退场，
+    // 而不是被新内容瞬间顶替
+    var shown by remember { mutableStateOf(SelectionGridContent(values, labels, blocked)) }
+    // 与展示内容一致时的选中态镜像：换单位时标记与 values 同帧重建，谢幕帧不写入，
+    // 旧组按「谢幕开始前最后一致的选中态」退场
+    val displayedSelected = remember { mutableStateOf(selected) }
+    SideEffect {
+        if (shown.values == values) displayedSelected.value = selected
+    }
+    // 槽位进度（0 = 完全隐去）：绘制期读取，不逐帧重组；停稳后撤层零代价
+    val revealProgress = remember { Animatable(1f) }
+    var layerActive by remember { mutableStateOf(false) }
+    LaunchedEffect(values) {
+        val incoming = SelectionGridContent(values, labels, blocked)
+        if (incoming == shown) {
+            // 谢幕途中目标又回到原组（快速切回）：从当前进度直接回浮，不换组
+            if (layerActive) {
+                revealProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(Motion.BlurRevealEnterMillis, easing = Motion.Standard),
+                )
+                layerActive = false
+            }
+            return@LaunchedEffect
         }
+        // 一段：旧组原位模糊谢幕（高度不动），播完才换组
+        layerActive = true
+        revealProgress.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(Motion.BlurRevealExitMillis, easing = Motion.Standard),
+        )
+        // 二段：落新组（高度在不可见的这一帧切换），新组从模糊中浮现
+        shown = incoming
+        revealProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(Motion.BlurRevealEnterMillis, easing = Motion.Standard),
+        )
+        layerActive = false
+    }
+    // 换组进行中（values 与展示内容不一致）：沿用旧选中态、锁住点按——
+    // 谢幕中的旧标签不能把旧语义的标记写进新单位的集合
+    val settled = shown.values == values
+    Box(
+        modifier = modifier.then(
+            if (layerActive) {
+                Modifier.blurRevealLayer(progress = { revealProgress.value })
+            } else {
+                Modifier
+            },
+        ),
+    ) {
+        SelectionGridCard(
+            values = shown.values,
+            labels = shown.labels,
+            selected = if (settled) selected else displayedSelected.value,
+            onToggle = onToggle,
+            blocked = if (settled) blocked else shown.blocked,
+            interactionEnabled = settled,
+        )
     }
 }
 
-/** [SelectionGrid] 的卡壳与方格阵列本体（不含换组浮现编排） */
+/** [SelectionGrid] 展示内容的快照：换组谢幕期间保持旧组（值 / 标签 / 禁用集）不动 */
+private data class SelectionGridContent(
+    val values: List<Int>,
+    val labels: List<String>,
+    val blocked: Set<Int>,
+)
+
+/** [SelectionGrid] 的卡壳与方格阵列本体（不含换组编排）；[interactionEnabled] = false 时整组锁住点按与按压反馈 */
 @Composable
 private fun SelectionGridCard(
     values: List<Int>,
@@ -105,6 +155,7 @@ private fun SelectionGridCard(
     selected: Set<Int>,
     onToggle: (Int) -> Unit,
     blocked: Set<Int>,
+    interactionEnabled: Boolean,
 ) {
     Box(
         modifier = Modifier
@@ -156,8 +207,12 @@ private fun SelectionGridCard(
                                     .weight(1f)
                                     .aspectRatio(1f)
                                     // 按压反馈（自带按压源 + 点击，涟漪由其取代）整体放在 clip 之前：
-                                    // blocked 走 enabled=false，点击与反馈一起失效
-                                    .pressClickable(WeekCellShape, enabled = !isBlocked, onClick = { onToggle(value) })
+                                    // blocked 与换组谢幕期都走 enabled=false，点击与反馈一起失效
+                                    .pressClickable(
+                                        WeekCellShape,
+                                        enabled = !isBlocked && interactionEnabled,
+                                        onClick = { onToggle(value) },
+                                    )
                                     .clip(WeekCellShape)
                                     .background(cellColor),
                                 contentAlignment = Alignment.Center,
