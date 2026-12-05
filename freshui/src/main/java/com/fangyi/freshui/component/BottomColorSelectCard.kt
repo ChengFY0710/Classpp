@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import com.fangyi.freshui.component.ColorSwatchCard
 
 /**
@@ -39,6 +40,12 @@ import com.fangyi.freshui.component.ColorSwatchCard
  * [onLongSelect] 透传 [ColorSwatchCard] 的长按能力（索引 + 被长按球的窗口坐标），
  * 宿主据此打开上下文菜单；长按不改草稿。宿主在弹卡打开期间改写 [colors]（如删除色球）时，
  * 草稿高亮会随 [selectedIndex] / 数量变化重新对齐，保证确认交回的索引与高亮球一致。
+ *
+ * [contentHazeState] 是叠在本卡之上的弹层（长按菜单等）的模糊采样源标记：色球内容
+ * 挂上该状态后，菜单卡才能对色球卡自身做磨砂。必须与卡片自身的 [hazeState] 分开
+ * （同一状态在采样源与效果层同时读写会形成反馈环）；删除色球等结构重写需由宿主经
+ * `rememberPopupActionGate` 延后到菜单退场播完（Haze 活采样期间源结构不可重写）。
+ * null = 不挂采样标记（本卡没有叠层弹窗时零开销）。
  */
 @Composable
 fun BottomColorSelectCard(
@@ -61,6 +68,8 @@ fun BottomColorSelectCard(
     // 长按回调（见 KDoc）：不传不挂长按手势；longSelectable 限定可长按的索引
     onLongSelect: ((index: Int, anchor: Rect) -> Unit)? = null,
     longSelectable: ((Int) -> Boolean)? = null,
+    // 叠层弹层菜单的采样源标记（见 KDoc）：与 hazeState 分开，避免自采样
+    contentHazeState: HazeState? = null,
     onConfirm: (index: Int) -> Unit,
     onDismissed: () -> Unit = {},
 ) {
@@ -93,7 +102,14 @@ fun BottomColorSelectCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 15.dp, end = 15.dp),
+                .padding(start = 15.dp, end = 15.dp)
+                .then(
+                    if (contentHazeState != null) {
+                        Modifier.hazeSource(contentHazeState)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             ColorSwatchCard(
                 colors = colors,

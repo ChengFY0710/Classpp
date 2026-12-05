@@ -57,6 +57,7 @@ import com.fangyi.freshui.component.PopupMenuItem
 import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.component.SettingsCard
+import com.fangyi.freshui.component.rememberPopupActionGate
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SettingsInfoHeaderCard
 import com.fangyi.freshui.component.SheetBottomSlack
@@ -210,6 +211,14 @@ fun PersonalizationScreen(
     val accentSwatchColors = remember(accentSwatches, savedSwatches) {
         accentSwatches + savedSwatches
     }
+    // 主题色行尾名称：命中已保存自定义色时显示其名称，否则按预设名/「自定义」显示
+    val themeAccentName = when (val spec = themeAccent) {
+        is AccentSpec.Preset -> stringResource(spec.accent.labelRes)
+        is AccentSpec.Custom -> savedAccentColors
+            .firstOrNull { it.seed.toArgb() == spec.seed.toArgb() }
+            ?.name
+            ?: stringResource(spec.labelRes)
+    }
     var accentPickerMounted by rememberSaveable { mutableStateOf(false) }
     var accentPickerVisible by rememberSaveable { mutableStateOf(false) }
     // 色球卡点「自定义」→ 等色球卡退场播完再开选色卡，两张弹卡不叠在同一帧
@@ -222,7 +231,11 @@ fun PersonalizationScreen(
     var namingMounted by rememberSaveable { mutableStateOf(false) }
     var namingVisible by rememberSaveable { mutableStateOf(false) }
     var namingDraft by remember { mutableStateOf("") }
-    // 已保存色球的长按菜单（重命名 / 删除）：锚点取被长按球的窗口坐标，退场播完才清
+    // 已保存色球的长按菜单（重命名 / 删除）：锚点取被长按球的窗口坐标，退场播完才清。
+    // 菜单的模糊采样源 = 色球卡内容（独立于页面源：菜单盖在弹卡上，被采样的是弹卡自身）；
+    // 删除会重写该源，落库经 gate 延后到菜单退场播完（Haze 活采样期间源结构不可重写）
+    val swatchMenuHazeState = rememberHazeState()
+    val savedColorMenuGate = rememberPopupActionGate()
     var savedColorMenuIndex by remember { mutableStateOf<Int?>(null) }
     var savedColorMenuAnchor by remember { mutableStateOf(Rect.Zero) }
     var savedColorMenuExpanded by remember { mutableStateOf(false) }
@@ -300,7 +313,7 @@ fun PersonalizationScreen(
                         modePickerMounted = true
                         modePickerVisible = true
                     },
-                    themeAccent = themeAccent,
+                    themeAccentName = themeAccentName,
                     onThemeAccentClick = {
                         // 每次打开都重读已保存色：保存/备份恢复后色球即时对齐
                         savedAccentColors = SavedAccentColorsPreferences.load(context)
@@ -406,6 +419,11 @@ fun PersonalizationScreen(
                     customPickerMounted = true
                     customPickerVisible = true
                 }
+                // 重命名：色球卡退场播完后，命名输入卡再出现（两张弹卡不叠同一帧）
+                if (namingIntent is AccentNamingIntent.Rename) {
+                    namingMounted = true
+                    namingVisible = true
+                }
             },
             title = stringResource(R.string.appearance_theme_accent),
             // 八档预设 + 已保存自定义色（实色球）+ 末位「自定义」渐变球
@@ -441,6 +459,8 @@ fun PersonalizationScreen(
             longSelectable = { index ->
                 (index - ThemeAccent.entries.size) in savedAccentColors.indices
             },
+            // 色球内容作为长按菜单的磨砂采样源（与卡片自身的页面磨砂分开）
+            contentHazeState = swatchMenuHazeState,
             hazeState = hazeState,
             onConfirm = { index ->
                 accentPickerVisible = false
@@ -494,8 +514,8 @@ fun PersonalizationScreen(
             },
         )
     }
-    // 颜色命名输入弹卡：保存自定义色（选色卡退场后）与重命名已保存色（菜单退场后）共用；
-    // 保存确认后自动应用该颜色（应用延迟到本卡退场播完），重命名只改名称
+    // 颜色命名输入弹卡：保存自定义色（选色卡退场后）与重命名已保存色（色球卡退场后）
+    // 共用；保存/重命名确认后都自动应用该颜色（应用延迟到本卡退场播完）
     if (namingMounted) {
         BottomTextFieldCard(
             cancelLabel = stringResource(R.string.settings_cancel),
@@ -542,6 +562,8 @@ fun PersonalizationScreen(
                                 updated[intent.index] = target.copy(name = name)
                                 SavedAccentColorsPreferences.save(context, updated)
                                 savedAccentColors = updated
+                                // 重命名确认后自动切换为该颜色（应用延迟到输入卡退场播完）
+                                pendingApplySeed = target.seed
                             }
                         }
                     }
@@ -555,7 +577,8 @@ fun PersonalizationScreen(
         SavedColorMenuPopup(
             anchor = savedColorMenuAnchor,
             expanded = savedColorMenuExpanded,
-            hazeState = hazeState,
+            // 采样色球卡内容（页面源隔着不透明弹卡，采出来不是菜单背后的画面）
+            hazeState = swatchMenuHazeState,
             onDismiss = { savedColorMenuExpanded = false },
             onRename = {
                 val index = savedColorMenuIndex
@@ -563,24 +586,29 @@ fun PersonalizationScreen(
                 if (index != null && target != null) {
                     namingDraft = target.name
                     namingIntent = AccentNamingIntent.Rename(index)
+                    // 色球卡先退场，退场播完再开命名输入卡（见色球卡 onDismissed）
+                    accentPickerVisible = false
                 }
                 savedColorMenuExpanded = false
             },
             onDelete = {
+                // 删除 = 同帧重写被采样的色球卡内容：落库经 gate 延后到菜单退场播完
                 val index = savedColorMenuIndex
-                if (index != null && index in savedAccentColors.indices) {
-                    val updated = savedAccentColors.toMutableList().apply { removeAt(index) }
-                    SavedAccentColorsPreferences.save(context, updated)
-                    savedAccentColors = updated
+                if (index != null) {
+                    savedColorMenuGate.defer {
+                        if (index in savedAccentColors.indices) {
+                            val updated = savedAccentColors.toMutableList()
+                                .apply { removeAt(index) }
+                            SavedAccentColorsPreferences.save(context, updated)
+                            savedAccentColors = updated
+                        }
+                    }
                 }
                 savedColorMenuExpanded = false
             },
             onExitFinished = {
+                savedColorMenuGate.flush()
                 savedColorMenuIndex = null
-                if (namingIntent is AccentNamingIntent.Rename) {
-                    namingMounted = true
-                    namingVisible = true
-                }
             },
         )
     }
@@ -1129,7 +1157,8 @@ private fun AgendaSection(
 private fun ColorModeSection(
     mode: ThemeMode,
     onThemeModeClick: () -> Unit,
-    themeAccent: AccentSpec,
+    // 行尾名称已由页面层解析（已保存自定义色显示其名称，否则预设名/「自定义」）
+    themeAccentName: String,
     onThemeAccentClick: () -> Unit,
     glassStyle: State<Boolean>,
     onGlassStyleChange: (Boolean) -> Unit,
@@ -1155,7 +1184,7 @@ private fun ColorModeSection(
                 ),
                 SettingsCardItem.Nav(
                     label = stringResource(R.string.appearance_theme_accent),
-                    value = stringResource(themeAccent.labelRes),
+                    value = themeAccentName,
                     onClick = onThemeAccentClick,
                 ),
             ),
