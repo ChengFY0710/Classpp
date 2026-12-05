@@ -76,6 +76,7 @@ import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.HazeTopBarTintAlpha
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.popupGlassStyle
 import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
@@ -96,6 +97,7 @@ import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.PillShape
+import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
@@ -1043,6 +1045,7 @@ private fun WeekPill(
                     blurScale = motion::blurScale,
                     contentAlpha = { motion.contentAlpha.value },
                     blurProgress = motion::blurProgress,
+                    glassEdgeProgress = motion::glassEdgeProgress,
                     // 排在外壳 padding/裁剪/投影/毛玻璃之外：整卡一起缩放（含退场尾淡），
                     // 缩放锚点 = 胶囊实际中心（在卡片上方、窗口外 → 负分数锚点），
                     // 卡片从胶囊中心向下「长」出来，胶囊移动时锚点随快照实时跟随
@@ -1129,7 +1132,8 @@ private fun WeekPickerCard(
  * 圆角、投影都随 [WeekPickerGeometry.visualScale] 等比缩放）+ 周数网格内容；四周透明留白
  * （顶部固定 [WeekPickerShadowPadding]，左右/底部按剩余空间分配）容纳投影，
  * 避免被 Popup 窗口边界裁剪。
- * [hazeState] 非空时在白底之上叠加 Haze 毛玻璃（采样课表网格 hazeSource，跨窗口生效）。
+ * 材质与菜单卡同源：开启「更高级的玻璃材质」（API 31+）且 [hazeState] 非空时白底之上
+ * 叠 haze-glass 玻璃，否则回退 Haze 毛玻璃（两者都跨 Popup 窗口采样课表网格 hazeSource）。
  */
 @Composable
 private fun WeekPickerCardShell(
@@ -1142,11 +1146,19 @@ private fun WeekPickerCardShell(
     blurScale: () -> Float,
     contentAlpha: () -> Float,
     blurProgress: () -> Float,
+    glassEdgeProgress: () -> Float,
     onWeekSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cardShape = remember(geometry.cardCorner) { RoundedRectangle(geometry.cardCorner) }
+    // 玻璃材质（开关 + API 31+ 门控）：与菜单卡同一配方，玻璃形状取卡壳随等比缩放后的实际圆角；
+    // 玻璃随卡壳缩放（不做采样补偿），边光在进场动画结束后渐入
+    val glassStyle = if (hazeState != null && isGlassStyleEnabled()) {
+        popupGlassStyle(cornerRadius = geometry.cardCorner, edgeProgress = glassEdgeProgress)
+    } else {
+        null
+    }
     Box(modifier = modifier) {
         // 留白层的点按语义等同「点卡片外」→ 收起弹窗：顶部 50dp 留白会盖住胶囊下半，
         // 不接住点击就是「点了没反应」的死区（窗口无法把点击穿透给下层窗口）
@@ -1160,6 +1172,7 @@ private fun WeekPickerCardShell(
             shadowElevation = geometry.shadowElevation,
             spotShadowColor = Color.Black.copy(alpha = 0.2f),
             hazeState = hazeState,
+            glassStyle = glassStyle,
             // 投影留白垫在缩放图层之内、卡壳之外（裁切线 = Popup 窗口边缘）：顶部固定、
             // 左右/底部为剩余空间——投影高度也随 scale 缩，留白比例在任何尺寸下都成立；
             // 没有这层留白投影会整体画在窗口外被裁掉，卡片落位也会偏移（gapPx 按窗口含留白反推）

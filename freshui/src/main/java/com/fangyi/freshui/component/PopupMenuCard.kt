@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import com.fangyi.freshui.effect.hazeCardStyle
-import com.fangyi.freshui.effect.menuGlassStyle
+import com.fangyi.freshui.effect.popupGlassStyle
 import com.fangyi.freshui.motion.PopupGlassCard
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressSelectable
@@ -135,7 +135,7 @@ data class PopupMenuSection(
  *
  * 材质：默认不透明白卡；开启「更高级的玻璃材质」且 API 31+ 时，[hazeState] 非空则白底
  * 之上叠 Haze 玻璃材质（haze-glass：折射 / rim / 边缘描边，16dp 连续圆角，染纱取
- * 令牌：浅色白 50% / 深色黑 65%，见 [menuGlassStyle]）；开关关闭或低版本回退 Haze
+ * 令牌：浅色白 50% / 深色黑 65%，见 [popupGlassStyle]）；开关关闭或低版本回退 Haze
  * 毛玻璃（跨 Popup 窗口采样宿主页面的 hazeSource，样式 16dp + 70% tint，为菜单卡
  * 单独调过的值）；null（如 @Preview）退化为不透明白卡。宿主
  * [com.fangyi.freshui.component.PopupMenuPopup]
@@ -150,6 +150,9 @@ fun PopupMenuCard(
     contentAlpha: () -> Float = { 1f },
     blurScale: () -> Float = { 1f },
     blurOrigin: (Size) -> TransformOrigin = { TransformOrigin(0f, 0f) },
+    // 玻璃边光渐入进度（motion::glassEdgeProgress）：进场 scale 动画结束后才显形；
+    // 无动画宿主 / @Preview 默认恒 1
+    glassEdgeProgress: () -> Float = { 1f },
     interactive: Boolean = true,
     paneTitle: String? = null,
     focusFirstItem: Boolean = false,
@@ -163,7 +166,13 @@ fun PopupMenuCard(
         spotShadowColor = Color.Black.copy(alpha = 0.15f),
         hazeState = hazeState,
         // 「更高级的玻璃材质」开关 + API 31+ 双门控（同按钮玻璃）；关闭或低版本回退毛玻璃
-        glassStyle = if (hazeState != null && isGlassStyleEnabled()) menuGlassStyle() else null,
+        glassStyle = if (hazeState != null && isGlassStyleEnabled()) {
+            popupGlassStyle(edgeProgress = glassEdgeProgress)
+        } else {
+            null
+        },
+        // 菜单锚点离卡近、向锚点外溢极小：开启采样补偿（反向缩放），折射与背景 1:1
+        compensateGlassSampling = true,
         modifier = modifier,
         blurOrigin = blurOrigin,
         // 菜单卡单独调过的毛玻璃（默认配方 12dp + 60%，见 hazeCardStyle）

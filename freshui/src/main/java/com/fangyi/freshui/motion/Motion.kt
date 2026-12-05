@@ -202,6 +202,13 @@ object Motion {
      */
     const val PopupCardFadeMillis = 100
 
+    /**
+     * 玻璃边光的进场收尾时长：进场 scale 动画（peak + return）期间边光恒为 0——
+     * 玻璃层被采样补偿反向缩放钉在最终几何上，边光随 scale 出现会看起来不跟卡缩放；
+     * 等 scale 动画完成后再用本时长渐入，边光与静止卡面同步显形。
+     */
+    const val PopupGlassEdgeFadeMillis = 160
+
     /** 弹出菜单进场起始缩放（退场缩回同值）；投影强度按 scale 距该值的进度渐入（PopupMenuPopup）。 */
     const val PopupEnterStartScale = 0.3f
 

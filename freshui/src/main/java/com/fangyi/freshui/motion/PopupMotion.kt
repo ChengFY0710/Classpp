@@ -219,6 +219,8 @@ class PopupMotionState internal constructor(
     val contentAlpha: State<Float>,
     /** 整卡（含柔影留白）透明度：进场开头淡入、退场尾窗淡出，中段恒满强度（draw 阶段读取） */
     val cardAlpha: State<Float>,
+    /** 玻璃边光收尾进度：进场 scale 动画期间恒 0，结束后渐入到 1（draw 阶段读取） */
+    val glassEdge: State<Float>,
 ) {
     /**
      * 是否应组合弹层：expanded（开）或退场动画未完（仅 [rememberPopupMotion] 的
@@ -246,6 +248,14 @@ class PopupMotionState internal constructor(
             ((s - enterStartScale) / (1f - enterStartScale)).coerceIn(0f, 1f)
         }
     }
+
+    /**
+     * 玻璃边光渐入进度（与 [scale] 分开的时间轴）：进场 scale 动画期间恒 0，
+     * 动画结束后用 [Motion.PopupGlassEdgeFadeMillis] 渐入到 1——玻璃层被采样补偿
+     * 钉在最终几何上，边光随 scale 出现会看起来不跟卡缩放；退场快速归 0。
+     * draw 阶段调用，零重组。
+     */
+    fun glassEdgeProgress(): Float = glassEdge.value
 }
 
 /**
@@ -334,12 +344,30 @@ fun rememberPopupMotion(
         },
         label = "PopupMotionCardAlpha",
     ) { visible -> if (visible) 1f else 0f }
+    // 玻璃边光的进场收尾：scale 动画（peak + return）期间恒 0，动画结束后再渐入——
+    // 边光在采样补偿层里不跟卡缩放，等卡面静止后再显形；进场中被反向收起时从当前值
+    // 平滑归 0，不闪跳
+    val glassEdgeState = transition.animateFloat(
+        transitionSpec = {
+            if (targetState) {
+                keyframes {
+                    durationMillis = enterTiming.totalMillis + Motion.PopupGlassEdgeFadeMillis
+                    0f at enterTiming.totalMillis
+                    1f at enterTiming.totalMillis + Motion.PopupGlassEdgeFadeMillis using Motion.Decelerate
+                }
+            } else {
+                tween(Motion.PopupExitMillis, easing = Motion.Accelerate)
+            }
+        },
+        label = "PopupMotionGlassEdge",
+    ) { visible -> if (visible) 1f else 0f }
 
     return remember(
         visibleState,
         scaleState,
         contentAlphaState,
         cardAlphaState,
+        glassEdgeState,
         animateExit,
         enterStartScale,
         enterTiming,
@@ -351,6 +379,7 @@ fun rememberPopupMotion(
             scaleState,
             contentAlphaState,
             cardAlphaState,
+            glassEdgeState,
         )
     }
 }
@@ -405,14 +434,17 @@ fun Modifier.popupMotionScale(
  * 图层坐标 = 卡面 + 四周留白）指向同一个物理点：两边锚点相差一圈 padding 平移。
  *
  * 玻璃材质（[glassStyle] 与 [hazeState] 均非空）：[Modifier.hazeGlass] 作为卡面子层
- * （白底之上、内容之下）。采样补偿与毛玻璃路径同理、形态不同：生长段（[blurScale] < 1）
- * 按 1/s 绕 [blurOrigin] 反向缩放，外层缩放 × 本层 = 恒等，折射 / 模糊采样与真实背景
- * 1:1 对位，玻璃形状放大后由卡壳 clip 裁回，轮廓在收尾自然显形；果冻回弹段（s > 1）
- * 保持随卡壳缩放——玻璃材质无法像毛玻璃那样扩采快照，反向缩放会在卡缘留下未覆盖的
- * 白圈，故该段容忍 ≤5% 的采样偏斜（短促收尾瞬态）。玻璃路径另在卡内自绘一条半透明
- * 描边（浅色白色 / 深色黑色，叠在玻璃面上）：Haze 的 edgeOutline 只接受固定色且画在
- * 形状外侧，会被卡壳 clip 裁掉，内描边是等效的高光轮廓做法。[glassStyle] 由调用方
- * remember（Style 按 identity 比较）。
+ * （白底之上、内容之下）。采样补偿按弹层单独开关（[compensateGlassSampling]）：
+ * - false（默认，周数弹窗）：玻璃随卡壳一起缩放、不做反向缩放——材质轮廓与卡壳同帧
+ *   一致、动画期间始终铺满卡片；代价是缩放期间玻璃采样与真实背景同倍率错位。周数弹窗
+ *   的缩放锚点在卡外（胶囊中心），缩小时可见卡片朝锚点方向伸出最终卡面；玻璃若钉在
+ *   最终几何补采样，伸出的那截就盖不住（露出卡底无模糊 + 玻璃边界形成细亮边）——
+ *   玻璃材质无法像毛玻璃那样扩采快照，故以边界贴合优先；
+ * - true（菜单卡）：按 [blurScale] 绕 [blurOrigin] 反向缩放，外层缩放 × 本层 = 恒等，
+ *   采样与真实背景 1:1 对位；菜单锚点离卡近、向锚点外溢极小，可接受该取舍。
+ * 边光（rim / specular / ambient）仍按 [com.fangyi.freshui.effect.popupGlassStyle] 的
+ * edgeProgress 在进场动画结束后渐入。Haze 的 edgeOutline 画在形状外侧会被卡壳 clip
+ * 裁掉，轮廓描边由卡壳自绘。
  *
  * [propagateMinConstraints]：卡被外部 modifier 撑宽时内容至少跟着撑满（Surface 同款
  * 行为），玻璃模式菜单卡依赖它，换壳时不能丢。
@@ -427,6 +459,7 @@ fun PopupGlassCard(
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
     glassStyle: GlassStyle? = null,
+    compensateGlassSampling: Boolean = false,
     blurOrigin: (Size) -> TransformOrigin = { TransformOrigin(0f, 0f) },
     blurStyle: HazeBlurStyle = hazeCardStyle(),
     blurScale: () -> Float = { 1f },
@@ -480,17 +513,19 @@ fun PopupGlassCard(
             )
         }
         if (hazeState != null && glassStyle != null) {
-            // 玻璃材质子层（理由见上方 KDoc 玻璃段落）：生长段反向缩放补偿采样，
-            // 使外层缩放 × 本层 = 恒等；回弹段不补偿，避免卡缘白圈
+            // 玻璃材质子层：默认随卡壳缩放；开启补偿的弹层（菜单）在生长段反向缩放，
+            // 使外层缩放 × 本层 = 恒等，采样与真实背景 1:1（见上方 KDoc 玻璃段落）
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer {
-                        val s = blurScale().coerceAtLeast(0.1f)
-                        if (s < 1f) {
-                            scaleX = 1f / s
-                            scaleY = 1f / s
-                            transformOrigin = blurOrigin(size)
+                        if (compensateGlassSampling) {
+                            val s = blurScale().coerceAtLeast(0.1f)
+                            if (s < 1f) {
+                                scaleX = 1f / s
+                                scaleY = 1f / s
+                                transformOrigin = blurOrigin(size)
+                            }
                         }
                     }
                     .hazeGlass(
