@@ -14,12 +14,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -53,6 +59,12 @@ private fun String.hasChinese(): Boolean = any { it in '\u4E00'..'\u9FFF' }
  * 单格宽超 [GridCellMaxWidth] 就加列，末行补空位保证每格同宽同高。选中/取消走 150ms
  * 颜色渐变，背景与字色同步过渡（[Motion.FastMillis] 先快后慢）；按压反馈铺满格子
  * （pressClickable 取代涟漪）。
+ *
+ * 动效：首次组合直接落位——打开浮层 / 分组展开属于「出现」，不播动效（同 BlurReveal
+ * 首帧约定）；之后 [values] 改写（换组，如重复设置切「周↔月↔年」）整组重播 [BlurReveal]
+ * 全套浮现（透明度 + 上浮 + 缩放 + 散焦，新组从模糊中落定）；API 31 以下退化为纯透明度
+ * 过渡。显隐本身（如切到「天」方格消失）由调用方套 [com.fangyi.freshui.motion.RevealExpandable]
+ * 等编排处理，组件只负责内容换组。
  */
 @Composable
 fun SelectionGrid(
@@ -63,8 +75,39 @@ fun SelectionGrid(
     modifier: Modifier = Modifier,
     blocked: Set<Int> = emptySet(),
 ) {
+    // 「首帧已过」标记：首次组合直接落位；之后才让换组重播模糊浮现。
+    // 写入发生在组合后的 effect 里，首次组合读到的恒为 false，与 BlurReveal 的
+    // 「首帧只算出现」约定同拍
+    var animateReveal by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { animateReveal = true }
+    key(values) {
+        BlurReveal(
+            visible = true,
+            animateEnter = animateReveal,
+            modifier = modifier,
+        ) {
+            SelectionGridCard(
+                values = values,
+                labels = labels,
+                selected = selected,
+                onToggle = onToggle,
+                blocked = blocked,
+            )
+        }
+    }
+}
+
+/** [SelectionGrid] 的卡壳与方格阵列本体（不含换组浮现编排） */
+@Composable
+private fun SelectionGridCard(
+    values: List<Int>,
+    labels: List<String>,
+    selected: Set<Int>,
+    onToggle: (Int) -> Unit,
+    blocked: Set<Int>,
+) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .clip(SettingsCardShape)
             .background(MaterialTheme.colorScheme.surface)

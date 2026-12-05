@@ -301,9 +301,11 @@ internal fun RepeatSettingsSheet(
                             ),
                         ),
                     )
-                    // 方格只随 周/月/年 出现（天无方格语义）；标记以 RepeatRule.marks 落库，
-                    // 值域随单位（周几 1..7 / 几号 1..31 / 几月 1..12）
-                    if (draft.unit != RepeatUnit.Day) {
+                    // 方格只随 周/月/年 出现（天无方格语义）：显隐走「让位/谢幕 + 收拢」
+                    // 两段式（同自定义区），切到「天」先模糊谢幕再收拢高度；换组
+                    // （周↔月↔年）由 SelectionGrid 自身的 BlurReveal 重播。
+                    // 标记以 RepeatRule.marks 落库，值域随单位（周几 1..7 / 几号 1..31 / 几月 1..12）
+                    RevealExpandable(expanded = draft.unit != RepeatUnit.Day) {
                         SelectionGrid(
                             values = draft.unit.markRange.toList(),
                             labels = draft.unit.markLabels(),
