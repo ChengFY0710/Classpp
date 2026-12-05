@@ -24,14 +24,21 @@
 }
 
 #demo-course {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-16) var(--sp-24);
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: var(--sp-16) var(--sp-32);
+  align-items: start;
 }
 
 #demo-course > h3,
-#demo-course > .card-body,
-#demo-course > .course-stage {
+#demo-course > .card-body {
   grid-column: 1 / -1;
+}
+
+.course-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-16) var(--sp-24);
+  align-content: start;
 }
 
 /* ===== 控件 ===== */
@@ -64,12 +71,11 @@
   border-radius: var(--r-pill);
   background: var(--swatch);
   box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--on-surface-card);
-  transition: box-shadow var(--dur-fast) var(--ease-standard),
-    transform var(--dur-press) var(--ease-decelerate);
+  transition: box-shadow var(--dur-fast) var(--ease-standard);
 }
 
 .swatch:hover {
-  transform: scale(1.08);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--on-surface-card);
 }
 
 .swatch[aria-checked="true"] {
@@ -363,9 +369,8 @@
   background: color-mix(in srgb, var(--haze-tint) calc(var(--demo-tint) * 100%), transparent);
   -webkit-backdrop-filter: blur(var(--demo-blur)) saturate(1.2);
   backdrop-filter: blur(var(--demo-blur)) saturate(1.2);
-  transition: inset var(--dur-sheet-in) var(--ease-overlay),
-    border-radius var(--dur-sheet-in) var(--ease-overlay),
-    width var(--dur-sheet-in) var(--ease-overlay);
+  transition: border-radius var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
 }
 
 .haze-title {
@@ -441,7 +446,7 @@
 .menu-stage {
   position: relative;
   width: 100%;
-  min-height: 132px;
+  min-height: 148px;
 }
 
 .menu-card {
@@ -453,9 +458,6 @@
   border-radius: var(--r-menu);
   background: var(--surface);
   box-shadow: var(--shadow-menu);
-  opacity: 0;
-  transform: scale(var(--menu-enter-from));
-  transform-origin: top left;
 }
 
 .menu-row {
@@ -491,30 +493,35 @@
 
 .curve-list {
   display: grid;
-  gap: var(--sp-12);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-10) var(--sp-20);
 }
 
 .curve-row {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: var(--sp-12);
+  gap: 2px var(--sp-10);
   font-size: var(--fs-12);
 }
 
 .curve-row svg {
-  width: 72px;
-  height: 48px;
+  grid-row: 1 / span 2;
+  width: 56px;
+  height: 40px;
   border-radius: var(--r-now-chip);
   background: var(--background);
 }
 
 .curve-name {
+  align-self: end;
   font-family: var(--font-mono);
   font-size: var(--fs-12);
 }
 
 .curve-value {
+  align-self: start;
   color: var(--secondary-grey);
   font-family: var(--font-mono);
   font-size: var(--fs-11);
@@ -523,18 +530,24 @@
 
 /* ===== 字号与圆角表 ===== */
 
-.type-table,
+.type-table {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-8) var(--sp-20);
+}
+
 .radius-table {
   display: grid;
-  gap: var(--sp-10);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-8);
 }
 
 .type-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr);
   align-items: baseline;
-  gap: var(--sp-12);
-  padding-bottom: var(--sp-10);
+  gap: var(--sp-8);
+  padding-bottom: var(--sp-8);
   border-bottom: 1px solid var(--on-surface-card);
 }
 
@@ -547,36 +560,36 @@
 .type-sample {
   overflow: hidden;
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-.radius-row {
+.radius-item {
   display: grid;
-  grid-template-columns: 64px 96px minmax(0, 1fr);
-  align-items: center;
-  gap: var(--sp-12);
+  gap: var(--sp-4);
+  justify-items: center;
   font-size: var(--fs-12);
 }
 
 .radius-box {
-  height: 40px;
+  width: 100%;
+  height: 32px;
   background: var(--primary-container-solid);
 }
 
 .radius-name {
   color: var(--secondary-grey);
+  font-size: var(--fs-11);
 }
 
 /* ===== 色板 ===== */
 
 .palette-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--sp-10);
 }
 
 .palette-grid.is-small {
-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .palette-item {
@@ -615,8 +628,39 @@
   }
 
   #demo-course > h3,
-  #demo-course > .card-body,
-  #demo-course > .course-stage {
+  #demo-course > .card-body {
     grid-column: auto;
+  }
+
+  .course-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .palette-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .palette-grid.is-small {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .type-table {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .palette-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .radius-table {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .curve-list {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

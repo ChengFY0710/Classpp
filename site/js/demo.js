@@ -293,7 +293,7 @@
     row.className = 'type-row';
     row.innerHTML =
       '<span class="type-key">--fs-' + size + '</span>' +
-      '<span class="type-sample" style="font-size: var(--fs-' + size + ')">Classpp 0123</span>';
+      '<span class="type-sample" style="font-size: var(--fs-' + size + ')">永</span>';
     typeTable.appendChild(row);
   });
 
@@ -312,7 +312,7 @@
 
   RADII.forEach(function (entry) {
     var row = document.createElement('div');
-    row.className = 'radius-row';
+    row.className = 'radius-item';
     row.innerHTML =
       '<span class="type-key">--r-' + entry[0] + '</span>' +
       '<span class="radius-box" style="border-radius: var(--r-' + entry[0] + ')"></span>' +

@@ -3,7 +3,7 @@
 window.__I18N__ = {
   en: {
     'meta.title': 'Classpp · Timetable, agenda and to-dos in one app',
-    'meta.description': 'A clean, good-looking Android timetable app that keeps timetable, agenda and to-dos together',
+    'meta.description': 'A clean Android timetable app that keeps timetable, agenda and to-dos together',
 
     'nav.skip': 'Skip to content',
     'nav.sections': 'Page sections',
@@ -15,25 +15,20 @@ window.__I18N__ = {
     'nav.privacy': 'Privacy',
     'nav.lang': 'Switch language',
     'nav.theme': 'Switch light and dark',
+    'nav.menu': 'Menu',
     'nav.download': 'Download',
 
     'hero.tagline': 'Timetable, agenda and to-dos in one app',
-    'hero.lead': 'A clean, good-looking Android timetable app that keeps timetable, agenda and to-dos together',
-    'hero.sub': 'A study and life workbench that keeps classes, planning and getting things done in one place',
-    'hero.cta': 'Download v1.0.0',
+    'hero.lead': "Local-first, designed for a student's day on Android",
+    'hero.meta': 'Android 7.0+ · v1.0.0 · No ads, no analytics',
+    'hero.cta': 'Download Classpp',
     'hero.cta2': 'See the design',
-    'hero.chip1': 'Android 7.0+',
-    'hero.chip2': 'v1.0.0',
-    'hero.chip4': 'No ads, no analytics',
     'hero.altDay': 'Agenda screen with calendar, class alert card and timeline',
     'hero.altWeek': 'Weekly timetable with a blurred top bar over a background image',
     'hero.altTodo': 'To-do list with group pills and countdown cards',
 
     'trio.title': 'Three screens, one rhythm',
     'trio.lead': 'Only three capsules in the bottom bar, classes, planning and getting things done all live in one place',
-    'trio.tab1': 'Agenda',
-    'trio.tab2': 'Timetable',
-    'trio.tab3': 'To-dos',
     'trio.k1': 'Timetable',
     'trio.h1': 'See this week at a glance',
     'trio.b1a': 'Weekly grid, swipe to change weeks, switch between 5-day and 7-day views',
@@ -97,6 +92,8 @@ window.__I18N__ = {
 
     'ai.title': 'Hand your timetable and to-dos to it',
     'ai.lead': 'Long press the selected navigation capsule to bring it up',
+    'ai.assistant': 'AI assistant',
+    'ai.model': 'DeepSeek · streaming',
     'ai.q': 'Turn this week’s assignments into to-dos for me',
     'ai.think': 'Thinking',
     'ai.thinkd': 'Reading the timetable and existing to-dos, then sorting by due date',

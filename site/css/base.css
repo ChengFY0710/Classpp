@@ -19,8 +19,20 @@ body {
   font-family: var(--font-ui);
   font-size: 1rem;
   line-height: 1.5;
+  line-break: strict;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.hero-lead,
+.section-lead {
+  text-wrap: balance;
 }
 
 h1,
@@ -112,12 +124,7 @@ button {
 
 .section-head {
   max-width: 720px;
-  margin-bottom: clamp(32px, 5vw, 56px);
-}
-
-.section-head.is-center {
-  margin-inline: auto;
-  text-align: center;
+  margin-bottom: clamp(40px, 5vw, 64px);
 }
 
 .section-head h2 {
@@ -241,22 +248,6 @@ button {
 
 .cta-row.is-center {
   justify-content: center;
-}
-
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-8);
-  margin-top: var(--sp-24);
-}
-
-.chip-row li {
-  padding: 6px var(--sp-12);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--secondary-grey);
-  font-size: var(--fs-12);
-  font-weight: var(--fw-medium);
 }
 
 /* ===== 卡片与列表 ===== */
@@ -472,6 +463,10 @@ button {
   gap: var(--sp-8);
 }
 
+.menu-toggle {
+  display: none;
+}
+
 /* ===== 右侧章节点 ===== */
 
 .chapter-rail {
@@ -528,11 +523,34 @@ button {
 
 @media (max-width: 900px) {
   .nav-links {
+    position: absolute;
+    inset: 100% 0 auto 0;
     display: none;
+    flex-direction: column;
+    gap: var(--sp-2);
+    margin: 0;
+    padding: var(--sp-8) var(--sp-20) var(--sp-16);
+    border-bottom: 1px solid var(--outline);
+    background: var(--surface);
+    box-shadow: 0 24px 48px rgb(0 0 0 / .08);
+  }
+
+  .site-nav.is-open .nav-links {
+    display: flex;
+  }
+
+  .nav-links a {
+    padding: var(--sp-10) var(--sp-12);
+    border-radius: var(--r-row);
+    font-size: var(--fs-16);
   }
 
   .nav-actions {
     margin-inline-start: auto;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
   }
 
   .chapter-rail {
@@ -546,7 +564,15 @@ button {
     padding-inline: var(--sp-16);
   }
 
-  .btn {
+  .nav-links {
+    padding-inline: var(--sp-16);
+  }
+
+  .nav-actions > .btn {
+    display: none;
+  }
+
+  .cta-row .btn {
     width: 100%;
   }
 

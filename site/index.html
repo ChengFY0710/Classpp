@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-i18n="meta.title">Classpp · 课表、日程、待办，一个 App 装下</title>
-<meta name="description" content="一款简洁高颜值安卓课表 App，集课表、日程与待办于一体" data-i18n-attr="content:meta.description">
+<meta name="description" content="一款简洁的安卓课表 App，集课表、日程与待办于一体" data-i18n-attr="content:meta.description">
 <meta name="theme-color" content="#F2F4F6">
 <link rel="icon" href="assets/favicon/icon-32.png" sizes="32x32">
 <link rel="icon" href="assets/favicon/icon-192.png" sizes="192x192">
@@ -49,7 +49,7 @@
       <img src="assets/favicon/icon-64.png" alt="" width="28" height="28">
       <span>Classpp</span>
     </a>
-    <nav class="nav-links" aria-label="页面章节" data-i18n-attr="aria-label:nav.sections">
+    <nav class="nav-links" id="nav-links" aria-label="页面章节" data-i18n-attr="aria-label:nav.sections">
       <a href="#trio" data-i18n="nav.trio">三合一</a>
       <a href="#import" data-i18n="nav.import">导入</a>
       <a href="#ai" data-i18n="nav.ai">AI</a>
@@ -62,6 +62,9 @@
       <button type="button" class="chip-btn" id="theme-toggle" aria-label="切换深浅色" data-i18n-attr="aria-label:nav.theme">
         <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-paint_brush"/></svg>
       </button>
+      <button type="button" class="chip-btn menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="菜单" data-i18n-attr="aria-label:nav.menu">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-layout_cell_four"/></svg>
+      </button>
       <a class="btn btn-primary btn-sm" href="#download" data-i18n="nav.download">下载</a>
     </div>
   </div>
@@ -71,24 +74,18 @@
 
 <section id="hero" class="section hero" aria-labelledby="h-hero">
   <div class="wrap hero-head" data-reveal>
-    <p class="eyebrow">Class Plus Plus · Class++</p>
     <h1 id="h-hero">
       <span class="hero-brand">Classpp</span>
       <span class="hero-tagline" data-i18n="hero.tagline">课表、日程、待办，一个 App 装下</span>
     </h1>
-    <p class="hero-lead" data-i18n="hero.lead">一款简洁高颜值安卓课表 App，集课表、日程与待办于一体</p>
-    <p class="hero-sub" data-i18n="hero.sub">把上课、安排日程和完成任务放在同一处的学习生活工作台</p>
+    <p class="hero-lead" data-i18n="hero.lead">本地优先，为大学生的一天设计的安卓应用</p>
+    <p class="hero-meta" data-i18n="hero.meta">Android 7.0+ · v1.0.0 · 无广告 无统计</p>
     <div class="cta-row">
-      <a class="btn btn-primary" href="https://github.com/ChengFY0710/Classpp/releases/latest" data-i18n="hero.cta">下载 v1.0.0</a>
+      <a class="btn btn-primary" href="https://github.com/ChengFY0710/Classpp/releases/latest" data-i18n="hero.cta">下载 Classpp</a>
       <a class="btn btn-ghost" href="#design" data-i18n="hero.cta2">看看设计</a>
     </div>
-    <ul class="chip-row">
-      <li data-i18n="hero.chip1">Android 7.0+</li>
-      <li data-i18n="hero.chip2">v1.0.0</li>
-      <li data-i18n="hero.chip4">无广告 无统计</li>
-    </ul>
   </div>
-  <div class="wrap hero-devices" data-parallax="-40">
+  <div class="wrap hero-devices">
     <figure class="device device-side" data-reveal style="--i:1">
       <img src="assets/img/shot-day.webp" width="767" height="1704" alt="日程页截图，台历、上课提醒卡与时间轴" data-i18n-attr="alt:hero.altDay" fetchpriority="high">
     </figure>
@@ -103,16 +100,10 @@
 
 <section id="trio" class="section" aria-labelledby="h-trio">
   <div class="wrap">
-    <header class="section-head is-center" data-reveal>
+    <header class="section-head" data-reveal>
       <h2 id="h-trio" data-i18n="trio.title">三个页面，一套节奏</h2>
       <p class="section-lead" data-i18n="trio.lead">底部导航只有三个胶囊，上课、安排与完成任务都在同一处</p>
     </header>
-
-    <div class="navpill-demo" data-reveal aria-hidden="true">
-      <span class="navpill" data-i18n="trio.tab1">日程</span>
-      <span class="navpill is-active" data-i18n="trio.tab2">课表</span>
-      <span class="navpill" data-i18n="trio.tab3">待办</span>
-    </div>
 
     <article class="feature-row" data-reveal>
       <div class="feature-text">
@@ -280,13 +271,21 @@
       <p class="section-lead" data-i18n="ai.lead">长按底部已选中的导航胶囊即可呼出</p>
     </header>
 
-    <div class="split">
-      <div class="chat-demo" data-reveal>
+    <div class="ai-stage" data-reveal>
+      <div class="chat-demo">
         <div class="aurora" aria-hidden="true">
           <span class="aurora-blob" style="--blob: var(--aurora-bluegreen-1)"></span>
           <span class="aurora-blob" style="--blob: var(--aurora-bluegreen-2)"></span>
           <span class="aurora-blob" style="--blob: var(--aurora-bluegreen-3)"></span>
-          <span class="aurora-blob" style="--blob: var(--aurora-bluegreen-4)"></span>
+        </div>
+        <div class="chat-head">
+          <span class="chat-avatar">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bot_sparkle"/></svg>
+          </span>
+          <div class="chat-id">
+            <p class="chat-name" data-i18n="ai.assistant">AI 助手</p>
+            <p class="chat-model" data-i18n="ai.model">DeepSeek · 流式输出</p>
+          </div>
         </div>
         <div class="chat-body">
           <p class="bubble is-user" data-i18n="ai.q">帮我把这周的作业整理成待办</p>
@@ -313,38 +312,41 @@
           </div>
           <p class="bubble is-ai" data-i18n="ai.a">已按截止时间排好，最早的一条今天 23:59 截止</p>
         </div>
-        <p class="note" data-i18n="ai.note">网页复刻示意，非应用内实际界面</p>
+        <p class="note chat-note" data-i18n="ai.note">网页复刻示意，非应用内实际界面</p>
       </div>
 
-      <div class="split-side" data-reveal>
-        <div class="card">
-          <h3 data-i18n="ai.f1">对话</h3>
-          <p class="card-body" data-i18n="ai.f1d">多会话流式输出，思考过程可折叠，支持中途停止、重试与半截回复保留</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="ai.f2">图片</h3>
-          <p class="card-body" data-i18n="ai.f2d">相册、拍照或系统分享都能作为提问附件，每条消息最多 4 张</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="ai.f3">工具调用</h3>
-          <p class="card-body" data-i18n="ai.f3d">13 个工具闭环，新建、完成与归档立即生效且可撤销，修改与删除先出确认卡，课表与日程只读作上下文</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="ai.f4">课表识别导入</h3>
-          <p class="card-body" data-i18n="ai.f4d">课表截图或教务网页表格文本，解析后确认再导入</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="ai.f5">服务商</h3>
-          <p class="card-body" data-i18n="ai.f5d">DeepSeek、智谱 GLM、通义千问、阿里云百炼、Kimi、Xiaomi MiMo、OpenCode Go、Ollama 与自定义端点，兼容 OpenAI 与 Anthropic 双协议</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="ai.f6">配置与隐私</h3>
-          <p class="card-body" data-i18n="ai.f6d">多套方案独立保存，可在线拉取模型列表与切换推理强度，API Key 经 Keystore AES-256/GCM 加密，公网强制 HTTPS</p>
-        </div>
+      <div class="ai-side">
         <figure class="device device-sm">
           <img src="assets/img/shot-ai-recognize.webp" width="766" height="1704" loading="lazy" decoding="async" alt="AI 识别中页面截图，内含教务课表样机" data-i18n-attr="alt:ai.alt">
         </figure>
         <p class="note" data-i18n="ai.altNote">截图内含厦门大学教务系统界面，仅作演示</p>
+      </div>
+    </div>
+
+    <div class="ai-grid" data-reveal>
+      <div class="card">
+        <h3 data-i18n="ai.f1">对话</h3>
+        <p class="card-body" data-i18n="ai.f1d">多会话流式输出，思考过程可折叠，支持中途停止、重试与半截回复保留</p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="ai.f2">图片</h3>
+        <p class="card-body" data-i18n="ai.f2d">相册、拍照或系统分享都能作为提问附件，每条消息最多 4 张</p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="ai.f3">工具调用</h3>
+        <p class="card-body" data-i18n="ai.f3d">13 个工具闭环，新建、完成与归档立即生效且可撤销，修改与删除先出确认卡，课表与日程只读作上下文</p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="ai.f4">课表识别导入</h3>
+        <p class="card-body" data-i18n="ai.f4d">课表截图或教务网页表格文本，解析后确认再导入</p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="ai.f5">服务商</h3>
+        <p class="card-body" data-i18n="ai.f5d">DeepSeek、智谱 GLM、通义千问、阿里云百炼、Kimi、Xiaomi MiMo、OpenCode Go、Ollama 与自定义端点，兼容 OpenAI 与 Anthropic 双协议</p>
+      </div>
+      <div class="card">
+        <h3 data-i18n="ai.f6">配置与隐私</h3>
+        <p class="card-body" data-i18n="ai.f6d">多套方案独立保存，可在线拉取模型列表与切换推理强度，API Key 经 Keystore AES-256/GCM 加密，公网强制 HTTPS</p>
       </div>
     </div>
   </div>
@@ -435,53 +437,55 @@
             <p class="course-end">18:20</p>
           </article>
         </div>
-        <fieldset class="field">
-          <legend data-i18n="demo.radius">圆角</legend>
-          <div class="slider-row">
-            <input type="range" id="course-radius" min="0" max="16" step="1" value="6" aria-label="课程卡圆角" data-i18n-attr="aria-label:demo.radius">
-            <output for="course-radius" id="course-radius-out">6dp</output>
-          </div>
-        </fieldset>
-        <fieldset class="field">
-          <legend data-i18n="demo.height">卡片高度</legend>
-          <div class="slider-row">
-            <input type="range" id="course-scale" min="0.1" max="1.5" step="0.05" value="1" aria-label="课程卡高度倍率" data-i18n-attr="aria-label:demo.height">
-            <output for="course-scale" id="course-scale-out">100%</output>
-          </div>
-        </fieldset>
-        <fieldset class="field">
-          <legend data-i18n="demo.style">样式</legend>
-          <div class="seg" role="radiogroup" aria-label="课表样式" data-i18n-attr="aria-label:demo.style">
-            <button type="button" role="radio" aria-checked="true" data-card-style="simple" data-i18n="demo.styleSimple">简约高级</button>
-            <button type="button" role="radio" aria-checked="false" data-card-style="fresh" data-i18n="demo.styleFresh">明快清新</button>
-          </div>
-        </fieldset>
-        <fieldset class="field">
-          <legend data-i18n="demo.color">课程色</legend>
-          <div class="swatches is-dense" role="radiogroup" aria-label="课程色" data-i18n-attr="aria-label:demo.color" id="course-colors"></div>
-        </fieldset>
-        <fieldset class="field">
-          <legend data-i18n="demo.toggles">显示</legend>
-          <div class="toggle-row">
-            <label class="toggle"><input type="checkbox" id="course-teacher" checked><span data-i18n="demo.tTeacher">显示教师</span></label>
-            <label class="toggle"><input type="checkbox" id="course-offweek" checked><span data-i18n="demo.tOff">显示非本周课程</span></label>
-            <label class="toggle"><input type="checkbox" id="course-grid"><span data-i18n="demo.tGrid">显示网格线</span></label>
-          </div>
-        </fieldset>
-        <fieldset class="field">
-          <legend data-i18n="demo.bg">背景图</legend>
-          <div class="toggle-row">
-            <label class="toggle"><input type="checkbox" id="course-bg"><span data-i18n="demo.bgOn">使用背景图</span></label>
-          </div>
-          <div class="slider-row">
-            <input type="range" id="course-blur" min="0" max="100" step="1" value="10" aria-label="背景模糊度" data-i18n-attr="aria-label:demo.blur">
-            <output for="course-blur" id="course-blur-out">10%</output>
-          </div>
-          <div class="slider-row">
-            <input type="range" id="course-bright" min="-60" max="60" step="1" value="-20" aria-label="背景亮度" data-i18n-attr="aria-label:demo.bright">
-            <output for="course-bright" id="course-bright-out">-20%</output>
-          </div>
-        </fieldset>
+        <div class="course-fields">
+          <fieldset class="field">
+            <legend data-i18n="demo.radius">圆角</legend>
+            <div class="slider-row">
+              <input type="range" id="course-radius" min="0" max="16" step="1" value="6" aria-label="课程卡圆角" data-i18n-attr="aria-label:demo.radius">
+              <output for="course-radius" id="course-radius-out">6dp</output>
+            </div>
+          </fieldset>
+          <fieldset class="field">
+            <legend data-i18n="demo.height">卡片高度</legend>
+            <div class="slider-row">
+              <input type="range" id="course-scale" min="0.1" max="1.5" step="0.05" value="1" aria-label="课程卡高度倍率" data-i18n-attr="aria-label:demo.height">
+              <output for="course-scale" id="course-scale-out">100%</output>
+            </div>
+          </fieldset>
+          <fieldset class="field">
+            <legend data-i18n="demo.style">样式</legend>
+            <div class="seg" role="radiogroup" aria-label="课表样式" data-i18n-attr="aria-label:demo.style">
+              <button type="button" role="radio" aria-checked="true" data-card-style="simple" data-i18n="demo.styleSimple">简约高级</button>
+              <button type="button" role="radio" aria-checked="false" data-card-style="fresh" data-i18n="demo.styleFresh">明快清新</button>
+            </div>
+          </fieldset>
+          <fieldset class="field">
+            <legend data-i18n="demo.color">课程色</legend>
+            <div class="swatches is-dense" role="radiogroup" aria-label="课程色" data-i18n-attr="aria-label:demo.color" id="course-colors"></div>
+          </fieldset>
+          <fieldset class="field">
+            <legend data-i18n="demo.toggles">显示</legend>
+            <div class="toggle-row">
+              <label class="toggle"><input type="checkbox" id="course-teacher" checked><span data-i18n="demo.tTeacher">显示教师</span></label>
+              <label class="toggle"><input type="checkbox" id="course-offweek" checked><span data-i18n="demo.tOff">显示非本周课程</span></label>
+              <label class="toggle"><input type="checkbox" id="course-grid"><span data-i18n="demo.tGrid">显示网格线</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="field">
+            <legend data-i18n="demo.bg">背景图</legend>
+            <div class="toggle-row">
+              <label class="toggle"><input type="checkbox" id="course-bg"><span data-i18n="demo.bgOn">使用背景图</span></label>
+            </div>
+            <div class="slider-row">
+              <input type="range" id="course-blur" min="0" max="100" step="1" value="10" aria-label="背景模糊度" data-i18n-attr="aria-label:demo.blur">
+              <output for="course-blur" id="course-blur-out">10%</output>
+            </div>
+            <div class="slider-row">
+              <input type="range" id="course-bright" min="-60" max="60" step="1" value="-20" aria-label="背景亮度" data-i18n-attr="aria-label:demo.bright">
+              <output for="course-bright" id="course-bright-out">-20%</output>
+            </div>
+          </fieldset>
+        </div>
       </section>
 
       <section class="card demo-panel" id="demo-haze" aria-labelledby="demo-haze-h" data-reveal>
@@ -562,7 +566,7 @@
 
 <section id="widget" class="section" aria-labelledby="h-widget">
   <div class="wrap">
-    <header class="section-head is-center" data-reveal>
+    <header class="section-head" data-reveal>
       <h2 id="h-widget" data-i18n="widget.title">抬眼就知道下一节在哪</h2>
       <p class="section-lead" data-i18n="widget.lead">桌面小组件与实况通知，把提醒送到眼前</p>
     </header>

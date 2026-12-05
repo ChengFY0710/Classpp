@@ -190,38 +190,37 @@
     });
   }
 
-  /* ===== 视差 ===== */
+  /* ===== 移动端菜单 ===== */
 
-  var parallaxEls = Array.prototype.slice.call(document.querySelectorAll('[data-parallax]'));
-  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var coarsePointer = window.matchMedia('(hover: none)');
-  var ticking = false;
+  var menuToggle = document.getElementById('menu-toggle');
+  var siteNav = document.querySelector('.site-nav');
 
-  function updateParallax() {
-    ticking = false;
-    var disabled = reduceMotion.matches || coarsePointer.matches || window.innerWidth < 768;
-    var viewport = window.innerHeight;
-    parallaxEls.forEach(function (el) {
-      if (disabled) {
-        el.style.transform = '';
-        return;
-      }
-      var amount = parseFloat(el.dataset.parallax) || 0;
-      var rect = el.getBoundingClientRect();
-      var progress = (viewport - rect.top) / (viewport + rect.height);
-      progress = Math.min(Math.max(progress, 0), 1);
-      el.style.transform = 'translate3d(0,' + (progress * amount).toFixed(1) + 'px,0)';
+  function setMenu(open) {
+    if (!siteNav || !menuToggle) return;
+    siteNav.classList.toggle('is-open', open);
+    menuToggle.setAttribute('aria-expanded', String(open));
+  }
+
+  if (menuToggle && siteNav) {
+    menuToggle.addEventListener('click', function () {
+      setMenu(!siteNav.classList.contains('is-open'));
+    });
+
+    Array.prototype.forEach.call(siteNav.querySelectorAll('.nav-links a'), function (link) {
+      link.addEventListener('click', function () {
+        setMenu(false);
+      });
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') setMenu(false);
+    });
+
+    document.addEventListener('click', function (event) {
+      if (!siteNav.classList.contains('is-open')) return;
+      if (!siteNav.contains(event.target)) setMenu(false);
     });
   }
-
-  function requestParallax() {
-    if (ticking) return;
-    ticking = true;
-    window.requestAnimationFrame(updateParallax);
-  }
-
-  window.addEventListener('scroll', requestParallax, { passive: true });
-  window.addEventListener('resize', requestParallax);
 
   /* ===== 顶栏按钮 ===== */
 
@@ -246,7 +245,6 @@
 
   applyLang(lang);
   updateMeta();
-  updateParallax();
 
   window.Classpp = {
     setTheme: setTheme,
