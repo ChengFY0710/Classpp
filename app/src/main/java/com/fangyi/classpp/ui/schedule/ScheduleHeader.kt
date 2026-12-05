@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.schedule
 
 import android.os.Build
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -30,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -52,6 +54,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringArrayResource
@@ -60,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -881,6 +885,26 @@ private fun WeekPill(
         // （与 PopupActionGate「退场后再执行重写动作」同一原则），相邻周与非相邻周手感一致。
         var pendingJumpWeek by remember { mutableStateOf<Int?>(null) }
         val latestOnWeekSelected by rememberUpdatedState(onWeekSelected)
+        // 换周时胶囊宽度的目标：按与 Text 相同的 style / maxLines 实测新文字宽度（px）。
+        // 首帧 Animatable 初值即目标，不做进场动画
+        val weekText = stringResource(R.string.week_format, selectedWeek.coerceAtLeast(0))
+        val textMeasurer = rememberTextMeasurer()
+        val weekTextWidthPx = remember(textMeasurer, weekText) {
+            textMeasurer.measure(
+                text = weekText,
+                style = FreshTextTokens.weekPill,
+                maxLines = 1,
+            ).size.width
+        }
+        // 换周时文字槽宽立即向新文字宽度收缩/张开（[Motion.FastMillis] 微交互节奏）：
+        // 单段动画、不陪交叉模糊等到淡出末尾才补跳；连续切周从当前宽度续走，不重播不跳变
+        val textSlotWidth = remember { Animatable(weekTextWidthPx.toFloat()) }
+        LaunchedEffect(weekTextWidthPx) {
+            textSlotWidth.animateTo(
+                targetValue = weekTextWidthPx.toFloat(),
+                animationSpec = tween(Motion.FastMillis, easing = Motion.Decelerate),
+            )
+        }
         // 尾部箭头随弹窗开合旋转：同一张 chevron 下箭头转 180° 当上箭头用，
         // 打开与关闭同走固定时长，转角读在 layer 内不触发重组
         val arrowRotation by animateFloatAsState(
@@ -1029,10 +1053,22 @@ private fun WeekPill(
                 modifier = Modifier.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // 换周时周数文字交叉模糊：旧字模糊淡出、新字从模糊中聚焦（仅模糊，不上浮）
+                // 换周时周数文字交叉模糊：旧字模糊淡出、新字从模糊中聚焦（仅模糊，不上浮）；
+                // 文字槽宽同步向新实测宽度做 150ms 伸缩，交叉期间两条文字在槽内居中重合，
+                // 宽度变化只由这一条动画表达（BlurText 的「取两条较大宽度」被固定槽约束收编）
                 BlurText(
                     // 学期前有多页「第 0 周」（原始周号 ≤ 0：今周~开学前一周），胶囊一律显示「第 0 周」
-                    text = stringResource(R.string.week_format, selectedWeek.coerceAtLeast(0)),
+                    text = weekText,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.layout { measurable, constraints ->
+                        // 槽宽在 layout 期读动画值：逐帧推进只重测量、不触发重组；
+                        // 固定约束下发，过渡态两条文字同宽，落点恒为 0
+                        val slot = textSlotWidth.value.roundToInt()
+                        val placeable = measurable.measure(
+                            constraints.copy(minWidth = slot, maxWidth = slot),
+                        )
+                        layout(slot, placeable.height) { placeable.place(0, 0) }
+                    },
                 ) { text, textModifier ->
                     Text(
                         text = text,
@@ -1040,6 +1076,7 @@ private fun WeekPill(
                         style = FreshTextTokens.weekPill,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
+                        textAlign = TextAlign.Center,
                     )
                 }
                 Spacer(Modifier.width(4.dp))

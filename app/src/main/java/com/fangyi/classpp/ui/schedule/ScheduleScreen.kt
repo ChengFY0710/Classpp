@@ -464,11 +464,18 @@ fun ScheduleScreen(
         if (selectedWeek != week) selectedWeek = week
     }
 
+    // 顶栏显示周：常规换周即时跟随 week；跨多周跳转例外——起手要先把旧周录进捕获层、
+    // 再瞬移并整页组合目标页，最重的一帧正好压在换字动画开场，提前翻顶栏会让周数胶囊
+    // 宽度/日期交叉的快速前段被整段吃掉。跳转路径在目标页落位（scrollToPage 返回）后
+    // 才对齐，换字动画与 520ms 滑入同帧起播（与跨日跳转「首帧留给起手帧」同一纪律）。
+    // 初始值挂「课表是否就绪」：空态加载完成的那一帧就落到正确周，不闪一帧旧周
+    var headerWeek by remember(schedule == null) { mutableIntStateOf(week) }
+
     // 顶栏日期：查看今周（含开学前的第 0 周）显示今天，其它周显示该周周一；
     // 头部日期标题与星期高亮均由 date 驱动，随之联动（格式仍为 #月#日 周X）
-    val headerDate = if (schedule != null && week != todayWeek) {
-        remember(schedule, week) {
-            repository.datesForWeek(schedule.id, week).first().toUiDate()
+    val headerDate = if (schedule != null && headerWeek != todayWeek) {
+        remember(schedule, headerWeek) {
+            repository.datesForWeek(schedule.id, headerWeek).first().toUiDate()
         }
     } else {
         today
@@ -787,13 +794,13 @@ fun ScheduleScreen(
             // 相减计）；起止日恰为今天时传 null——星期列让位给「今天」的蓝字高亮。
             // 下标与顶栏 weekIndex 同为周一起始（isoDayOfWeek 1 = 周一）
             val termStartWeekdayIndex: Int? =
-                if (week == 1 && schedule.termStart != todayIso) {
+                if (headerWeek == 1 && schedule.termStart != todayIso) {
                     schedule.termStart.isoDayOfWeek() - 1
                 } else {
                     null
                 }
             val termEndWeekdayIndex: Int? =
-                if (week == schedule.totalWeeks && schedule.termEnd != todayIso) {
+                if (headerWeek == schedule.totalWeeks && schedule.termEnd != todayIso) {
                     schedule.termEnd.isoDayOfWeek() - 1
                 } else {
                     null
@@ -887,8 +894,14 @@ fun ScheduleScreen(
             LaunchedEffect(week, firstPageWeek) {
                 val target = pageOfWeek(week, firstPageWeek)
                 val current = pagerState.currentPage
-                if (current == target) return@LaunchedEffect
+                if (current == target) {
+                    // 已在目标页（手势过半翻周、数据变更落到当前页）：顶栏即时跟随
+                    headerWeek = week
+                    return@LaunchedEffect
+                }
                 if (abs(current - target) == 1) {
+                    // 相邻翻周走 Pager 原生滑动，顶栏与滑动同帧切换
+                    headerWeek = week
                     pagerState.animateScrollToPage(target)
                     return@LaunchedEffect
                 }
@@ -933,6 +946,9 @@ fun ScheduleScreen(
                 // 退场层与目标页同帧就位，再起播
                 jumpProgress.snapTo(0f)
                 pagerState.scrollToPage(target)
+                // 目标页整页组合（最重的一帧）完成后再翻顶栏：胶囊换字/宽度与日期
+                // 交叉模糊从完整旧态起播，与下方滑入同拍，不被起手帧吞掉
+                headerWeek = week
                 scope.launch {
                     // 首帧留给退场层/目标页合成，动画从完整旧周起步
                     withFrameNanos { }
@@ -1248,7 +1264,8 @@ fun ScheduleScreen(
                         ScheduleHeader(
                             collapseFraction = collapseState.collapseFraction,
                             date = headerDate,
-                            selectedWeek = week,
+                            // 跨多周跳转起手期间由 headerWeek 冻结在旧周（见其声明处）
+                            selectedWeek = headerWeek,
                             todayWeek = todayWeek,
                             onWeekSelected = { selectedWeek = it },
                             onEditClick = { onEditingChange(true) },
