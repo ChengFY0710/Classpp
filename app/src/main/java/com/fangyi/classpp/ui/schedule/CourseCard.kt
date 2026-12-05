@@ -81,6 +81,9 @@ private const val CardFrostSecondaryInkAlphaDark = 0.75f
 /** 「明快清新」磨砂卡的课程色纱浓度：纱色换成课程色，取 15% 轻纱，照片透出更多 */
 private const val CardFrostCourseTintAlpha = 0.15f
 
+/** 「明快清新」磨砂卡在深色页上的教师/地点透明度：标题取浅色板课程色原色，次级同色弱一档 */
+private const val CardFrostFreshMetaAlpha = 0.7f
+
 /**
  * 磨砂底绘制：把预模糊卡片档纹理中「卡片覆盖的那块子区域」贴进卡形裁剪区——
  * 纹理像素按「卡片窗口位置 − 背景层窗口位置」映射，换算到卡片本地坐标后只采样
@@ -342,9 +345,11 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
  * 课程卡片：圆角卡 + 左侧彩色竖条。
  *
  * [style] 为个性化页「课表」分组的样式选择（默认 [ScheduleCardStyle.SimplePremium]，白卡）；
- * [ScheduleCardStyle.BrightFresh] 下卡底 = 当前板课程色 15% 预混到页面底 surface（不透明），
+ * [ScheduleCardStyle.BrightFresh] 下卡底 = 课程色 15% 预混到页面底 surface（不透明），
  * 课程名取反板课程色（浅色主题用深色板、深色主题用浅色板）再同比压暗一档，教师/地点随
- * 起止时间取当前板课程色；整卡置灰（本周不上）的规则两种样式一致。
+ * 起止时间取课程色。有背景图时课程色板固定浅色板；其中深色页另走主次双档——课程名取
+ * 浅色板原色（鲜亮），教师/地点同色 [CardFrostFreshMetaAlpha] 透明度（弱一档），浅色页
+ * 维持反板压暗配方；卡底预混底色仍随页面深浅。整卡置灰（本周不上）的规则两种样式一致。
  *
  * 自上而下：开始时间（竖条同色）→ 课程名 → 教师 → @楼名 房间，底部对齐结束时间。
  * 卡高不足时按「结束时间 → 开始时间」的顺序收起（阈值见 [cardContentHeightDp]）：
@@ -376,8 +381,8 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
  * 轻墨、深 [CardFrostSecondaryInkAlphaDark] 近白墨）——照片明暗不可控，固定灰阶 `secondaryText`
  * 会随照片明暗失真（浅色暗部糊掉、深色整体过暗）。
  * 不再逐卡 Haze 实时采样模糊（见 ScheduleBackgroundBlur.kt）。纱色：「简约高级」沿用
- * 主题白/黑纱（18%）；「明快清新」改取当前板课程色（置灰卡随 [barColor] 变灰纱），
- * 浓度加深一档（[CardFrostCourseTintAlpha]）。位图未就绪（低版本/烘焙中）时只保留
+ * 主题白/黑纱（18%）；「明快清新」改取课程色（有背景图时固定浅色板；置灰卡随 [barColor]
+ * 变灰纱），浓度 [CardFrostCourseTintAlpha]。位图未就绪（低版本/烘焙中）时只保留
  * 半透明卡底，与旧版低版本不启用模糊的行为一致。
  *
  * [cornerRadius] = 卡片圆角（个性化页「课程卡片圆角」滑条，经 CourseGrid 下传）：走
@@ -402,15 +407,24 @@ fun CourseCard(
     val inactiveColor = MaterialTheme.freshColors.negative
     val dark = MaterialTheme.isDarkTheme
     val freshStyle = style == ScheduleCardStyle.BrightFresh
+    // 明快清新 + 背景图：课程色板固定浅色板（不随页面深浅换深色板）——照片上的磨砂卡
+    // 深浅不可控，深色板文字过暗；卡底预混底色仍随页面深浅
+    val paletteDark = if (freshStyle && frost != null) false else dark
+    // 明快清新 + 背景图 + 深色页：课程文字专用主次双档——标题取浅色板原色（鲜亮），
+    // 教师/地点同色降透明度弱一档；浅色页维持原配方（标题反板压暗）
+    val frostDarkPage = freshStyle && frost != null && dark
     val barColor = if (course.active) {
-        course.color.barColor(dark)
+        course.color.barColor(paletteDark)
     } else {
         inactiveColor
     }
-    // 教师/地点：明快清新取当前板课程色（与起止时间同色），原作维持次级文字色；置灰卡恒 negative；
-    // 原作 + 背景图时改主题墨色透明度（浅 36% / 深 75%）——照片明暗不可控，固定灰阶会随照片失真
+    // 教师/地点：明快清新取课程色（与起止时间同色；有背景图时固定浅色板，深色页再取
+    // 主次双档的「次」档透明度），原作维持次级文字色；置灰卡恒 negative；
+    // 原作 + 背景图时改主题墨色透明度（浅 36% / 深 75%）——照片明暗不可控，
+    // 固定灰阶会随照片失真
     val secondaryColor = when {
         !course.active -> inactiveColor
+        frostDarkPage -> barColor.copy(alpha = CardFrostFreshMetaAlpha)
         freshStyle -> barColor
         frost != null -> MaterialTheme.colorScheme.onSurface.copy(
             alpha = if (dark) CardFrostSecondaryInkAlphaDark else CardFrostSecondaryInkAlphaLight,
@@ -425,9 +439,10 @@ fun CourseCard(
         null
     }
     // 课程名：明快清新取反板课程色（浅色主题用深色板、深色主题用浅色板）后再同比压暗一档，
-    // 保证彩色卡底上足够沉、可读
+    // 保证彩色卡底上足够沉、可读；有背景图的深色页改取浅色板原色（主次双档的「主」档，最鲜亮）
     val nameColor = when {
         !course.active -> inactiveColor
+        frostDarkPage -> barColor
         freshStyle -> course.color.barColor(dark = !dark).darkened(ScheduleCardTitleDim)
         else -> MaterialTheme.colorScheme.onSurface
     }
@@ -526,7 +541,7 @@ fun CourseCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .background(alternate.barColor(dark)),
+                        .background(alternate.barColor(paletteDark)),
                 )
             }
         }
