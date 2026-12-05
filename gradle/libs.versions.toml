@@ -17,7 +17,12 @@ activityCompose = "1.13.0"
 # 2.4.21 为当前最新稳定（2.5 仍 Beta1）；官方兼容窗 Gradle ≤9.7.0、AGP ≤9.3.1，
 # 本项目 AGP 9.4.1 超一个小版本（官方允许）；实测构建/测试通过、产物 metadata 2.4.0。
 kotlin = "2.4.21"
-composeBom = "2026.09.00"
+# BOM 2026.12.00（2026-12-02 发布）统一 compose 1.13.1 / material3 1.5.0；
+# backdrop 2.0.2 的 Android 产物硬依赖 compose 1.13.0，故随 backdrop 同步升级，
+# 避免 ui/foundation 被传递拉升而 material3 停留在旧 BOM 的混版。
+# backdrop 2.0.2 的 AAR 元数据要求 compileSdk ≥ 37.2（compose 1.13.1 要求 37.1），
+# 四个模块已配 minorApiLevel = 2
+composeBom = "2026.12.00"
 # 1.2.0 为当前稳定版（1.3.0 仍是 alpha）。首页「今日课程」小组件用：Glance 与项目同为
 # Compose 声明式布局；取色/字号经 ui/theme/WidgetTheme 从既有 colorScheme / FreshColors /
 # FreshTextTokens 派生，widget 侧不另立色板或字号。不引入 glance-material3（不用 M3 动态色）。
@@ -26,8 +31,9 @@ composeBom = "2026.09.00"
 glance = "1.2.0"
 # 2.2.0 为当前最新稳定（2026-12-02 发布）。2.0 起拆分为 haze（核心基础设施）+
 # haze-blur（内置 Blur）；2.2.0 与 2.1.0 同为 Kotlin 2.4.21 / Compose Multiplatform
-# 1.12.2 编译（其 androidx.compose.ui 传递依赖为 1.12.1，与项目 Kotlin 2.4.21、
-# Compose BOM 2026.09.00 对齐；haze-blur 保留 androidx.collection 1.7.0 传递，
+# 1.12.2 编译（其 androidx.compose.ui 传递依赖为 1.12.1，需项目 Kotlin ≥2.4.21；
+# 项目 Compose BOM 2026.12.00 的 compose 1.13.1 向前兼容 1.12.2 编译产物；
+# haze-blur 保留 androidx.collection 1.7.0 传递，
 # 核心 haze 在 2.2.0 才移除它）。注意 HazeBlurStyle { } 按 identity 比较（2.0.1 为值
 # 比较），Style 必须在组合期 remember；滚动进度等动态值以 State 传入、在 Style 块内读，
 # 不再作为 remember key（见 HazeBlurStyles.kt / ScheduleScreen.blurProgressState）；
@@ -42,11 +48,15 @@ kotlinxSerialization = "1.11.0"
 # Shapes 1.2.1 由 Kotlin 2.4 编译（元数据 2.4.0），需项目 Kotlin ≥2.3 才能读取；
 # 项目已升级 Kotlin 2.4.21，跟进最新稳定版（API 与 1.2.0 相同，仅依赖版本不同）。
 kyantShapes = "1.2.1"
-# Backdrop 2.0.1（AndroidLiquidGlass 的 CMP 正式版）为当前最新稳定（2026-08-26 发布），
-# 由 Kotlin 2.4.x / Compose Multiplatform 1.12.x 编译，与本项目的
-# Kotlin 2.4.21、BOM 2026.09.00 对齐。仅用于底部导航栏玻璃样式（NavGlassPreferences 开关）；
+# Backdrop 2.0.2（AndroidLiquidGlass 的 CMP 正式版）为当前最新稳定（2026-12-02 发布），
+# 由 Kotlin 2.4.21 / Compose Multiplatform 1.13.0 编译。Android 产物硬依赖
+# androidx.compose.ui:ui 1.13.0，故与 Compose BOM 2026.12.00（compose 1.13.1 /
+# material3 1.5.0）一起升级，避免 ui/foundation 被传递拉到 1.13.0 而 material3
+# 停在旧 BOM 的混版。2.0.2 变更：Compose 1.13 适配、uneven 圆角 SDF 修复、
+# RuntimeShader 颜色 uniform 改用 extended sRGB，无公开 API 变更。
+# 仅用于底部导航栏玻璃样式（NavGlassPreferences 开关）；
 # Android 端 lens 折射需 API 33+、blur 需 API 31+，低版本由调用侧门控回退原实现。
-backdrop = "2.0.1"
+backdrop = "2.0.2"
 # Coil 3.6.3 为当前最新稳定。仅用于日程页背景/图片网格的本地加载（file 模型），
 # 不引入 coil-network-*；AsyncImage 按测量尺寸解码，网格缩略图不会全尺寸进内存
 coil = "3.6.3"
@@ -62,9 +72,10 @@ androidxExifInterface = "1.4.2"
 # 兜底整次调用——这两样 HttpURLConnection 都给不了，原生链路必须有。
 okhttp = "5.5.1"
 # AI 对话气泡的 Markdown 渲染（mikepenz/multiplatform-markdown-renderer，Apache-2.0）。
-# 0.46.0（2026-10-13）由 Kotlin 2.4.21 与 Compose Multiplatform 1.12.1 构建，与项目
-# Kotlin 2.4.21、Compose BOM 2026.09.00（androidx compose 1.12.1）精确对齐，无元数据/
-# ABI 版本错配。m3 变体对 material3 是 compileOnly，运行时由本项目已引入的 androidx
+# 0.46.0（2026-10-13，当前最新）由 Kotlin 2.4.21 与 Compose Multiplatform 1.12.1 构建，
+# 项目 Kotlin 2.4.21 可读其元数据；BOM 升 2026.12.00 后 androidx compose 1.13.1 与
+# material3 1.5.0 向前兼容其 1.12.1 编译产物。m3 变体对 material3 是 compileOnly，
+# 运行时由本项目已引入的 androidx
 # material3 提供；只取 Android 变体，无需 Compose Multiplatform Gradle 插件。
 # GFM 解析器为 org.jetbrains:markdown（表格/任务列表/自动链接/GitHub alerts 均支持）。
 markdownRenderer = "0.46.0"

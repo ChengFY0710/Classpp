@@ -8,7 +8,10 @@ plugins {
 android {
     namespace = "com.fangyi.classpp"
     compileSdk {
-        version = release(37)
+        // backdrop 2.0.2 要求 compileSdk ≥ 37.2（compose 1.13.1 要求 37.1），四个模块同口径
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
