@@ -511,17 +511,11 @@ button {
   line-height: var(--lh-16);
 }
 
-.footer-meta {
-  margin-top: var(--sp-12);
-  color: var(--secondary-grey);
-  font-size: var(--fs-12);
-}
-
 .footer-links {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-16);
-  margin-top: var(--sp-16);
+  margin-top: var(--sp-12);
 }
 
 .footer-links a {

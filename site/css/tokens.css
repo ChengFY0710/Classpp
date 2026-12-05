@@ -229,7 +229,7 @@
   --aurora-amber-4: light-dark(var(--aurora-amber-4-light), var(--aurora-amber-4-dark));
 
   /* ===== 字体 ===== */
-  --font-ui: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+  --font-ui: "MiSans", "MiSans VF", system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Noto Sans Mono", monospace;
   --font-display: "Source Han Serif Heavy Subset", "Songti SC", serif;
   --fs-11: 0.6875rem;

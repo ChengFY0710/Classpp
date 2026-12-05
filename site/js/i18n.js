@@ -24,7 +24,6 @@ window.__I18N__ = {
     'hero.cta2': 'See the design',
     'hero.chip1': 'Android 7.0+',
     'hero.chip2': 'v1.0.0',
-    'hero.chip3': 'PolyForm Noncommercial 1.0.0',
     'hero.chip4': 'No ads, no analytics',
     'hero.altDay': 'Agenda screen with calendar, class alert card and timeline',
     'hero.altWeek': 'Weekly timetable with a blurred top bar over a background image',
@@ -216,21 +215,17 @@ window.__I18N__ = {
     'privacy.b3': 'AI chats send your messages, images and timetable or to-do context to the provider you chose',
     'privacy.b4': 'Registrar sync, Wakeup import and the remote school list reach the corresponding third-party services',
     'privacy.b5': 'Calendar, alarm and notification permissions are only used for to-do reminders',
-    'privacy.b6': 'PolyForm Noncommercial 1.0.0 allows non-commercial use, modification and distribution, and forbids any commercial use',
-    'privacy.b7': 'A personal open-source project, not security audited, provided as is, you use it at your own risk',
 
     'download.title': 'Install it now',
-    'download.lead': 'Classpp v1.0.0 · Android 7.0+ · package com.fangyi.classpp',
+    'download.lead': 'Classpp v1.0.0 · Android 7.0+',
     'download.cta': 'Go to GitHub Releases',
     'download.cta2': 'See all releases',
     'download.qq': 'QQ group',
     'download.mail': 'Author email',
     'download.repo': 'Repository',
 
-    'footer.thanks': 'Thanks to haze, Cresto, Shapes, AndroidLiquidGlass, Coil, multiplatform-markdown-renderer, the Shiguang repository, Fluent Icons and Source Han Serif',
-    'footer.links': 'License and disclaimer',
-    'footer.license': 'PolyForm Noncommercial 1.0.0',
-    'footer.disclaimer': 'Disclaimer',
+    'footer.thanks': 'Icons from Fluent Icons (MIT), display numerals set in Source Han Serif (SIL OFL)',
+    'footer.links': 'Related links',
     'footer.repo': 'GitHub repository'
   }
 };

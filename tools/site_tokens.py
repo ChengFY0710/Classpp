@@ -491,9 +491,9 @@ def render() -> str:
     lines.append("")
     lines.append("  /* ===== 字体 ===== */")
     lines.append(
-        '  --font-ui: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", '
-        '"PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", '
-        '"Microsoft YaHei UI", "Noto Sans SC", sans-serif;'
+        '  --font-ui: "MiSans", "MiSans VF", system-ui, -apple-system, '
+        '"Segoe UI Variable Text", "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", '
+        '"Noto Sans CJK SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;'
     )
     lines.append(
         '  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, '
