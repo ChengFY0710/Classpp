@@ -168,8 +168,6 @@ fun PopupMenuCard(
         } else {
             null
         },
-        // 菜单锚点离卡近、向锚点外溢极小：开启采样补偿（反向缩放），折射与背景 1:1
-        compensateGlassSampling = true,
         modifier = modifier,
         blurOrigin = blurOrigin,
         // 菜单卡单独调过的毛玻璃（默认配方 12dp + 60%，见 hazeCardStyle）

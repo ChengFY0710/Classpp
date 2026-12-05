@@ -405,18 +405,12 @@ fun Modifier.popupMotionScale(
  * 图层坐标 = 卡面 + 四周留白）指向同一个物理点：两边锚点相差一圈 padding 平移。
  *
  * 玻璃材质（[glassStyle] 与 [hazeState] 均非空）：[Modifier.hazeGlass] 作为卡面子层
- * （白底之上、内容之下）。采样补偿按弹层单独开关（[compensateGlassSampling]）：
- * - false（默认，周数弹窗）：玻璃随卡壳一起缩放、不做反向缩放——材质轮廓与卡壳同帧
- *   一致、动画期间始终铺满卡片；代价是缩放期间玻璃采样与真实背景同倍率错位。周数弹窗
- *   的缩放锚点在卡外（胶囊中心），缩小时可见卡片朝锚点方向伸出最终卡面；玻璃若钉在
- *   最终几何补采样，伸出的那截就盖不住（露出卡底无模糊 + 玻璃边界形成细亮边）——
- *   玻璃材质无法像毛玻璃那样扩采快照，故以边界贴合优先；
- * - true（菜单卡）：按 [blurScale] 绕 [blurOrigin] 反向缩放，外层缩放 × 本层 = 恒等，
- *   采样与真实背景 1:1 对位；菜单锚点离卡近、向锚点外溢极小，可接受该取舍。
- * 边光（rim / specular / ambient）常亮、随卡壳一起缩放（不做渐入）：补偿模式下玻璃层
- * 被钉在最终几何，rim 位于最终卡缘、生长段被卡壳 clip 裁掉，随卡面收拢自然显现；
- * 非补偿模式下边光随卡缩放。Haze 的 edgeOutline 画在形状外侧会被卡壳 clip 裁掉，
- * 轮廓描边由卡壳自绘。
+ * （白底之上、内容之下），**随卡壳一起缩放、不做采样补偿**——材质轮廓与卡壳同帧一致、
+ * 动画期间始终铺满卡片；代价是缩放期间玻璃采样与真实背景同倍率错位（玻璃里的背景随卡
+ * 缩放），但各弹层行为一致、无后段突跳。历史原因：补偿只能覆盖生长段（s < 1），果冻
+ * 回弹段（s > 1）仍是未补偿的——半程补偿会让背景在后段突然开始滑动，观感反而更差。
+ * 边光（rim / specular / ambient）常亮、随卡壳一起缩放。Haze 的 edgeOutline 画在
+ * 形状外侧会被卡壳 clip 裁掉，轮廓描边由卡壳自绘。
  *
  * [propagateMinConstraints]：卡被外部 modifier 撑宽时内容至少跟着撑满（Surface 同款
  * 行为），玻璃模式菜单卡依赖它，换壳时不能丢。
@@ -431,7 +425,6 @@ fun PopupGlassCard(
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
     glassStyle: GlassStyle? = null,
-    compensateGlassSampling: Boolean = false,
     blurOrigin: (Size) -> TransformOrigin = { TransformOrigin(0f, 0f) },
     blurStyle: HazeBlurStyle = hazeCardStyle(),
     blurScale: () -> Float = { 1f },
@@ -485,21 +478,11 @@ fun PopupGlassCard(
             )
         }
         if (hazeState != null && glassStyle != null) {
-            // 玻璃材质子层：默认随卡壳缩放；开启补偿的弹层（菜单）在生长段反向缩放，
-            // 使外层缩放 × 本层 = 恒等，采样与真实背景 1:1（见上方 KDoc 玻璃段落）
+            // 玻璃材质子层：随卡壳一起缩放，不做反向缩放/采样补偿（理由见上方 KDoc
+            // 玻璃段落）：材质轮廓与卡壳同帧一致、动画期间铺满卡片
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .graphicsLayer {
-                        if (compensateGlassSampling) {
-                            val s = blurScale().coerceAtLeast(0.1f)
-                            if (s < 1f) {
-                                scaleX = 1f / s
-                                scaleY = 1f / s
-                                transformOrigin = blurOrigin(size)
-                            }
-                        }
-                    }
                     .hazeGlass(
                         input = hazeSources(hazeState),
                         style = glassStyle,
