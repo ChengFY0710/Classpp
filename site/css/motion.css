@@ -1,0 +1,63 @@
+/* 滚动渐显、视差与动效降级 */
+
+html.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(var(--blur-reveal-offset)) scale(var(--blur-reveal-scale));
+  filter: blur(var(--blur-reveal-blur));
+  transition: opacity var(--dur-blur-in) var(--ease-standard),
+    transform var(--dur-blur-in) var(--ease-standard),
+    filter var(--dur-blur-in) var(--ease-standard);
+  transition-delay: calc(var(--i, 0) * 60ms);
+}
+
+html.js [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* 视差由 app.js 写入 transform，只动 transform 不动布局 */
+[data-parallax] {
+  will-change: transform;
+}
+
+/* hero 侧屏下沉的偏移用独立 translate 属性，避免与渐显的 transform 冲突 */
+.hero-devices .device-side {
+  translate: 0 clamp(12px, 2vw, 32px);
+}
+
+/* 模糊浮现与文字交叉模糊由 demo.js 用 WAAPI 播放 */
+
+/* ?reveal=off 关闭滚动渐显，供截图核对与打印使用 */
+html.no-reveal [data-reveal] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  html.js [data-reveal] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: opacity 120ms linear;
+  }
+
+  [data-parallax] {
+    transform: none !important;
+  }
+
+  .aurora-blob,
+  .live-progress {
+    animation: none !important;
+  }
+
+  .hero-devices .device-side {
+    translate: none;
+  }
+}
