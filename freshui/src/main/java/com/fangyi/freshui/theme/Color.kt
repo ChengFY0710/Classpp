@@ -139,6 +139,14 @@ val DarkNegative = Color(0xFF666666)
 val HazeTint = Color.White
 val DarkHazeTint = Color.Black
 
+/** 玻璃材质高光描边（PopupGlassCard 卡内自绘）：浅色白 50% 提亮，深色黑 20% 轻压边 */
+val GlassHighlightOutline = Color(0x80FFFFFF)
+val DarkGlassHighlightOutline = Color(0x33000000)
+
+/** 玻璃 rim 光带强度载体：Haze rim 颜色固定白、只取 alpha 作强度；深色透明 = 关闭 */
+val GlassRimHighlight = Color(0xB3FFFFFF)
+val DarkGlassRimHighlight = Color.Transparent
+
 // ===== 深色模式 =====
 // 与浅色同构的冷灰阶梯：Background 最深、Surface（卡片）亮一档、容器再亮——
 // 对应浅色「页面灰底 → 白卡」的层级关系反转。Primary 提亮为 #479CFF，

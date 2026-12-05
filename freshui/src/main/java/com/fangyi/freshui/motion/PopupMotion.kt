@@ -42,7 +42,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import com.fangyi.freshui.effect.hazeCardStyle
 import com.fangyi.freshui.effect.hazeSources
-import com.fangyi.freshui.theme.isDarkTheme
+import com.fangyi.freshui.theme.freshColors
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -79,13 +79,11 @@ private const val BlurSnapshotOverscanFactor = 2f
 private val BlurSnapshotOverscan = (PopupJellyPeakScale - 1f) * BlurSnapshotOverscanFactor
 
 /**
- * 玻璃高光描边颜色与线宽：浅色白色提亮、深色黑色压边，均以 alpha 叠在玻璃面上——
- * 暗背景上提亮 / 亮背景上淡出，形成随背景感知变化的高光轮廓。
- * Haze 的 edgeOutline 是固定色、且画在形状外侧，会被卡壳 clip 裁掉，故由
- * [PopupGlassCard] 在卡内自绘。深浅跟随 [com.fangyi.freshui.theme.isDarkTheme]（应用内主题）。
+ * 玻璃高光描边的线宽：颜色取主题令牌 `freshColors.glassHighlightOutline`
+ * （浅白 50% / 深黑 20%），以 alpha 叠在玻璃面上——暗背景提亮、亮背景淡出，
+ * 形成随背景感知变化的高光轮廓。Haze 的 edgeOutline 是固定色、且画在形状外侧，
+ * 会被卡壳 clip 裁掉，故由 [PopupGlassCard] 在卡内自绘。
  */
-private val GlassHighlightOutlineLight = Color.White.copy(alpha = 0.5f)
-private val GlassHighlightOutlineDark = Color.Black.copy(alpha = 0.2f)
 private val GlassHighlightOutlineWidth = 1.dp
 
 /** 进场上升段的阻尼比：0.64 → 过冲约 7% 步长（峰值 ≈1.05，与 [PopupJellyPeakScale] 对齐） */
@@ -406,14 +404,15 @@ fun Modifier.popupMotionScale(
  * 胶囊中心长出」）。恒等变换要求它与宿主缩放图层（[popupMotionScale] 的 origin，
  * 图层坐标 = 卡面 + 四周留白）指向同一个物理点：两边锚点相差一圈 padding 平移。
  *
- * 玻璃材质（[glassStyle] 与 [hazeState] 均非空）：不再挂独立毛玻璃子层，
- * [Modifier.hazeGlass] 直接画在卡壳上（白底之上、内容之下）——玻璃是卡面材质，
- * rim / 边缘光 / 折射轮廓必须与卡壳同帧一致；反向缩放会让材质轮廓在进场缩放中与卡壳
- * 错位，故玻璃路径不参与 [blurScale] / [blurOrigin] 的反向缩放与扩采快照（两者只服务
- * 毛玻璃路径）。缩放期间采样与真实背景的轻微错位由 Haze 的屏幕坐标定位与短程动画承担。
- * 玻璃路径另在卡内自绘一条半透明描边（浅色白色 / 深色黑色，叠在玻璃面上）：
- * Haze 的 edgeOutline 只接受固定色且画在形状外侧，会被卡壳 clip 裁掉，内描边是
- * 等效的高光轮廓做法。[glassStyle] 由调用方 remember（Style 按 identity 比较）。
+ * 玻璃材质（[glassStyle] 与 [hazeState] 均非空）：[Modifier.hazeGlass] 作为卡面子层
+ * （白底之上、内容之下）。采样补偿与毛玻璃路径同理、形态不同：生长段（[blurScale] < 1）
+ * 按 1/s 绕 [blurOrigin] 反向缩放，外层缩放 × 本层 = 恒等，折射 / 模糊采样与真实背景
+ * 1:1 对位，玻璃形状放大后由卡壳 clip 裁回，轮廓在收尾自然显形；果冻回弹段（s > 1）
+ * 保持随卡壳缩放——玻璃材质无法像毛玻璃那样扩采快照，反向缩放会在卡缘留下未覆盖的
+ * 白圈，故该段容忍 ≤5% 的采样偏斜（短促收尾瞬态）。玻璃路径另在卡内自绘一条半透明
+ * 描边（浅色白色 / 深色黑色，叠在玻璃面上）：Haze 的 edgeOutline 只接受固定色且画在
+ * 形状外侧，会被卡壳 clip 裁掉，内描边是等效的高光轮廓做法。[glassStyle] 由调用方
+ * remember（Style 按 identity 比较）。
  *
  * [propagateMinConstraints]：卡被外部 modifier 撑宽时内容至少跟着撑满（Surface 同款
  * 行为），玻璃模式菜单卡依赖它，换壳时不能丢。
@@ -436,9 +435,8 @@ fun PopupGlassCard(
     propagateMinConstraints: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    // 高光描边深浅跟随应用内主题（MaterialTheme.isDarkTheme，含手动深色覆盖）
-    val highlightOutlineColor =
-        if (MaterialTheme.isDarkTheme) GlassHighlightOutlineDark else GlassHighlightOutlineLight
+    // 高光描边颜色取主题令牌：浅色白 50% / 深色黑 20%（见 FreshColors.glassHighlightOutline）
+    val highlightOutlineColor = MaterialTheme.freshColors.glassHighlightOutline
     Box(
         propagateMinConstraints = propagateMinConstraints,
         modifier = modifier
@@ -448,20 +446,7 @@ fun PopupGlassCard(
                 this.shadowElevation = shadowElevation.toPx() * blurProgress()
                 this.spotShadowColor = spotShadowColor
             }
-            .background(MaterialTheme.colorScheme.surface)
-            .then(
-                // 玻璃材质直接作为卡面材质绘制（白底之上、内容之下），随卡壳一起缩放；
-                // 不反向缩放的理由见上方 KDoc 玻璃段落
-                if (hazeState != null && glassStyle != null) {
-                    Modifier.hazeGlass(
-                        input = hazeSources(hazeState),
-                        style = glassStyle,
-                        performanceMode = HazePerformanceMode.Balanced,
-                    )
-                } else {
-                    Modifier
-                },
-            ),
+            .background(MaterialTheme.colorScheme.surface),
     ) {
         if (hazeState != null && glassStyle == null) {
             // 白卡毛玻璃（跨 Popup 窗口采样宿主页面 hazeSource）。独立子层 + 反向缩放
@@ -490,6 +475,27 @@ fun PopupGlassCard(
                     .hazeBlur(
                         input = hazeSources(hazeState),
                         style = blurStyle,
+                        performanceMode = HazePerformanceMode.Balanced,
+                    ),
+            )
+        }
+        if (hazeState != null && glassStyle != null) {
+            // 玻璃材质子层（理由见上方 KDoc 玻璃段落）：生长段反向缩放补偿采样，
+            // 使外层缩放 × 本层 = 恒等；回弹段不补偿，避免卡缘白圈
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        val s = blurScale().coerceAtLeast(0.1f)
+                        if (s < 1f) {
+                            scaleX = 1f / s
+                            scaleY = 1f / s
+                            transformOrigin = blurOrigin(size)
+                        }
+                    }
+                    .hazeGlass(
+                        input = hazeSources(hazeState),
+                        style = glassStyle,
                         performanceMode = HazePerformanceMode.Balanced,
                     ),
             )

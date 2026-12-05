@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.theme.freshColors
-import com.fangyi.freshui.theme.isDarkTheme
 import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 import dev.chrisbanes.haze.glass.GlassOptics
 import dev.chrisbanes.haze.glass.GlassStyle
@@ -32,12 +31,11 @@ import dev.chrisbanes.haze.glass.OpticalSizeValue
  *   光学提亮，浓度过高会把折射与 rim 盖没，菜单可读性由卡壳不透明底色兜底；
  * - 描边：显式关掉 regular 内置的黑色 edgeOutline 与 edgeShadow（透明 + 0dp），
  *   轮廓描边由卡壳（PopupGlassCard）自绘：浅色白、深色黑；
- * - 轮廓高光：浅色保留 rimHighlight 绕四边（sides = 1，regular 只亮上下边），
- *   与自绘白色描边形成高光轮廓；深色关闭白色 rim（rim 颜色固定白，无法变黑），
- *   轮廓只由自绘的黑色描边表达——否则白色光带会把黑描边盖成「白色描边」。
- *   rim / specular 颜色由 Haze 固定为白色，只能调强度、宽度与亮边分布；
- *   方向性柔光再按 backdrop 的默认观感调校：specularExponent 24 → 10（光斑更宽更柔）、
- *   lightPosition 移到左上形成斜向反光。
+ * - 轮廓高光：rimHighlight 绕四边（sides = 1，regular 只亮上下边），强度取主题令牌
+ *   `freshColors.glassRimHighlight` 的 alpha——浅色 70%，深色 0（关闭白色光带）。
+ *   深色的轮廓只由卡壳自绘的黑色描边表达：rim 颜色被 Haze 固定为白色、无法变黑，
+ *   开着白 rim 会把黑描边盖成「白色描边」。specular 同为固定白色，只能调强度与方向：
+ *   specularExponent 24 → 10（光斑更宽更柔）、lightPosition 移到左上形成斜向反光。
  *
  * 同 [hazeTopBarStyle]：haze-glass 的 Style 按 identity（合并后按各部分）比较，
  * 每次重组新建会让效果重解析，必须 remember；参数变化才重建。
@@ -49,8 +47,8 @@ fun menuGlassStyle(
     cornerRadius: Dp = 16.dp,
 ): GlassStyle {
     val glassTint = MaterialTheme.freshColors.hazeTint
-    val isDark = MaterialTheme.isDarkTheme
-    return remember(blurRadius, tintAlpha, cornerRadius, glassTint, isDark) {
+    val glassRim = MaterialTheme.freshColors.glassRimHighlight
+    return remember(blurRadius, tintAlpha, cornerRadius, glassTint, glassRim) {
         GlassStyle.regular.then {
             shape(ContinuousRoundedCornerShape(cornerRadius))
             optics { copy(blurRadius = OpticalSizeValue.Fixed(blurRadius)) }
@@ -58,14 +56,8 @@ fun menuGlassStyle(
             // 去掉黑色描边与暗边，轮廓描边由卡壳自绘（浅色白 / 深色黑）
             edgeOutline(Color.Transparent, 0.dp)
             edgeShadow(Color.Transparent)
-            if (isDark) {
-                // 深色关闭白色 rim：轮廓交给深色下自绘的黑色描边，
-                // 否则白色光带叠在边缘，观感仍是「白色描边」
-                rimHighlight(0f, 0.dp, sides = 0f)
-            } else {
-                // 白色轮廓高光绕四边（Haze 颜色固定白，不可配；regular 默认只亮上下边）
-                rimHighlight(0.7f, 1.5.dp, sides = 1f)
-            }
+            // 白色轮廓高光绕四边：强度取令牌 alpha（浅 70% / 深 0，深色关闭白 rim）
+            rimHighlight(glassRim.alpha, 1.5.dp, sides = 1f)
             // 方向性柔光对齐 backdrop 的 Highlight.Default：
             // 默认 24 的光斑太锐，降到 10 沿边铺开；光源移左上形成斜向反光
             specularExponent(10f)
