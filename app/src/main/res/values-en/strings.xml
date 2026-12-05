@@ -3,6 +3,7 @@
     <string name="week_format">Week %1$d</string>
     <string name="cd_edit_schedule">Edit or switch schedule</string>
     <string name="cd_settings">Settings</string>
+    <string name="cd_more">More</string>
     <string name="cd_day_chat">Chat</string>
     <string name="nav_schedule">Schedule</string>
     <string name="nav_timetable">Timetable</string>
@@ -504,10 +505,15 @@
     <string name="default_home_page_desc">Page opened when the app starts</string>
     <!-- Timetable (Personalization) -->
     <string name="section_schedule">Timetable</string>
+    <!-- Timetable appearance sheet (opened from the Timetable top bar "More" menu) -->
+    <string name="schedule_appearance">Timetable appearance</string>
     <string name="card_height_label">Course card height</string>
     <string name="card_height_desc">Scales with each class period\'s length</string>
     <string name="card_height_default">Default</string>
     <string name="card_height_value">%1$d%%</string>
+    <string name="card_corner_label">Course card corner radius</string>
+    <string name="card_corner_desc">Larger values look rounder</string>
+    <string name="card_corner_value">%1$d dp</string>
     <string name="show_teacher">Show teacher</string>
     <string name="show_grid_lines">Show grid lines</string>
     <string name="schedule_card_style">Timetable style</string>
