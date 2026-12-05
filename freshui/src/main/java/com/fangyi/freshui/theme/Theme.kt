@@ -106,6 +106,19 @@ data class FreshColors(
      */
     val glassRimHighlight: Color,
     /**
+     * 玻璃材质染纱（含 alpha）：浅 = 白 50% 奶白，深 = 黑 65%（加深，玻璃压出纯黑观感）。
+     */
+    val glassTint: Color,
+    /**
+     * 玻璃 specular 强度载体：Haze 的 specular 固定白，只取本色的 alpha 作强度。
+     * 浅 = 48%（与内建浅色预设同值），深 = 20%（压暗白光）。
+     */
+    val glassSpecular: Color,
+    /**
+     * 玻璃 ambient 响应强度载体：浅 = 15%（与内建浅色预设同值），深 = 4%。
+     */
+    val glassAmbient: Color,
+    /**
      * 置灰规范色（需求 7）：本周不上的课等「刻意弱化」场景。
      * 浅色 = 卡片底 #CBCBCB；深色卡底上取更暗的灰，保持同等弱化的视觉强度。
      */
@@ -154,6 +167,9 @@ private val LightFreshColors = FreshColors(
     hazeTint = HazeTint,
     glassHighlightOutline = GlassHighlightOutline,
     glassRimHighlight = GlassRimHighlight,
+    glassTint = GlassTint,
+    glassSpecular = GlassSpecular,
+    glassAmbient = GlassAmbient,
     negative = Negative,
     switchDisabled = SwitchDisabled,
     bottomSheetColor = BottomSheetColor,
@@ -180,6 +196,9 @@ private val DarkFreshColors = FreshColors(
     hazeTint = DarkHazeTint,
     glassHighlightOutline = DarkGlassHighlightOutline,
     glassRimHighlight = DarkGlassRimHighlight,
+    glassTint = DarkGlassTint,
+    glassSpecular = DarkGlassSpecular,
+    glassAmbient = DarkGlassAmbient,
     negative = DarkNegative,
     switchDisabled = DarkSwitchDisabled,
     bottomSheetColor = DarkBottomSheetColor,

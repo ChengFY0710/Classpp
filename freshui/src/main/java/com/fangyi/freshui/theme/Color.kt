@@ -147,6 +147,18 @@ val DarkGlassHighlightOutline = Color(0x33000000)
 val GlassRimHighlight = Color(0xB3FFFFFF)
 val DarkGlassRimHighlight = Color.Transparent
 
+/** 玻璃材质染纱（含 alpha）：浅色白 50% 奶白，深色黑 65% ——比磨砂黑纱更实，压出纯黑观感 */
+val GlassTint = Color(0x80FFFFFF)
+val DarkGlassTint = Color(0xA6000000)
+
+/** 玻璃 specular 强度载体：浅色白 48%（regularLight 同值），深色白 20%（压暗白光） */
+val GlassSpecular = Color(0x7AFFFFFF)
+val DarkGlassSpecular = Color(0x33FFFFFF)
+
+/** 玻璃 ambient 响应强度载体：浅色白 15%（regularLight 同值），深色白 4% */
+val GlassAmbient = Color(0x26FFFFFF)
+val DarkGlassAmbient = Color(0x0AFFFFFF)
+
 // ===== 深色模式 =====
 // 与浅色同构的冷灰阶梯：Background 最深、Surface（卡片）亮一档、容器再亮——
 // 对应浅色「页面灰底 → 白卡」的层级关系反转。Primary 提亮为 #479CFF，

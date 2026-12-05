@@ -134,10 +134,11 @@ data class PopupMenuSection(
  * （反向缩放绕同一点，两层相乘为恒等）。
  *
  * 材质：默认不透明白卡；开启「更高级的玻璃材质」且 API 31+ 时，[hazeState] 非空则白底
- * 之上叠 Haze 玻璃材质（haze-glass：折射 / rim / 边缘描边，16dp 连续圆角 + 50% 染色，
- * 见 [menuGlassStyle]）；开关关闭或低版本回退 Haze 毛玻璃（跨 Popup 窗口采样宿主页面的
- * hazeSource，样式 16dp + 70% tint，为菜单卡单独调过的值）；null（如 @Preview）退化为
- * 不透明白卡。宿主 [com.fangyi.freshui.component.PopupMenuPopup]
+ * 之上叠 Haze 玻璃材质（haze-glass：折射 / rim / 边缘描边，16dp 连续圆角，染纱取
+ * 令牌：浅色白 50% / 深色黑 65%，见 [menuGlassStyle]）；开关关闭或低版本回退 Haze
+ * 毛玻璃（跨 Popup 窗口采样宿主页面的 hazeSource，样式 16dp + 70% tint，为菜单卡
+ * 单独调过的值）；null（如 @Preview）退化为不透明白卡。宿主
+ * [com.fangyi.freshui.component.PopupMenuPopup]
  * 退场全程保持活采样（防护约定见其 KDoc 与 PopupActionGate），玻璃 / 毛玻璃不中途卸载。
  */
 @Composable
