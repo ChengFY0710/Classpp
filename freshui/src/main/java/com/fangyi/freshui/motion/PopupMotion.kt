@@ -35,6 +35,7 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import com.fangyi.freshui.effect.HazeGlassOutline
 import com.fangyi.freshui.effect.HazeGlassSurface
 import com.fangyi.freshui.effect.hazeCardStyle
 import com.fangyi.freshui.effect.hazeSources
@@ -253,7 +254,7 @@ class PopupMotionState internal constructor(
  * 组装卸载，动画完成回调与自身卸载存在竞态，极端时序下 currentState 停在 true、
  * 弹层（毛玻璃壳）会卡在屏幕上。
  *
- * 卡壳侧的分层契约（白底 + 毛玻璃不淡入、只淡内容、模糊反向缩放对位）见
+ * 卡壳侧的分层契约（白底 + 毛玻璃/玻璃不淡入、只淡内容、模糊反向缩放对位）见
  * [PopupGlassCard]；宿主侧的缩放/尾淡/锚点用 [popupMotionScale] 挂到弹层内容上。
  */
 @Composable
@@ -391,12 +392,16 @@ fun Modifier.popupMotionScale(
  * 图层坐标 = 卡面 + 四周留白）指向同一个物理点：两边锚点相差一圈 padding 平移。
  *
  * 玻璃材质（[glassStyle] 与 [hazeState] 均非空）：复用 `effect/HazeGlass.kt` 的
- * [com.fangyi.freshui.effect.HazeGlassSurface] 作为卡面子层（白底之上、内容之下，
- * 玻璃材质 + 自绘高光描边一次接好），**随卡壳一起缩放、不做采样补偿**——材质轮廓与
- * 卡壳同帧一致、动画期间始终铺满卡片；代价是缩放期间玻璃采样与真实背景同倍率错位
- * （玻璃里的背景随卡缩放），但各弹层行为一致、无后段突跳。历史原因：补偿只能覆盖
- * 生长段（s < 1），果冻回弹段（s > 1）仍是未补偿的——半程补偿会让背景在后段突然
- * 开始滑动，观感反而更差。边光（rim / specular / ambient）常亮、随卡壳一起缩放。
+ * [com.fangyi.freshui.effect.HazeGlassSurface] 作为卡面子层（白底之上、内容之下），
+ * 并做**形状跟卡的采样补偿**（[glassMotionCompensation]）：布局尺寸随缩放取 s × 卡面 +
+ * 1/s 反向缩放，两层相乘恒等——采样与真实背景全程 1:1（模糊不随缩放呼吸），同时子层
+ * 轮廓恰好铺满缩放后的卡面，rim / 折射边随卡缘走；静止 s = 1 与不补偿完全一致。
+ * 形状圆角由 [com.fangyi.freshui.effect.hazeGlassStyle] 的 cornerScale 逐帧取
+ * cornerRadius × s；自绘高光描边移出补偿层
+ * （[com.fangyi.freshui.effect.HazeGlassOutline]），随卡壳缩放、与卡缘始终重合。
+ * 历史：早期「生长段反向缩放、回弹段不补偿」在 s = 1 的半程切换点让背景由钉住转为
+ * 随卡滑动（02ee068d 回退），现方案全程恒等、无切换点；代价是动画期间玻璃子层逐帧
+ * 重测量、Haze 效果随尺寸逐帧重解析。边光（rim / specular / ambient）常亮。
  *
  * [propagateMinConstraints]：卡被外部 modifier 撑宽时内容至少跟着撑满（Surface 同款
  * 行为），玻璃模式菜单卡依赖它，换壳时不能丢。
@@ -462,12 +467,21 @@ fun PopupGlassCard(
             )
         }
         if (hazeState != null && glassStyle != null) {
-            // 玻璃材质子层（复用 effect/HazeGlass.kt）：随卡壳一起缩放、不做采样补偿
-            // （理由见上方 KDoc 玻璃段落）；玻璃材质 + 自绘高光描边由 surface 统一接线
+            // 玻璃材质子层（复用 effect/HazeGlass.kt）做形状跟卡的采样补偿：布局尺寸随
+            // 缩放取 s × 卡面 + 1/s 反向缩放，两层相乘恒等——采样与真实背景全程 1:1，
+            // 子层轮廓又恰好铺满缩放后的卡面（理由见上方 KDoc 玻璃段落）
             HazeGlassSurface(
                 input = hazeSources(hazeState),
                 shape = shape,
                 style = glassStyle,
+                modifier = Modifier
+                    .matchParentSize()
+                    .glassMotionCompensation(blurScale),
+                outlineColor = Color.Transparent,
+            )
+            // 描边不能留在补偿层内（1/s 反向缩放会丢掉卡壳的缩放），挂回随卡缩放的卡壳层
+            HazeGlassOutline(
+                shape = shape,
                 modifier = Modifier.matchParentSize(),
             )
         }
@@ -478,6 +492,42 @@ fun PopupGlassCard(
             content = content,
         )
     }
+}
+
+/**
+ * 玻璃材质的缩放采样补偿（[PopupGlassCard] 玻璃分支专用，**接在 matchParentSize 之后**）：
+ * 布局尺寸改为 s × 卡面，再以 1/s 绕左上角反向缩放。外层生长缩放 × 本层缩放 = 恒等——
+ * 玻璃采样与真实背景全程 1:1 对位（模糊不随缩放呼吸），同时子层在屏幕上的轮廓恰好
+ * 铺满缩放后的卡面（材质 rim / 折射边随卡缘走）。静止 s = 1 与不做补偿完全一致。
+ *
+ * 与毛玻璃快照方案的区别：毛玻璃没有轮廓，反向缩放 + 扩采即可；玻璃的轮廓画在自身
+ * 形状边界上，若布局尺寸固定，反向缩放会把轮廓钉死在静止位置（生长段被卡壳裁掉、
+ * 回弹段子层包不住卡面）。这里让布局尺寸逐帧跟随 s——只重测量一个叶节点，尺寸在
+ * 屏幕乘 1/s 后仍恒等，Haze 随尺寸逐帧重解析。形状圆角由 [hazeGlassStyle] 的
+ * `cornerScale` 逐帧取 cornerRadius × s 保持贴合；自绘描边由宿主挂回随卡缩放的图层
+ * （[HazeGlassOutline]）。
+ */
+private fun Modifier.glassMotionCompensation(scale: () -> Float): Modifier = layout { measurable, constraints ->
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight || width <= 0 || height <= 0) {
+        val placeable = measurable.measure(constraints)
+        layout(width.coerceAtLeast(0), height.coerceAtLeast(0)) { placeable.placeRelative(0, 0) }
+    } else {
+        val s = scale().coerceIn(0.1f, 2f)
+        val placeable = measurable.measure(
+            Constraints.fixed(
+                (width * s).roundToInt().coerceAtLeast(1),
+                (height * s).roundToInt().coerceAtLeast(1),
+            ),
+        )
+        layout(width, height) { placeable.placeRelative(0, 0) }
+    }
+}.graphicsLayer {
+    val s = scale().coerceIn(0.1f, 2f)
+    scaleX = 1f / s
+    scaleY = 1f / s
+    transformOrigin = TransformOrigin(0f, 0f)
 }
 
 /**

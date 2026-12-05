@@ -1166,10 +1166,10 @@ private fun WeekPickerCardShell(
     modifier: Modifier = Modifier,
 ) {
     val cardShape = remember(geometry.cardCorner) { RoundedRectangle(geometry.cardCorner) }
-    // 玻璃材质（开关 + API 31+ 门控）：与菜单卡同一配方，玻璃形状取卡壳随等比缩放后的实际圆角；
-    // 玻璃随卡壳缩放（不做采样补偿），边光常亮、随卡缩放
+    // 玻璃材质（开关 + API 31+ 门控）：与菜单卡同一配方；形状跟卡补偿的圆角逐帧取
+    // 卡圆角 × s（cornerScale），玻璃轮廓贴住缩放后的卡缘，边光常亮
     val glassStyle = if (hazeState != null && isGlassStyleEnabled()) {
-        hazeGlassStyle(cornerRadius = geometry.cardCorner)
+        hazeGlassStyle(cornerRadius = geometry.cardCorner, cornerScale = blurScale)
     } else {
         null
     }

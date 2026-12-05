@@ -57,6 +57,11 @@ import dev.chrisbanes.haze.glass.hazeGlass
  *   specular 方向对齐 backdrop 的 Highlight.Default：exponent 24 → 10（光斑更宽更柔）、
  *   光源移左上形成斜向反光。边光常亮、随所在图层缩放（不做渐入）。
  *
+ * [cornerScale] 服务缩放动画的形状跟卡补偿（见 PopupGlassCard 的
+ * glassMotionCompensation）：形状圆角逐帧取 `cornerRadius × cornerScale()`，
+ * 让玻璃材质轮廓在采样钉住背景的同时仍贴住缩放后的卡缘。lambda 需读取弹层生命周期内
+ * 同一份动画状态（Style 块会观察它并逐帧重解析，不重组调用点）；null 表示恒 1。
+ *
  * 同 [hazeTopBarStyle]：haze-glass 的 Style 按 identity（合并后按各部分）比较，
  * 每次重组新建会让效果重解析，必须 remember；参数变化才重建。
  */
@@ -64,14 +69,17 @@ import dev.chrisbanes.haze.glass.hazeGlass
 fun hazeGlassStyle(
     blurRadius: Dp = 10.dp,
     cornerRadius: Dp = 16.dp,
+    cornerScale: (() -> Float)? = null,
 ): GlassStyle {
     val glassTint = MaterialTheme.freshColors.glassTint
     val glassSpecular = MaterialTheme.freshColors.glassSpecular
     val glassAmbient = MaterialTheme.freshColors.glassAmbient
     val glassRim = MaterialTheme.freshColors.glassRimHighlight
-    return remember(blurRadius, cornerRadius, glassTint, glassSpecular, glassAmbient, glassRim) {
+    return remember(blurRadius, cornerRadius, cornerScale, glassTint, glassSpecular, glassAmbient, glassRim) {
         GlassStyle.regular.then {
-            shape(ContinuousRoundedCornerShape(cornerRadius))
+            // 圆角随缩放补偿逐帧取值（动画过冲也只在小范围，coerce 兜住异常输入）
+            val scale = (cornerScale?.invoke() ?: 1f).coerceIn(0f, 4f)
+            shape(ContinuousRoundedCornerShape(cornerRadius * scale))
             optics {
                 copy(
                     blurRadius = OpticalSizeValue.Fixed(blurRadius),
@@ -124,8 +132,11 @@ private val HazeGlassOutlineWidth = 1.dp
  * 深色黑 20%），传 `Color.Transparent` 可关闭描边。Haze 的 edgeOutline 是固定色、
  * 且画在形状外侧，会被外层形状 clip 裁掉，故描边在层内自绘。
  *
- * 玻璃层随所在图层缩放（不做采样补偿）：需要缩放动画的宿主自行决定补偿策略——
- * 补偿采样与材质轮廓缩放无法两全（见 PopupGlassCard 的取舍记录）。
+ * 玻璃层自身不做采样补偿：Haze 的材质轮廓（rim / 折射边）画在子层形状边界上，
+ * 直接反向缩放会把轮廓钉在静止位置。需要缩放动画的宿主用「布局尺寸随缩放取
+ * s × 卡面 + 1/s 反向缩放」的形状跟卡方案（见 PopupGlassCard 的
+ * glassMotionCompensation），把 [hazeGlassStyle] 的 `cornerScale` 接同一缩放值，
+ * 并把描边改挂到随卡缩放的图层（[HazeGlassOutline]）。
  */
 @Composable
 fun HazeGlassSurface(
@@ -146,6 +157,26 @@ fun HazeGlassSurface(
                 drawContent()
                 drawGlassOutline(shape, outlineColor)
             },
+    )
+}
+
+/**
+ * 玻璃高光描边的独立绘制层（无材质、空内容）：供做缩放采样补偿的宿主把描边挂回
+ * 随卡缩放的图层——补偿子层（1/s 反向缩放）里的描边会失去卡壳的缩放。形状按本层
+ * 尺寸创建、随所在图层一起缩放；通常 `Modifier.matchParentSize()` 铺在玻璃层之上、
+ * 内容之下，描边色默认同 [HazeGlassSurface]。
+ */
+@Composable
+internal fun HazeGlassOutline(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.freshColors.glassHighlightOutline,
+) {
+    Box(
+        modifier = modifier.drawWithContent {
+            drawContent()
+            drawGlassOutline(shape, color)
+        },
     )
 }
 

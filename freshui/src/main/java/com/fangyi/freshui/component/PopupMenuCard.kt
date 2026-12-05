@@ -130,7 +130,8 @@ data class PopupMenuSection(
  * [blurProgress] ∈ [0,1] 缩放投影强度（默认恒 1f 完整阴影）；[contentAlpha] 只淡内容行
  * （整卡的首尾淡入淡出由宿主缩放层统一做，见
  * [com.fangyi.freshui.motion.Motion.PopupCardFadeMillis]）；[blurScale] 供毛玻璃子层
- * 反向缩放、动画全程与真实背景 1:1 对位；[blurOrigin] 是生长锚点在卡面坐标系下的比例点
+ * 反向缩放、玻璃形状跟卡补偿（圆角 × s），动画全程与真实背景 1:1 对位；[blurOrigin]
+ * 是生长锚点在卡面坐标系下的比例点
  * （反向缩放绕同一点，两层相乘为恒等）。
  *
  * 材质：默认不透明白卡；开启「更高级的玻璃材质」且 API 31+ 时，[hazeState] 非空则白底
@@ -163,9 +164,10 @@ fun PopupMenuCard(
         shadowElevation = if (glassEnabled) 44.dp else 36.dp,
         spotShadowColor = Color.Black.copy(alpha = 0.15f),
         hazeState = hazeState,
-        // 「更高级的玻璃材质」开关 + API 31+ 双门控（同按钮玻璃）；关闭或低版本回退毛玻璃
+        // 「更高级的玻璃材质」开关 + API 31+ 双门控（同按钮玻璃）；关闭或低版本回退毛玻璃。
+        // cornerScale 接同一缩放值：玻璃形状跟卡补偿，圆角逐帧取 16dp × s 保持贴合
         glassStyle = if (hazeState != null && glassEnabled) {
-            hazeGlassStyle()
+            hazeGlassStyle(cornerScale = blurScale)
         } else {
             null
         },
