@@ -45,7 +45,7 @@ import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
 import com.fangyi.freshui.theme.AppIconShape
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.isDarkTheme
-import com.fangyi.freshui.theme.themeAccent
+import com.fangyi.freshui.theme.accentSpec
 import dev.chrisbanes.haze.rememberHazeState
 
 /** 关于页头部应用图标边长：比常规信息头部卡图标（40dp）更大，突出品牌 */
@@ -101,7 +101,7 @@ fun AboutScreen(
             // 预热帧也要挂 Haze；隐藏态不挂、也不录制（同其余子页）
             val hazeActive = overlayActive || LocalPageOverlayPrewarm.current
             val darkTheme = MaterialTheme.isDarkTheme
-            val themeAccent = MaterialTheme.themeAccent
+            val themeAccent = MaterialTheme.accentSpec
             val freezeEpoch = LocalSettingsFreezeEpoch.current
             val context = LocalContext.current
             // 版本名运行时读取：Gradle versionName 是唯一来源，不依赖 BuildConfig 生成类

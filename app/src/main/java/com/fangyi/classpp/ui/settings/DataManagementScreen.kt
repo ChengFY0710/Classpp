@@ -74,7 +74,7 @@ import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
-import com.fangyi.freshui.theme.themeAccent
+import com.fangyi.freshui.theme.accentSpec
 import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -297,7 +297,7 @@ fun DataManagementScreen(
             val hazeActive = (overlayActive || LocalPageOverlayPrewarm.current) &&
                 !confirmMounted && !busyMounted
             val darkTheme = MaterialTheme.isDarkTheme
-            val themeAccent = MaterialTheme.themeAccent
+            val themeAccent = MaterialTheme.accentSpec
             val freezeEpoch = LocalSettingsFreezeEpoch.current
             val freezeKey: () -> Any = remember(darkTheme, themeAccent, scrollState, usage, freezeEpoch) {
                 {

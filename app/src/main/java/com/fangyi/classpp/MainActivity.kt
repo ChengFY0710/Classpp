@@ -115,9 +115,9 @@ import com.fangyi.classpp.ui.settings.LocalSettingsFreezeEpoch
 import com.fangyi.classpp.ui.settings.LocalSettingsTopBarMeasured
 import com.fangyi.classpp.ui.settings.OverlayTopBarPreferences
 import com.fangyi.classpp.ui.settings.SettingsScreen
+import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalGlassStyle
-import com.fangyi.freshui.theme.ThemeAccent
 import com.fangyi.freshui.theme.ThemeMode
 import com.fangyi.freshui.theme.ThemePreferences
 import com.fangyi.freshui.theme.buildFreshColorScheme
@@ -693,7 +693,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     val onSettingsThemeAccentChange = remember {
-                        { accent: ThemeAccent ->
+                        { accent: AccentSpec ->
                             themeAccent = accent
                             ThemePreferences.saveAccent(this@MainActivity, accent)
                         }
@@ -1501,7 +1501,7 @@ private fun WallpaperNavBarColors(
     scheduleDark: Boolean?,
     dayImage: DayNavBarImageState,
     globalDark: Boolean,
-    accent: ThemeAccent,
+    accent: AccentSpec,
     content: @Composable () -> Unit,
 ) {
     val timetablePresence by animateFloatAsState(

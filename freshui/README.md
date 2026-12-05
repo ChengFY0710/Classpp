@@ -37,7 +37,8 @@ freshui/
 │   ├── theme/                               # 设计 token 与主题装配
 │   │   ├── Theme.kt                         # FreshTheme / freshColors / freshTextStyles / isDarkTheme
 │   │   ├── Color.kt, ColorExt.kt            # 深浅色值与 HSL 派生扩展
-│   │   ├── ThemeAccent.kt, ThemeMode.kt     # 8 档主题色 / 外观模式与偏好持久化
+│   │   ├── ThemeAccent.kt, AccentSpec.kt    # 8 档主题色 / 预设与自定义主题色解析
+│   │   ├── AccentDerivation.kt, ThemeMode.kt # HSL 派生规则 / 外观模式与偏好持久化
 │   │   ├── TextTokens.kt, Type.kt, Fonts.kt # 语义化文字 token 与字体家族
 │   │   ├── Spacing.kt, Shape.kt             # 间距与连续曲率形状
 │   │   ├── LiquidGlass.kt                   # 液态玻璃样式与采样层
@@ -70,7 +71,9 @@ dependencies {
 ```kotlin
 FreshTheme(
     darkTheme = darkTheme,      // 设置页手动覆盖后的最终值，不是系统值
-    accent = ThemeAccent.Blue,  // 默认蓝，另有 XmuBlue / Teal / Green / Purple / Orange / Pink / SduRed
+    // 预设：AccentSpec.Preset(ThemeAccent.Blue) —— 另有 XmuBlue / Teal / Green /
+    // Purple / Orange / Pink / SduRed；自定义：AccentSpec.Custom(seed)，全派生
+    accent = DefaultAccentSpec,
 ) {
     // 业务页面
 }
@@ -125,7 +128,7 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 | `MaterialTheme.colorScheme` | 显式装配的 M3 槽位（primary / background / surface / outline / error / scrim 等）；未用槽位保留 M3 基线，启用前必须先装配 |
 | `MaterialTheme.freshColors` | 自定义调色板：`secondaryText`、`onSurfaceCard`、`negative`、`switchDisabled`、`hazeTint`、`bottomSheetColor`、紧急 / 存储 / AI 光场专用色等 |
 | `MaterialTheme.freshTextStyles` | 角色化文字样式（由 `FreshTextTokens` + 主题派生） |
-| `MaterialTheme.isDarkTheme` / `themeAccent` | 当前主题模式与主题色，色彩缓存的失效依据 |
+| `MaterialTheme.isDarkTheme` / `accentSpec` | 当前主题模式与主题色（预设/自定义），色彩缓存的失效依据 |
 | `buildFreshColorScheme` / `buildFreshColors` | 组合外取同一套色（如 Glance 小组件 `WidgetTheme`），不允许另抄色值 |
 
 `FreshTheme` 还在根部统一关闭 M3 涟漪（按压反馈交给 `motion`）、提供稳定系统栏 inset。取色顺序必须是 `colorScheme` 槽位 → `freshColors` → 已登记的功能调色板；业务代码禁止裸色值、禁止直连 `theme/Color.kt` 顶层常量、禁止用 `isDarkTheme` 自己挑色（白名单例外已登记在规范里）。

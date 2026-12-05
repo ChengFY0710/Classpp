@@ -3,8 +3,9 @@ package com.fangyi.classpp.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.fangyi.freshui.theme.AccentSpec
+import com.fangyi.freshui.theme.DefaultAccentSpec
 import com.fangyi.freshui.theme.FreshTheme
-import com.fangyi.freshui.theme.ThemeAccent
 
 /**
  * 应用级主题入口：在 [FreshTheme]（纯配色 / 字号 / 形状）之上再注入宿主状态。
@@ -24,7 +25,7 @@ import com.fangyi.freshui.theme.ThemeAccent
 @Composable
 fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    accent: ThemeAccent = ThemeAccent.Blue,
+    accent: AccentSpec = DefaultAccentSpec,
     content: @Composable () -> Unit,
 ) {
     FreshTheme(darkTheme = darkTheme, accent = accent) {

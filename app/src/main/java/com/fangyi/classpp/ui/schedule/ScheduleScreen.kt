@@ -114,7 +114,7 @@ import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.theme.rememberGlassBackdrop
-import com.fangyi.freshui.theme.themeAccent
+import com.fangyi.freshui.theme.accentSpec
 import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -1432,7 +1432,7 @@ fun ScheduleScreen(
             val userTagEntries by remember(tagRepository) {
                 tagRepository?.tags ?: MutableStateFlow(emptyList())
             }.collectAsState()
-            val primaryColor = MaterialTheme.themeAccent.primary(overlayDarkTheme)
+            val primaryColor = MaterialTheme.accentSpec.primary(overlayDarkTheme)
             val userTagColorMap = remember(userTagEntries, primaryColor) {
                 userTagEntries.associate { it.name to (it.colorArgb?.let(::Color) ?: primaryColor) }
             }
@@ -2348,7 +2348,7 @@ private fun ScheduleOverlayTheme(
     darkTheme: Boolean,
     content: @Composable () -> Unit,
 ) {
-    FreshTheme(darkTheme = darkTheme, accent = MaterialTheme.themeAccent, content = content)
+    FreshTheme(darkTheme = darkTheme, accent = MaterialTheme.accentSpec, content = content)
 }
 
 @Preview(showBackground = true)

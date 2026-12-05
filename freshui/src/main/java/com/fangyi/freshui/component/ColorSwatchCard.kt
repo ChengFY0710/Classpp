@@ -45,6 +45,10 @@ private val RowGap = 6.dp
  * 选中动效：主题色环随选中渐隐渐现（Motion.FastMillis 先快后慢，与全局动效同一节奏）；
  * 色球在选中/未选中两态下是同一布局（恒 [BallSize] 居中），环常驻叠加、只动透明度，
  * 切换时色球位置零位移。
+ *
+ * [extraSwatch] 在 [colors] 之后追加一颗自定义入口（如主题色的「自定义」渐变球）：
+ * 占位与选中环同普通色球，索引 = `colors.size`（[onSelect] 会带出该索引），
+ * 球面内容由宿主自绘（在 36dp 圆形槽内填充）。
  */
 @Composable
 fun ColorSwatchCard(
@@ -52,6 +56,7 @@ fun ColorSwatchCard(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    extraSwatch: (@Composable () -> Unit)? = null,
 ) {
     SheetCard(
         modifier = modifier.fillMaxWidth(),
@@ -66,8 +71,9 @@ fun ColorSwatchCard(
             // 整行的实际球距：行容量定下后，剩余宽度均分给球与球之间；
             // 末行靠左排也用它，末行与整行的球距一致
             val rowGap = if (perRow > 1) (maxWidth - CellSize * perRow) / (perRow - 1).toFloat() else 0.dp
+            val totalCount = colors.size + if (extraSwatch != null) 1 else 0
             Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
-                colors.indices.chunked(perRow).forEach { rowIndices ->
+                (0 until totalCount).chunked(perRow).forEach { rowIndices ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = if (rowIndices.size == perRow) {
@@ -77,7 +83,6 @@ fun ColorSwatchCard(
                         },
                     ) {
                         rowIndices.forEach { index ->
-                            val color = colors[index]
                             val selected = index == selectedIndex
                             // 选中环透明度：选中渐现、取消渐隐（环始终在场，宽 2.5dp 恒定、只动 alpha）
                             val ringAlpha by animateFloatAsState(
@@ -93,13 +98,23 @@ fun ColorSwatchCard(
                                     .clip(CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                // 色球恒 36dp 居中：选中/未选中同一布局，切换时零位移
+                                // 色球恒 36dp 居中：选中/未选中同一布局，切换时零位移；
+                                // 末位自定义入口同尺寸，内容由宿主填充
                                 Box(
                                     modifier = Modifier
                                         .size(BallSize)
-                                        .clip(CircleShape)
-                                        .background(color),
-                                )
+                                        .clip(CircleShape),
+                                ) {
+                                    if (index < colors.size) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(colors[index]),
+                                        )
+                                    } else {
+                                        extraSwatch?.invoke()
+                                    }
+                                }
                                 // 外圈主题色环：46dp 描边内缩绘制，环内缘与球缘之间留 RingGap 白缝
                                 Box(
                                     modifier = Modifier

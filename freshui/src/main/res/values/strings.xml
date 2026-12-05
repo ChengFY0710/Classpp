@@ -2,8 +2,8 @@
 <!--
   FreshUI 库内独占文案（宿主可同名覆盖）。
 
-  目前只有主题自身的选项文案：ThemeMode（外观三选一）与 ThemeAccent（八档主题色）
-  是设计系统能力，随库走，标签也跟着走。业务侧文案一律留在 app。
+  目前只有主题自身的选项文案：ThemeMode（外观三选一）与 AccentSpec（八档预设 +
+  「自定义」主题色）是设计系统能力，随库走，标签也跟着走。业务侧文案一律留在 app。
 -->
 <resources>
     <string name="appearance_theme_system">跟随系统</string>
@@ -17,6 +17,7 @@
     <string name="appearance_accent_orange">橙色</string>
     <string name="appearance_accent_pink">粉色</string>
     <string name="appearance_accent_sdu_red">山大红</string>
+    <string name="appearance_accent_custom">自定义</string>
     <string name="cd_popup_menu">菜单</string>
     <!-- 组件内固定文案（AI 输入栏 / 地址栏 / 分组标题 / 时间、日期与颜色选择卡 / 待办卡片） -->
     <string name="ai_add_image">添加图片</string>

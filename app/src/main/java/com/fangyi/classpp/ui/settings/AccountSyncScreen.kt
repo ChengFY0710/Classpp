@@ -90,7 +90,7 @@ import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
-import com.fangyi.freshui.theme.themeAccent
+import com.fangyi.freshui.theme.accentSpec
 import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -722,7 +722,7 @@ private fun AccountSyncContent(
             // 已移除（见下方 SettingsTopBar 注释）
             val hazeActive = overlayActive || LocalPageOverlayPrewarm.current
             val darkTheme = MaterialTheme.isDarkTheme
-            val themeAccent = MaterialTheme.themeAccent
+            val themeAccent = MaterialTheme.accentSpec
             val freezeEpoch = LocalSettingsFreezeEpoch.current
             // 冻结键：主题/顶栏高度/滚动位置/账号与对话框状态任一变化都回退实时绘制
             val freezeKey: () -> Any = remember(

@@ -48,7 +48,7 @@ import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.isDarkTheme
-import com.fangyi.freshui.theme.themeAccent
+import com.fangyi.freshui.theme.accentSpec
 import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -146,7 +146,7 @@ fun NotificationScreen(
     // 预热帧也要挂 Haze；隐藏态不录制，保留上一次活跃期的就位帧
     val hazeActive = LocalPageOverlayActive.current || LocalPageOverlayPrewarm.current
     val darkTheme = MaterialTheme.isDarkTheme
-    val themeAccent = MaterialTheme.themeAccent
+    val themeAccent = MaterialTheme.accentSpec
 
     Scaffold(
         modifier = modifier,

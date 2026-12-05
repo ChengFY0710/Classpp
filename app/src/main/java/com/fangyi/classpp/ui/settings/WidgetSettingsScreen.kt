@@ -32,7 +32,7 @@ import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
 import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.isDarkTheme
-import com.fangyi.freshui.theme.themeAccent
+import com.fangyi.freshui.theme.accentSpec
 import com.fangyi.classpp.widget.WidgetLayoutMode
 import com.fangyi.classpp.widget.WidgetLayoutPreferences
 import com.fangyi.classpp.widget.WidgetStyle
@@ -98,7 +98,7 @@ fun WidgetSettingsScreen(
     // 预热帧也要挂 Haze；隐藏态不录制，保留上一次活跃期的就位帧
     val hazeActive = LocalPageOverlayActive.current || LocalPageOverlayPrewarm.current
     val darkTheme = MaterialTheme.isDarkTheme
-    val themeAccent = MaterialTheme.themeAccent
+    val themeAccent = MaterialTheme.accentSpec
 
     Scaffold(
         modifier = modifier,

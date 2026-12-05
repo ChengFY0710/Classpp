@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.glance.preview.ExperimentalGlancePreviewApi
 import androidx.glance.preview.Preview
 import com.fangyi.classpp.data.model.CourseColor
+import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.ThemeAccent
 import com.fangyi.freshui.theme.buildFreshColorScheme
 import com.fangyi.freshui.theme.buildFreshColors
@@ -75,8 +76,9 @@ private fun previewState(dark: Boolean, brightFresh: Boolean = false): TodayCour
 
 /** 与 resolveWidgetColors 同源（同一套 build 函数），但深浅固定、主题色固定为默认蓝。 */
 private fun previewWidgetColors(dark: Boolean, brightFresh: Boolean): WidgetColors {
-    val scheme = buildFreshColorScheme(dark, ThemeAccent.Blue)
-    val colors = buildFreshColors(dark, ThemeAccent.Blue)
+    val defaultAccent = AccentSpec.Preset(ThemeAccent.Blue)
+    val scheme = buildFreshColorScheme(dark, defaultAccent)
+    val colors = buildFreshColors(dark, defaultAccent)
     return WidgetColors(
         dark = dark,
         brightFresh = brightFresh,

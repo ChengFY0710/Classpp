@@ -2,6 +2,8 @@ package com.fangyi.freshui.theme
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.fangyi.freshui.R
 
 /**
@@ -42,18 +44,40 @@ object ThemePreferences {
             .apply()
     }
 
-    /** 读取主题色；无记录或记录无法识别（含版本回退）时回退默认蓝 */
-    fun loadAccent(context: Context): ThemeAccent {
+    /** 读取主题色（预设或自定义）；无记录或记录无法识别（含版本回退）时回退默认蓝 */
+    fun loadAccent(context: Context): AccentSpec {
         val saved = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_ACCENT, null) ?: return ThemeAccent.Blue
-        return ThemeAccent.entries.firstOrNull { it.name == saved } ?: ThemeAccent.Blue
+            .getString(KEY_ACCENT, null) ?: return DefaultAccentSpec
+        return decodeAccent(saved)
     }
 
     /** 保存主题色（apply 异步落盘；UI 状态由调用方同步更新，不等落盘） */
-    fun saveAccent(context: Context, accent: ThemeAccent) {
+    fun saveAccent(context: Context, accent: AccentSpec) {
         context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_ACCENT, accent.name)
+            .putString(KEY_ACCENT, encodeAccent(accent))
             .apply()
     }
+}
+
+/** 自定义主题色的持久化前缀：预设仍存枚举名，保证旧版本读到未知值时安全回退默认蓝 */
+private const val CUSTOM_ACCENT_PREFIX = "custom:"
+
+/** 主题色持久化编码：预设 = 枚举名，自定义 = `custom:#AARRGGBB` */
+internal fun encodeAccent(accent: AccentSpec): String = when (accent) {
+    is AccentSpec.Preset -> accent.accent.name
+    is AccentSpec.Custom -> CUSTOM_ACCENT_PREFIX +
+        accent.seed.copy(alpha = 1f).toArgb().toUInt().toString(16).padStart(8, '0').uppercase()
+}
+
+/** 解析持久化值：预设枚举名 / `custom:十六进制`；无法识别一律回退默认蓝 */
+internal fun decodeAccent(saved: String): AccentSpec {
+    if (saved.startsWith(CUSTOM_ACCENT_PREFIX)) {
+        val hex = saved.removePrefix(CUSTOM_ACCENT_PREFIX)
+        val argb = hex.toUIntOrNull(16)?.toInt() ?: return DefaultAccentSpec
+        // 自定义主题色恒不透明：六位输入补满 alpha，八位输入也收敛到 FF
+        return AccentSpec.Custom(Color(argb or (0xFF shl 24)))
+    }
+    val preset = ThemeAccent.entries.firstOrNull { it.name == saved } ?: return DefaultAccentSpec
+    return AccentSpec.Preset(preset)
 }

@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -30,6 +32,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -69,6 +74,8 @@ import com.fangyi.classpp.ui.schedule.TimeSlot
 import com.fangyi.classpp.ui.schedule.cardHeightMinScale
 import com.fangyi.classpp.ui.schedule.shortestDurationMinutes
 import com.fangyi.classpp.ui.schedule.toUiSlots
+import com.fangyi.freshui.theme.AccentSpec
+import com.fangyi.freshui.theme.DefaultAccentSpec
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
@@ -93,8 +100,9 @@ import kotlin.math.roundToInt
  * 骨架与设置根页同构（Scaffold + 滚动内容列 + 顶栏叠加），正文承载 app 级外观与个性化设置：
  * 「颜色模式」三选一（跟随系统/浅色/深色，[themeMode] / [onThemeModeChange]），
  * 行尾显示当前模式，点行唤起 [ThemeModeSelectCard] 选择卡，确认并等收起动画播完才全局生效；
- * 「主题色」八选一（[themeAccent] / [onThemeAccentChange]），
- * 点行唤起色球弹卡，确认后全局生效；「课表」分组为课程卡片高度滑条（[cardHeights] /
+ * 「主题色」八档预设 + 自定义（[themeAccent] / [onThemeAccentChange]），
+ * 点行唤起色球弹卡，第 9 颗「自定义」球再进 HSV 选色卡（卡内实时预览派生效果），
+ * 确认后全局生效；「课表」分组为课程卡片高度滑条（[cardHeights] /
  * [onCardHeightsChange]，调节**用户倍率**：网格行高随每节课实际时长伸缩，倍率整体缩放；
  * 滑条可调下限 = 当前课表最短一节与「显示教师」开关触发卡片最低高度所需倍率，
  * 见 [ScheduleSection]；
@@ -123,8 +131,8 @@ fun PersonalizationScreen(
     modifier: Modifier = Modifier,
     themeMode: ThemeMode = ThemeMode.System,
     onThemeModeChange: (ThemeMode) -> Unit = {},
-    themeAccent: ThemeAccent = ThemeAccent.Blue,
-    onThemeAccentChange: (ThemeAccent) -> Unit = {},
+    themeAccent: AccentSpec = DefaultAccentSpec,
+    onThemeAccentChange: (AccentSpec) -> Unit = {},
     repository: ScheduleRepository? = null,
     // State 实例透传（本层不读 .value，值只在 ScheduleSection 叶子内读）：
     // 拖动滑条时本页整体 skip，只有滑条卡片子树每帧重组
@@ -187,6 +195,10 @@ fun PersonalizationScreen(
     }
     var accentPickerMounted by rememberSaveable { mutableStateOf(false) }
     var accentPickerVisible by rememberSaveable { mutableStateOf(false) }
+    // 色球卡点「自定义」→ 等色球卡退场播完再开选色卡，两张弹卡不叠在同一帧
+    var customPickerMounted by rememberSaveable { mutableStateOf(false) }
+    var customPickerVisible by rememberSaveable { mutableStateOf(false) }
+    var pendingOpenCustomPicker by rememberSaveable { mutableStateOf(false) }
     var modePickerMounted by rememberSaveable { mutableStateOf(false) }
     var modePickerVisible by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -328,8 +340,10 @@ fun PersonalizationScreen(
     }
 
     // 颜色模式 / 主题色弹卡挂在页面末尾（Scaffold 之后）：都是确认才交回并全局生效。
-    // 模式切换等卡片收起动画播完（onDismissed）才应用，避免弹卡自己在退场途中先变色
+    // 模式切换与自定义主题色在卡片收起动画播完（onDismissed）才应用，避免弹卡自己在
+    // 退场途中先变色；预设色球沿既有行为在确认时立即交回
     var pendingThemeMode by remember { mutableStateOf<ThemeMode?>(null) }
+    var pendingCustomSeed by remember { mutableStateOf<Color?>(null) }
     if (modePickerMounted) {
         ThemeModeSelectCard(
             visible = modePickerVisible,
@@ -356,17 +370,76 @@ fun PersonalizationScreen(
             confirmLabel = stringResource(R.string.edit_confirm),
             visible = accentPickerVisible,
             onDismiss = { accentPickerVisible = false },
-            onDismissed = { accentPickerMounted = false },
+            onDismissed = {
+                accentPickerMounted = false
+                if (pendingOpenCustomPicker) {
+                    pendingOpenCustomPicker = false
+                    customPickerMounted = true
+                    customPickerVisible = true
+                }
+            },
             title = stringResource(R.string.appearance_theme_accent),
             colors = accentSwatches,
-            selectedIndex = ThemeAccent.entries.indexOf(themeAccent),
+            // 当前为自定义主题时高亮第 9 颗「自定义」球
+            selectedIndex = when (val spec = themeAccent) {
+                is AccentSpec.Preset -> ThemeAccent.entries.indexOf(spec.accent)
+                is AccentSpec.Custom -> ThemeAccent.entries.size
+            },
+            extraSwatch = { CustomAccentSwatch() },
+            onExtraSwatch = {
+                pendingOpenCustomPicker = true
+                accentPickerVisible = false
+            },
             hazeState = hazeState,
             onConfirm = { index ->
                 accentPickerVisible = false
-                onThemeAccentChange(ThemeAccent.entries.getOrElse(index) { ThemeAccent.Blue })
+                if (index < ThemeAccent.entries.size) {
+                    onThemeAccentChange(AccentSpec.Preset(ThemeAccent.entries[index]))
+                }
             },
         )
     }
+    if (customPickerMounted) {
+        AccentColorPickerCard(
+            visible = customPickerVisible,
+            initialColor = when (val spec = themeAccent) {
+                is AccentSpec.Custom -> spec.seed
+                // 种子语义 = 浅色主色：从预设进入时以浅色档为初值，不随当前深浅漂移
+                is AccentSpec.Preset -> spec.accent.primary(false)
+            },
+            darkTheme = darkTheme,
+            onDismiss = { customPickerVisible = false },
+            onDismissed = {
+                customPickerMounted = false
+                pendingCustomSeed?.let { seed ->
+                    pendingCustomSeed = null
+                    onThemeAccentChange(AccentSpec.Custom(seed))
+                }
+            },
+            hazeState = hazeState,
+            onConfirm = { seed ->
+                // 先记下种子并请求收起，应用延迟到退场播完（见 onDismissed）
+                pendingCustomSeed = seed
+                customPickerVisible = false
+            },
+        )
+    }
+}
+
+/** 第 9 颗色球：自定义主题色入口的彩虹渐变球（选中环由色球卡统一绘制） */
+@Composable
+internal fun CustomAccentSwatch() {
+    val brush = remember {
+        Brush.sweepGradient(
+            (0..6).map { index -> Color.hsv((index * 60f) % 360f, 0.85f, 1f) },
+        )
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(CircleShape)
+            .background(brush),
+    )
 }
 
 /**
@@ -831,8 +904,10 @@ private fun AgendaSection(
  * 外观分组：颜色模式 app 级三选一（跟随系统/浅色/深色），行尾显示当前模式，点行唤起
  * [ThemeModeSelectCard] 选择卡（挂载与状态在页面层，确认后等弹卡收起再全局生效）。
  * 「主题色」行尾显示当前色名，点行唤起 [BottomColorSelectCard]
- * 色球弹卡（八档：蓝/厦大蓝/青/绿/紫/橙/粉/山大红），确认才交回并全局生效（[themeAccent] /
- * [onThemeAccentChange]，弹卡的挂载与状态在页面层）。同组下方为「更高级的玻璃材质」开关（[glassStyle] /
+ * 色球弹卡（八档预设：蓝/厦大蓝/青/绿/紫/橙/粉/山大红，第 9 颗「自定义」渐变色球再进
+ * [AccentColorPickerCard] HSV 选色卡，卡内实时预览派生效果），确认才交回并全局生效
+ * （[themeAccent] / [onThemeAccentChange]，弹卡的挂载与状态在页面层）。同组下方为
+ * 「更高级的玻璃材质」开关（[glassStyle] /
  * [onGlassStyleChange]，控制底部导航栏三胶囊、待办页顶栏胶囊、设置页顶栏返回按钮、
  * 课表页顶栏周数胶囊与 OverlaySheet / BottomSelectSheet 顶栏按钮的 Backdrop 液态
  * 玻璃渲染 + Q弹按压；关闭即各自原实现，低版本与性能说明见描述文案，持久化见
@@ -845,7 +920,7 @@ private fun AgendaSection(
 private fun ColorModeSection(
     mode: ThemeMode,
     onThemeModeClick: () -> Unit,
-    themeAccent: ThemeAccent,
+    themeAccent: AccentSpec,
     onThemeAccentClick: () -> Unit,
     glassStyle: State<Boolean>,
     onGlassStyleChange: (Boolean) -> Unit,

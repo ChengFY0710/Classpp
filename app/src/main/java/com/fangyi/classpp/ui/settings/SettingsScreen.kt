@@ -61,12 +61,13 @@ import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.ScheduleColorMode
 import com.fangyi.classpp.ui.schools.SchoolUiBindings
+import com.fangyi.freshui.theme.AccentSpec
+import com.fangyi.freshui.theme.DefaultAccentSpec
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.PageHorizontalSpacing
-import com.fangyi.freshui.theme.ThemeAccent
 import com.fangyi.freshui.theme.ThemeMode
+import com.fangyi.freshui.theme.accentSpec
 import com.fangyi.freshui.theme.isDarkTheme
-import com.fangyi.freshui.theme.themeAccent
 import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -247,8 +248,8 @@ fun SettingsScreen(
     onAiSettingsDirectlyOpened: () -> Unit = {},
     themeMode: ThemeMode = ThemeMode.System,
     onThemeModeChange: (ThemeMode) -> Unit = {},
-    themeAccent: ThemeAccent = ThemeAccent.Blue,
-    onThemeAccentChange: (ThemeAccent) -> Unit = {},
+    themeAccent: AccentSpec = DefaultAccentSpec,
+    onThemeAccentChange: (AccentSpec) -> Unit = {},
     // State 实例透传（本层不读 .value）：滑条拖动时本屏与个性化页整体 skip，只重组值的叶子
     cardHeights: State<CardHeightScales> = mutableStateOf(CardHeightScales()),
     onCardHeightsChange: (CardHeightScales) -> Unit = {},
@@ -782,7 +783,7 @@ private fun SettingsHomePage(
             // 冻结键：主题/顶栏高度/滚动位置/账号状态任一变化都回退实时绘制。
             // 只在绘制期求值，不逐帧重组
             val darkTheme = MaterialTheme.isDarkTheme
-            val themeAccent = MaterialTheme.themeAccent
+            val themeAccent = MaterialTheme.accentSpec
             val freezeEpoch = LocalSettingsFreezeEpoch.current
             val freezeKey: () -> Any = remember(
                 darkTheme,

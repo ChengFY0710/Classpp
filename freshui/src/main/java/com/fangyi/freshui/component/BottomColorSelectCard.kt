@@ -29,6 +29,10 @@ import com.fangyi.freshui.component.ColorSwatchCard
  * （[onDismissed] 之后）重建时回到收进范围后的 [selectedIndex]。其余行为（两段式关闭、
  * 遮罩、返回键、卡片磨砂 [hazeState]、阴影参数 [shadowAlpha]）同 [BottomSelectSheet]，
  * [cancelLabel] / [confirmLabel] 由宿主给文案。
+ *
+ * [extraSwatch] 在色板末尾追加一颗自定义入口（如主题色的「自定义」渐变球），选中高亮与
+ * 普通球一致；宿主传 [onExtraSwatch] 时点它改为回调宿主（通常用于打开二级选色卡），
+ * 不进入草稿选择——该索引（`colors.size`）只可能来自打开时的高亮位，确认时原样交回。
  */
 @Composable
 fun BottomColorSelectCard(
@@ -45,14 +49,18 @@ fun BottomColorSelectCard(
     // 卡片磨砂的采样源（透传 [BottomSelectSheet]）：宿主把浮层内容的 HazeState 交给
     // OverlaySheet 后必须把同一状态传进来（见 BottomTextFieldCard 同名参数的说明）
     hazeState: HazeState? = null,
+    // 色板末尾的自定义入口（见 KDoc）：非空时有效索引多一颗，点它只回调 [onExtraSwatch]
+    extraSwatch: (@Composable () -> Unit)? = null,
+    onExtraSwatch: (() -> Unit)? = null,
     onConfirm: (index: Int) -> Unit,
     onDismissed: () -> Unit = {},
 ) {
     // 选中草稿：挂载期记忆（同滚轮卡的 WheelState），点色球即时高亮、确认才交回。
     // 初值收进有效范围：越界（含 -1 = 尚未挑过色）一律落到第一颗，确认回调拿到的
     // 索引恒有效（色板为空的极端场景钳到 0，交回值由宿主按自身色板兜底）
+    val totalCount = colors.size + if (extraSwatch != null) 1 else 0
     var draftIndex by remember {
-        mutableIntStateOf(selectedIndex.coerceIn(0, colors.lastIndex.coerceAtLeast(0)))
+        mutableIntStateOf(selectedIndex.coerceIn(0, (totalCount - 1).coerceAtLeast(0)))
     }
     BottomSelectSheet(
         title = title,
@@ -76,7 +84,14 @@ fun BottomColorSelectCard(
             ColorSwatchCard(
                 colors = colors,
                 selectedIndex = draftIndex,
-                onSelect = { draftIndex = it },
+                onSelect = { index ->
+                    if (index == colors.size && onExtraSwatch != null) {
+                        onExtraSwatch()
+                    } else {
+                        draftIndex = index
+                    }
+                },
+                extraSwatch = extraSwatch,
             )
         }
     }

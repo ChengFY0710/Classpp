@@ -225,11 +225,11 @@ private val LocalFreshTextStyles = staticCompositionLocalOf {
 
 private val LocalFreshDarkTheme = staticCompositionLocalOf { false }
 
-private val LocalThemeAccent = staticCompositionLocalOf { ThemeAccent.Blue }
+private val LocalAccentSpec = staticCompositionLocalOf { DefaultAccentSpec }
 
-/** 当前主题色：设置页顶栏冻结键等色彩相关缓存的失效依据（同 [isDarkTheme]） */
-val MaterialTheme.themeAccent: ThemeAccent
-    @Composable get() = LocalThemeAccent.current
+/** 当前主题色（预设或自定义）：设置页顶栏冻结键等色彩相关缓存的失效依据（同 [isDarkTheme]） */
+val MaterialTheme.accentSpec: AccentSpec
+    @Composable get() = LocalAccentSpec.current
 
 /** 主题自定义色访问入口，用法：`MaterialTheme.freshColors.secondaryText` */
 val MaterialTheme.freshColors: FreshColors
@@ -252,7 +252,7 @@ val MaterialTheme.isDarkTheme: Boolean
  * 从 [FreshTheme] 抽出：桌面小组件（Glance）在组合之外也要拿到同一套色，
  * 不允许在 widget 侧另抄一份色值（见 `widget/WidgetTheme.kt`）。
  */
-fun buildFreshColorScheme(darkTheme: Boolean, accent: ThemeAccent): ColorScheme {
+fun buildFreshColorScheme(darkTheme: Boolean, accent: AccentSpec): ColorScheme {
     val base = if (darkTheme) DarkColorScheme else LightColorScheme
     val primary = accent.primary(darkTheme)
     return base.copy(
@@ -272,7 +272,7 @@ fun buildFreshColorScheme(darkTheme: Boolean, accent: ThemeAccent): ColorScheme 
 }
 
 /** 按深浅 + 主题色装配 [FreshColors]；与 [buildFreshColorScheme] 同源。 */
-fun buildFreshColors(darkTheme: Boolean, accent: ThemeAccent): FreshColors =
+fun buildFreshColors(darkTheme: Boolean, accent: AccentSpec): FreshColors =
     (if (darkTheme) DarkFreshColors else LightFreshColors).copy(
         secondaryText = accent.secondaryText(darkTheme),
         secondaryGrey = accent.secondaryGrey(darkTheme),
@@ -283,7 +283,7 @@ fun buildFreshColors(darkTheme: Boolean, accent: ThemeAccent): FreshColors =
 @Composable
 fun FreshTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    accent: ThemeAccent = ThemeAccent.Blue,
+    accent: AccentSpec = DefaultAccentSpec,
     content: @Composable () -> Unit,
 ) {
     // 主题色改 primary 家族、页面背景、深色 surface、分割线、遮罩与次级文字/灰；ColorScheme 无 equals，
@@ -298,7 +298,7 @@ fun FreshTheme(
         LocalFreshColors provides freshColors,
         LocalFreshTextStyles provides textStyles,
         LocalFreshDarkTheme provides darkTheme,
-        LocalThemeAccent provides accent,
+        LocalAccentSpec provides accent,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
