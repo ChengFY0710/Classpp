@@ -156,14 +156,15 @@ fun PopupMenuCard(
     maxHeight: Dp? = null,
     selectionMode: Boolean? = null,
 ) {
+    val glassEnabled = isGlassStyleEnabled()
     PopupGlassCard(
         shape = MenuShape,
-        // 36dp 柔影 + 15% 黑：光源在上投影向下坠得最远
-        shadowElevation = 36.dp,
+        // 玻璃开：44dp 柔影（玻璃卡需要更重投影压住背景）；回退毛玻璃/白卡：原 36dp
+        shadowElevation = if (glassEnabled) 44.dp else 36.dp,
         spotShadowColor = Color.Black.copy(alpha = 0.15f),
         hazeState = hazeState,
         // 「更高级的玻璃材质」开关 + API 31+ 双门控（同按钮玻璃）；关闭或低版本回退毛玻璃
-        glassStyle = if (hazeState != null && isGlassStyleEnabled()) {
+        glassStyle = if (hazeState != null && glassEnabled) {
             popupGlassStyle()
         } else {
             null

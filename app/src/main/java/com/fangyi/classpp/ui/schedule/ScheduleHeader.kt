@@ -187,8 +187,11 @@ internal val WeekCellSizeMin = 28.dp
 internal val WeekPickerCardCorner = 20.dp
 internal val WeekPickerCellCorner = 12.dp
 
-/** 卡片投影高度参考值（[WeekPickerGeometry.visualScale] = 1），实际按它缩放。 */
+/** 卡片投影高度参考值（[WeekPickerGeometry.visualScale] = 1），实际按它缩放；毛玻璃回退用。 */
 internal val WeekPickerShadowElevation = 52.dp
+
+/** 玻璃材质开启时的卡片投影参考值：玻璃卡需要更重的投影压住背景。 */
+internal val WeekPickerGlassShadowElevation = 58.dp
 
 /**
  * 周数选择弹窗的完整尺寸。宽度分三段：
@@ -237,6 +240,7 @@ internal fun weekPickerGeometry(
     availableWidthDp: Float,
     availableHeightBelowPillDp: Float,
     rows: Int,
+    shadowElevationBase: Dp = WeekPickerShadowElevation,
 ): WeekPickerGeometry {
     val referenceCell = WeekCellSizeBase.value
     val maxCell = WeekCellSizeMax.value
@@ -308,7 +312,7 @@ internal fun weekPickerGeometry(
         } else {
             WeekPickerShadowBottomPadding
         },
-        shadowElevation = WeekPickerShadowElevation * visualScale,
+        shadowElevation = shadowElevationBase * visualScale,
         cardCorner = WeekPickerCardCorner * visualScale,
         cellCorner = WeekPickerCellCorner * visualScale,
         scrollable = scrollable,
@@ -851,11 +855,23 @@ private fun WeekPill(
             (windowSizeDp.height - LocalStatusBarHeight.current - WeekPickerPillBottomReserve -
                 LocalNavigationBarHeight.current).value
         val weekRows = ((weekRange.last - weekRange.first + 1 + 5) / 6).coerceAtLeast(1)
-        val geometry = remember(availableWidthDp, availableHeightBelowPillDp, weekRows) {
+        // 投影按玻璃开关分档：玻璃开用更重的参考值，回退毛玻璃保持原值
+        val pickerShadowElevation = if (isGlassStyleEnabled()) {
+            WeekPickerGlassShadowElevation
+        } else {
+            WeekPickerShadowElevation
+        }
+        val geometry = remember(
+            availableWidthDp,
+            availableHeightBelowPillDp,
+            weekRows,
+            pickerShadowElevation,
+        ) {
             weekPickerGeometry(
                 availableWidthDp = availableWidthDp,
                 availableHeightBelowPillDp = availableHeightBelowPillDp,
                 rows = weekRows,
+                shadowElevationBase = pickerShadowElevation,
             )
         }
 
