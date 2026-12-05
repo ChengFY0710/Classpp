@@ -1,7 +1,6 @@
 package com.fangyi.classpp.ui.note
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -151,7 +150,8 @@ internal fun DeadlineSettingsSheet(
                 )
                 RevealExpandable(expanded = enabled) {
                     SettingsCard(
-                        modifier = Modifier.animateContentSize(),
+                        // 「日期」行随重复开关增减：由 SettingsCard 自身的两段式动效处理
+                        //（让位-浮现/谢幕-收拢），不再外包 animateContentSize
                         hazeState = sheetHazeState,
                         items = buildList {
                             if (!beforeRepeat) {
@@ -184,11 +184,10 @@ internal fun DeadlineSettingsSheet(
             // 设置一并隐藏；先让位后模糊浮现，收场先谢幕再收拢，见 RevealExpandable，
             // 同第一部分的日期/时刻卡）。
             // 组内：「下一次重复开始前」开关（无重复日期时禁用锁定为关）+ 开始前天数行
-            // （开关打开后展开，animateContentSize 使行增减平滑过渡）
+            // （开关打开后增减，由 SettingsCard 自身的两段式行增删动效处理）
             RevealExpandable(expanded = enabled) {
                 CardSection(title = stringResource(R.string.deadline_sheet_repeat_section)) {
                     SettingsCard(
-                        modifier = Modifier.animateContentSize(),
                         items = buildList {
                             add(
                                 SettingsCardItem.Toggle(

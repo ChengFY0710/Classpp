@@ -5,8 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -44,7 +42,6 @@ import com.fangyi.freshui.component.SheetBottomSlack
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
-import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -234,9 +231,8 @@ fun NotificationScreen(
                         ),
                     )
                     SettingsCard(
-                        modifier = Modifier
-                            // 行数随通知方式增减：卡片高度走 motion 层的展开令牌动画
-                            .animateContentSize(tween(Motion.ExpandMillis, easing = Motion.Decelerate)),
+                        // 行数随通知方式增减：由 SettingsCard 自身的两段式动效处理
+                        //（让位-浮现/谢幕-收拢），不再外包 animateContentSize
                         hazeState = hazeState,
                         items = buildList {
                             add(

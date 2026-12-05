@@ -1,8 +1,6 @@
 package com.fangyi.classpp.ui.note
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +40,6 @@ import com.fangyi.classpp.ui.components.markLabels
 import com.fangyi.classpp.ui.components.toCardText
 import com.fangyi.classpp.ui.components.unitText
 import com.fangyi.freshui.icon.FreshIcons
-import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.RevealExpandable
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.FreshTheme
@@ -60,8 +57,8 @@ import java.util.TimeZone
  * [SettingsCardItem.Toggle]，默认开——列表里整条系列合并成一条滚动卡，关闭则逾期/已完成
  * 分期逐条拆分）与结束设置卡（[SettingsCard]——「结束」选择行弹菜单切 永不/日期/次数，
  * 日期档卡内追加「结束日期」导航行唤起 [BottomDateSelectCard]，次数档追加「重复次数」
- * 导航行（唤起 [BottomNumberSelectCard]）与其下的「打卡模式」开关行，卡高变化经
- * animateContentSize 过渡）→ 选「自定义」
+ * 导航行（唤起 [BottomNumberSelectCard]）与其下的「打卡模式」开关行，行增删由
+ * [SettingsCard] 自身的两段式动效处理）→ 选「自定义」
  * 时经 [RevealExpandable] 展开自定义区——「自定义重复」分组内是 [SettingsCard]
  * （「频率」选择行弹行内菜单切天/周/月/年；「每」导航行经 [BottomNumberSelectCard] 选 1..99
  * 的间隔）与方格（[SelectionGrid]，多选）：周 = 一~日、月 = 1~31、年 = 1月~12月，天无方格。
@@ -191,12 +188,9 @@ internal fun RepeatSettingsSheet(
                             ),
                         )
                         // 结束设置卡：首行「结束」选择行弹菜单切档；日期/次数档在卡内追加
-                        // 导航行，卡高变化经 animateContentSize 过渡（SettingsCard 是整体自绘
-                        // 布局，单行无法用 Expandable窗帘式揭示，整卡尺寸动画即可）
+                        // 导航行，行增删由 SettingsCard 自身的两段式动效处理（让位-浮现/
+                        // 谢幕-收拢），不再外包 animateContentSize
                         SettingsCard(
-                            modifier = Modifier.animateContentSize(
-                                animationSpec = tween(Motion.ExpandMillis, easing = Motion.Decelerate),
-                            ),
                             // 选择行菜单叠在本浮层上，模糊本层内容（采样源同顶栏）
                             hazeState = sheetHazeState,
                             items = buildList {

@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.fangyi.freshui.motion.BlurRevealState
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.blurRevealLayer
 import com.fangyi.freshui.motion.rememberBlurRevealState
@@ -82,6 +83,13 @@ internal class SettingsCardRowEntry<T : Any>(
 
     /** 槽位高度比例（1 = 全高）：布局期按它折算行高，整卡高度与落点随行逐帧渐变 */
     val fraction = Animatable(if (initialVisible) 1f else 0f)
+
+    /**
+     * 槽位内容浮现进度（BlurReveal 图层态，1 = 完全呈现）：行槽位在组合期挂回本字段，
+     * 整卡限差分摊读取——稳定行分摊的下限拉伸按「新行内容浮现进度」让回（见
+     * [SettingsCardRows] 测量注释）。普通字段即可，进度本身是状态、读取点在测量期。
+     */
+    var revealState: BlurRevealState? = null
 }
 
 /**
@@ -94,6 +102,9 @@ internal class SettingsCardRowsState<T : Any>(private val labelOf: (T) -> String
 
     val rows = mutableStateListOf<SettingsCardRowEntry<T>>()
     private var nextId = 0L
+
+    /** 最近一次全稳定态的下限分摊总额（px）：入场期间稳定行按它「让回」拉伸 */
+    var settledShareTotalPx = 0
 
     /** 首次组合按 items 直接铺行（全部在场，不播动效） */
     fun seed(items: List<T>) {
@@ -182,8 +193,11 @@ internal class SettingsCardRowsState<T : Any>(private val labelOf: (T) -> String
  *
  * 布局与行高下限判法与既有实现一致：行高下限 [rowMinHeight] 判在整卡，整卡不足下限时
  * 差额均摊给各行撑高（只分给已完成动画的行，展开/收拢中的行不被下限撑住卡住动画；
- * 全部稳定时与旧版逐像素一致）。行高由槽位比例折算进整卡测量，比例动画逐帧驱动
- * 重测——卡高、行落点与其他行位移从同一进度派生，不会各走各的。
+ * 全部稳定时与旧版逐像素一致）。差额的释放方向做了时间化处理：入场期间稳定行的拉伸
+ * 按「上一个全稳定态的分摊 × 新行内容浮现进度」逐帧让回（260ms 淡入曲线），与
+ * 「多行→一行」在收拢尾段长回同速率——不会随展开弹簧的快起段两三帧蒸发（原行内容
+ * 位置突变）。行高由槽位比例折算进整卡测量，比例动画逐帧驱动重测——卡高、行落点与
+ * 其他行位移从同一进度派生，不会各走各的。
  */
 @Composable
 internal fun <T : Any> SettingsCardRows(
@@ -228,8 +242,8 @@ internal fun <T : Any> SettingsCardRows(
         val fractions = rows.map { it.fraction.value }
         // 同一个 Measurable 一次布局只允许 measure() 一次：各行「全高」先用 intrinsic
         // 查询（不产生正式测量），再乘槽位比例得到当前应占高度
-        val naturals = measurables.mapIndexed { index, measurable ->
-            val full = measurable.minIntrinsicHeight(width)
+        val fulls = measurables.map { it.minIntrinsicHeight(width) }
+        val naturals = fulls.mapIndexed { index, full ->
             // 兜底取 0：万一测量跑在行集合收缩、组合尚未同步之间，残影槽位按收起处理，
             // 不会闪现一帧全高
             (full * fractions.getOrElse(index) { 0f }).roundToInt()
@@ -238,12 +252,36 @@ internal fun <T : Any> SettingsCardRows(
             insetPx * 2
         val cardHeight = if (naturals.isEmpty()) 0 else
             contentHeight.coerceAtLeast(minHeightPx).coerceAtMost(constraints.maxHeight)
-        // 整卡不足下限时把差额均摊给各行（余数按行序 +1px 补齐），行高 = max(自然高, 均摊份额)；
-        // 展开/收拢中的行（比例 < 1）不参与分摊，否则槽位会被下限撑住、收拢不动
-        val extra = cardHeight - contentHeight
+        // 下限分摊的两个口径取大：
+        // 1. 真实口径（退场行按真实比例计入，收拢方向的拉伸长回保持原手感）；
+        // 2. 「让回」口径——入场行越过地板只需长到 ~14%（展开弹簧快起段的两三帧），
+        //    仅按真实口径拉伸会在那时突然蒸发、原行内容位置突变。故入场期间再拿
+        //    「上一个全稳定态的分摊总额」按新行内容浮现进度（260ms 淡入，绘制期外的
+        //    时间曲线）逐帧让回，与「多行→一行」在收拢尾段长回同速率。
+        // 全部稳定时两口径同值，分摊结果与旧实现逐像素一致；拉伸携带期的行高溢出
+        // 由整卡圆角外壳裁剪，入场行内容尚不可见、无观感
+        val shareRaw = (minHeightPx - contentHeight).coerceAtLeast(0)
+        // 刷新「稳定态分摊」必须等浮现也完成：弹簧过冲段 fraction 已 ≥ 1 而内容还在浮现，
+        // 此时按真实口径的 0 覆盖会让让回额度提前清零、拉伸在过冲穿越 1.0 的帧上突变
+        val allSettled = rows.isNotEmpty() && rows.all {
+            it.visible && !it.enterPending && it.fraction.value >= 1f &&
+                (it.revealState?.value ?: 1f) >= 1f
+        }
+        if (allSettled) state.settledShareTotalPx = shareRaw
+        val enteringReveal = rows
+            .filter { it.visible && (it.revealState?.value ?: 1f) < 1f }
+            .minOfOrNull { it.revealState?.value ?: 1f }
+        val carry = if (enteringReveal != null) {
+            (state.settledShareTotalPx * (1f - enteringReveal)).roundToInt()
+        } else {
+            0
+        }
+        val shareTotal = maxOf(shareRaw, carry)
+        // 差额均摊给稳定行（余数按行序 +1px 补齐）；展开/收拢中的行（比例 < 1）不参与，
+        // 否则槽位会被下限撑住、动画卡住
         val settled = naturals.indices.filter { fractions.getOrElse(it) { 0f } >= 1f }
-        val shareBase = if (extra > 0 && settled.isNotEmpty()) extra / settled.size else 0
-        val shareRemainder = if (shareBase > 0) extra % settled.size else 0
+        val shareBase = if (shareTotal > 0 && settled.isNotEmpty()) shareTotal / settled.size else 0
+        val shareRemainder = if (shareBase > 0) shareTotal % settled.size else 0
         val placeables = measurables.mapIndexed { index, measurable ->
             val share = if (shareBase == 0) {
                 0
@@ -291,6 +329,8 @@ private fun SettingsCardRowSlot(
     }
     var contentVisible by remember { mutableStateOf(entry.visible) }
     val reveal = rememberBlurRevealState(visible = contentVisible)
+    // 挂回行条目：整卡限差分摊按「内容浮现进度」让回稳定行的拉伸（见 SettingsCardRows 测量注释）
+    entry.revealState = reveal
     val exited = rememberUpdatedState(onExited)
     val targetVisible = entry.visible
     LaunchedEffect(targetVisible) {
