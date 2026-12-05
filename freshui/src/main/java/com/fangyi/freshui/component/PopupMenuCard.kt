@@ -199,7 +199,7 @@ fun PopupMenuCard(
  *   图标/文案同色、不吃点击；危险项（`destructive = true`）= error 色、且自动在前面补
  *   分割线；点击走按压反馈（放大 + 提亮）；
  * - 分组：[PopupMenuSection.showDivider] 控制与上一分组之间的 [HorizontalDivider]
- *   （outlineVariant）——单组菜单不传分割线即为设计稿中右两态的无缝形态；
+ *   （onSurfaceCard）——单组菜单不传分割线即为设计稿中右两态的无缝形态；
  * - 宽度：收窄到最宽行（IntrinsicSize.Max，CourseContextMenu 同款），上限 [MenuMaxWidth]；
  *   文案默认单行省略；宿主用 modifier 给固定宽度（width/widthIn/fillMaxWidth）时以其为准；
  * - 高度：[maxHeight] 以内自然高，超出转内部滚动（滚动条本身不额外占宽）；
@@ -299,7 +299,7 @@ private fun MenuDivider() {
             horizontal = DividerHorizontalInset,
             vertical = DividerVerticalPadding,
         ),
-        color = MaterialTheme.colorScheme.outlineVariant,
+        color = MaterialTheme.freshColors.onSurfaceCard,
     )
 }
 
