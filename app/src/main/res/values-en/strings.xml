@@ -164,7 +164,7 @@
     <string name="about_thanks_source_han_serif">Serif display font for calendar dates (SIL OFL 1.1)</string>
     <!-- Data management (storage usage / full backup export & import) -->
     <string name="data_management_header_title">Data management</string>
-    <string name="data_management_header_description">Back up schedules, todos, tags, agenda wallpapers, timetable wallpapers, saved accent colors, and AI chat history (AI chat images are not included), and review storage usage</string>
+    <string name="data_management_header_description">Back up schedules, todos, tags, wallpapers, accent colors and AI chats (chat images are not included), and review storage usage</string>
     <string name="data_management_section_storage">Storage usage</string>
     <string name="data_management_storage_app">App size</string>
     <string name="data_management_storage_user">User data</string>
@@ -227,18 +227,18 @@
     <string name="sync_logout_button">Sign out</string>
     <string name="xmu_login_sheet_title">Sign in to Course Center</string>
     <string name="sync_login_load_error">Failed to load the page. Check your network and retry.</string>
-    <string name="sync_webview_login_entry">WebView sign-in</string>
-    <string name="sync_webview_login_desc">A secure sign-in that does not store your account or password. The session can expire, and auto renewal is unavailable.</string>
+    <string name="sync_webview_login_entry">Web sign-in</string>
+    <string name="sync_webview_login_desc">A secure sign-in that never stores your account or password. The session can expire and needs manual sign-in.</string>
     <string name="sync_preview_title">Sync preview</string>
     <string name="sync_preview_confirm">Import</string>
     <string name="sync_preview_confirm_apply">Apply</string>
     <string name="sync_preview_summary">%1$d to import, %2$d skipped</string>
     <string name="sync_preview_restore">%1$d deleted synced todos will be restored</string>
-    <string name="sync_preview_vanished">%1$d vanished remote todos will be marked completed</string>
+    <string name="sync_preview_vanished">%1$d todos deleted on the platform will be marked completed</string>
     <string name="sync_preview_vanished_title">Will mark as completed</string>
-    <string name="sync_preview_reopened">%1$d todos reappeared remotely and will be reopened</string>
+    <string name="sync_preview_reopened">%1$d todos reappeared on the platform and will be reopened</string>
     <string name="sync_preview_empty">No new todos</string>
-    <string name="sync_deadline_unparseable">%1$d entries have an unrecognized deadline format; the remote interface may have changed</string>
+    <string name="sync_deadline_unparseable">%1$d deadlines could not be read; the school platform may have changed</string>
     <string name="sync_import_done">Imported %1$d, restored %2$d, completed %3$d, reopened %4$d</string>
     <string name="sync_pull_sync_title">Pull to sync on todo page</string>
     <string name="sync_pull_sync_desc">When enabled, pull down on the todo page to sync</string>
@@ -252,7 +252,7 @@
     <string name="xmu_error_busy">Course Center is busy, try again later</string>
     <string name="sync_error_network">Network connection failed</string>
     <string name="sync_error_timeout">Connection timed out, try again later</string>
-    <string name="sync_error_format">Interface format changed, please update the app</string>
+    <string name="sync_error_format">The school platform data changed, please update the app</string>
     <string name="xmu_error_account_changed">The Course Center account changed. Sign in again or clear sync records.</string>
     <string name="sync_error_too_soon">Synced just now, try again later</string>
     <string name="sync_error_persist">Failed to save sync records. Check storage space and retry.</string>
@@ -269,9 +269,9 @@
     <!-- Native OAuth sign-in (default; signing in stores credentials and enables auto renewal) -->
     <string name="sync_native_login_title">Account sign-in</string>
     <string name="sync_auto_login_title">Remember sign-in to renew automatically</string>
-    <string name="sync_auto_login_desc">When on, supports automatic sign-in on expiry and academic schedule import</string>
+    <string name="sync_auto_login_desc">Re-signs you in when the session expires and imports the timetable from your school system</string>
     <string name="sync_auto_login_desc_blocked">Paused: automatic sign-in failed. Sign in manually, then re-enable.</string>
-    <string name="sync_auto_login_desc_unavailable">Unavailable: cannot access the system keystore</string>
+    <string name="sync_auto_login_desc_unavailable">Unavailable: secure storage cannot be reached</string>
     <string name="sync_login_sheet_title_busy">Signing in</string>
     <string name="sync_login_notes_title">Important</string>
     <string name="xmu_auto_login_warning">Signing in stores your student ID and password. Credentials are encrypted with the Android Keystore and excluded from backups. Sign-in happens only on this device, directly with the university authentication service. If a captcha appears, the password changes, or authentication fails, sign-in pauses immediately and deletes the saved password — it never retries in a loop. Do not sign in on a shared device.</string>
@@ -293,22 +293,22 @@
     <string name="sync_daily_title">Auto sync on launch</string>
     <string name="sync_daily_desc">When enabled, syncs once at app startup</string>
     <!-- Preferences: mark completed when the remote item disappears -->
-    <string name="sync_auto_complete_title">Mark completed when removed remotely</string>
-    <string name="sync_auto_complete_desc">Synced todos that disappear from the remote are marked completed automatically. Overdue todos are left unchanged.</string>
+    <string name="sync_auto_complete_title">Mark completed when deleted on the platform</string>
+    <string name="sync_auto_complete_desc">Todos deleted on the school platform are marked completed automatically. Overdue todos stay unchanged.</string>
     <string name="sync_homework_note_title">Sync requirements and attachments</string>
     <string name="sync_homework_note_desc">Sync assignment requirements and attachments. Attachments download only when tapped, and existing notes are overwritten.</string>
     <string name="xmu_auto_sync_notif_title">Course Center auto sync finished</string>
     <!-- School-neutral copy (multi-school support: used when a spec provides no override) -->
     <string name="sync_error_account_changed">An account change was detected. Sign in again or clear sync records.</string>
-    <string name="sync_logout_confirm_message">Signing out clears the sign-in session and sync records. After signing in and syncing again, todos still listed remotely will be re-imported.</string>
-    <string name="sync_switch_message">The account differs from the last sync. Continuing requires clearing the old sync records. Imported todos can be kept or deleted.</string>
+    <string name="sync_logout_confirm_message">Signing out clears the sign-in session and sync records. After signing in and syncing again, todos still listed on the platform are re-imported.</string>
+    <string name="sync_switch_message">The account differs from the last sync. Continuing clears the old sync records; imported todos can be kept or deleted.</string>
     <string name="sync_login_notes">Signing in stores your account and password. Credentials are encrypted with the Android Keystore and excluded from backups. Sign-in happens only on this device, directly with your school\'s authentication service. If a captcha appears, the password changes, or authentication fails, sign-in pauses immediately and deletes the saved password — it never retries in a loop. Do not sign in on a shared device.</string>
     <string name="sync_login_blank_hint">Enter your account and password first</string>
     <string name="sync_login_username_label">Account</string>
     <string name="sync_login_username_hint">Identity account</string>
     <string name="sync_error_busy">The service is busy, try again later</string>
     <string name="sync_login_invalid_credentials">Incorrect account or password</string>
-    <string name="sync_login_not_established">Signed in but could not read remote data. Use the web sign-in instead.</string>
+    <string name="sync_login_not_established">Signed in but the school platform data could not be read. Use the web sign-in instead.</string>
     <string name="sync_auto_login_disable_message">Turning this off deletes the saved account and password. The current sign-in is kept; after the session expires you will need to sign in manually.</string>
     <string name="sync_notif_text">Auto-imported %1$d, restored %2$d, completed %3$d, reopened %4$d</string>
     <string name="account_sync_load_failed">Failed to load account info. Go back and try again.</string>
@@ -323,17 +323,17 @@
     <string name="school_capability_schedule_import">Timetable import</string>
     <string name="school_switch_failed">Failed to switch school. Try again.</string>
     <!-- Remote declarative schools (Tier 1): off by default; manual update + first-connect confirmation -->
-    <string name="settings_remote_refresh_title">Update remote schools</string>
-    <string name="settings_remote_refresh_desc">Tap to fetch the latest school list from the remote repository</string>
+    <string name="settings_remote_refresh_title">Update school list</string>
+    <string name="settings_remote_refresh_desc">Fetch the latest school list from the online repository</string>
     <string name="settings_remote_refreshing">Updating school list…</string>
     <string name="settings_remote_refresh_added">Updated: %1$d new school(s)</string>
     <string name="settings_remote_refresh_changed">Saved changes to %1$d school(s). Restart the app to apply.</string>
-    <string name="settings_remote_refresh_skipped">%1$d school declaration(s) invalid or conflicting; skipped.</string>
+    <string name="settings_remote_refresh_skipped">%1$d school entries were invalid or conflicting; skipped.</string>
     <string name="settings_remote_refresh_join">"; "</string>
     <string name="settings_remote_refresh_up_to_date">Already up to date</string>
     <string name="settings_remote_refresh_failed">Update failed. Check your network and try again.</string>
-    <string name="remote_school_confirm_title">Connect remote school</string>
-    <string name="remote_school_confirm_message">“%1$s” is provided by a remote adapter declaration and will fetch sign-in and sync data from %2$s. Trust this school domain and continue?</string>
+    <string name="remote_school_confirm_title">Connect school platform</string>
+    <string name="remote_school_confirm_message">“%1$s” comes from the remote adapter list and will fetch sign-in and sync data from %2$s. Trust this domain and continue?</string>
     <string name="remote_school_confirm_timetable_host">Timetable page: %1$s</string>
     <!-- Notifications & reminders -->
     <string name="settings_notifications">Notifications &amp; reminders</string>
@@ -352,9 +352,9 @@
     <string name="section_todo_notifications">Todo notifications</string>
     <string name="notification_enable_course">Enable course notifications</string>
     <string name="notification_enable_todo">Enable todo notifications</string>
-    <string name="notification_lead_time">Lead time</string>
-    <string name="notification_lead_course_desc">Notify this many minutes before a class starts</string>
-    <string name="notification_lead_todo_desc">Notify this many minutes before a todo starts/ends</string>
+    <string name="notification_lead_time">Remind earlier</string>
+    <string name="notification_lead_course_desc">How early to notify before a class starts</string>
+    <string name="notification_lead_todo_desc">How early to notify before a todo starts or ends</string>
     <string name="notification_lead_value">%1$dmin</string>
     <string name="notification_todo_type">Notification type</string>
     <string name="notification_todo_type_all">All</string>
@@ -374,7 +374,7 @@
     <string name="notification_permission_denied_toast">Notification permission denied — turned off</string>
     <!-- Live update preview (test entry) -->
     <string name="notification_test_label">Test Live Updates</string>
-    <string name="notification_test_desc">Post a test live update; auto-dismissed after 60 s</string>
+    <string name="notification_test_desc">Posts a Live Updates test notification, dismissed after 60 s</string>
     <string name="notification_test_publish">Post</string>
     <string name="notification_test_course">Test Course</string>
     <string name="notification_test_time">Test Time</string>
@@ -404,15 +404,15 @@
     <string name="appearance_theme_accent">Accent color</string>
     <string name="appearance_accent_custom_title">Custom</string>
     <string name="appearance_accent_custom_hint_title">Darker colors are recommended</string>
-    <string name="appearance_accent_custom_hint_desc">Very light colors are hard to read</string>
+    <string name="appearance_accent_custom_hint_desc">Very light colors hurt text contrast</string>
     <string name="appearance_accent_save_action">Save custom color</string>
     <string name="appearance_accent_naming_title">Name color</string>
     <string name="appearance_accent_naming_hint">Enter a color name</string>
     <string name="appearance_accent_saved_toast">Saved “%1$s”</string>
     <string name="glass_material">Advanced glass material</string>
-    <string name="glass_material_desc">Liquid glass blur and refraction. Requires Android 13+. Per-frame sampling costs performance — consider off on low-end devices</string>
+    <string name="glass_material_desc">Liquid glass blur and refraction. Requires Android 13+. Uses more performance, best off on low-end devices</string>
     <string name="overlay_topbar_blur">Overlay top bar blur</string>
-    <string name="overlay_topbar_blur_desc">Gradient blur for overlay sheet top bars. Per-frame sampling costs performance — consider off on low-end devices</string>
+    <string name="overlay_topbar_blur_desc">Gradient blur for overlay sheet top bars. Uses more performance, best off on low-end devices</string>
     <string name="section_days">Days per week</string>
     <string name="section_slots">Slots and times</string>
     <string name="section_display">Display</string>
@@ -512,7 +512,7 @@
     <!-- Timetable appearance sheet (opened from the Timetable top bar "More" menu) -->
     <string name="schedule_appearance">Timetable appearance</string>
     <string name="card_height_label">Course card height</string>
-    <string name="card_height_desc">Scales with each class period\'s length</string>
+    <string name="card_height_desc">Follows each class period\'s length</string>
     <string name="card_height_default">Default</string>
     <string name="card_height_value">%1$d%%</string>
     <string name="card_corner_label">Course card corner radius</string>
@@ -546,7 +546,7 @@
     <!-- Todo (Personalization) -->
     <string name="section_todo">Todo</string>
     <string name="todo_masonry_view">Waterfall view</string>
-    <string name="todo_masonry_view_desc">When on, the waterfall view is enabled once there are 3 inbox cards</string>
+    <string name="todo_masonry_view_desc">Inbox switches to a masonry layout from 3 cards</string>
     <!-- Agenda (Personalization) -->
     <string name="section_agenda">Agenda</string>
     <string name="show_overdue_todos">Show overdue tasks</string>
@@ -1246,18 +1246,18 @@
     <string name="ai_model_id_label">Model ID</string>
     <string name="ai_model_reasoning_section">Reasoning levels</string>
     <string name="ai_model_reasoning_add">Add reasoning level</string>
-    <string name="ai_model_reasoning_hint">e.g. low, high; numbers set the thinking budget (1024–32000)</string>
+    <string name="ai_model_reasoning_hint">Use low, high and similar, or a number for the thinking budget (1024–32000)</string>
     <string name="ai_model_reasoning_value">Reasoning level: %1$s</string>
     <string name="ai_model_reasoning_duplicate">This reasoning level already exists</string>
     <string name="ai_model_reasoning_map_title">Level order</string>
-    <string name="ai_model_reasoning_map_desc">Order levels from low to high. Thinking intensity in chat maps by level count: 2 → Off, On; 3 → Off, High, Highest; 4 → Off, Low, High, Highest; 5 → Off, Low, High, Highest, Extreme. The first level is “Off” and does not enable thinking.</string>
-    <string name="ai_model_reasoning_map_desc_always_on">This model can\'t disable thinking. Order levels from low to high. Thinking intensity in chat maps by level count: 2 → Low, High; 3 → Low, High, Highest; 4 → Low, Medium, High, Highest; 5 → Low, Medium, High, Highest, Extreme. The first level is the lowest intensity, not Off.</string>
+    <string name="ai_model_reasoning_map_desc">Levels run low to high; chat intensity follows the number of levels, and the first one is Off.</string>
+    <string name="ai_model_reasoning_map_desc_always_on">This model can\'t disable thinking. Levels run low to high and chat intensity follows the number of levels; the first one is the lowest, not Off.</string>
     <string name="ai_model_fetch">Fetch models from provider</string>
     <string name="ai_model_budget_section">Context and output</string>
     <string name="ai_model_context_window_label">Context window (tokens)</string>
     <string name="ai_model_max_output_label">Max output tokens</string>
     <string name="ai_model_budget_unknown">Leave empty or 0 for unknown</string>
-    <string name="ai_model_supports_temperature">Accept temperature</string>
+    <string name="ai_model_supports_temperature">Supports temperature</string>
     <string name="ai_model_supports_temperature_desc">Turn off if the model (o1/o3 and similar) or gateway rejects the temperature parameter</string>
     <string name="ai_model_fetch_title">Select models</string>
     <string name="ai_model_fetch_add">Add</string>
@@ -1283,7 +1283,7 @@
     <string name="ai_settings_base_url_hint_local">http://192.168.1.10:11434/v1</string>
     <string name="ai_settings_invalid">Service URL must start with http</string>
     <string name="ai_settings_saved">Saved</string>
-    <string name="ai_settings_privacy">Your messages plus schedule and todo summaries are sent to the provider you configure. The API key is encrypted with system security storage and never included in backups.</string>
+    <string name="ai_settings_privacy">Your messages plus schedule and todo summaries are sent to the provider you configure. The API key is stored encrypted in the system and never exported with backups.</string>
     <string name="ai_settings_secure_unavailable">System secure storage is unavailable — the API key cannot be saved (try restarting)</string>
     <string name="ai_settings_profiles_corrupt">Saved profiles could not be read — the original data was kept. Save a profile again to recover</string>
     <string name="ai_settings_clear_history">Clear chat history</string>
@@ -1294,9 +1294,9 @@
     <string name="ai_local_network_denied">Local network permission is required to reach local AI services</string>
     <!-- AI profiles (AI settings entry + profile sheet): save / switch / rename / delete multiple setups -->
     <string name="ai_settings_section_profile">Profiles</string>
-    <string name="ai_settings_section_tools">Tool calls</string>
+    <string name="ai_settings_section_tools">Acting for you</string>
     <string name="ai_settings_tools_toggle">Let AI query and edit todos</string>
-    <string name="ai_settings_tools_desc">When on, AI can query your timetable, todos and free slots on demand, and create/complete/archive todos plus create groups and tags with tools (updates and deletes still need your confirmation); unsupported providers fall back automatically</string>
+    <string name="ai_settings_tools_desc">When on, AI can look up your timetable, todos and free slots, and create, complete or archive todos for you; edits and deletes still need your confirmation</string>
     <string name="ai_settings_section_interaction">Interaction</string>
     <string name="ai_settings_nav_ai_long_press_toggle">Long-press the selected nav button to open AI</string>
     <string name="ai_settings_nav_ai_long_press_desc">When on, long-press the selected button in the bottom nav to open the AI chat overlay</string>
@@ -1315,7 +1315,7 @@
     <string name="ai_profile_deleted">Profile deleted</string>
     <string name="ai_profile_hint_section">Note</string>
     <string name="ai_profile_hint_title">Vision-capable models recommended</string>
-    <string name="ai_profile_hint_message">Sending images requires a vision model, e.g. deepseek-flash; text-only models (e.g. deepseek-v4-pro) return an error on images.</string>
+    <string name="ai_profile_hint_message">Sending images needs a vision model (e.g. deepseek-flash); text-only models return an error on images.</string>
 
     <!-- Home screen "Today's classes" widget (4x2) -->
     <string name="widget_today_label">Today\'s classes</string>
