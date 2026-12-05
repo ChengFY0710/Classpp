@@ -3,6 +3,7 @@
     <string name="week_format">第 %1$d 周</string>
     <string name="cd_edit_schedule">编辑或切换课表</string>
     <string name="cd_settings">设置</string>
+    <string name="cd_more">更多</string>
     <string name="cd_day_chat">对话</string>
     <string name="nav_schedule">日程</string>
     <string name="nav_timetable">课表</string>
@@ -623,6 +624,8 @@
     <string name="default_home_page_desc">启动时默认打开的页面</string>
     <!-- 课表（个性化页） -->
     <string name="section_schedule">课表</string>
+    <!-- 课表外观浮层（课表页顶栏「更多」菜单打开） -->
+    <string name="schedule_appearance">课表外观</string>
     <string name="card_height_label">课程卡片高度</string>
     <string name="card_height_desc">随每节课时间自动伸缩</string>
     <string name="card_height_default">默认</string>

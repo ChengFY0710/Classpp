@@ -45,7 +45,7 @@ freshui/
 │   │   └── StableWindowInsets.kt            # 稳定系统栏让位
 │   ├── effect/                              # Haze 2 磨砂采样与崩溃退让状态机
 │   ├── motion/                              # Motion token + 按压 / 转场 / 弹层 / 视差等原语
-│   ├── icon/FreshIcons.kt                   # 110 个 ImageVector，由生成脚本产出
+│   ├── icon/FreshIcons.kt                   # 111 个 ImageVector，由生成脚本产出
 │   └── component/                           # 49 个通用组件源文件（见第 4 节）
 ├── src/main/res/values{,-en}/strings.xml    # 库自有文案，33 键中英一一对应
 ├── src/debug/java/com/fangyi/freshui/showcase/
@@ -136,7 +136,7 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 
 ## 6. 图标
 
-`FreshIcons`（`com.fangyi.freshui.icon`）是全仓**唯一图标源**：110 个 `ImageVector` 常量，`by lazy` 摊薄首帧开销；填充色只是占位黑，实际配色一律由 `Icon(tint =)` 决定。
+`FreshIcons`（`com.fangyi.freshui.icon`）是全仓**唯一图标源**：111 个 `ImageVector` 常量，`by lazy` 摊薄首帧开销；填充色只是占位黑，实际配色一律由 `Icon(tint =)` 决定。
 
 - 新增图标：把矢量 XML 放进 `tools/icons/`，重跑 `python tools/gen_fresh_icons.py`，同步 `FreshIconsTest` 的数量断言；不要手改生成文件里的 pathData；
 - 库和 app 都不再持有图标 drawable，库内零 `R.drawable` / `painterResource` / `@DrawableRes` 由 `FreshBoundaryTest` 锁死；
@@ -173,7 +173,7 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 | `ColorUsageRulesTest` | 裸色值、直连 `Color.kt`、`isDarkTheme` 手动挑色 |
 | `FontUsageRulesTest` | 裸 `N.sp`、内联 `TextStyle`、废弃字号 |
 | `FreshBoundaryTest` | 库不依赖 app / Glance、层序方向、库内零 drawable、17 个共享文案键 |
-| `FreshIconsTest` | 110 个图标成员与 JVM 全量 pathData 解析 |
+| `FreshIconsTest` | 111 个图标成员与 JVM 全量 pathData 解析 |
 | `ShowcaseCoverageTest` | public 组件预览覆盖与反向 import 校验 |
 
 提交前跑：

@@ -53,7 +53,7 @@ fun ExampleCard(
 ### 1.3 图标
 
 - 当前状态：库与宿主都不再持有图标 drawable 资源。图标集 `com.fangyi.freshui.icon.FreshIcons`
-  是全仓**唯一图标源**——110 个 `ImageVector` 常量，由 `python tools/gen_fresh_icons.py`
+  是全仓**唯一图标源**——111 个 `ImageVector` 常量，由 `python tools/gen_fresh_icons.py`
   从 `tools/icons/`（每个图标一份矢量 XML，仓库内唯一可信源）生成：pathData 原样搬入、
   运行时 `PathParser` 解析，`by lazy` 摊薄首帧开销。填充为占位黑色，配色一律走
   `Icon(tint=)`；`GradientTintedIcon` 只取 alpha 作遮罩。
@@ -64,7 +64,7 @@ fun ExampleCard(
   （`SettingsInfoHeaderCard.iconSlot`，与 `icon` 必须且只能传一个）。
 - 库内零 drawable 由 `FreshBoundaryTest.libraryUsesNoDrawableResources` 锁死：
   `@DrawableRes` / `painterResource` / `vectorResource` / `R.drawable` 一律不得出现
-  （文案资源 `R.string` 不受限）；`FreshIconsTest` 锁 110 个成员与 JVM 全量解析。
+  （文案资源 `R.string` 不受限）；`FreshIconsTest` 锁 111 个成员与 JVM 全量解析。
 - **框架资源例外**（必须保留为 app drawable，框架 API 只收资源 id）：通知小图标
   `ic_alert` / `ic_calendar_liveupdates` / `ic_note_liveupdates`（`NotificationPoster`）、
   Glance 小组件 `ic_calendar_regular`（`TodayCoursesWidgetContent` 的 `ImageProvider`）、

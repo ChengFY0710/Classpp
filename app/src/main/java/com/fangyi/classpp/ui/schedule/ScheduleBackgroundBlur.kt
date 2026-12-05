@@ -90,7 +90,8 @@ internal val CardFrostBlurRadius: Dp = 8.dp
 /** 预模糊纹理长边上限：越大越清晰、烘焙越慢，640 在相机照片与纯色底上观感与全屏一致 */
 internal const val BlurTextureLongSide = 640
 
-/** 模糊度去抖时长（毫秒）：拖动滑条停顿后才重新烘焙，与卡片高度/圆角的落定纪律一致 */
+/** 模糊度去抖时长（毫秒）：拖动滑条停顿后才重新烘焙——纹理重建是整图 CPU 运算，
+ * 不能像卡片高度 / 圆角那样逐帧重排，只能停顿后一次性补（亮度仍逐帧实时） */
 private const val BackgroundBlurSettleMillis = 300L
 
 /** 盒式模糊遍数：三次盒式近似高斯，外观与单次 RenderEffect 模糊接近 */

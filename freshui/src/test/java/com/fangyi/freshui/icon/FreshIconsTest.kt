@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * 图标集守卫：FreshIcons 由 `tools/gen_fresh_icons.py` 生成，这里锁住生成结果的形态——
- * 成员数量、名字唯一，并在 JVM 上实例化全部 110 个图标（PathParser 会真实解析每段
+ * 成员数量、名字唯一，并在 JVM 上实例化全部 111 个图标（PathParser 会真实解析每段
  * pathData，畸形的路径在 CI 即失败）。增删图标时先改脚本再重跑生成。
  */
 class FreshIconsTest {
@@ -28,8 +28,8 @@ class FreshIconsTest {
             .map { it.groupValues[1] }
             .toList()
         assertEquals(
-            "FreshIcons 成员数应为 110（全仓唯一图标源），改数量先改 tools/icons 与 gen_fresh_icons.py",
-            110,
+            "FreshIcons 成员数应为 111（全仓唯一图标源），改数量先改 tools/icons 与 gen_fresh_icons.py",
+            111,
             members.size,
         )
         assertEquals("FreshIcons 成员名不得重复", members.size, members.toSet().size)
@@ -45,7 +45,7 @@ class FreshIconsTest {
                     it.returnType == ImageVector::class.java
             }
             .map { it.invoke(instance) as ImageVector }
-        assertEquals("反射取到的图标数与成员数不一致", 110, icons.size)
+        assertEquals("反射取到的图标数与成员数不一致", 111, icons.size)
         icons.forEach { icon ->
             assertTrue("${icon.name} 的 viewport 非法", icon.viewportWidth > 0f && icon.viewportHeight > 0f)
         }

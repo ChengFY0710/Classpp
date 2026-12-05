@@ -21,7 +21,7 @@ OUT = ROOT / "freshui/src/main/java/com/fangyi/freshui/icon/FreshIcons.kt"
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
-EXPECTED_TOTAL = 110
+EXPECTED_TOTAL = 111
 
 
 def parse_vector(path: Path) -> dict:

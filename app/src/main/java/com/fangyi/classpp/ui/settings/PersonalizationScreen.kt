@@ -279,6 +279,7 @@ fun PersonalizationScreen(
                 ScheduleSection(
                     daysPerWeek = daysPerWeek,
                     slots = slots,
+                    title = stringResource(R.string.section_schedule),
                     cardHeights = cardHeights,
                     onCardHeightsChange = onCardHeightsChange,
                     cardCornerRadius = cardCornerRadius,
@@ -415,7 +416,10 @@ private fun GeneralSection(
 /**
  * 「课表」分组：课程卡片高度滑条 + 课程卡片圆角滑条 + 「显示教师」「显示网格线」双开关
  * + 课表样式选择行，两条滑条同卡（「卡片外观」），开关卡与样式卡各占一张独立卡片
- * （CardSection 卡间距分隔）。高度滑条调节**用户倍率**
+ * （CardSection 卡间距分隔）。本分组同时是个性化子页与课表页「课表外观」浮层
+ * （[com.fangyi.classpp.ui.schedule.ScheduleAppearanceSheet]）的共用内容：浮层内
+ * [title] 传 null（浮层顶栏已有标题，不再重复分组标题），个性化页传「课表」。
+ * 高度滑条调节**用户倍率**
  * （可存储范围 [CardHeightPreferences.Range]，0.1–1.5，默认 1.0 = 基准行高）：网格行高
  * 随每节课实际时长伸缩（见 [com.fangyi.classpp.ui.schedule.slotRowHeight]），倍率整体缩放。
  * 可调下限由当前课表最短一节、「显示教师」与「显示网格线」开关共同决定（[cardHeightMinScale]）：它是让卡片高度
@@ -442,9 +446,10 @@ private fun GeneralSection(
  * （负数压暗、正数提亮，见 [ScheduleBackgroundSettings.brightness]），拖动即时生效。
  */
 @Composable
-private fun ScheduleSection(
+internal fun ScheduleSection(
     daysPerWeek: Int,
     slots: List<TimeSlot>,
+    title: String?,
     cardHeights: State<CardHeightScales>,
     onCardHeightsChange: (CardHeightScales) -> Unit,
     cardCornerRadius: State<Float>,
@@ -463,8 +468,7 @@ private fun ScheduleSection(
 ) {
     // 值读取点（叶子）：拖动时只有本函数及其子树（卡片/滑条）每帧重组
     val sevenDay = daysPerWeek > 5
-    // 圆角滑条值与课表页网格读取的状态是两份（网格只读去抖后的跟随态），
-    // 这里读即时态保证滑条全程跟手
+    // 与课表页网格 / 外观浮层同读一份实时状态：滑到哪都即时呈现、即时落盘
     val cornerRadiusDp = cardCornerRadius.value
     val showTeacherOnCard = showTeacher.value
     val showGridLinesOnGrid = showGridLines.value
@@ -485,7 +489,7 @@ private fun ScheduleSection(
     val scale = (if (sevenDay) cardHeights.value.seven else cardHeights.value.five)
         .coerceIn(valueRange)
     val percent = (scale * 100).roundToInt()
-    CardSection(title = stringResource(R.string.section_schedule)) {
+    CardSection(title = title) {
         SettingsCard(
             items = listOf(
                 SettingsCardItem.Slider(
@@ -517,7 +521,7 @@ private fun ScheduleSection(
                     valueRange = valueRange,
                 ),
                 // 课程卡片圆角：0–16dp（默认 6dp，与接入滑条前的固定圆角一致），
-                // 以 1dp 为步进；拖动即时生效，网格侧读去抖后的跟随态（见 MainActivity）
+                // 以 1dp 为步进；拖动即时生效，网格同读这份状态、逐档实时重排
                 SettingsCardItem.Slider(
                     label = stringResource(R.string.card_corner_label),
                     description = stringResource(R.string.card_corner_desc),

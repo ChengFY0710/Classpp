@@ -189,9 +189,10 @@ fun ScheduleScreen(
     // `scheduleImport` 槽位（可选能力）。null = 容器未装配，按未连接展示
     schools: SchoolRegistry? = null,
     tabTransition: TabTransitionState? = null,
-    // 课程卡片高度倍率状态（MainActivity 持有、个性化页写入；网格行高随每节时长伸缩，
-    // 倍率整体缩放）：State 实例透传给 CourseGrid，本屏不读 .value——滑条拖动时
-    // ScheduleScreen 整体 skip，只有 CourseGrid 重组重排
+    // 课程卡片高度倍率状态（MainActivity 持有、个性化页 / 课表外观浮层滑条写入；网格
+    // 行高随每节时长伸缩，倍率整体缩放）：单份实时状态同时喂 CourseGrid 与外观浮层，
+    // State 实例透传、本屏不读 .value——滑条拖动时 ScheduleScreen 整体 skip，只有
+    // CourseGrid 与浮层滑条重组重排，课表滑到哪就呈现到哪
     cardHeights: State<CardHeightScales> = mutableStateOf(CardHeightScales()),
     // 课程卡片「显示教师」开关（MainActivity 持有、个性化页写入）：State 实例透传纪律同上
     showTeacher: State<Boolean> = mutableStateOf(true),
@@ -200,13 +201,25 @@ fun ScheduleScreen(
     // 课表样式（MainActivity 持有、个性化页写入）：State 实例透传纪律同上。
     // 网格在 CourseGrid 内读取（叶片读值），顶栏只需离散切换的纯枚举
     cardStyle: State<ScheduleCardStyle> = mutableStateOf(ScheduleCardStyle.SimplePremium),
-    // 课程卡片圆角（MainActivity 持有、个性化页滑条写入）：State 实例透传纪律同上，
-    // 值只在 CourseGrid 内读取
+    // 课程卡片圆角（MainActivity 持有、个性化页 / 课表外观浮层滑条写入）：State 实例
+    // 透传纪律同上，值只在 CourseGrid 与外观浮层叶子内读取（两边同读一份实时状态）
     cardCornerRadius: State<Float> = mutableStateOf(CourseCardCornerPreferences.DefaultRadius),
     // 课表页背景图设置（MainActivity 持有、个性化页写入）：背景是整页离散切换，
     // 模式/图片变化时本屏随整体重组一次，值在组合期读取
     scheduleBackground: State<ScheduleBackgroundSettings> =
         mutableStateOf(ScheduleBackgroundSettings()),
+    // ——— 课表外观浮层（顶栏「更多」→「课表外观」）的写回回调 ———
+    // 与个性化页同源接线：滑条与网格同读上面那一份状态（拖到哪课表就呈现到哪），
+    // 变化经这些回调写回状态并在 MainActivity 内即时落盘，与个性化页零分叉
+    onCardHeightsChange: (CardHeightScales) -> Unit = {},
+    onCardCornerRadiusChange: (Float) -> Unit = {},
+    onShowTeacherChange: (Boolean) -> Unit = {},
+    onShowGridLinesChange: (Boolean) -> Unit = {},
+    onScheduleCardStyleChange: (ScheduleCardStyle) -> Unit = {},
+    onScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit = {},
+    scheduleColorMode: State<ScheduleColorMode> =
+        mutableStateOf(ScheduleColorMode.FollowWallpaper),
+    onScheduleColorModeChange: (ScheduleColorMode) -> Unit = {},
     // 跟随模式的当日台历图片：根层（rememberScheduleFollowDayImage）统一解析后下传，
     // 根层配色与页内渲染共用同一份结果，不再各开一条 prefs 监听与一次 IO 解析
     followDayImage: String? = null,
@@ -723,6 +736,13 @@ fun ScheduleScreen(
 
             // 课表设置浮层：编辑栏按钮打开（内容自原设置页迁入，见 ScheduleSettingsSheet）
             var settingsSheetVisible by rememberSaveable { mutableStateOf(false) }
+            // 课表外观浮层（浏览态顶栏「更多」→「课表外观」）：可见性与挂载两段式；
+            // 半屏展开、盖住底部导航栏（挂载期并入下方浮层让位上报）。
+            // mounted 在声明处同步置真：下方让位上报（较早组合）同帧就能读到，导航栏
+            // 与浮层入场同帧启动
+            var appearanceSheetVisible by rememberSaveable { mutableStateOf(false) }
+            var appearanceSheetMounted by remember { mutableStateOf(false) }
+            if (appearanceSheetVisible) appearanceSheetMounted = true
             // 编辑态的网格数据源：草稿 → 渲染模型（复用仓库路径同一套映射与置灰规则）。
             // 同样收**页索引**，页 → 周换算在 lambda 内做
             val displayedContentForPage: (Int) -> WeekPageContent =
@@ -1233,6 +1253,8 @@ fun ScheduleScreen(
                             onWeekSelected = { selectedWeek = it },
                             onEditClick = { onEditingChange(true) },
                             onSettingsClick = onOpenSettings,
+                            // 更多菜单第二项：打开课表外观浮层（个性化页「课表」分组同源内容）
+                            onAppearanceClick = { appearanceSheetVisible = true },
                             onMenuExpandedChange = { collapseState.menuOpen = it },
                             weekRange = 1..schedule.totalWeeks,
                             daysPerWeek = schedule.daysPerWeek,
@@ -1516,10 +1538,12 @@ fun ScheduleScreen(
             }
             // 浮层（课程详情/待办详情/编辑待办）在场（含收场动画期间）就请调用方藏导航栏；
             // onDismissed 卸载后才放回来，导航栏不会在浮层还挂着出场时提前滑回
-            val detailOverlaysMounted = detailMounted != null ||
-                todoDetailMounted != null || todoEditMounted != null
-            LaunchedEffect(detailOverlaysMounted) {
-                onOverlayOverNavBarChange(detailOverlaysMounted)
+            // 课表外观浮层同样盖住底部导航栏：半屏卡片占满下半屏，胶囊浮在卡上会压住
+            // 内容；并入同一个让位上报（浮层含退场期都算在场）
+            val pageOverlaysMounted = detailMounted != null ||
+                todoDetailMounted != null || todoEditMounted != null || appearanceSheetMounted
+            LaunchedEffect(pageOverlaysMounted) {
+                onOverlayOverNavBarChange(pageOverlaysMounted)
             }
 
             // ——— 待办详情浮层：课程详情浮层的待办卡点进，接线同待办页（TodoScreen）———
@@ -1835,6 +1859,38 @@ fun ScheduleScreen(
                         },
                         extraCovered = adjustListVisible || adjustCourseId.isNotEmpty() ||
                             dayAdjustVisible,
+                    )
+                }
+            }
+
+            // 课表外观浮层：浏览态顶栏「更多」菜单打开（内容与个性化子页「课表」分组
+            // 同源，见 ScheduleAppearanceSheet）。挂载与可见性分离（两段式关闭，同切换
+            // 课表浮层）：关闭先播出场动画，播完（onDismissed）才卸载
+            if (appearanceSheetMounted) {
+                // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
+                ScheduleOverlayTheme(overlayDarkTheme) {
+                    ScheduleAppearanceSheet(
+                        daysPerWeek = schedule.daysPerWeek,
+                        // 与网格同源的节次表（滑条可调下限按最短一节推导）
+                        slots = timeSlots,
+                        // 滑条与网格读同一份实时状态：拖到哪，课表就实时呈现到哪
+                        cardHeights = cardHeights,
+                        onCardHeightsChange = onCardHeightsChange,
+                        cardCornerRadius = cardCornerRadius,
+                        onCardCornerRadiusChange = onCardCornerRadiusChange,
+                        showTeacher = showTeacher,
+                        onShowTeacherChange = onShowTeacherChange,
+                        showGridLines = showGridLines,
+                        onShowGridLinesChange = onShowGridLinesChange,
+                        scheduleCardStyle = cardStyle,
+                        onScheduleCardStyleChange = onScheduleCardStyleChange,
+                        scheduleBackground = scheduleBackground,
+                        onScheduleBackgroundChange = onScheduleBackgroundChange,
+                        scheduleColorMode = scheduleColorMode,
+                        onScheduleColorModeChange = onScheduleColorModeChange,
+                        visible = appearanceSheetVisible,
+                        onDismiss = { appearanceSheetVisible = false },
+                        onDismissed = { appearanceSheetMounted = false },
                     )
                 }
             }

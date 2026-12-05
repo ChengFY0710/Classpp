@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -72,6 +73,11 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.fangyi.classpp.R
+import com.fangyi.freshui.component.MenuGravity
+import com.fangyi.freshui.component.MenuPlacement
+import com.fangyi.freshui.component.PopupMenuItem
+import com.fangyi.freshui.component.PopupMenuPopup
+import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.HazeTopBarTintAlpha
 import com.fangyi.freshui.effect.hazeSources
@@ -340,10 +346,16 @@ internal fun collapsedPillX(
 }
 
 /**
- * 可折叠课表头部：顶栏行（编辑 | 周数胶囊 | 设置）+ 日期行 + 星期行。
+ * 可折叠课表头部：顶栏行（编辑 | 周数胶囊 | 更多）+ 日期行 + 星期行。
+ *
+ * 顶栏右端的「更多」按钮（ic_more_circle）唤起 [PopupMenuPopup] 两项菜单：
+ * 「设置」经 [onSettingsClick] 打开设置页、「课表外观」经 [onAppearanceClick]
+ * 打开课表外观浮层；行点击即收起菜单并执行动作（两者只开页面/浮层，不同帧重写
+ * 课表采样源）。菜单打开期间经 [onMenuExpandedChange] 报告 menuOpen 冻结折叠，
+ * 网格甩动不再挪走锚点；材质与周数弹窗同源（hazeState 采样课表网格）。
  *
  * [collapseFraction] ∈ [0,1]：0 完全展开，1 完全折叠——
- * 顶栏行高度收缩为 0，编辑/设置渐隐，日期行与星期行自然上移，
+ * 顶栏行高度收缩为 0，编辑/更多渐隐，日期行与星期行自然上移，
  * 周数胶囊从中央平移到日期行右端（与日期同一行右对齐）。
  * fraction 外置便于 @Preview 直接预览两态。
  *
@@ -398,6 +410,8 @@ fun ScheduleHeader(
     onEditClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // 更多菜单第二项：打开课表外观浮层（个性化页「课表」分组的同名设置）
+    onAppearanceClick: () -> Unit = {},
     blurProgress: State<Float>? = null,
     hazeState: HazeState? = null,
     pillBackdrop: Backdrop? = null,
@@ -516,26 +530,73 @@ fun ScheduleHeader(
                         modifier = Modifier.size(30.dp)
                     )
                 }
-                val settingsPress = remember { MutableInteractionSource() }
-                IconButton(
-                    onClick = onSettingsClick,
-                    enabled = iconsEnabled,
-                    interactionSource = settingsPress,
+                // 更多菜单（设置 / 课表外观）：菜单锚在按钮盒上，从按钮下缘右对齐长出。
+                // 打开期间经 onMenuExpandedChange 报告 menuOpen 冻结折叠（同周数弹窗），
+                // 网格甩动不再挪走锚点；行点击即收起并执行动作——两者只开设置页 / 外观
+                // 浮层，不同帧重写课表采样源，弹层毛玻璃安全
+                var moreMenuExpanded by remember { mutableStateOf(false) }
+                fun setMoreMenu(expanded: Boolean) {
+                    moreMenuExpanded = expanded
+                    onMenuExpandedChange(expanded)
+                }
+                val morePress = remember { MutableInteractionSource() }
+                Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         // 同编辑按钮：热区铺到屏幕右缘，图标居中原位
                         .fillMaxHeight()
                         .padding(top = 8.dp, bottom = 8.dp)
                         .width(TopBarIconTouchWidth)
-                        .graphicsLayer { alpha = iconAlpha }
-                        // 与编辑钮同规格：小按钮按压放大单独调大到 1.10（不随全局默认）
-                        .pressFeedback(settingsPress, CircleShape, scale = 1.10f),
+                        .graphicsLayer { alpha = iconAlpha },
                 ) {
-                    Icon(
-                        imageVector = FreshIcons.Settings,
-                        contentDescription = stringResource(R.string.cd_settings),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(30.dp)
+                    IconButton(
+                        onClick = { setMoreMenu(true) },
+                        enabled = iconsEnabled,
+                        interactionSource = morePress,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            // 与编辑钮同规格：小按钮按压放大单独调大到 1.10（不随全局默认）
+                            .pressFeedback(morePress, CircleShape, scale = 1.10f),
+                    ) {
+                        Icon(
+                            imageVector = FreshIcons.MoreCircle,
+                            contentDescription = stringResource(R.string.cd_more),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                    PopupMenuPopup(
+                        expanded = moreMenuExpanded,
+                        onDismiss = { setMoreMenu(false) },
+                        sections = listOf(
+                            PopupMenuSection(
+                                items = listOf(
+                                    PopupMenuItem(
+                                        label = stringResource(R.string.settings_root_title),
+                                        icon = FreshIcons.Settings,
+                                        onClick = {
+                                            setMoreMenu(false)
+                                            onSettingsClick()
+                                        },
+                                    ),
+                                    PopupMenuItem(
+                                        label = stringResource(R.string.schedule_appearance),
+                                        icon = FreshIcons.Color,
+                                        onClick = {
+                                            setMoreMenu(false)
+                                            onAppearanceClick()
+                                        },
+                                    ),
+                                ),
+                            ),
+                        ),
+                        // 材质与周数弹窗同源：hazeState 采样课表网格（null 如预览退化为白卡）
+                        hazeState = hazeState,
+                        placement = MenuPlacement(
+                            gravity = MenuGravity.BottomEnd,
+                            // 菜单右缘对齐图标右缘：按钮盒 64dp、图标 30dp 居中各留 17dp
+                            inset = 17.dp,
+                        ),
                     )
                 }
             }
