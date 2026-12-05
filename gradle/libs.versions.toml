@@ -38,10 +38,13 @@ glance = "1.2.0"
 # 比较），Style 必须在组合期 remember；滚动进度等动态值以 State 传入、在 Style 块内读，
 # 不再作为 remember key（见 HazeBlurStyles.kt / ScheduleScreen.blurProgressState）；
 # 1.x 的 hazeEffect 块 API、HazeTint、HazeInputScale 在 2.0 已移除。
-# 2.2.0 的 Glass API 演进（continuousShape、rimHighlight、edgeOutline 等）项目未使用；
-# 项目仅用 Blur：无掩码 scrim 颜色过滤器改为直接接收效果 alpha（HazeColorEffect.tint
-# 为 alpha 保留型，行为不变）、渐进模糊边缘/裁剪修复、RenderScript 泄露修复、着色器
-# 构建失败回退等均不影响现有调用面
+# 2.2.0 的 Glass API（continuousShape、rimHighlight、edgeOutline、折射光学等）由
+# PopupMenuCard 的玻璃材质接入（haze-glass 是独立 artifact，见 [libraries]）。
+# 跨窗口采样由 Haze 核心的 Screen 定位策略保证（源与效果不同 root/window 时自动升格），
+# 这也是 Kyant backdrop 的 LayerBackdrop 做不到、需要绕开 Popup 新窗口的原因。
+# 项目其余场景仍用 Blur：无掩码 scrim 颜色过滤器改为直接接收效果 alpha
+# （HazeColorEffect.tint 为 alpha 保留型，行为不变）、渐进模糊边缘/裁剪修复、
+# RenderScript 泄露修复、着色器构建失败回退等均不影响现有调用面
 haze = "2.2.0"
 # 1.12.0 为 RC 未取；1.11.0 为最新稳定
 kotlinxSerialization = "1.11.0"
@@ -111,6 +114,7 @@ androidx-glance-preview = { group = "androidx.glance", name = "glance-preview", 
 androidx-glance-appwidget-preview = { group = "androidx.glance", name = "glance-appwidget-preview", version.ref = "glance" }
 haze-core = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 haze-blur = { group = "dev.chrisbanes.haze", name = "haze-blur", version.ref = "haze" }
+haze-glass = { group = "dev.chrisbanes.haze", name = "haze-glass", version.ref = "haze" }
 kyant-shapes = { group = "io.github.kyant0", name = "shapes", version.ref = "kyantShapes" }
 kyant-backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
