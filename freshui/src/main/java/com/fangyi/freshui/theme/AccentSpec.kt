@@ -20,10 +20,12 @@ import kotlin.math.sqrt
  * 值相等的 data class，重组与跨进程读取都能稳定比较。
  *
  * 自定义派生规则（[Custom]）：
- * - 浅色主色精确采用种子色（强制不透明），onPrimary 按最大对比度取白或纯黑，
- *   保证 primary/onPrimary ≥ WCAG AA 4.5:1；
+ * - 浅色主色精确采用种子色（强制不透明）；onPrimary 默认白色，仅当白字对比度低于
+ *   2.3:1（种子明显很浅）才切纯黑——中等偏浅的颜色（如 #6CA369 / #5AB949）
+ *   保留白字，不再按 AA 4.5:1 / 3:1 提前变黑；
  * - 深色主色在 Oklch 中保持色相、色度夹取到 sRGB 边界，提亮到相对亮度 ≈ 0.40
- *   （对齐现有八档深色主色实测区间；种子已足够亮时原样使用）；
+ *   （对齐现有八档深色主色实测区间；种子已足够亮时原样使用），onPrimary 取色相化
+ *   深色并保持 AA 4.5:1；
  * - 其余槽位复用预设的 HSL 派生规则，低色度种子按 Oklch 色度收敛中性色饱和度，
  *   避免灰主题把页面底与分割线染暖。
  */
@@ -108,8 +110,10 @@ val DefaultAccentSpec: AccentSpec = AccentSpec.Preset(ThemeAccent.Blue)
 
 /** 深色主色的相对亮度目标：现有八档深色主色实测 0.32–0.48，取中值 */
 private const val DarkPrimaryTargetLuminance = 0.40f
-/** primary/onPrimary 的对比度下限（WCAG AA） */
-private const val MinContrastRatio = 4.5f
+/** 浅色 onPrimary 的切黑门槛：白字对比度不低于 2.3:1 就保留白（仅明显很浅才切黑） */
+private const val LightOnPrimaryWhiteMinContrast = 2.3f
+/** 深色 onPrimary 色相化深色候选的对比度底线（WCAG AA） */
+private const val DarkOnPrimaryMinContrast = 4.5f
 /** 深色面上自定义主题的中性底色度（与预设的非蓝/厦大蓝档一致） */
 private const val SurfaceSaturationDarkForCustom = 0.06f
 /** 自定义浅色选中底：主色 12% 叠白，即默认蓝 #E2EDFB 的构造方式 */
@@ -157,7 +161,11 @@ private class CustomPalette(rawSeed: Color) {
         }
 
     private val lightOnPrimary =
-        if (contrastRatio(seed, Color.White) >= MinContrastRatio) Color.White else Color.Black
+        if (contrastRatio(seed, Color.White) >= LightOnPrimaryWhiteMinContrast) {
+            Color.White
+        } else {
+            Color.Black
+        }
 
     private val darkOnPrimary = run {
         val candidate = Color.hsl(
@@ -166,7 +174,11 @@ private class CustomPalette(rawSeed: Color) {
                 .coerceIn(DarkOnPrimarySaturationMin, 1f) * chromaScale,
             lightness = DarkOnPrimaryLightness,
         )
-        if (contrastRatio(candidate, darkPrimary) >= MinContrastRatio) candidate else Color.Black
+        if (contrastRatio(candidate, darkPrimary) >= DarkOnPrimaryMinContrast) {
+            candidate
+        } else {
+            Color.Black
+        }
     }
 
     private val lightContainerSolid =

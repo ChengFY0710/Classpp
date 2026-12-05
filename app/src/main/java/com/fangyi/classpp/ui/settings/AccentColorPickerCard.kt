@@ -32,6 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.freshui.component.BottomSelectSheet
+import com.fangyi.freshui.component.CardSection
+import com.fangyi.freshui.component.SheetCardPadding
 import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowShape
@@ -43,9 +45,7 @@ import dev.chrisbanes.haze.HazeState
 
 private val PickerSquareHeight = 150.dp
 private val HueBarHeight = 22.dp
-private val PickerContentSpacing = 12.dp
-private val PickerSectionSpacing = 10.dp
-private val PreviewCardPadding = 12.dp
+private val PreviewFramePadding = 12.dp
 private val ThumbRadius = 9.dp
 
 /**
@@ -88,35 +88,33 @@ internal fun AccentColorPickerCard(
         modifier = modifier,
         onConfirm = { onConfirm(draft) },
     ) {
-        Column(
+        // 三部分收进同一个分组：纵向节奏统一走 CardSection 的默认间距
+        CardSection(
             modifier = Modifier
                 .fillMaxWidth()
                 // 与 BottomColorSelectCard 的内容内距对齐（色卡自带 16/14 内距）
                 .padding(horizontal = 15.dp),
-            verticalArrangement = Arrangement.spacedBy(PickerContentSpacing),
         ) {
             AccentPreview(seed = draft, darkTheme = darkTheme)
-            Column(verticalArrangement = Arrangement.spacedBy(PickerSectionSpacing)) {
-                HsvSquare(
-                    hue = hue,
-                    saturation = saturation,
-                    value = value,
-                    onPick = { pickedSaturation, pickedValue ->
-                        saturation = pickedSaturation
-                        value = pickedValue
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(PickerSquareHeight),
-                )
-                HueBar(
-                    hue = hue,
-                    onPick = { hue = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(HueBarHeight),
-                )
-            }
+            HsvSquare(
+                hue = hue,
+                saturation = saturation,
+                value = value,
+                onPick = { pickedSaturation, pickedValue ->
+                    saturation = pickedSaturation
+                    value = pickedValue
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(PickerSquareHeight),
+            )
+            HueBar(
+                hue = hue,
+                onPick = { hue = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(HueBarHeight),
+            )
         }
     }
 }
@@ -243,16 +241,35 @@ private fun AccentPreview(seed: Color, darkTheme: Boolean) {
             .fillMaxWidth()
             .clip(SheetCardShape)
             .background(scheme.background)
-            .padding(PreviewCardPadding),
+            // 外层是页面底样张的画框，保持 12dp；14/16 只用于内层卡片与其内容
+            .padding(PreviewFramePadding),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RowShape)
                 .background(scheme.surface)
-                .padding(PreviewCardPadding),
+                .padding(SheetCardPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 提示文案在左，同时充当标题/描述的配色样张（onSurface / secondaryText）
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.appearance_accent_custom_hint_title),
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.appearance_accent_custom_hint_desc),
+                    style = MaterialTheme.freshTextStyles.noteProperty,
+                    color = colors.secondaryText,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            // 颜色球（primary/onPrimary 样张）靠右
             Box(
                 modifier = Modifier
                     .clip(PillShape)
@@ -260,30 +277,17 @@ private fun AccentPreview(seed: Color, darkTheme: Boolean) {
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Text(
-                    text = PreviewSampleText,
+                    text = PreviewPillText,
                     style = MaterialTheme.freshTextStyles.pillButton,
                     color = scheme.onPrimary,
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = PreviewSampleText,
-                    style = MaterialTheme.freshTextStyles.fieldLabel,
-                    color = scheme.onSurface,
-                )
-                Text(
-                    text = PreviewSampleText,
-                    style = MaterialTheme.freshTextStyles.noteProperty,
-                    color = colors.secondaryText,
                 )
             }
         }
     }
 }
 
-/** 预览样张文字：仅作字形/配色载体，不含业务语义 */
-private const val PreviewSampleText = "Aa"
+/** 预览按钮样张文字：仅作字形/配色载体，不含业务语义 */
+private const val PreviewPillText = "Aa"
 
 /** sRGB → HSV（0..360, 0..1, 0..1）；选色卡打开时把当前种子还原成草稿初值 */
 private fun Color.toHsv(): FloatArray {

@@ -8,7 +8,8 @@ import org.junit.Test
 
 /**
  * 自定义主题色守卫：浅色主色精确采用种子、深色主色按感知亮度提亮、
- * primary/onPrimary 全色相扫色满足 WCAG AA、灰种子保持中性、持久化编解码回退。
+ * 浅色 onPrimary 仅明显很浅的种子才切黑（白字 2.3:1 底线）、深色 onPrimary 保持 AA 4.5:1、
+ * 灰种子保持中性、持久化编解码回退。
  */
 class CustomAccentTest {
 
@@ -42,14 +43,15 @@ class CustomAccentTest {
     }
 
     @Test
-    fun everyCustomSeedMeetsAaContrastBetweenPrimaryAndOnPrimary() {
+    fun everyCustomSeedKeepsOnPrimaryReadable() {
         for (hue in 0 until 360 step 15) {
             for (saturation in listOf(0.15f, 0.5f, 1f)) {
                 for (value in listOf(0.35f, 0.6f, 0.85f)) {
                     val accent = AccentSpec.Custom(Color.hsv(hue.toFloat(), saturation, value))
+                    // 浅色档：白字保留到 2.3:1，低于才切黑（见 onPrimaryOnlyTurnsBlackForClearlyLightSeeds）
                     assertTrue(
-                        "hue=$hue s=$saturation v=$value 浅色 primary/onPrimary 对比度不足 4.5:1",
-                        contrastRatio(accent.primary(false), accent.onPrimary(false)) >= 4.5,
+                        "hue=$hue s=$saturation v=$value 浅色 primary/onPrimary 对比度不足 2.3:1",
+                        contrastRatio(accent.primary(false), accent.onPrimary(false)) >= 2.3,
                     )
                     assertTrue(
                         "hue=$hue s=$saturation v=$value 深色 primary/onPrimary 对比度不足 4.5:1",
@@ -58,6 +60,18 @@ class CustomAccentTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun onPrimaryOnlyTurnsBlackForClearlyLightSeeds() {
+        // 中灰（白字约 3.95:1）：保留白
+        assertEquals(Color.White, AccentSpec.Custom(Color(0xFF808080)).onPrimary(false))
+        // 中性绿（白字约 2.97:1）：保留白，不再提前切黑
+        assertEquals(Color.White, AccentSpec.Custom(Color(0xFF6CA369)).onPrimary(false))
+        // 亮绿（白字约 2.48:1）：仍保留白
+        assertEquals(Color.White, AccentSpec.Custom(Color(0xFF5AB949)).onPrimary(false))
+        // 明显很浅的灰（白字约 2.17:1）：切纯黑
+        assertEquals(Color.Black, AccentSpec.Custom(Color(0xFFB0B0B0)).onPrimary(false))
     }
 
     @Test

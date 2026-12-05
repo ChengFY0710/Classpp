@@ -401,7 +401,9 @@
          live in :freshui; only the settings group titles stay here -->
     <string name="appearance_theme_mode">Color mode</string>
     <string name="appearance_theme_accent">Accent color</string>
-    <string name="appearance_accent_custom_title">Custom accent color</string>
+    <string name="appearance_accent_custom_title">Custom</string>
+    <string name="appearance_accent_custom_hint_title">Darker colors are recommended</string>
+    <string name="appearance_accent_custom_hint_desc">Very light colors are hard to read</string>
     <string name="glass_material">Advanced glass material</string>
     <string name="glass_material_desc">Liquid glass blur and refraction. Requires Android 13+. Per-frame sampling costs performance — consider off on low-end devices</string>
     <string name="overlay_topbar_blur">Overlay top bar blur</string>

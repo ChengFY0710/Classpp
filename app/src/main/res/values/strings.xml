@@ -525,7 +525,9 @@
          与自定义选色卡的标题 -->
     <string name="appearance_theme_mode">颜色模式</string>
     <string name="appearance_theme_accent">主题色</string>
-    <string name="appearance_accent_custom_title">自定义主题色</string>
+    <string name="appearance_accent_custom_title">自定义</string>
+    <string name="appearance_accent_custom_hint_title">推荐使用明度低一些的颜色</string>
+    <string name="appearance_accent_custom_hint_desc">太浅的颜色可读性较差，请注意</string>
     <string name="glass_material">更高级的玻璃材质</string>
     <string name="glass_material_desc">液态玻璃模糊与折射，需 Android 13 起，逐帧采样有性能开销，低端设备建议关闭</string>
     <string name="overlay_topbar_blur">浮层顶栏模糊</string>
