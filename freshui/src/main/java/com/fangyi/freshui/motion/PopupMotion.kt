@@ -477,7 +477,7 @@ fun PopupGlassCard(
                 modifier = Modifier
                     .matchParentSize()
                     .glassMotionCompensation(blurScale),
-                outlineColor = Color.Transparent,
+                edgeLightColor = Color.Transparent,
             )
             // 描边不能留在补偿层内（1/s 反向缩放会丢掉卡壳的缩放），挂回随卡缩放的卡壳层
             HazeGlassOutline(

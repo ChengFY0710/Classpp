@@ -32,10 +32,11 @@
 - 采样输入统一通过 `freshui/effect/HazeBlurStyles.kt` 的 `hazeSources()` 构造，
   不要在调用点自行创建 `HazeInput.Sources`。
 - 玻璃材质（Haze Glass）全 app 唯一入口 `freshui/effect/HazeGlass.kt`：观感只改
-  `hazeGlassStyle`（模糊 / 圆角 / 染纱 / 边光 / 描边都在那里）；按钮与胶囊底材一律用
-  `glassSurface` + `glassPressFeedback`（传同一个 HazeState），玻璃卡用 `HazeGlassSurface`。
-  不得在调用点自行拼 `Modifier.hazeGlass`，也不得再引入第二套玻璃库（kyant backdrop
-  已于 2026-12-06 全量删除）。
+  `hazeGlassStyle` 与同文件的自绘边光（模糊 / 圆角 / 染纱在 Style，边光 / 描边在
+  `drawGlassEdgeLight`——加色 `BlendMode.Plus` + 对角渐变，Haze 固定白 rim 已关闭）；
+  按钮与胶囊底材一律用 `glassSurface` + `glassPressFeedback`（传同一个 HazeState），
+  玻璃卡用 `HazeGlassSurface`。不得在调用点自行拼 `Modifier.hazeGlass`，也不得再引入
+  第二套玻璃库（kyant backdrop 已于 2026-12-06 全量删除）。
 - 玻璃的采样源一律复用本页 / 本浮层已有的 HazeState（同一节点同时喂顶栏磨砂与玻璃，
   只录一次）；`isGlassStyleEnabled`（开关 + API 31+）的门控收在材质层，调用点只判断
   「有没有采样状态」。只录底色型页面（WebView）把底色画进 hazeSource 内侧，见
