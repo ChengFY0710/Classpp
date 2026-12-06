@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.theme.freshColors
@@ -63,8 +64,9 @@ import dev.chrisbanes.haze.glass.hazeGlass
  *   Haze 的 edgeOutline 画在形状外侧，会被外层形状 clip 裁掉；
  * - 边光：Haze 内置 rim 颜色固定白（`vec3(highlight)`）、沿边只有上下权重，无颜色变化，
  *   一律显式关闭；改由 [HazeGlassSurface] / `glassSurface` / [HazeGlassOutline] 自绘
- *   **加色边光**（`BlendMode.Plus` + 左上→右下定向渐变）——光叠加在染纱后的玻璃面上，
- *   边光自然呈染色提亮、有明确的投影方向感，对齐旧 backdrop Highlight 的手感。
+ *   **加色边光**（`BlendMode.Plus` + 左上→右下定向渐变）——光色由玻璃染色向白色混合、
+ *   叠加在染纱后的玻璃面上，边光自然呈染色提亮、不再是一道固定白光，
+ *   对齐旧 backdrop Highlight 的手感。
  *   specular 方向对齐旧 backdrop：exponent 24 → 10（光斑更宽更柔）、光源移左上形成
  *   斜向反光。边光常亮、随所在图层缩放（不做渐入）。
  *
@@ -154,13 +156,15 @@ val HazeGlassCornerRadius: Dp = 16.dp
 
 /**
  * 胶囊玻璃形状：`percent = 50` 即胶囊（Haze 的 KDoc 明示，短边一半作半径、两端正圆）。
- * 同时用作玻璃材质形状与 [glassSurface] 的边光 / 非玻璃回退形状——方形组件传它即正圆
- * （设置页 47dp 圆钮）。
+ * 注意 Haze 的硬限制：半径达到短边一半时 `fitSmoothingTo` 会把 continuous smoothing
+ * 压到 0，端部强制正圆——**做不到** kyant Capsule 那种连续曲率端（2026-12-06 确认，
+ * 刻意保持标准胶囊轮廓）。同时用作玻璃材质形状与 [glassSurface] 的边光 / 非玻璃回退
+ * 形状——方形组件传它即正圆（设置页 47dp 圆钮）。
  */
 val HazeGlassPillShape: ContinuousRoundedCornerShape = ContinuousRoundedCornerShape(percent = 50)
 
 /** 自绘边光：内缘亮线宽（外侧柔光按 [HazeGlassEdgeLightSoftWidthRatio] 加宽再叠一遍）。 */
-private val HazeGlassEdgeLightWidth = 1.2.dp
+private val HazeGlassEdgeLightWidth = 1.dp
 
 /** 外侧柔光相对亮线的宽度倍率（近似旧 Highlight 的模糊带；收窄，亮线更突出）。 */
 private const val HazeGlassEdgeLightSoftWidthRatio = 1.8f
@@ -171,8 +175,21 @@ private const val HazeGlassEdgeLightSoftAlpha = 0.28f
 /** 边光峰值 = 令牌 alpha × 此系数（浅白 70% → ~49%，对齐旧 backdrop Highlight 的 50%）。 */
 private const val HazeGlassEdgeLightPeakScale = 0.7f
 
-/** 对角渐变中段比例：左上全亮后衰减到 30%。 */
-private const val HazeGlassEdgeLightMidRatio = 0.3f
+/** 边光取色：染色向白色混合的比例——蓝玻璃出浅蓝边、深色面出灰边，不再是固定白。 */
+private const val HazeGlassEdgeLightWhiten = 0.6f
+
+/**
+ * 边光默认取色：由玻璃自身染色（忽略其 alpha）向白色混合 [HazeGlassEdgeLightWhiten]，
+ * 强度取主题令牌 `glassRimHighlight` 的 alpha（浅 70% / 深 20%）。这样边光是「染色提亮」
+ * 而不是固定白光，复杂背景上不会像一道白描边。
+ */
+@Composable
+private fun defaultGlassEdgeLightColor(base: Color): Color =
+    lerp(base.copy(alpha = 1f), Color.White, HazeGlassEdgeLightWhiten)
+        .copy(alpha = MaterialTheme.freshColors.glassRimHighlight.alpha)
+
+/** 对角渐变中段比例：左上全亮后衰减到 15%。 */
+private const val HazeGlassEdgeLightMidRatio = 0.15f
 
 /** 对角渐变远端（右下）比例：回亮到 90%，与左上主光形成对角呼应。 */
 private const val HazeGlassEdgeLightEndRatio = 0.9f
@@ -200,10 +217,11 @@ val HazeGlassButtonTintAlpha: Float = 0.70f
  * ```
  *
  * [input] 统一经 [hazeSources] 构造（采样 z 序约定见 docs/AGENTS.md）；
- * [edgeLightColor] 默认取主题令牌 `freshColors.glassRimHighlight`（浅白 70% / 深
- * onSurface 20%）：以 `BlendMode.Plus` 叠在材质上、沿左上→右下定向渐变——加色光会被
- * 染纱后的玻璃提亮成同色系的亮边（旧 backdrop Highlight 的观感），传 `Color.Transparent` 关闭。
- * Haze 内置 rim 固定白、edgeOutline 又画在形状外侧会被 clip 裁掉，故边光在层内自绘。
+ * [edgeLightColor] 默认由玻璃染纱 `freshColors.glassTint` 向白色混合取色（浅色白 / 深色灰），
+ * 强度取 `freshColors.glassRimHighlight` 的 alpha：以 `BlendMode.Plus` 叠在材质上、
+ * 沿左上→右下定向渐变——加色光随染色提亮，复杂背景上不会像固定白描边；传
+ * `Color.Transparent` 关闭。Haze 内置 rim 固定白、edgeOutline 又画在形状外侧会被
+ * clip 裁掉，故边光在层内自绘。
  *
  * 玻璃层自身不做采样补偿：Haze 的材质轮廓（rim / 折射边）画在子层形状边界上，
  * 直接反向缩放会把轮廓钉在静止位置。需要缩放动画的宿主用「布局尺寸随缩放取
@@ -217,7 +235,7 @@ fun HazeGlassSurface(
     shape: Shape,
     modifier: Modifier = Modifier,
     style: GlassStyle = hazeGlassStyle(),
-    edgeLightColor: Color = MaterialTheme.freshColors.glassRimHighlight,
+    edgeLightColor: Color = defaultGlassEdgeLightColor(MaterialTheme.freshColors.glassTint),
 ) {
     Box(
         modifier = modifier
@@ -249,8 +267,9 @@ fun HazeGlassSurface(
  * `GlassStyle.backgroundColor` 合成在采样内容之后兜底，默认主题页面底
  * `colorScheme.background`；特殊页面（如课表 BrightFresh 的周数胶囊）传本页页面底。
  *
- * 边光：[edgeLightColor] 默认取 `freshColors.glassRimHighlight`，以加色渐变叠在内缘
- * （见 drawGlassEdgeLight），光随染纱提亮、沿周长有强弱；传 `Color.Transparent` 关闭。
+ * 边光：[edgeLightColor] 默认由 `(tint ?: containerColor)` 向白色混合取色（浅蓝玻璃出
+ * 浅蓝边、白 / 深色面出白 / 灰边），以加色渐变叠在内缘（见 drawGlassEdgeLight），
+ * 光随染纱提亮、沿周长有强弱；传 `Color.Transparent` 关闭。
  *
  * 采样：调用方把本组件的采样源（页面 / 浮层内容）挂 `hazeSource(state)`，[state] 传同一个
  * HazeState；玻璃节点必须在采样源之外（读写同一层是 GPU 反馈环，玻璃会照见自己）。
@@ -264,7 +283,7 @@ fun Modifier.glassSurface(
     containerColor: Color,
     tint: Color? = null,
     shape: ContinuousRoundedCornerShape = HazeGlassPillShape,
-    edgeLightColor: Color = MaterialTheme.freshColors.glassRimHighlight,
+    edgeLightColor: Color = defaultGlassEdgeLightColor(tint ?: containerColor),
     baseColor: Color = MaterialTheme.colorScheme.background,
 ): Modifier {
     if (state == null || !isGlassStyleEnabled()) return background(containerColor, shape)
@@ -295,7 +314,7 @@ fun Modifier.glassSurface(
 internal fun HazeGlassOutline(
     shape: Shape,
     modifier: Modifier = Modifier,
-    edgeLightColor: Color = MaterialTheme.freshColors.glassRimHighlight,
+    edgeLightColor: Color = defaultGlassEdgeLightColor(MaterialTheme.freshColors.glassTint),
 ) {
     Box(
         modifier = modifier.drawWithContent {
@@ -308,7 +327,7 @@ internal fun HazeGlassOutline(
 /**
  * 沿形状内缘画自绘边光（旧 backdrop Highlight 的等价物）：加色（[BlendMode.Plus]）叠在
  * 染纱后的玻璃面上，边光自然呈染色提亮。光照方向固定左上（与 specular 的
- * `lightPosition = TopStart` 同向）：对角渐变左上全亮 → 中段 30% → 右下 90%，
+ * `lightPosition = TopStart` 同向）：对角渐变左上全亮 → 中段 15% → 右下 90%，
  * 边光因此有明确的投影方向感，而不是均匀一圈。
  * 两遍叠画：宽而淡的外侧柔光 + 窄而亮的内缘线，近似旧 Highlight 的模糊带。
  * 描边整体内缩半线宽，避免被形状 clip 切掉一半。

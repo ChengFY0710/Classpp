@@ -96,8 +96,8 @@ data class FreshColors(
      */
     val hazeTint: Color,
     /**
-     * 玻璃自绘边光色（加色 `BlendMode.Plus` + 对角渐变）：浅 = 白 70%，深 = onSurface
-     * （#E4E7EA）20% 的微光；叠加在染纱后的玻璃面上，边光随染色提亮。
+     * 玻璃自绘边光强度载体：光色已随玻璃染色取色（见 HazeGlass 的
+     * defaultGlassEdgeLightColor），只取本色的 alpha 作强度——浅 70% / 深 20%。
      */
     val glassRimHighlight: Color,
     /**

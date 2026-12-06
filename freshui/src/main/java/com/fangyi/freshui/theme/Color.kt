@@ -139,7 +139,7 @@ val DarkNegative = Color(0xFF666666)
 val HazeTint = Color.White
 val DarkHazeTint = Color.Black
 
-/** 玻璃自绘边光色（BlendMode.Plus 加色、对角渐变）：浅白 70% / 深 onSurface 20% */
+/** 玻璃自绘边光强度载体：光色随玻璃染色取色（HazeGlass.defaultGlassEdgeLightColor），只取本色的 alpha 作强度（浅 70% / 深 20%） */
 val GlassRimHighlight = Color(0xB3FFFFFF)
 val DarkGlassRimHighlight = Color(0x33E4E7EA)
 
