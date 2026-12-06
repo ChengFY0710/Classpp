@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
+import com.fangyi.freshui.effect.HazeGlassCardBlurRadius
 import com.fangyi.freshui.effect.hazeCardStyle
 import com.fangyi.freshui.effect.hazeGlassStyle
 import com.fangyi.freshui.motion.PopupGlassCard
@@ -165,9 +166,10 @@ fun PopupMenuCard(
         spotShadowColor = Color.Black.copy(alpha = 0.15f),
         hazeState = hazeState,
         // 「更高级的玻璃材质」开关 + API 31+ 双门控（同按钮玻璃）；关闭或低版本回退毛玻璃。
-        // cornerScale 接同一缩放值：玻璃形状跟卡补偿，圆角逐帧取 16dp × s 保持贴合
+        // 弹层玻璃卡取更深一档模糊（10dp）；cornerScale 接同一缩放值：玻璃形状跟卡补偿，
+        // 圆角逐帧取 16dp × s 保持贴合
         glassStyle = if (hazeState != null && glassEnabled) {
-            hazeGlassStyle(cornerScale = blurScale)
+            hazeGlassStyle(blurRadius = HazeGlassCardBlurRadius, cornerScale = blurScale)
         } else {
             null
         },

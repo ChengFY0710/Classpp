@@ -137,10 +137,17 @@ fun hazeGlassStyle(
 }
 
 /**
- * 全 app 玻璃材质统一的模糊半径：弹层玻璃卡、顶栏 / 导航胶囊、浮层按钮全部取这一档。
+ * 默认玻璃模糊半径（4dp）：顶栏 / 导航胶囊、浮层按钮、搜索框 / 地址栏等按钮级玻璃取这一档。
  * 小尺寸控件不单独降档——同一套材质是「全项目同一玻璃」的前提。
  */
-val HazeGlassBlurRadius: Dp = 10.dp
+val HazeGlassBlurRadius: Dp = 4.dp
+
+/**
+ * 弹层玻璃卡（[com.fangyi.freshui.component.PopupMenuCard] 与课表周数选择弹窗）的模糊半径：
+ * 卡片面积大、背后内容密，取更深一档 10dp 保证卡面可读；按钮级玻璃仍用
+ * [HazeGlassBlurRadius]（4dp）。
+ */
+val HazeGlassCardBlurRadius: Dp = 10.dp
 
 /** 玻璃卡（非胶囊）的统一圆角；胶囊 / 圆形组件用 [HazeGlassPillShape]。 */
 val HazeGlassCornerRadius: Dp = 16.dp
@@ -152,8 +159,14 @@ val HazeGlassCornerRadius: Dp = 16.dp
  */
 val HazeGlassPillShape: ContinuousRoundedCornerShape = ContinuousRoundedCornerShape(percent = 50)
 
-/** 自绘边光：内缘亮线宽（外侧柔光按 ~2.2× 宽、低透明度再叠一遍，近似旧 Highlight 的模糊）。 */
-private val HazeGlassEdgeLightWidth = 1.dp
+/** 自绘边光：内缘亮线宽（外侧柔光按 [HazeGlassEdgeLightSoftWidthRatio] 加宽再叠一遍）。 */
+private val HazeGlassEdgeLightWidth = 1.2.dp
+
+/** 外侧柔光相对亮线的宽度倍率（近似旧 Highlight 的模糊带；收窄，亮线更突出）。 */
+private const val HazeGlassEdgeLightSoftWidthRatio = 1.8f
+
+/** 外侧柔光的透明度（亮线保持 1）。 */
+private const val HazeGlassEdgeLightSoftAlpha = 0.28f
 
 /** 边光峰值 = 令牌 alpha × 此系数（浅白 70% → ~49%，对齐旧 backdrop Highlight 的 50%）。 */
 private const val HazeGlassEdgeLightPeakScale = 0.7f
@@ -307,7 +320,12 @@ private fun DrawScope.drawGlassEdgeLight(shape: Shape, lightColor: Color) {
         end = Offset(size.width, size.height),
     )
     // 各自按自身线宽内缩，两遍都完整落在形状内侧（不外溢成光晕）
-    drawGlassEdgeStroke(shape, core * 2.2f, bandBrush(peak), alpha = 0.32f)
+    drawGlassEdgeStroke(
+        shape,
+        core * HazeGlassEdgeLightSoftWidthRatio,
+        bandBrush(peak),
+        alpha = HazeGlassEdgeLightSoftAlpha,
+    )
     drawGlassEdgeStroke(shape, core, bandBrush(peak), alpha = 1f)
 }
 
