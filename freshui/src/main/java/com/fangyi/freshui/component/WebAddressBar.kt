@@ -48,15 +48,14 @@ import com.fangyi.freshui.R
 import com.fangyi.freshui.component.fieldTapHotZone
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
-import com.fangyi.freshui.theme.LiquidGlassStyle
+import com.fangyi.freshui.effect.HazeGlassPillShape
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
+import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
-import com.fangyi.freshui.theme.glassSurface
-import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import com.fangyi.freshui.component.MenuGravity
 import com.fangyi.freshui.component.MenuPlacement
@@ -122,10 +121,10 @@ internal fun resolveWebAddressBarAction(
  * 时把 openedUrl 更新为目标地址即可让右侧从箭头切到更多；跳转后的重定向 / 页内跳转
  * 由宿主同步 value 与 openedUrl。
  *
- * 玻璃材质：宿主按「更高级的玻璃材质」开关下发 [backdrop]（浮层经
- * LocalOverlayContentGlassBackdrop / LocalOverlayBottomGlassBackdrop 下发，null = 关闭）。
- * 非空时底材走 [glassSurface]（Pill 玻璃参数、surface 染色），按钮走
- * [glassPressFeedback]；null 时完全回退实心实现。聚焦蓝描边原样叠画在玻璃之上。
+ * 玻璃材质：[hazeState] 是宿主下发的采样状态（浮层经 LocalOverlayContentHazeState /
+ * LocalOverlayBottomHazeState 下发，null = 关闭），同一状态既喂底材与按钮的玻璃
+ * （[glassSurface] / [glassPressFeedback]，全 app 同一套 Haze Glass 样式、surface 染色），
+ * 也透传给菜单做毛玻璃。null / 开关关闭时完全回退实心实现。聚焦蓝描边原样叠画在玻璃之上。
  *
  * 菜单与 Haze：菜单打开时把 [hazeState] 透传给 PopupMenuCard 做毛玻璃。切换 UA 会触发
  * 网页重载（采样源结构重写），因此菜单项的 [onDesktopModeChange] 经
@@ -163,9 +162,9 @@ fun WebAddressBar(
     /** 当前 UA 模式（true = 电脑版），由宿主持有 */
     desktopMode: Boolean,
     onDesktopModeChange: (desktop: Boolean) -> Unit,
-    /** 液态玻璃采样层：null = 普通实心材质（「更高级的玻璃材质」开关关闭或 API < 31） */
-    backdrop: Backdrop? = null,
-    /** 菜单毛玻璃采样态；未接入宿主时传 null（菜单退化为不透明白卡） */
+    /**
+     * 采样状态：底材 / 按钮的玻璃与菜单毛玻璃同源；null = 实心底材 + 不透明白卡菜单
+     */
     hazeState: HazeState? = null,
 ) {
     val focusManager = LocalFocusManager.current
@@ -234,12 +233,11 @@ fun WebAddressBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(PillShape)
-                // 玻璃开启时由 drawBackdrop 出底；null 回退实心 surface
+                // 玻璃开启时由 Haze Glass 出底；null 回退实心 surface
                 .glassSurface(
-                    shape = PillShape,
+                    shape = HazeGlassPillShape,
                     containerColor = MaterialTheme.colorScheme.surface,
-                    backdrop = backdrop,
-                    style = LiquidGlassStyle.Pill,
+                    state = hazeState,
                 )
                 .then(
                     if (strokeWidth > 0.dp) {
@@ -364,7 +362,7 @@ fun WebAddressBar(
                         // 否则回退 pressFeedback 硬节奏缩放提亮（glassPressFeedback 内部二选一）
                         modifier = Modifier
                             .size(24.dp)
-                            .glassPressFeedback(actionInteraction, CircleShape, backdrop)
+                            .glassPressFeedback(actionInteraction, CircleShape, state = hazeState)
                             .clickable(
                                 interactionSource = actionInteraction,
                                 indication = null,
@@ -387,7 +385,7 @@ fun WebAddressBar(
                                     Modifier
                                 } else {
                                     Modifier
-                                        .glassPressFeedback(actionInteraction, CircleShape, backdrop)
+                                        .glassPressFeedback(actionInteraction, CircleShape, state = hazeState)
                                         .clickable(
                                             interactionSource = actionInteraction,
                                             indication = null,

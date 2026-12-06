@@ -91,9 +91,8 @@ import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
+import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
-import com.fangyi.freshui.theme.glassSurface
-import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -266,12 +265,11 @@ internal enum class TodoSpecialSection(
  *
  * 材质：顶栏容器叠设置页同款的整条渐变模糊（SettingsTopBar 配方：18dp + 半分辨率
  * 输入 + 垂直渐变 mask，顶部最强向下渐弱，兜底色 background 画在模糊层之下）——
- * 模糊层从屏幕顶铺下，状态栏区域沉浸式覆盖；[pillBackdrop] 为 null（默认，如
- * @Preview / 玻璃开关关闭）时胶囊一律实心 surface（选中 primary），与课表页 WeekPill
- * 浮在毛玻璃顶栏上同一套材质关系；非空（宿主经「更高级的玻璃材质」开关 + SDK 双门控
- * 下发）时三种胶囊（分组/特殊分组/更多）改液态玻璃底 + Q弹按压放大——采样层由宿主
- * 挂在列表内容节点上（Backdrop 只喂顶栏胶囊，与 Haze 磨砂两套采样互不干扰，见
- * TodoScreen）；[hazeState] 为 null（如 @Preview）时容器退化为不透明兜底色。
+ * 模糊层从屏幕顶铺下，状态栏区域沉浸式覆盖；[pillHazeState] 为 null（默认，如
+ * @Preview / 无采样源）时胶囊一律实心 surface（选中 primary），与课表页 WeekPill
+ * 浮在毛玻璃顶栏上同一套材质关系；非空且玻璃材质开启时三种胶囊（分组/特殊分组/更多）
+ * 改 Haze Glass 底 + Q弹按压放大——采样源由宿主挂在列表内容节点上（胶囊与顶栏磨砂
+ * 同一源，见 TodoScreen）；[hazeState] 为 null（如 @Preview）时容器退化为不透明兜底色。
  *
  * [tabTransition] 非 null 时启用转场冻结层（[transitionFreeze]）；宿主通过
  * [LocalPageOverlayTransform] 注入设置页覆盖层视差状态后，视差期间同样冻结：
@@ -330,10 +328,10 @@ internal fun TodoTopBar(
     onCategoryClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
-    // 顶栏胶囊的液态玻璃采样层（非空 = 分组/特殊分组/更多三处胶囊走玻璃底 + Q弹按压，
-    // 见 topBarPillMaterial）：由宿主门控下发（LocalGlassStyle 开关 + SDK gate），
-    // null（默认）= 原实心底实现
-    pillBackdrop: Backdrop? = null,
+    // 顶栏胶囊的玻璃采样状态（非空 = 分组/特殊分组/更多三处胶囊走玻璃底 + Q弹按压，
+    // 见 topBarPillMaterial）：宿主传列表内容列的 HazeState 并按材质开关（含 API 31+）
+    // 门控（开着传同一状态、关闭传 null），null（默认）= 原实心底实现
+    pillHazeState: HazeState? = null,
     tabTransition: TabTransitionState? = null,
     menuExpanded: Boolean = false,
     // 排序块可用性：false = 置灰（negative）不可点（最近删除/已归档页固定按删除/归档
@@ -463,7 +461,7 @@ internal fun TodoTopBar(
                                     section = section,
                                     selected = specialSectionSelected,
                                     onClick = onSpecialSectionClick,
-                                    backdrop = pillBackdrop,
+                                    hazeState = pillHazeState,
                                 )
                             }
                         }
@@ -479,7 +477,7 @@ internal fun TodoTopBar(
                                     accent = tagPillColor ?: MaterialTheme.colorScheme.primary,
                                     selected = tagPillSelected,
                                     onClick = onTagPillClick,
-                                    backdrop = pillBackdrop,
+                                    hazeState = pillHazeState,
                                 )
                             }
                         }
@@ -500,28 +498,28 @@ internal fun TodoTopBar(
                                 pinned = true,
                                 selected = regularSelection == index + 2,
                                 onClick = { onGroupSelect(index + 2) },
-                                backdrop = pillBackdrop,
+                                hazeState = pillHazeState,
                             )
                         }
                         GroupPill(
                             label = stringResource(R.string.todo_group_all),
                             selected = regularSelection == 0,
                             onClick = { onGroupSelect(0) },
-                            backdrop = pillBackdrop,
+                            hazeState = pillHazeState,
                         )
                         // 未分组固定占下标 1（全部之后、用户分组之前），与用户分组编辑无关
                         GroupPill(
                             label = stringResource(R.string.todo_group_ungrouped),
                             selected = regularSelection == 1,
                             onClick = { onGroupSelect(1) },
-                            backdrop = pillBackdrop,
+                            hazeState = pillHazeState,
                         )
                         unpinnedGroups.forEachIndexed { index, group ->
                             GroupPill(
                                 label = group,
                                 selected = regularSelection == index + 2 + pinnedGroupCount,
                                 onClick = { onGroupSelect(index + 2 + pinnedGroupCount) },
-                                backdrop = pillBackdrop,
+                                hazeState = pillHazeState,
                             )
                         }
                     }
@@ -534,7 +532,7 @@ internal fun TodoTopBar(
                             icon = FreshIcons.MoreHorizontal,
                             contentDescription = stringResource(R.string.cd_todo_more),
                             onClick = onMoreClick,
-                            backdrop = pillBackdrop,
+                            hazeState = pillHazeState,
                         )
                     }
                 }
@@ -722,28 +720,27 @@ private fun Modifier.topBarPillShadow(): Modifier = graphicsLayer {
 
 /**
  * 顶栏胶囊的按压反馈 + 柔影 + 底材一体（分组/特殊分组/更多三处共用）：按压与底材
- * 走 ui.theme LiquidGlass 的统一封装（[glassPressFeedback] / [glassSurface]，默认
- * LiquidGlassStyle.Pill）——[backdrop] 非空且 API 31+ 走玻璃（Q弹按压放大 + drawBackdrop
- * 出底，底部导航栏/浮层顶栏玻璃按钮同款）；null（默认，如 @Preview / 玻璃开关关闭）
- * 维持原实现（pressFeedback + 实心底）。按压放大两态同取 1.10（顶栏胶囊既有规格）。
+ * 走 effect/HazeGlass 的统一封装（[glassPressFeedback] / [glassSurface]，全 app 同一套
+ * 玻璃样式）——[hazeState] 非空且玻璃材质开启时走玻璃（Q弹按压放大 + Haze Glass 出底，
+ * 底部导航栏/浮层顶栏玻璃按钮同款）；null（默认，如 @Preview / 无采样源）维持原实现
+ * （pressFeedback + 实心底）。按压放大两态同取 1.10（顶栏胶囊既有规格）。
  * 顺序：按压反馈 → 柔影 → 底材——投影随组件一起放大，玻璃受同一 clip 约束。
  */
 @Composable
 private fun Modifier.topBarPillMaterial(
     pressInteraction: MutableInteractionSource,
     containerColor: Color,
-    backdrop: Backdrop?,
+    hazeState: HazeState?,
 ): Modifier =
     glassPressFeedback(
         interactionSource = pressInteraction,
         shape = PillShape,
-        backdrop = backdrop,
+        state = hazeState,
     )
         .topBarPillShadow()
         .glassSurface(
-            shape = PillShape,
             containerColor = containerColor,
-            backdrop = backdrop,
+            state = hazeState,
         )
 
 /**
@@ -751,7 +748,7 @@ private fun Modifier.topBarPillMaterial(
  * 玻璃模式下选中粒的前景换 onPrimaryGlass（primary 玻璃偏暗，深色下深蓝字读不清）。
  * [pinned] = 置顶分组：行首 20dp 图钉（GroupCard 置顶标记同款规格 + 12dp 间距），
  * 配色随选中态切换——未选 primary 蓝、选中与文字同色（图钉纯装饰不进语义，
- * 文字已承载胶囊语义）。按压与底材见 [topBarPillMaterial]（[backdrop] 非空走玻璃）。
+ * 文字已承载胶囊语义）。按压与底材见 [topBarPillMaterial]（[hazeState] 非空走玻璃）。
  */
 @Composable
 private fun GroupPill(
@@ -760,13 +757,13 @@ private fun GroupPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     pinned: Boolean = false,
-    backdrop: Backdrop? = null,
+    hazeState: HazeState? = null,
 ) {
     val background =
         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
     val contentColor = when {
         // primary 底玻璃染色后偏暗，深色下换玻璃前景色；未选白玻璃沿用 onSurface
-        selected && backdrop != null -> MaterialTheme.freshColors.onPrimaryGlass
+        selected && hazeState != null -> MaterialTheme.freshColors.onPrimaryGlass
         selected -> MaterialTheme.colorScheme.onPrimary
         else -> MaterialTheme.colorScheme.onSurface
     }
@@ -776,7 +773,7 @@ private fun GroupPill(
         modifier = modifier
             .height(TopBarPillHeight)
             // 按压反馈 + 柔影 + 底材一体：接在柔影图层之前，投影随组件一起放大
-            .topBarPillMaterial(pressInteraction, background, backdrop)
+            .topBarPillMaterial(pressInteraction, background, hazeState)
             .selectable(
                 selected = selected,
                 interactionSource = pressInteraction,
@@ -793,7 +790,7 @@ private fun GroupPill(
                     imageVector = FreshIcons.Pin,
                     contentDescription = null,
                     tint = if (selected) {
-                        if (backdrop != null) {
+                        if (hazeState != null) {
                             MaterialTheme.freshColors.onPrimaryGlass
                         } else {
                             MaterialTheme.colorScheme.onPrimary
@@ -918,7 +915,7 @@ private fun Modifier.accentPillFade(alpha: () -> Float): Modifier {
  * 最前，点击整粒切换：已选中 = 退出关闭（胶囊一并消失）、未选中 = 回到该页——行为由宿主
  * 按选中态接管（✕ 不单设命中区，同 [GroupPill] 的整粒点击语义）；图标与✕纯装饰不进语义树，
  * 标签文字已承载胶囊语义。规格同 [GroupPill]（40dp 高、16dp 内距、20dp 图标 + 12dp 间距、
- * 按压放大 1.10 + 柔影；按压与底材见 [topBarPillMaterial]，[backdrop] 非空走玻璃）。
+ * 按压放大 1.10 + 柔影；按压与底材见 [topBarPillMaterial]，[hazeState] 非空走玻璃）。
  */
 @Composable
 private fun AccentPill(
@@ -928,7 +925,7 @@ private fun AccentPill(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
+    hazeState: HazeState? = null,
 ) {
     val background = if (selected) accent else MaterialTheme.colorScheme.surface
     val contentColor = if (selected) Color.White else accent
@@ -938,7 +935,7 @@ private fun AccentPill(
         modifier = modifier
             .height(TopBarPillHeight)
             // 按压反馈 + 柔影 + 底材一体：接在柔影图层之前，投影随组件一起放大
-            .topBarPillMaterial(pressInteraction, background, backdrop)
+            .topBarPillMaterial(pressInteraction, background, hazeState)
             .selectable(
                 selected = selected,
                 interactionSource = pressInteraction,
@@ -984,7 +981,7 @@ private fun SpecialGroupPill(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
+    hazeState: HazeState? = null,
 ) {
     AccentPill(
         icon = section.icon,
@@ -993,7 +990,7 @@ private fun SpecialGroupPill(
         selected = selected,
         onClick = onClick,
         modifier = modifier,
-        backdrop = backdrop,
+        hazeState = hazeState,
     )
 }
 
@@ -1004,7 +1001,7 @@ private fun IconPill(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
+    hazeState: HazeState? = null,
 ) {
     // 按压态的唯一来源：pressFeedback/pressScale 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
     val pressInteraction = remember { MutableInteractionSource() }
@@ -1015,7 +1012,7 @@ private fun IconPill(
             .topBarPillMaterial(
                 pressInteraction,
                 MaterialTheme.colorScheme.surface,
-                backdrop,
+                hazeState,
             )
             .clickable(
                 interactionSource = pressInteraction,

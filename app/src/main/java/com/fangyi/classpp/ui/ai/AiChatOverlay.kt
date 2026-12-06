@@ -78,7 +78,7 @@ import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoGroup
 import com.fangyi.freshui.component.AiChatInputBar
 import com.fangyi.freshui.component.LoadingOverlay
-import com.fangyi.freshui.component.LocalOverlayBottomGlassBackdrop
+import com.fangyi.freshui.component.LocalOverlayContentHazeState
 import com.fangyi.freshui.component.LocalOverlayBottomHazeState
 import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SheetImeBehavior
@@ -106,11 +106,8 @@ import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.isGlassStyleEnabled
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -169,8 +166,8 @@ private const val CaptureDirName = "ai_capture"
  * 思考光场由 [AiThinkingAurora] 绘制在整卡背景层（[OverlaySheet] 的 backgroundContent），
  * 只在 AI 思考 / 回答（sending）期间淡入——铺满卡片下半约 2/3、缓慢游走并整片轮换
  * 蓝绿 / 蓝紫 / 红粉 / 橙黄配色，结束即淡出、空闲完全不绘制；输入栏玻璃同时采样光场层
- * （整卡背景层的透明 layerBackdrop）与消息内容列（OverlaySheet 的内容采样层），玻璃后
- * 同时透出消息与光球，玻璃关闭/API<31 时回退实心底。
+ * （背景层挂同一个 HazeState 的第二个源）与消息内容列，玻璃后同时透出消息与光球，
+ * 玻璃关闭/API<31 时回退实心底。
  * 无消息空态（含未配置引导）里内容列没有输入框，浮层切 [SheetImeBehavior.IgnoreIme]：
  * 键盘弹起时内容不追加 IME 余量、空态不避让键盘；滚动容器与橡皮筋过滚动保留。
  * 有消息时恢复 [SheetImeBehavior.ContentScroll] 只为尾部余量：「输入框随内容列滚到键盘
@@ -289,13 +286,11 @@ fun AiChatOverlay(
     val tags by tagRepository?.tags?.collectAsState()
         ?: remember { mutableStateOf(emptyList<TagEntry>()) }
 
-    // 底部玻璃采样：整卡背景层的光场节点挂一层透明底 layerBackdrop（只录光斑，不录底色），
-    // 内容列（message list）由 OverlaySheet 的 glass backdrop 采样（卡片底色 + 消息内容）。
-    // 输入栏与胶囊在钉底槽里把两层 CombinedBackdrop 叠起来采样，玻璃后同时透出消息内容
-    // 与光球颜色；两层都在消费节点之外，不会出现读写同一层的反馈环。
-    // 玻璃关闭 / API<31 时为 null，输入栏回退现有实心底。
+    // 底部玻璃采样：光场节点与消息列注册到同一个 HazeState（OverlaySheet 下发的卡片级
+    // 状态），按 z 序合成——光场在下、内容列在上，玻璃后同时透出消息内容与光球颜色。
+    // 两者都在消费节点（输入栏 / 胶囊）之外，不会出现读写同一层的反馈环。
+    // 玻璃关闭 / API<31 时光场不挂采样源，输入栏回退现有实心底。
     val glassEnabled = isGlassStyleEnabled()
-    val auroraBackdrop = rememberLayerBackdrop().takeIf { glassEnabled }
     val density = LocalDensity.current
     // 键盘可见性：消息列表跟随键盘的触发源（输入栏在钉底槽，不参与内容列的滚动追踪）
     val imeVisible = rememberImeVisible()
@@ -936,17 +931,18 @@ fun AiChatOverlay(
         // （tombstone_05，2026-11-07 03:39，prepareTreeImpl 512 帧递归栈溢出）。折中方案：
         // 切换落库/绘制窗口内由 conversationHazeSuspended 让整条链退让（零采样/效果节点），
         // 落定后挂回——稳态磨砂保留；退让期间顶栏磨砂退回渐变遮罩。
-        // 光场与输入栏玻璃走 kyant backdrop（独立体系），不受影响。
+        // 光场与输入栏玻璃走 Haze 的同一状态：退让期间一并零节点，不受影响。
         // 思考光场：整卡背景层（Surface 之上、消息列与顶栏之下），只在发送期间绘制。
-        // 本层挂透明底 layerBackdrop（只录光斑，不录底色），与内容列采样层组合后
-        // 供输入栏 / 模型胶囊的玻璃采样。
+        // 本层把 OverlaySheet 下发的卡片采样状态挂成第二个 hazeSource（只录光斑、
+        // 不录底色），与内容列按 z 序合成后供输入栏 / 模型胶囊的玻璃采样。
         backgroundContent = {
+            val cardHazeState = LocalOverlayContentHazeState.current
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(
-                        if (auroraBackdrop != null) {
-                            Modifier.layerBackdrop(auroraBackdrop)
+                        if (glassEnabled && cardHazeState != null) {
+                            Modifier.hazeSource(cardHazeState)
                         } else {
                             Modifier
                         },
@@ -961,19 +957,9 @@ fun AiChatOverlay(
             }
         },
         bottomContent = {
-            // 与顶栏同源的 Haze 采样状态（供附件菜单 / 模型菜单跨 Popup 窗口做磨砂）
+            // 与顶栏、光场同源的 Haze 采样状态：既喂附件 / 模型菜单的磨砂，
+            // 也喂输入栏与胶囊的玻璃底材（同一状态 = 内容列 + 光场两个源）
             val bottomHazeState = LocalOverlayBottomHazeState.current
-            // 底部玻璃采样层 = 内容列（OverlaySheet 下发：卡片底色 + 消息列表）
-            // + 光场（整卡背景层的透明采样）。采样顺序保持「内容在下、光球在上」：
-            // 光球若按真实 z 序垫底，内容层的不透明底色会把它完全盖掉，玻璃后
-            // 就透不出光场颜色了。
-            val contentBackdrop = LocalOverlayBottomGlassBackdrop.current
-            val bottomGlassBackdrop =
-                if (auroraBackdrop != null && contentBackdrop != null) {
-                    rememberCombinedBackdrop(contentBackdrop, auroraBackdrop)
-                } else {
-                    null
-                }
             // 模型胶囊只要有可展示的模型就出现（单模型也显示，点开菜单只有一个已选项），
             // 让「当前用的哪个模型」始终可见；思考强度胶囊仍只在该模型配置了多个推理等级
             // 时出现，与模型胶囊同排
@@ -1040,9 +1026,9 @@ fun AiChatOverlay(
                                     // 发送中禁用：回答期间不切模型，避免「这条回复用的哪个模型」歧义
                                     enabled = !sending,
                                     hazeState = bottomHazeState,
-                                    // 与输入栏同源的玻璃采样层（内容列 + 光球）：玻璃关闭 /
-                                    // API<31 时为 null，胶囊回退实心 surface 底
-                                    backdrop = bottomGlassBackdrop,
+                                    // 与输入栏同源的玻璃采样状态（内容列 + 光球）：
+                                    // 玻璃关闭 / API<31 时回退实心 surface 底
+                                    glassState = bottomHazeState,
                                     onSwitch = { model ->
                                         scope.launch {
                                             val repository = aiChatRepository
@@ -1060,7 +1046,7 @@ fun AiChatOverlay(
                                     // 发送中禁用：回答期间不切强度，避免这条回复的思考档位歧义
                                     enabled = !sending,
                                     hazeState = bottomHazeState,
-                                    backdrop = bottomGlassBackdrop,
+                                    glassState = bottomHazeState,
                                     offSupported = reasoningOffSupported,
                                     onSwitch = { level ->
                                         scope.launch {
@@ -1089,7 +1075,6 @@ fun AiChatOverlay(
                         onAddImage = ::launchGallery,
                         onRemoveImage = ::removePendingImage,
                         hazeState = bottomHazeState,
-                        backdrop = bottomGlassBackdrop,
                     )
                 }
             }
@@ -1614,7 +1599,6 @@ private fun AiChatComposer(
     onAddImage: () -> Unit,
     onRemoveImage: (File) -> Unit,
     hazeState: HazeState?,
-    backdrop: Backdrop?,
 ) {
     AiChatInputBar(
         value = inputText.value,
@@ -1632,7 +1616,6 @@ private fun AiChatComposer(
             ?: emptyList(),
         onRemoveImage = onRemoveImage,
         hazeState = hazeState,
-        backdrop = backdrop,
     )
 }
 

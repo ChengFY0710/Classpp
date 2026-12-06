@@ -1,6 +1,5 @@
 package com.fangyi.classpp.ui.schedule
 
-import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -86,7 +85,9 @@ import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.HazeTopBarTintAlpha
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.effect.hazeGlassStyle
+import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
@@ -102,18 +103,12 @@ import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.Correct
 import com.fangyi.freshui.theme.Error
-import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.isDarkTheme
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.motion.glassPressFeedback
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
 import com.kyant.shapes.RoundedRectangle
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
@@ -393,10 +388,9 @@ internal fun collapsedPillX(
  * transform 进行中整帧重放就位时录制的画面（含模糊输出），绕开 Haze 对转场中间态
  * 几何的重采样，杜绝快速切 tab / 开关设置页时顶栏闪出展开态的白/黑帧。
  *
- * [pillBackdrop] 非空（宿主经「更高级的玻璃材质」开关 + SDK 双门控下发）时周数胶囊
- * 折叠终态改液态玻璃底 + Q弹按压放大——玻璃随 [blurProgress] 淡入接替实心底渐变
- * （展开态的扁平灰底形态不变，见 WeekPill）；null（默认，如 @Preview / 玻璃开关
- * 关闭）维持原实心底 + pressFeedback。
+ * [hazeState] 非空且玻璃材质开启时周数胶囊折叠终态改 Haze Glass 底 + Q弹按压放大——
+ * 玻璃随 [blurProgress] 淡入接替实心底渐变（展开态的扁平灰底形态不变，见 WeekPill）；
+ * null（默认，如 @Preview / 无采样源）维持原实心底 + pressFeedback。
  *
  * [style] 为个性化页「课表」分组的样式选择（默认 [ScheduleCardStyle.SimplePremium]）：
  * [ScheduleCardStyle.BrightFresh] 下页面底取 surface、展开态顶栏带取 background（与页面底
@@ -421,7 +415,6 @@ fun ScheduleHeader(
     onAppearanceClick: () -> Unit = {},
     blurProgress: State<Float>? = null,
     hazeState: HazeState? = null,
-    pillBackdrop: Backdrop? = null,
     weekRange: IntRange = 1..20,
     daysPerWeek: Int = 5,
     onDaysPerWeekToggle: (() -> Unit)? = null,
@@ -709,7 +702,6 @@ fun ScheduleHeader(
                 onWeekSelected = onWeekSelected,
                 blurProgress = blurProgress,
                 hazeState = hazeState,
-                backdrop = pillBackdrop,
                 onMenuExpandedChange = onMenuExpandedChange,
                 style = style,
                 overImage = overImage,
@@ -871,7 +863,6 @@ private fun WeekPill(
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
     blurProgress: State<Float>? = null,
-    backdrop: Backdrop? = null,
     style: ScheduleCardStyle = ScheduleCardStyle.SimplePremium,
     onMenuExpandedChange: (Boolean) -> Unit = {},
     // 背景图在场：胶囊常驻收起态材质——玻璃（开关开着时）或 surface 白底 + 投影，
@@ -965,8 +956,8 @@ private fun WeekPill(
 
         // 按压态的唯一来源：glassPressFeedback 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
         val pressInteraction = remember { MutableInteractionSource() }
-        // 玻璃双门控（开关 + SDK）已由宿主完成，此处只看非空
-        val useGlass = backdrop != null && Build.VERSION.SDK_INT >= 31
+        // 玻璃：有采样状态且材质开关开启（开关/SDK 判定收在材质层）
+        val useGlass = hazeState != null && isGlassStyleEnabled()
         // 滚动进度只在绘制期读；null 视作 0（预览 / 无进度宿主）。
         // 背景图在场时直接取 1：底材、投影与玻璃 alpha 全都停在「收起态」——展开态压在
         // 照片上，原扁平灰底会糊成一块；玻璃关闭时同样恒为 surface，不再有灰→白过渡
@@ -980,8 +971,6 @@ private fun WeekPill(
         } else {
             MaterialTheme.colorScheme.background
         }
-        // 玻璃表面染色：叠原 surface 底色——白玻璃
-        val surfaceTint = pillSurface.copy(alpha = LiquidGlassStyle.Pill.tintAlpha)
         // 胶囊 = 按压反馈 + 柔影 + 手势 + 内容；底材单独拆成底层子 Box——玻璃要随
         // blurProgress 淡入，只有独立子图层才能只淡玻璃底、不牵连文字内容
         //（graphicsLayer 若放在同一链上，alpha 会连子内容一起淡掉）
@@ -989,12 +978,12 @@ private fun WeekPill(
             modifier = Modifier
                 .height(WeekPillHeight)
                 // 按压反馈：玻璃模式官方 Q弹按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮），
-                // 非玻璃维持 pressFeedback（封装见 ui.theme LiquidGlass）；两态同取 1.10。
+                // 非玻璃维持 pressFeedback（封装见 effect/HazeGlass + motion）；两态同取 1.10。
                 // 接在带 clip 的图层之前，投影随组件一起放大
                 .glassPressFeedback(
                     interactionSource = pressInteraction,
                     shape = PillShape,
-                    backdrop = backdrop,
+                    state = hazeState,
                 )
                 // 投影随模糊进度长出；graphicsLayer 在 draw 阶段读进度 State，不引发重组
                 .graphicsLayer {
@@ -1016,9 +1005,8 @@ private fun WeekPill(
             contentAlignment = Alignment.Center,
         ) {
             // 底材层：扁平灰底 → surface 的原渐变原样保留（玻璃模式也不改终点；明快清新两端
-            // 同色）——
-            // 玻璃输出本身不透明（采样层画了页面底色），直接在不透明底材上淡入即可：
-            // 中段是两张不透明图像的干净叠化，不会有半透明底透出原始网格的发暗感。
+            // 同色）——玻璃在不透明底材上按进度淡入，中段是两张不透明图像的干净叠化，
+            // 不会有半透明底透出原始网格的发暗感。
             // 底材插值与玻璃 alpha 都在 draw 阶段读进度，滚动期间零重组
             Box(
                 Modifier
@@ -1027,22 +1015,15 @@ private fun WeekPill(
                         drawRect(lerp(pillBackground, pillSurface, pillProgress()))
                     }
                     .then(
-                        if (useGlass && backdrop != null) {
+                        if (useGlass) {
                             Modifier
                                 .graphicsLayer { alpha = pillProgress() }
-                                .drawBackdrop(
-                                    backdrop = backdrop,
-                                    shape = { PillShape },
-                                    effects = {
-                                        blur(LiquidGlassStyle.Pill.blurRadius.toPx())
-                                        if (Build.VERSION.SDK_INT >= 33) {
-                                            lens(
-                                                LiquidGlassStyle.Pill.lensHeight.toPx(),
-                                                LiquidGlassStyle.Pill.lensDepth.toPx(),
-                                            )
-                                        }
-                                    },
-                                    onDrawSurface = { drawRect(surfaceTint) },
+                                .glassSurface(
+                                    containerColor = pillSurface,
+                                    state = hazeState,
+                                    // 采样透明区补本页页面底（BrightFresh 为 surface，
+                                    // 简约高级为 background）：不补则玻璃整块透明、染色不可见
+                                    baseColor = pillBackground,
                                 )
                         } else {
                             Modifier

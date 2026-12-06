@@ -56,11 +56,7 @@ import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.glassPressFeedback
-import com.fangyi.freshui.theme.glassSurface
-import com.fangyi.freshui.theme.isGlassStyleEnabled
-import com.fangyi.freshui.theme.rememberGlassBackdrop
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.fangyi.freshui.effect.glassSurface
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -73,23 +69,6 @@ import dev.chrisbanes.haze.blur.hazeBlur
  * 配色约定：页面底 `colorScheme.background`、卡底 `Surface`、强调 `colorScheme.primary`、
  * 次级文字 `freshColors.secondaryText`。
  */
-
-// ---- 顶栏返回按钮液态玻璃：参数与接线收在 ui.theme 的 LiquidGlass（默认 Pill 档）----
-
-/**
- * 设置页顶栏返回按钮的液态玻璃采样层（设置各屏共用）：返回 null =
- * 玻璃关闭（「更高级的玻璃材质」开关或 API < 31），按钮维持原实心底、layerBackdrop
- * 不必挂载；非 null = 调用方把它经 layerBackdrop 标记到本页滚动内容节点上（与顶栏
- * Haze 磨砂的 hazeSource 同一节点，Backdrop 只喂返回按钮，两套采样互不干扰），再
- * 原样传给 [SettingsTopBar] 的 buttonBackdrop。采样内容 = 页面底色 + 滚动内容——
- * 内容从顶栏背后滚过，玻璃才有东西可折射；返回按钮在顶栏层、不在采样节点内，
- * 玻璃不会照见自己。
- */
-@Composable
-internal fun rememberSettingsGlassBackdrop(): LayerBackdrop? {
-    val backdrop = rememberGlassBackdrop(MaterialTheme.colorScheme.background)
-    return if (isGlassStyleEnabled()) backdrop else null
-}
 
 /**
  * 标题渐显窗口：内容有效位移（滚动 − 过滚动原始偏移）到 100dp 开始出现，150dp 完全
@@ -159,10 +138,10 @@ internal fun rememberSettingsTitleAlpha(
  * 与 ScheduleHeader 同一套 Haze 规格，兜底色画在模糊层之下；
  * null（如 @Preview）时退化为不透明背景。
  *
- * [buttonBackdrop] 非空（宿主经 [rememberSettingsGlassBackdrop] 门控下发）时返回按钮
- * 改液态玻璃底 + Q弹按压放大（pressScale：采样内容经模糊/折射裁进圆形，表面叠原
- * surface 染色——白玻璃；软弹簧果冻过冲按压）；null（默认，如 @Preview / 玻璃开关
- * 关闭）维持原实心底 + pressFeedback。
+ * 玻璃返回按钮（[buttonHazeState] 非空且玻璃材质开启）改 Haze Glass 底 + Q弹按压放大
+ * （pressScale：采样内容裁进圆形，表面叠原 surface 染色——白玻璃；软弹簧果冻过冲按压）；
+ * 默认与顶栏磨砂同一采样源（页面滚动内容），按钮在顶栏层、不在采样节点内，玻璃不会
+ * 照见自己。null（默认，如 @Preview / 无采样源）维持原实心底 + pressFeedback。
  *
  * 冻结（[freezeKey] 非空时启用）：只把**背景层**（兜底色 + Haze）包进
  * [transitionFreeze]，标题与玻璃返回按钮不入冻结层——玻璃采样必须保持实时。设置页
@@ -201,7 +180,9 @@ internal fun SettingsTopBar(
     trailingAction: SettingsTopBarAction? = null,
     titleAlpha: () -> Float = { 1f },
     hazeState: HazeState? = null,
-    buttonBackdrop: Backdrop? = null,
+    // 玻璃圆钮的采样状态：默认与顶栏磨砂同源（设置各屏正文列就是采样源）；
+    // WebView 一类「只录底色」的页面单独传自己的采样状态，避免顺带开顶栏磨砂
+    buttonHazeState: HazeState? = hazeState,
     freezeKey: (() -> Any?)? = null,
     recordWhen: () -> Boolean = { true },
     isTransforming: () -> Boolean = { false },
@@ -283,7 +264,7 @@ internal fun SettingsTopBar(
             contentDescription = stringResource(R.string.cd_settings_close),
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            backdrop = buttonBackdrop,
+            hazeState = buttonHazeState,
             onClick = onBack,
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -298,7 +279,7 @@ internal fun SettingsTopBar(
                 containerColor = trailingAction.containerColor,
                 contentColor = trailingAction.contentColor,
                 enabled = trailingAction.enabled,
-                backdrop = buttonBackdrop,
+                hazeState = buttonHazeState,
                 onClick = trailingAction.onClick,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -338,7 +319,7 @@ private fun SettingsTopCircleButton(
     contentDescription: String,
     containerColor: Color,
     contentColor: Color,
-    backdrop: Backdrop?,
+    hazeState: HazeState?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -348,20 +329,19 @@ private fun SettingsTopCircleButton(
         Modifier
             // 按压反馈接在柔影图层之前：缩放连投影一起放大。玻璃模式换官方 Q弹
             // 按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮）；非玻璃维持 pressFeedback
-            //（封装见 ui.theme LiquidGlass）。放大两态同取 1.10（不随全局默认）
-            .glassPressFeedback(press, CircleShape, backdrop)
+            //（封装见 effect/HazeGlass + motion）。放大两态同取 1.10（不随全局默认）
+            .glassPressFeedback(press, CircleShape, state = hazeState)
             .graphicsLayer {    // 圆钮投影
                 shape = CircleShape
                 clip = true
                 shadowElevation = 45.dp.toPx()
                 spotShadowColor = Color.Black.copy(alpha = 0.2f)
             }
-            // 玻璃模式改由 drawBackdrop 出底（采样内容经模糊/折射裁进圆形，表面叠
-            // 染色——白玻璃 / primary 玻璃）；非玻璃实心底
+            // 玻璃模式改由 Haze Glass 出底（采样内容裁进圆形，表面叠染色——
+            // 白玻璃 / primary 玻璃）；非玻璃实心底
             .glassSurface(
-                shape = CircleShape,
                 containerColor = containerColor,
-                backdrop = backdrop,
+                state = hazeState,
             )
             .clickable(interactionSource = press, indication = null, onClick = onClick)
     } else {
@@ -373,9 +353,8 @@ private fun SettingsTopCircleButton(
                 spotShadowColor = Color.Black.copy(alpha = 0.2f)
             }
             .glassSurface(
-                shape = CircleShape,
                 containerColor = containerColor,
-                backdrop = backdrop,
+                state = hazeState,
             )
     }
     Box(

@@ -54,7 +54,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
@@ -65,17 +64,17 @@ import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.ChatImageShape
-import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
+import com.fangyi.freshui.effect.HazeGlassPillShape
+import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
-import com.fangyi.freshui.theme.glassSurface
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.shadow.Shadow
+import com.fangyi.freshui.theme.SheetCardGlassShape
+import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazeState
 import java.io.File
 import kotlin.math.roundToInt
@@ -102,16 +101,6 @@ private const val SendPressScale = 1.10f
 
 /** 输入框最多显示的行数：超过后卡片不再长高，输入框内部上下滚动 */
 private const val MaxInputLines = 12
-
-/**
- * 发送圆球的玻璃外投影：drawBackdrop 默认 24dp / 黑 10%，对 60dp 圆球偏浓；
- * 降到 12dp / 下移 2dp / 黑 6%，保留轻微悬浮感。
- */
-private val SendGlassShadow = Shadow(
-    radius = 24.dp,
-    offset = DpOffset(0.dp, 2.dp),
-    color = Color.Black.copy(alpha = 0.03f),
-)
 
 private val TextSentSapcing = 10.dp
 
@@ -175,13 +164,13 @@ private fun Rect.toIntRect(): IntRect = IntRect(
  * 的作用域内，此修饰符空转（键盘弹起时消息列表的跟随由 AiChatOverlay 的 IME 补偿负责）；
  * 直排宿主里同样空转。
  *
- * 玻璃材质：宿主按「更高级的玻璃材质」开关下发 [backdrop]（null = 普通材质）。非空时
- * 输入卡与发送圆球改 [glassSurface] 出底（通用 Pill 玻璃参数，染色 70%），圆球按压走
- * [glassPressFeedback]——玻璃 + API 31+ 为 pressScale Q 弹放大，否则维持 pressFeedback；
- * 主色圆球的内容色随之改用 [freshColors.onPrimaryGlass]（颜色规范）；发送圆球单独
- * 用更轻的玻璃外投影（[SendGlassShadow]），输入卡沿用库默认投影。null 时底材与
- * 按压反馈完全回退旧实现，[backdrop] 的采样层由宿主提供（OverlaySheet 钉底槽用
- * [LocalOverlayBottomGlassBackdrop]，与顶栏胶囊同源）。
+ * 玻璃材质：[hazeState] 是宿主下发的采样状态（同一状态也喂 + 号附件菜单的磨砂），
+ * 非空且「更高级的玻璃材质」开启时输入卡与发送圆球改 [glassSurface] 出底——全 app 同一
+ * 套 Haze Glass 样式与染色浓度，圆球按压走 [glassPressFeedback]（pressScale Q 弹放大）；
+ * 主色圆球的内容色随之改用 [freshColors.onPrimaryGlass]（颜色规范）。Haze Glass 没有
+ * 外投影参数，旧实现里只给玻璃路径加的极轻外投影一并去掉——实心底与玻璃底都不带投影。
+ * null / 开关关闭时底材与按压反馈完全回退旧实现，采样层由宿主提供（OverlaySheet 钉底槽
+ * 经 [com.fangyi.freshui.component.LocalOverlayBottomHazeState] 下发，与顶栏胶囊同源）。
  */
 @Composable
 fun AiChatInputBar(
@@ -199,9 +188,9 @@ fun AiChatInputBar(
     /** 待发送图片（已导入的压缩副本文件）；非空时输入卡上方渲染预览条 */
     pendingImages: List<File> = emptyList(),
     onRemoveImage: (File) -> Unit = {},
-    // 附件菜单的磨砂采样源：非空时 PopupMenuCard 走 Haze 磨砂，null 为不透明白卡
+    // 采样状态：+ 号附件菜单的磨砂与输入卡 / 发送圆球的玻璃底材同源；
+    // null = 菜单不透明白卡 + 输入卡实心底
     hazeState: HazeState? = null,
-    backdrop: Backdrop? = null,
 ) {
     // 卡级焦点：聚焦描边、占位显隐共用；输入框禁用（发送中）时自然回落 false
     var cardFocused by remember { mutableStateOf(false) }
@@ -255,7 +244,8 @@ fun AiChatInputBar(
     val valueStyle = MaterialTheme.freshTextStyles.fieldValue
     val hint = if (sending) sendingPlaceholder else placeholder
     // 主色玻璃按钮的内容色：玻璃模式用 onPrimaryGlass（颜色规范），普通材质仍 onPrimary
-    val activeSendContentColor = if (backdrop != null) {
+    val glassEnabled = hazeState != null && isGlassStyleEnabled()
+    val activeSendContentColor = if (glassEnabled) {
         MaterialTheme.freshColors.onPrimaryGlass
     } else {
         MaterialTheme.colorScheme.onPrimary
@@ -282,12 +272,11 @@ fun AiChatInputBar(
                     .fillMaxWidth()
                     .heightIn(min = SheetFieldHeight)
                     .clip(SheetCardShape)
-                    // 玻璃开关开启时由 drawBackdrop 出底；backdrop = null 回退实心 surface
+                    // 玻璃开关开启时由 Haze Glass 出底；无采样状态 / 开关关闭回退实心 surface
                     .glassSurface(
-                        shape = SheetCardShape,
+                        shape = SheetCardGlassShape,
                         containerColor = MaterialTheme.colorScheme.surface,
-                        backdrop = backdrop,
-                        style = LiquidGlassStyle.Pill,
+                        state = hazeState,
                     )
                     .then(
                         // 进度归 0 后不挂 border：0 宽描边会被 Skia 画成 1px 发丝线（SheetTextField 同款）
@@ -503,19 +492,17 @@ fun AiChatInputBar(
                 .glassPressFeedback(
                     interactionSource = sendInteractionSource,
                     shape = CircleShape,
-                    backdrop = backdrop,
+                    state = hazeState,
                     pressedScale = SendPressScale,
                 )
                 .glassSurface(
-                    shape = CircleShape,
+                    shape = HazeGlassPillShape,
                     containerColor = if (actionEnabled) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.surface
                     },
-                    backdrop = backdrop,
-                    style = LiquidGlassStyle.Pill,
-                    shadow = SendGlassShadow,
+                    state = hazeState,
                 )
                 .clickable(
                     interactionSource = sendInteractionSource,

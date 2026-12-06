@@ -42,15 +42,15 @@ import com.fangyi.freshui.R
 import com.fangyi.freshui.component.fieldTapHotZone
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
-import com.fangyi.freshui.theme.LiquidGlassStyle
+import com.fangyi.freshui.effect.HazeGlassPillShape
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
+import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
-import com.fangyi.freshui.theme.glassSurface
-import com.kyant.backdrop.Backdrop
+import dev.chrisbanes.haze.HazeState
 
 /**
  * 浮层内搜索输入框：[SheetTextField] 的搜索形态，共用同一套文字规格——
@@ -69,11 +69,11 @@ import com.kyant.backdrop.Backdrop
  * - 占位空值即显（聚焦也显示，光标停在占位文字首字前），不学表单框聚焦即藏；
  * - 键盘动作恒 Search，按下搜索键收起焦点；无 label、无 isError（搜索词不参与表单校验）。
  *
- * 玻璃材质：宿主按「更高级的玻璃材质」开关下发 [backdrop]（浮层经
- * LocalOverlayContentGlassBackdrop / LocalOverlayBottomGlassBackdrop 下发，null = 关闭）。
- * 非空时底材改 [glassSurface]（采样层透出下方滚过的内容，Pill 玻璃参数、surface 染色），
+ * 玻璃材质：[hazeState] 是宿主下发的采样状态（浮层经 LocalOverlayContentHazeState /
+ * LocalOverlayBottomHazeState 下发，null = 关闭）。非空且玻璃材质开启时底材改
+ * [glassSurface]（采样源透出下方滚过的内容，全 app 同一套 Haze Glass 样式、surface 染色），
  * 清空钮改 [glassPressFeedback] Q弹按压；聚焦蓝描边原样叠画在玻璃之上（AiChatInputBar
- * 的取舍）。null 时底材与按压反馈完全回退实心实现。
+ * 的取舍）。null / 开关关闭时底材与按压反馈完全回退实心实现。
  *
  * 键盘行为与 SheetTextField 一致：已聚焦时再点搜索条任意处重新 show 一次键盘——Compose
  * 输入框已聚焦时再点不会拉起键盘，键盘一旦被收起就唤不回来（上机踩过）。
@@ -88,8 +88,8 @@ fun SheetSearchField(
     placeholder: String = "",
     /** 清空按钮的无障碍描述（TalkBack 朗读用），空串时按钮对读屏不可见 */
     clearContentDescription: String = "",
-    /** 液态玻璃采样层：null = 普通实心材质（「更高级的玻璃材质」开关关闭或 API < 31） */
-    backdrop: Backdrop? = null,
+    /** 玻璃采样状态：null = 普通实心材质（无采样源 / 「更高级的玻璃材质」开关关闭） */
+    hazeState: HazeState? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val clearInteraction = remember { MutableInteractionSource() }
@@ -120,12 +120,11 @@ fun SheetSearchField(
         modifier = modifier
             .fillMaxWidth()
             .clip(PillShape)
-            // 玻璃开启时由 drawBackdrop 出底（采样层透出钉住时下方滚过的内容）；null 回退实心 surface
+            // 玻璃开启时由 Haze Glass 出底（采样源透出钉住时下方滚过的内容）；null 回退实心 surface
             .glassSurface(
-                shape = PillShape,
+                shape = HazeGlassPillShape,
                 containerColor = MaterialTheme.colorScheme.surface,
-                backdrop = backdrop,
-                style = LiquidGlassStyle.Pill,
+                state = hazeState,
             )
             .then(
                 if (strokeWidth > 0.dp) {
@@ -196,7 +195,7 @@ fun SheetSearchField(
                     // 否则回退 pressFeedback 硬节奏缩放提亮（glassPressFeedback 内部二选一）
                     modifier = Modifier
                         .size(24.dp)
-                        .glassPressFeedback(clearInteraction, CircleShape, backdrop)
+                        .glassPressFeedback(clearInteraction, CircleShape, state = hazeState)
                         .clickable(
                             interactionSource = clearInteraction,
                             indication = null,

@@ -84,12 +84,12 @@ import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isGlassStyleEnabled
-import com.fangyi.freshui.theme.rememberGlassBackdrop
 import com.fangyi.classpp.ui.webview.WebDesktopUserAgent
 import com.fangyi.classpp.ui.webview.applyPageViewport
 import com.fangyi.classpp.ui.webview.rememberWebMobileUserAgent
-import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.shapes.RoundedRectangle
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -436,10 +436,10 @@ internal fun AiWebImportSheet(
 
     val background = MaterialTheme.colorScheme.background
     val glassEnabled = isGlassStyleEnabled()
-    // 液态玻璃采样层：整页底色 + 顶栏以下的内容（WebView / 空态 / 冻结卡）。
-    // 顶栏圆钮与底部地址栏在采样节点之外，玻璃不会照见自己；关闭开关时该层不挂载
-    val glassBackdrop = rememberGlassBackdrop(background)
-    val buttonBackdrop = if (glassEnabled) glassBackdrop else null
+    // 玻璃采样源：只录整页底色（WebView 不能进 Compose 采样层，见下方结构注释）。
+    // 顶栏圆钮与底部地址栏在采样节点之外，玻璃不会照见自己；关闭开关时该节点不挂载
+    val glassHazeState = rememberHazeState()
+    val buttonHazeState = if (glassEnabled) glassHazeState else null
     val confirmContentColor = if (glassEnabled) {
         MaterialTheme.freshColors.onPrimaryGlass
     } else {
@@ -482,7 +482,8 @@ internal fun AiWebImportSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(glassBackdrop),
+                    .hazeSource(glassHazeState)
+                    .background(background),
             )
         }
         // 内容区在采样层之外：顶栏以下才是 WebView 的加载 / 显示范围
@@ -608,7 +609,7 @@ internal fun AiWebImportSheet(
                             // 冻结 / 抓取 / 识别期间禁用：避免本次识别用的模型产生歧义
                             enabled = !busy,
                             hazeState = null,
-                            backdrop = buttonBackdrop,
+                            glassState = buttonHazeState,
                             onSwitch = { model ->
                                 scope.launch {
                                     val repository = aiRepository
@@ -625,7 +626,7 @@ internal fun AiWebImportSheet(
                             currentLevel = reasoningConfig.reasoningLevel,
                             enabled = !busy,
                             hazeState = null,
-                            backdrop = buttonBackdrop,
+                            glassState = buttonHazeState,
                             offSupported = reasoningOffSupported,
                             onSwitch = { level ->
                                 scope.launch {
@@ -661,7 +662,7 @@ internal fun AiWebImportSheet(
                 onDesktopModeChange = { desktop ->
                     if (!busy) switchDesktopMode(desktop)
                 },
-                backdrop = buttonBackdrop,
+                hazeState = buttonHazeState,
             )
         }
         // 顶栏最后绘制：圆钮投影盖在内容与底栏之上，玻璃圆钮采样整页底色 / 内容
@@ -674,7 +675,7 @@ internal fun AiWebImportSheet(
             },
             onBack = ::handleBack,
             trailingAction = topAction,
-            buttonBackdrop = buttonBackdrop,
+            buttonHazeState = buttonHazeState,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .onGloballyPositioned { coords ->

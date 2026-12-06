@@ -36,11 +36,6 @@ private val Acknowledgements = listOf(
         url = "https://github.com/Kyant0/Shapes",
     ),
     Acknowledgement(
-        name = "AndroidLiquidGlass",
-        usageRes = R.string.about_thanks_liquid_glass,
-        url = "https://github.com/Kyant0/AndroidLiquidGlass",
-    ),
-    Acknowledgement(
         name = "Coil",
         usageRes = R.string.about_thanks_coil,
         url = "https://github.com/coil-kt/coil",

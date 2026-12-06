@@ -50,8 +50,6 @@ import com.fangyi.freshui.theme.TopBarRowHorizontalPadding
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isGlassStyleEnabled
-import com.fangyi.freshui.theme.rememberGlassBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -110,9 +108,10 @@ private val CardBlurRadius: Dp = 20.dp
  * hazeSource 内容透出毛玻璃质感；null = 纯 bottomSheetColor 平底卡。宿主把页面/浮层内容挂
  * hazeSource 后将同一状态传进来。
  *
- * 顶栏两颗胶囊在「更高级的玻璃材质」开关开启时（API 31+）改液态玻璃底 + Q弹按压
- * （[SheetPillButton] 内置，采样层由本组件自建：卡片底色 + 卡内内容，按钮在采样节点
- * 之外的顶栏 overlay 层，玻璃不会照见自己）；开关关闭维持原实心底。
+ * 顶栏两颗胶囊在「更高级的玻璃材质」开关开启时（API 31+）改玻璃底 + Q弹按压
+ * （[SheetPillButton] 内置，采样状态由本组件下发：与整卡磨砂同源的宿主 hazeState——
+ * 卡面本身就是对同一背景的磨砂，玻璃按钮是其上更清晰的一层）；按钮在采样节点之外的
+ * 顶栏 overlay 层，玻璃不会照见自己；开关关闭维持原实心底。
  *
  * [cancelLabel] / [confirmLabel] 由宿主传入（库内不持有站内文案，便于换语言/换措辞）；确认按钮的点击回调
  * [onConfirm] 只在非收场状态下放行（防双击重复提交），[confirmEnabled] = false 时点击与
@@ -156,15 +155,10 @@ fun BottomSelectSheet(
     // 吃掉落在卡片上的点击，避免穿透到遮罩把弹窗关掉（卡内控件的消费优先）
     val cardInteraction = remember { MutableInteractionSource() }
 
-    // 顶栏两侧按钮的液态玻璃：设置页「更高级的玻璃材质」开关 + API 31+（RenderEffect）
-    // 双门控，关闭即原实心底（SheetPillButton 内部回退）。采样层 = 卡片底色 + 卡内
-    // 内容——内容列顶部留出顶栏区（见下方结构注释），采样层因此盖住按钮背后的区域、
-    // 采样不越界；按钮在采样节点之外（顶栏 overlay 层），玻璃不会照见自己（读写同一
-    // 层是 GPU 反馈环）。与卡片的 Haze 磨砂同源挂内容（Haze 管整卡磨砂、Backdrop 只
-    // 喂两颗玻璃按钮），两套采样互不干扰
-    val glassButtonsEnabled = isGlassStyleEnabled()
-    val glassButtonsBackdrop = rememberGlassBackdrop(MaterialTheme.freshColors.bottomSheetColor)
-    val glassButtonBackdrop = if (glassButtonsEnabled) glassButtonsBackdrop else null
+    // 顶栏两侧按钮与整卡磨砂同源：都用宿主下发的 hazeState。按钮的玻璃开关判定还要
+    // 算上「更高级的玻璃材质」（材质层内部也会判一次，这里只用于内容色二选一）。
+    // hazeState = null 时卡片是平底、按钮是实心底
+    val glassEnabled = hazeState != null && isGlassStyleEnabled()
 
     // ——— 进出场共用一条进度：0 = 完全显示，1 = 完全滑出屏幕下方 ———
     // 滑动位移与遮罩透明度都从它派生
@@ -284,8 +278,8 @@ fun BottomSelectSheet(
                 // 卡片磨砂（hazeState 非空时）挂在容器上：hazeBlur 画在 Surface 底色之上、
                 // 内容之下（同 PopupMenuCard 白卡毛玻璃配方），玻璃感由 tint 统一。
                 // 结构为「内容层 + 顶栏 overlay」两槽（OverlaySheet 同款）：顶栏从内容流里
-                // 提出来浮在上层，内容列顶部才留得出顶栏区——玻璃按钮的采样层（挂内容列）
-                // 因此盖住按钮背后的区域；按钮在采样节点之外，玻璃不会照见自己。
+                // 提出来浮在上层，内容列顶部才留得出顶栏区；按钮在宿主采样节点之外，
+                // 玻璃不会照见自己。
                 // 内容列顶部让位 = 顶栏内距 + 按钮高 + 内容顶距，卡片总高与原平铺结构一致
                 Box(
                     modifier = Modifier
@@ -306,15 +300,6 @@ fun BottomSelectSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // 玻璃按钮开启时挂液态玻璃采样标记（Haze 管整卡磨砂、
-                            // Backdrop 只喂顶栏两颗按钮）；关闭时不挂载，采样层零开销
-                            .then(
-                                if (glassButtonsEnabled) {
-                                    Modifier.layerBackdrop(glassButtonsBackdrop)
-                                } else {
-                                    Modifier
-                                },
-                            )
                             .padding(
                                 top = TopBarTopPadding + TopBarPillHeight + ContentTopSpacing,
                                 bottom = ContentBottomPadding,
@@ -344,7 +329,7 @@ fun BottomSelectSheet(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.height(TopBarPillHeight),
-                                backdrop = glassButtonBackdrop,
+                                hazeState = hazeState,
                                 onClick = { if (!closeRequested) onDismiss() },
                             )
                             SheetPillButton(
@@ -359,14 +344,13 @@ fun BottomSelectSheet(
                                 contentColor = when {
                                     !confirmEnabled -> MaterialTheme.freshColors.negative
                                     // primary 底玻璃染色后偏暗，深色下换玻璃前景色
-                                    glassButtonBackdrop != null ->
-                                        MaterialTheme.freshColors.onPrimaryGlass
+                                    glassEnabled -> MaterialTheme.freshColors.onPrimaryGlass
                                     else -> MaterialTheme.colorScheme.onPrimary
                                 },
                                 modifier = Modifier.height(TopBarPillHeight),
                                 iconAtEnd = true,
                                 enabled = confirmEnabled,
-                                backdrop = glassButtonBackdrop,
+                                hazeState = hazeState,
                                 onClick = { if (!closeRequested && confirmEnabled) onConfirm() },
                             )
                         }

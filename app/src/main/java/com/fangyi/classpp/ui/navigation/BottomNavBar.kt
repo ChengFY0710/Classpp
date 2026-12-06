@@ -38,15 +38,14 @@ import com.fangyi.classpp.R
 import com.fangyi.classpp.ui.components.BottomFadeScrim
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
-import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
-import com.fangyi.freshui.theme.glassSurface
-import com.kyant.backdrop.Backdrop
+import dev.chrisbanes.haze.HazeState
 
 enum class AppTab(
     val icon: ImageVector,
@@ -75,10 +74,9 @@ private val PillShadowElevation = 8.dp
 private val PillIndicatorInset = 3.dp
 private val PillHorizontalPadding = 33.dp
 
-/** 玻璃样式取 ui.theme 的 NavPill 档（blur 4dp + 折射 16/32dp，官方 Glass Bottom Bar 教程量级） */
-
-/** 玻璃表面染色浓度（未选中白玻璃）：比样式档的 0.70 更透一档，白玻璃目测定值 */
-private const val GlassIdleTintAlpha = 0.55f
+/** 导航胶囊玻璃染色浓度：选中主题蓝 0.70 / 未选中白 0.55（沿用迁移前 backdrop 档） */
+private const val NavSelectedTintAlpha = 0.70f
+private const val NavIdleTintAlpha = 0.55f
 
 /** 胶囊区上方被渐变遮罩盖住的延伸高度（遮罩已下沉为页面的 BottomFadeScrim，仅供其取用） */
 internal val GradientOverhang = 40.dp
@@ -105,22 +103,22 @@ val NavBarTransitionHeadroom = 20.dp
  * 长按触感由 combinedClickable 自带（hapticFeedbackEnabled 默认开启），调用点不再手动补播——
  * Compose 1.12 起 combinedClickable 在 onLongClick 后自动播 LongPress 触感，手动再播会连震两下。
  *
- * 玻璃样式（[backdrop] 非空时启用，与全 app 玻璃按钮同一判定——调用方经
- * isGlassStyleEnabled 门控、关闭传 null）：胶囊白底改由 Backdrop 液态
- * 玻璃渲染——模糊 + 折射 + 表面染色（选中项主题蓝、未选中白玻璃），选中蓝底指示器
- * 取消、图标文字转白；尺寸/间距/形状/投影/按压反馈与白底实现完全一致。
- * [backdrop] 采样层由调用方创建（rememberLayerBackdrop 画底色 + layerBackdrop 标记
- * 页面世界），导航栏自身必须在采样层之外，否则玻璃会照见自己。
+ * 玻璃样式（[hazeState] 非空时启用，与全 app 玻璃按钮同一套材质——调用方传页面世界的
+ * 采样状态、开关判定收在材质层）：胶囊白底改由 Haze Glass 渲染——模糊 + 折射 + 表面
+ * 染色（选中项主题蓝、未选中白玻璃），选中蓝底指示器取消、图标文字转白；
+ * 尺寸/间距/形状/投影/按压反馈与白底实现完全一致。
+ * [hazeState] 的采样源由调用方标记（页面世界 Box 挂 `hazeSource`），导航栏自身必须在
+ * 采样节点之外，否则玻璃会照见自己。
  */
 @Composable
 fun BottomNavBar(
     selectedTab: AppTab,
     onTabSelected: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
+    hazeState: HazeState? = null,
     onTabLongPress: ((AppTab) -> Unit)? = null,
 ) {
-    val useGlass = backdrop != null
+    val useGlass = hazeState != null
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -146,7 +144,7 @@ fun BottomNavBar(
                     tab = tab,
                     selected = selected,
                     useGlass = useGlass,
-                    backdrop = backdrop,
+                    hazeState = hazeState,
                     onClick = { onTabSelected(tab) },
                     // 仅选中项响应长按：未选中胶囊不注册长按动作
                     onLongClick = if (selected) {
@@ -166,7 +164,7 @@ private fun NavPill(
     tab: AppTab,
     selected: Boolean,
     useGlass: Boolean,
-    backdrop: Backdrop?,
+    hazeState: HazeState?,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -178,14 +176,13 @@ private fun NavPill(
             selected -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.onSurface
         }
-    // 玻璃表面染色：选中项主题蓝（深色模式自动用 DarkPrimary，浓度取样式档 tintAlpha），
-    // 未选中白玻璃（更透一档）。读取在组合侧完成——onDrawSurface 是 DrawScope，
-    // 读不了 Composable 上下文
+    // 玻璃表面染色：选中项主题蓝（深色模式自动用 DarkPrimary）、未选中白玻璃；
+    // 浓度沿用迁移前 backdrop 档（选中 0.70 / 未选 0.55），显式 tint 的 alpha 原样生效
     val surfaceTint =
         if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = LiquidGlassStyle.NavPill.tintAlpha)
+            MaterialTheme.colorScheme.primary.copy(alpha = NavSelectedTintAlpha)
         } else {
-            MaterialTheme.colorScheme.surface.copy(alpha = GlassIdleTintAlpha)
+            MaterialTheme.colorScheme.surface.copy(alpha = NavIdleTintAlpha)
         }
     // 选中态的胶囊内容可整体换装（待办 → 新建入口），未定义则与常态相同
     val icon = if (selected) tab.selectedIcon ?: tab.icon else tab.icon
@@ -204,14 +201,14 @@ private fun NavPill(
         modifier = modifier
             .height(PillHeight)
             // 按压反馈：玻璃模式换官方 Q弹按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮），
-            // 非玻璃维持 pressFeedback（封装见 ui.theme LiquidGlass）；导航胶囊单独
+            // 非玻璃维持 pressFeedback（封装见 effect/HazeGlass + motion）；导航胶囊单独
             // 调大到 1.15（与其他玻璃按钮的 1.10 不同，沿用胶囊原按压记忆）。
             // 缩放会让玻璃采样跟着放大（无 layerBlock 补偿），blur + 染色下不可感知，
             // 与原实现同一取舍
             .glassPressFeedback(
                 interactionSource = pressInteraction,
                 shape = PillShape,
-                backdrop = backdrop,
+                state = hazeState,
                 pressedScale = 1.15f,
             )
             .graphicsLayer {
@@ -222,13 +219,11 @@ private fun NavPill(
             }
             // 白底必须不透明：PrimaryContainer 仅 12% alpha，若直接铺在胶囊上，
             // graphicsLayer 的投影会从半透明底里透上来，在图标后形成一条淡横线。
-            // 玻璃模式改由 drawBackdrop 出底（采样层内容经模糊/折射后裁进胶囊形状，
-            // 表面再叠染色——选中蓝玻璃/未选白玻璃）；非玻璃实心底，投影环境不变
+            // 玻璃模式改由 Haze Glass 出底（采样内容裁进胶囊形状，表面再叠染色——
+            // 选中蓝玻璃/未选白玻璃）；非玻璃实心底，投影环境不变
             .glassSurface(
-                shape = PillShape,
                 containerColor = MaterialTheme.colorScheme.surface,
-                backdrop = backdrop,
-                style = LiquidGlassStyle.NavPill,
+                state = hazeState,
                 tint = surfaceTint,
             )
             // selectable 换成 combinedClickable（长按需与单击同源分流）：按压反馈仍共用

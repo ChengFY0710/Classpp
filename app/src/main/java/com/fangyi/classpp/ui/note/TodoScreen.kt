@@ -137,8 +137,6 @@ import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.isGlassStyleEnabled
-import com.fangyi.freshui.theme.rememberGlassBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CancellationException
@@ -328,14 +326,10 @@ fun TodoScreen(
     val categoryRetreat = rememberHazeRetreat()
     // 排序 / 视图菜单「点选即收 + 同帧重写列表」：重写延后到退场播完（PopupActionGate）
     val menuRewriteGate = rememberPopupActionGate()
-    // 顶栏胶囊的液态玻璃：设置页「更高级的玻璃材质」开关 + API 31+（RenderEffect）
-    // 双门控，关闭即原实心底（pressFeedback + background）。采样层 = 页面底色 + 待办
-    // 列表——列表从顶栏下滚过，玻璃才有东西可折射（底色必须画进采样层，
-    // 否则漏透明像素）；顶栏胶囊在采样节点之外，玻璃不会照见自己。采样与顶栏的 Haze
-    // 磨砂同源（hazeSource / layerBackdrop 挂同一内容节点），两套采样互不干扰：
-    // Haze 管整条顶栏的磨砂，Backdrop 只喂顶栏胶囊（OverlaySheet 顶栏按钮同款结构）
-    val glassPillsEnabled = isGlassStyleEnabled()
-    val topBarPillBackdrop = rememberGlassBackdrop(MaterialTheme.colorScheme.background)
+    // 顶栏胶囊的玻璃：与整条顶栏的磨砂同一采样源（下面的 hazeSource 内容节点）——
+    // 列表从顶栏下滚过，玻璃才有东西可折射；顶栏胶囊在采样节点之外，玻璃不会照见自己。
+    // 材质开关（含 API 31+）在下发胶囊状态时门控（关闭传 null，内容色才能回退）
+
     // 活跃待办（仓库原始值）：仓库已剔除最近删除与已归档（软删条目只在 deletedTodos 流、
     // 归档条目只在 archivedTodos 流里，分别供回收站页与已归档页使用）；展示用的派生列表
     // 在下方课程标签名集就绪后统一生成（见 todos / deletedTodos / archivedTodos）
@@ -1037,15 +1031,6 @@ fun TodoScreen(
                         } else {
                             Modifier.hazeSource(hazeState)
                         },
-                    )
-                    // 玻璃顶栏胶囊开启时同一节点再挂液态玻璃采样标记（Haze 管顶栏磨砂、
-                    // Backdrop 只喂顶栏胶囊）；关闭时不挂载，采样层零开销
-                    .then(
-                        if (glassPillsEnabled) {
-                            Modifier.layerBackdrop(topBarPillBackdrop)
-                        } else {
-                            Modifier
-                        },
                     ),
             ) {
                 // 分组/特殊分组页/标签页切换的整页交叉过渡（ui.motion 的 CrossPages，
@@ -1628,7 +1613,9 @@ fun TodoScreen(
                         // 对齐交由 AnimatedContent（TopCenter）负责，本体铺满宽度即可
                         modifier = Modifier,
                         hazeState = hazeState,
-                        pillBackdrop = if (glassPillsEnabled) topBarPillBackdrop else null,
+                        // 胶囊玻璃与顶栏磨砂同一采样源，但材质开关（含 API 31+）要先在宿主侧
+                        // 门控：关掉玻璃时传 null，胶囊内容色才回到 onPrimary 而非 onPrimaryGlass
+                        pillHazeState = if (isGlassStyleEnabled()) hazeState else null,
                         tabTransition = tabTransition,
                         // 菜单退场播完冲刷延后的排序/视图重写（分类开关走 forRewrite 不经此门）
                         onMenuExitFinished = { menuRewriteGate.flush() },

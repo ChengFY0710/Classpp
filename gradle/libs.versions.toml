@@ -17,11 +17,9 @@ activityCompose = "1.13.0"
 # 2.4.21 为当前最新稳定（2.5 仍 Beta1）；官方兼容窗 Gradle ≤9.7.0、AGP ≤9.3.1，
 # 本项目 AGP 9.4.1 超一个小版本（官方允许）；实测构建/测试通过、产物 metadata 2.4.0。
 kotlin = "2.4.21"
-# BOM 2026.12.00（2026-12-02 发布）统一 compose 1.13.1 / material3 1.5.0；
-# backdrop 2.0.2 的 Android 产物硬依赖 compose 1.13.0，故随 backdrop 同步升级，
-# 避免 ui/foundation 被传递拉升而 material3 停留在旧 BOM 的混版。
-# backdrop 2.0.2 的 AAR 元数据要求 compileSdk ≥ 37.2（compose 1.13.1 要求 37.1），
-# 四个模块已配 minorApiLevel = 2
+# BOM 2026.12.00（2026-12-02 发布）统一 compose 1.13.1 / material3 1.5.0。
+# 四个模块的 compileSdk 配 minorApiLevel = 2（37.2）：compose 1.13.1 要求 37.1，
+# 多出的一档是升级 BOM 时一并抬齐的既有配置，保持不动
 composeBom = "2026.12.00"
 # 1.2.0 为当前稳定版（1.3.0 仍是 alpha）。首页「今日课程」小组件用：Glance 与项目同为
 # Compose 声明式布局；取色/字号经 ui/theme/WidgetTheme 从既有 colorScheme / FreshColors /
@@ -38,11 +36,12 @@ glance = "1.2.0"
 # 比较），Style 必须在组合期 remember；滚动进度等动态值以 State 传入、在 Style 块内读，
 # 不再作为 remember key（见 HazeBlurStyles.kt / ScheduleScreen.blurProgressState）；
 # 1.x 的 hazeEffect 块 API、HazeTint、HazeInputScale 在 2.0 已移除。
-# 2.2.0 的 Glass API（continuousShape、rimHighlight、edgeOutline、折射光学等）由
-# PopupMenuCard 的玻璃材质接入（haze-glass 是独立 artifact，见 [libraries]）。
-# 跨窗口采样由 Haze 核心的 Screen 定位策略保证（源与效果不同 root/window 时自动升格），
-# 这也是 Kyant backdrop 的 LayerBackdrop 做不到、需要绕开 Popup 新窗口的原因。
-# 项目其余场景仍用 Blur：无掩码 scrim 颜色过滤器改为直接接收效果 alpha
+# 2.2.0 的 Glass API（continuousShape、rimHighlight、edgeOutline、折射光学等）是全 app
+# 唯一的玻璃材质实现（`effect/HazeGlass.kt`：弹层玻璃卡 + 顶栏 / 导航胶囊 + 浮层按钮 +
+# 搜索框 / 地址栏，haze-glass 是独立 artifact，见 [libraries]）。
+# 跨窗口采样由 Haze 核心的 Screen 定位策略保证（源与效果不同 root/window 时自动升格，
+# Popup / Dialog 里的玻璃卡与菜单磨砂都靠它）。
+# 顶栏 / 白卡磨砂仍用 Blur：无掩码 scrim 颜色过滤器改为直接接收效果 alpha
 # （HazeColorEffect.tint 为 alpha 保留型，行为不变）、渐进模糊边缘/裁剪修复、
 # RenderScript 泄露修复、着色器构建失败回退等均不影响现有调用面
 haze = "2.2.0"
@@ -51,15 +50,6 @@ kotlinxSerialization = "1.11.0"
 # Shapes 1.2.1 由 Kotlin 2.4 编译（元数据 2.4.0），需项目 Kotlin ≥2.3 才能读取；
 # 项目已升级 Kotlin 2.4.21，跟进最新稳定版（API 与 1.2.0 相同，仅依赖版本不同）。
 kyantShapes = "1.2.1"
-# Backdrop 2.0.2（AndroidLiquidGlass 的 CMP 正式版）为当前最新稳定（2026-12-02 发布），
-# 由 Kotlin 2.4.21 / Compose Multiplatform 1.13.0 编译。Android 产物硬依赖
-# androidx.compose.ui:ui 1.13.0，故与 Compose BOM 2026.12.00（compose 1.13.1 /
-# material3 1.5.0）一起升级，避免 ui/foundation 被传递拉到 1.13.0 而 material3
-# 停在旧 BOM 的混版。2.0.2 变更：Compose 1.13 适配、uneven 圆角 SDF 修复、
-# RuntimeShader 颜色 uniform 改用 extended sRGB，无公开 API 变更。
-# 仅用于底部导航栏玻璃样式（NavGlassPreferences 开关）；
-# Android 端 lens 折射需 API 33+、blur 需 API 31+，低版本由调用侧门控回退原实现。
-backdrop = "2.0.2"
 # Coil 3.6.3 为当前最新稳定。仅用于日程页背景/图片网格的本地加载（file 模型），
 # 不引入 coil-network-*；AsyncImage 按测量尺寸解码，网格缩略图不会全尺寸进内存
 coil = "3.6.3"
@@ -116,7 +106,6 @@ haze-core = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze"
 haze-blur = { group = "dev.chrisbanes.haze", name = "haze-blur", version.ref = "haze" }
 haze-glass = { group = "dev.chrisbanes.haze", name = "haze-glass", version.ref = "haze" }
 kyant-shapes = { group = "io.github.kyant0", name = "shapes", version.ref = "kyantShapes" }
-kyant-backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "androidxExifInterface" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

@@ -61,7 +61,7 @@
 
 ### 更多细节
 
-- **高颜值界面**：毛玻璃、液态玻璃底栏、连续曲率形状、自研动效与深浅主题；颜色 / 间距 / 字号均由设计 token 统一管理
+- **高颜值界面**：毛玻璃、玻璃材质底栏与按钮、连续曲率形状、自研动效与深浅主题；颜色 / 间距 / 字号均由设计 token 统一管理
 - **厦大适配**：支持厦门大学课程中心待办同步（含作业要求与附件）与教务系统课表导入
 - **本地优先**：课表、待办、标签等默认保存在设备本地；提供未加密 ZIP 备份与恢复
 - **中英双语**：界面文案支持中文与英文
@@ -104,7 +104,7 @@ Windows 下把 `./gradlew` 换成 `gradlew.bat`。产物位于 `app/build/output
 | 架构 | 手写依赖容器 `AppContainer` + Repository + `StateFlow`，无 ViewModel、无 Navigation-Compose |
 | 持久化 | JSON 文件存储 + SharedPreferences；敏感凭据走 Android Keystore AES-256/GCM |
 | 网络 | OkHttp 5（原生接口与 AI SSE）+ 无头 WebView（会话型学校站点） |
-| 视觉 | Haze 毛玻璃、Kyant0 Shapes / Backdrop、Coil 3、Glance AppWidget |
+| 视觉 | Haze 毛玻璃 / Haze Glass 玻璃材质、Kyant0 Shapes、Coil 3、Glance AppWidget |
 | 构建 | Gradle 9.6 + AGP 9.4 + Kotlin 2.4，Version Catalog 统一管理依赖 |
 | 测试 | JUnit 4，Fake 注入 + 契约测试 + 静态守卫测试 |
 
@@ -180,8 +180,6 @@ https://github.com/chrisbanes/haze
 https://github.com/Nevodev/Cresto
 
 https://github.com/Kyant0/Shapes
-
-https://github.com/Kyant0/AndroidLiquidGlass
 
 https://github.com/coil-kt/coil
 

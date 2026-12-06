@@ -121,11 +121,11 @@ import com.fangyi.freshui.theme.LocalGlassStyle
 import com.fangyi.freshui.theme.ThemeMode
 import com.fangyi.freshui.theme.ThemePreferences
 import com.fangyi.freshui.theme.buildFreshColorScheme
-import com.fangyi.freshui.theme.rememberGlassBackdrop
 import com.fangyi.classpp.widget.WidgetRefresh
 import com.fangyi.classpp.widget.publishTodayCoursesWidgetPreview
 import com.fangyi.classpp.widget.refreshTodayCoursesWidget
-import com.kyant.backdrop.backdrops.layerBackdrop
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -1044,15 +1044,14 @@ class MainActivity : ComponentActivity() {
                         pagerState.reRecordParkedTabs()
                     }
 
-                    // 玻璃材质（GlassPreferences）：开启时把页面世界标记进
-                    // layerBackdrop 采样层，三胶囊经 drawBackdrop 取样做液态玻璃（模糊+折射+
-                    // 染色）。采样内容 = 页面底色（与下方 Box 的 background 同源）+ 各 tab 页，
-                    // 官方教程明确底色必须画进采样层，否则玻璃后漏透明像素；导航栏在采样
-                    // 层的 Box 之外，玻璃不会照见自己。lens 折射需 API 33+、blur 需 API 31+
-                    // （RenderEffect），API 31 以下开关保留但维持原白底渲染。关闭开关时
-                    // layerBackdrop 不挂载，采样层零开销
+                    // 玻璃材质（GlassPreferences）：开启时把页面世界标记成 Haze 采样源，
+                    // 三胶囊经 glassSurface 取样出玻璃底（模糊 + 染色 + 边光）。采样内容 =
+                    // 页面底色 + 各 tab 页——底色必须画在 hazeSource 内侧（Haze 只录节点内侧
+                    // 内容，色画外侧会漏采、玻璃后漏透明像素）；导航栏在采样 Box 之外，玻璃
+                    // 不会照见自己。blur 需 API 31+，API 31 以下开关保留但维持原白底渲染。
+                    // 关闭开关时 hazeSource 不挂载，采样零开销
                     val useGlass = glassStyleState.value && Build.VERSION.SDK_INT >= 31
-                    val navBackdrop = rememberGlassBackdrop(MaterialTheme.colorScheme.background)
+                    val navHazeState = rememberHazeState()
                     // 导航栏显隐：编辑态 / 页内全屏浮层 / AI 对话浮层在场时隐藏（退场动画仍占组合）。
                     // 采样层只在导航栏真正留在组合里时挂载——退场动画中胶囊仍在屏上取样，
                     // 提前摘层会采到过期底图；完全离场后再摘，长时间编辑/浮层期间采样零开销
@@ -1098,14 +1097,16 @@ class MainActivity : ComponentActivity() {
                             // 已挂载的页面层（惰性挂载与常驻机制见 TabPagerState/TabPager）：
                             // 每页由 TabPager 包一层 Box 承载转场变换，页面内容仅组合一次、
                             // 之后常驻；tab 分派与各屏参数在本 lambda 内装配。
-                            // 玻璃开启时外面包一层采样标记 Box（TabPager 无 modifier 参数）；
-                            // 关闭时不挂 layerBackdrop，Box 纯透传不影响原渲染路径
+                            // 玻璃开启时外面包一层采样源 Box（TabPager 无 modifier 参数）：
+                            // hazeSource 与页面底色挂在同一节点；关闭时不挂，Box 纯透传不影响原渲染路径
                             Box(
                                 Modifier
                                     .fillMaxSize()
                                     .then(
                                         if (useGlass && navBarMounted) {
-                                            Modifier.layerBackdrop(navBackdrop)
+                                            Modifier
+                                                .hazeSource(navHazeState)
+                                                .background(MaterialTheme.colorScheme.background)
                                         } else {
                                             Modifier
                                         },
@@ -1276,10 +1277,10 @@ class MainActivity : ComponentActivity() {
                                     BottomNavBar(
                                         modifier = Modifier.padding(top = NavBarTransitionHeadroom),
                                         selectedTab = pagerState.selectedTab,
-                                        // 关闭时必须传 null：backdrop 非空即玻璃（全 app 统一判定），
-                                        // 采样层对象本身常驻（挂载与否由 useGlass 门控），非空会让
-                                        // 胶囊误走玻璃分支
-                                        backdrop = if (useGlass) navBackdrop else null,
+                                        // 关闭时必须传 null：状态非空即玻璃（材质层再判开关），
+                                        // 采样状态对象本身常驻（源挂载与否由 useGlass 门控），
+                                        // 非空会让胶囊误走玻璃分支
+                                        hazeState = if (useGlass) navHazeState else null,
                                         // 退场动画期间仍在组合中，挡掉点击：编辑中途或浮层打开时不许切 tab。
                                         // 设置页是模态覆盖层：打开与转场期间导航不切页（否则设置会盖着
                                         // 背后新 tab，状态不一致）。待办页已选中时胶囊即「新建」入口

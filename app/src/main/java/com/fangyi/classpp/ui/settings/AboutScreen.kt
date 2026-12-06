@@ -90,7 +90,6 @@ fun AboutScreen(
                 .padding(contentPadding),
         ) {
             val hazeState = rememberHazeState()
-            val glassBackdrop = rememberSettingsGlassBackdrop()
             var topBarHeight by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
             val scrollState = rememberScrollState()
@@ -151,7 +150,6 @@ fun AboutScreen(
                 scrollState = scrollState,
                 overscrollEffect = overscrollEffect,
                 hazeState = hazeState,
-                glassBackdrop = glassBackdrop,
                 topPadding = topBarHeight + TopBarContentGap,
                 bottomPadding = navBarPadding + SheetBottomSlack,
                 // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
@@ -247,7 +245,6 @@ fun AboutScreen(
                 onBack = onBack,
                 // 只在活跃期挂 Haze 效果，避免对屏外页面做源捕获/模糊
                 hazeState = if (hazeActive) hazeState else null,
-                buttonBackdrop = glassBackdrop,
                 freezeKey = freezeKey,
                 recordWhen = { hazeActive },
                 isTransforming = settingsTransforming,
