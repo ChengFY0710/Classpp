@@ -57,7 +57,7 @@ import dev.chrisbanes.haze.glass.hazeGlass
  * - 染纱：默认取 `freshColors.glassTint`（含 alpha）——浅色白 50% 奶白，深色纯黑 50%
  *   压暗；[tint] 非空时用调用方颜色（如导航选中蓝玻璃，浓度已烘进 alpha）；
  * - specular / ambient：强度分别取 `freshColors.glassSpecular` / `glassAmbient` 的
- *   alpha（浅 48% / 15%，深 onSurface 20% / 20%）；
+ *   alpha（浅 48% / 15%，深 onSurface 20% / 20%）；色散保持关闭（强度 0）；
  * - contrast / whitePoint / chromaMultiplier 固定中性值（0 / 0 / 1），
  *   不再继承内建预设的深浅差异；
  * - 描边：显式关掉 regular 内置的黑色 edgeOutline 与 edgeShadow（透明 + 0dp）——
@@ -67,8 +67,8 @@ import dev.chrisbanes.haze.glass.hazeGlass
  *   **加色边光**（`BlendMode.Plus` + 左上→右下定向渐变）——光色由玻璃染色向白色混合、
  *   叠加在染纱后的玻璃面上，边光自然呈染色提亮、不再是一道固定白光，
  *   对齐旧 backdrop Highlight 的手感。
- *   specular 方向对齐旧 backdrop：exponent 24 → 10（光斑更宽更柔）、光源移左上形成
- *   斜向反光。边光常亮、随所在图层缩放（不做渐入）。
+ *   specular 方向对齐旧 backdrop：exponent 24 → 14（比预设更宽柔、比 10 更集中）、
+ *   光源移左上形成斜向反光。边光常亮、随所在图层缩放（不做渐入）。
  *
  * [cornerScale] 服务缩放动画的形状跟卡补偿（见 PopupGlassCard 的
  * glassMotionCompensation）：形状圆角逐帧取 `cornerRadius × cornerScale()`，
@@ -131,8 +131,9 @@ fun hazeGlassStyle(
             edgeShadow(Color.Transparent)
             rimHighlight(0f, 0.dp, sides = 0f)
             // 方向性柔光对齐旧 backdrop 的 Highlight.Default：
-            // 默认 24 的光斑太锐，降到 10 沿边铺开；光源移左上形成斜向反光
-            specularExponent(10f)
+            // 内建预设 24 的光斑太锐，14 比预设更宽柔、比 10 更集中；
+            // 光源移左上形成斜向反光
+            specularExponent(14f)
             lightPosition(Alignment.TopStart)
         }
     }
@@ -188,11 +189,14 @@ private fun defaultGlassEdgeLightColor(base: Color): Color =
     lerp(base.copy(alpha = 1f), Color.White, HazeGlassEdgeLightWhiten)
         .copy(alpha = MaterialTheme.freshColors.glassRimHighlight.alpha)
 
-/** 对角渐变中段比例：左上全亮后衰减到 15%。 */
-private const val HazeGlassEdgeLightMidRatio = 0.15f
+/** 对角渐变近端（左上）比例：80%。 */
+private const val HazeGlassEdgeLightStartRatio = 0.8f
 
-/** 对角渐变远端（右下）比例：回亮到 90%，与左上主光形成对角呼应。 */
-private const val HazeGlassEdgeLightEndRatio = 0.9f
+/** 对角渐变中段比例：左上后衰减到 10%。 */
+private const val HazeGlassEdgeLightMidRatio = 0.1f
+
+/** 对角渐变远端（右下）比例：回亮到 75%，与左上主光形成对角呼应。 */
+private const val HazeGlassEdgeLightEndRatio = 0.75f
 
 /**
  * 按钮 / 胶囊玻璃的默认染色浓度：未显式传 tint 时 `containerColor` 按这档染色
@@ -327,7 +331,7 @@ internal fun HazeGlassOutline(
 /**
  * 沿形状内缘画自绘边光（旧 backdrop Highlight 的等价物）：加色（[BlendMode.Plus]）叠在
  * 染纱后的玻璃面上，边光自然呈染色提亮。光照方向固定左上（与 specular 的
- * `lightPosition = TopStart` 同向）：对角渐变左上全亮 → 中段 15% → 右下 90%，
+ * `lightPosition = TopStart` 同向）：对角渐变左上 80% → 中段 10% → 右下 75%，
  * 边光因此有明确的投影方向感，而不是均匀一圈。
  * 两遍叠画：宽而淡的外侧柔光 + 窄而亮的内缘线，近似旧 Highlight 的模糊带。
  * 描边整体内缩半线宽，避免被形状 clip 切掉一半。
@@ -337,7 +341,7 @@ private fun DrawScope.drawGlassEdgeLight(shape: Shape, lightColor: Color) {
     val core = HazeGlassEdgeLightWidth.toPx()
     val peak = lightColor.alpha * HazeGlassEdgeLightPeakScale
     fun bandBrush(alpha: Float): Brush = Brush.linearGradient(
-        0f to lightColor.copy(alpha = alpha),
+        0f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightStartRatio),
         0.5f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightMidRatio),
         1f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightEndRatio),
         start = Offset.Zero,
