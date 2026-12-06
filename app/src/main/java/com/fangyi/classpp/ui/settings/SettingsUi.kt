@@ -48,6 +48,7 @@ import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
 import com.fangyi.freshui.motion.FreezeFrame
 import com.fangyi.freshui.motion.OffsetOverscrollEffect
+import com.fangyi.freshui.motion.blurRevealLayer
 import com.fangyi.freshui.motion.transitionFreeze
 import com.fangyi.classpp.ui.schedule.totalWeeks
 import com.fangyi.freshui.theme.FreshTheme
@@ -92,7 +93,7 @@ internal fun rememberSettingsGlassBackdrop(): LayerBackdrop? {
 
 /**
  * 标题渐显窗口：内容有效位移（滚动 − 过滚动原始偏移）到 100dp 开始出现，150dp 完全
- * 显现；回滚时对称消失。只用于标题淡入淡出，不参与布局（顶栏高度与内容内缩不变）。
+ * 显现；回滚时对称消失。只用于标题的透明度 + 模糊进度，不参与布局（顶栏高度与内容内缩不变）。
  */
 private val TitleFadeStart = 100.dp
 private val TitleFadeEnd = 150.dp
@@ -168,11 +169,14 @@ internal fun rememberSettingsTitleAlpha(
  * 覆盖层转场时整帧重放就位帧，避免 Haze 在移动页面上逐帧重采样；[recordWhen] 由宿主
  * 用「覆盖层活跃或启动预热帧」门控，隐藏态不录制（Haze 已卸载，录到的是无模糊平底色）。
  *
- * 标题渐显（可选）：[titleAlpha] 默认恒 1（预览、设置根页与独立调用）；个性化、通知、
- * AI 设置、账号与同步四个子页经 [rememberSettingsTitleAlpha] 传入随滚动渐显的 lambda——内容
- * 进入顶栏下方后按 100dp→150dp 有效位移在绘制期淡入、回滚对称淡出（过滚动计入有效
- * 位移）。透明度在 `graphicsLayer` 里求值，滚动过程零重组；标题始终占位，顶栏高度与
- * 内容内缩不随之变化。视觉上隐藏时仍保留语义，TalkBack 可播报页面身份。
+ * 标题渐显（可选）：[titleAlpha] 默认恒 1（预览、设置根页与独立调用）；各子页经
+ * [rememberSettingsTitleAlpha] 传入随滚动渐显的 lambda——内容进入顶栏下方后按
+ * 100dp→150dp 有效位移在绘制期淡入、回滚对称淡出（过滚动计入有效位移）。出现 / 消失
+ * 直接复用 :freshui 的模糊浮现图层（[blurRevealLayer] 显式进度形态，只取透明度 + 模糊
+ * 一档）：渐显是「从满糊聚焦」，渐隐是「散回满糊」，与课表顶栏「回到本周」同一套观感。
+ * 进度在 `graphicsLayer` 里求值，滚动过程零重组；标题始终占位，顶栏高度与内容内缩不随
+ * 之变化。视觉上隐藏时仍保留语义，TalkBack 可播报页面身份。API 31 以下没有 RenderEffect，
+ * 库内自动退化为纯透明度（时长与布局不变）。
  *
  * [trailingAction] 非空时在右上角画一颗与返回钮同规格的圆钮（尺寸 / 投影 / 按压反馈
  * 完全共用 [SettingsTopCircleButton]，仅底色与图标由 [SettingsTopBarAction] 指定；
@@ -260,8 +264,10 @@ internal fun SettingsTopBar(
                     // 网页页标题可能是较长的学校名：强制单行省略，避免顶栏高度被撑破
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    // 绘制期读滚动状态：滚动不触发重组，只让标题图层按透明度重绘
-                    modifier = Modifier.graphicsLayer { alpha = titleAlpha() },
+                    // 出现 / 消失走库里同一套模糊浮现（freshui 的 blurRevealLayer 显式进度形态）：
+                    // 出现时从满糊聚焦、消失时反向散开。只取透明度 + 模糊一档（transform = false），
+                    // 标题不上浮不缩放——浮动会让顶栏标题显得跳动。进度仍在绘制期求值，滚动零重组
+                    modifier = Modifier.blurRevealLayer(progress = titleAlpha, transform = false),
                 )
             },
             // 状态栏 inset 由顶栏自己吸收（全 app 统一的稳定高度，见 LocalStatusBarInsets）：
