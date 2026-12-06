@@ -63,8 +63,8 @@ import dev.chrisbanes.haze.glass.hazeGlass
  *   Haze 的 edgeOutline 画在形状外侧，会被外层形状 clip 裁掉；
  * - 边光：Haze 内置 rim 颜色固定白（`vec3(highlight)`）、沿边只有上下权重，无颜色变化，
  *   一律显式关闭；改由 [HazeGlassSurface] / `glassSurface` / [HazeGlassOutline] 自绘
- *   **加色边光**（`BlendMode.Plus` + 对角渐变）——光叠加在染纱后的玻璃面上，边光自然
- *   呈染色提亮、沿周长有强弱变化，对齐旧 backdrop Highlight.Default 的手感。
+ *   **加色边光**（`BlendMode.Plus` + 左上→右下定向渐变）——光叠加在染纱后的玻璃面上，
+ *   边光自然呈染色提亮、有明确的投影方向感，对齐旧 backdrop Highlight 的手感。
  *   specular 方向对齐旧 backdrop：exponent 24 → 10（光斑更宽更柔）、光源移左上形成
  *   斜向反光。边光常亮、随所在图层缩放（不做渐入）。
  *
@@ -171,8 +171,11 @@ private const val HazeGlassEdgeLightSoftAlpha = 0.28f
 /** 边光峰值 = 令牌 alpha × 此系数（浅白 70% → ~49%，对齐旧 backdrop Highlight 的 50%）。 */
 private const val HazeGlassEdgeLightPeakScale = 0.7f
 
-/** 对角渐变谷值比例：两端亮、中段暗，模拟旧 Highlight 沿周长的强弱变化。 */
-private const val HazeGlassEdgeLightTroughRatio = 0.18f
+/** 对角渐变中段比例：左上全亮后衰减到 30%。 */
+private const val HazeGlassEdgeLightMidRatio = 0.3f
+
+/** 对角渐变远端（右下）比例：回亮到 90%，与左上主光形成对角呼应。 */
+private const val HazeGlassEdgeLightEndRatio = 0.9f
 
 /**
  * 按钮 / 胶囊玻璃的默认染色浓度：未显式传 tint 时 `containerColor` 按这档染色
@@ -198,8 +201,8 @@ val HazeGlassButtonTintAlpha: Float = 0.70f
  *
  * [input] 统一经 [hazeSources] 构造（采样 z 序约定见 docs/AGENTS.md）；
  * [edgeLightColor] 默认取主题令牌 `freshColors.glassRimHighlight`（浅白 70% / 深
- * onSurface 20%）：以 `BlendMode.Plus` 叠在材质上、沿对角渐变——加色光会被染纱后的
- * 玻璃提亮成同色系的亮边（旧 backdrop Highlight 的观感），传 `Color.Transparent` 关闭。
+ * onSurface 20%）：以 `BlendMode.Plus` 叠在材质上、沿左上→右下定向渐变——加色光会被
+ * 染纱后的玻璃提亮成同色系的亮边（旧 backdrop Highlight 的观感），传 `Color.Transparent` 关闭。
  * Haze 内置 rim 固定白、edgeOutline 又画在形状外侧会被 clip 裁掉，故边光在层内自绘。
  *
  * 玻璃层自身不做采样补偿：Haze 的材质轮廓（rim / 折射边）画在子层形状边界上，
@@ -304,7 +307,9 @@ internal fun HazeGlassOutline(
 
 /**
  * 沿形状内缘画自绘边光（旧 backdrop Highlight 的等价物）：加色（[BlendMode.Plus]）叠在
- * 染纱后的玻璃面上，边光自然呈染色提亮；对角渐变压出沿周长的强弱变化。
+ * 染纱后的玻璃面上，边光自然呈染色提亮。光照方向固定左上（与 specular 的
+ * `lightPosition = TopStart` 同向）：对角渐变左上全亮 → 中段 30% → 右下 90%，
+ * 边光因此有明确的投影方向感，而不是均匀一圈。
  * 两遍叠画：宽而淡的外侧柔光 + 窄而亮的内缘线，近似旧 Highlight 的模糊带。
  * 描边整体内缩半线宽，避免被形状 clip 切掉一半。
  */
@@ -314,8 +319,8 @@ private fun DrawScope.drawGlassEdgeLight(shape: Shape, lightColor: Color) {
     val peak = lightColor.alpha * HazeGlassEdgeLightPeakScale
     fun bandBrush(alpha: Float): Brush = Brush.linearGradient(
         0f to lightColor.copy(alpha = alpha),
-        0.5f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightTroughRatio),
-        1f to lightColor.copy(alpha = alpha),
+        0.5f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightMidRatio),
+        1f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightEndRatio),
         start = Offset.Zero,
         end = Offset(size.width, size.height),
     )

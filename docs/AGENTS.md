@@ -33,7 +33,7 @@
   不要在调用点自行创建 `HazeInput.Sources`。
 - 玻璃材质（Haze Glass）全 app 唯一入口 `freshui/effect/HazeGlass.kt`：观感只改
   `hazeGlassStyle` 与同文件的自绘边光（模糊 / 圆角 / 染纱在 Style，边光 / 描边在
-  `drawGlassEdgeLight`——加色 `BlendMode.Plus` + 对角渐变，Haze 固定白 rim 已关闭）；
+  `drawGlassEdgeLight`——加色 `BlendMode.Plus` + 左上→右下定向渐变，Haze 固定白 rim 已关闭）；
   按钮与胶囊底材一律用 `glassSurface` + `glassPressFeedback`（传同一个 HazeState），
   玻璃卡用 `HazeGlassSurface`。不得在调用点自行拼 `Modifier.hazeGlass`，也不得再引入
   第二套玻璃库（kyant backdrop 已于 2026-12-06 全量删除）。
