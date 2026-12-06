@@ -20,6 +20,8 @@ import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ScheduleError
 import com.fangyi.classpp.data.ScheduleValidator
+import com.fangyi.classpp.data.coveredByOverrideCards
+import com.fangyi.classpp.data.coveredOccurrences
 import com.fangyi.classpp.data.model.CourseAdjustment
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.newUuid
@@ -121,6 +123,8 @@ internal fun AdjustCourseSheet(
         toSpan = span,
         teacher = teacherText.trim().takeIf { it != course.teacher },
         location = locationText.trim().takeIf { it != course.location },
+        // 调休生成的覆盖卡被编辑时保留覆盖标记，否则改一次目标就会被判成冲突
+        overridesExisting = existing?.overridesExisting ?: false,
     )
 
     val context = LocalContext.current
@@ -132,6 +136,15 @@ internal fun AdjustCourseSheet(
     val errorText = validationError
         ?.takeIf { touched || existing != null }
         ?.toMessage(context)
+    // 覆盖卡（调休生成）落到有课的时间：列出会被覆盖的课次，确认后它们当周不再显示、
+    // 数据保留，删除本条调课即还原
+    val coveredNames = remember(candidate, schedule) {
+        if (candidate.overridesExisting && candidate.toSpan >= 1) {
+            schedule.coveredOccurrences(candidate).map { it.course.name }.distinct()
+        } else {
+            emptyList()
+        }
+    }
 
     val sheetHazeState = rememberHazeState()
     var weekPickerVisible by remember { mutableStateOf(false) }
@@ -294,6 +307,14 @@ internal fun AdjustCourseSheet(
                         ),
                     ),
                 )
+                if (coveredNames.isNotEmpty()) {
+                    SheetInfoBanner(
+                        text = stringResource(
+                            R.string.adjust_cover_hint,
+                            coveredNames.joinToString("、"),
+                        ),
+                    )
+                }
                 if (targetDay > schedule.daysPerWeek) {
                     SheetInfoBanner(text = stringResource(R.string.adjust_weekend_hidden))
                 }
@@ -350,6 +371,9 @@ internal fun AdjustCourseSheet(
 /**
  * 只取「本条候选调课」相关的校验错误：编辑态整份草稿里可能还有别的历史错误，
  * 不能因为别处的问题把当前面板卡死。重复项按 courseId + fromWeek 认领。
+ *
+ * 校验器对调休生成的**覆盖卡**豁免冲突（整日调休本来就要盖掉目标日的旧卡，否则永远调不过去），
+ * 但普通单次调课钻到覆盖卡下面只会「调了却看不见」——这里补一道面板级冲突拦截。
  */
 private fun findAdjustmentError(
     schedule: Schedule,
@@ -358,7 +382,7 @@ private fun findAdjustmentError(
     val updated = schedule.copy(
         adjustments = schedule.adjustments.filterNot { it.id == candidate.id } + candidate,
     )
-    return ScheduleValidator.validateCourses(updated).firstOrNull { error ->
+    val validatorError = ScheduleValidator.validateCourses(updated).firstOrNull { error ->
         when (error) {
             is ScheduleError.AdjustmentSourceInvalid -> error.adjustmentId == candidate.id
             is ScheduleError.AdjustmentTargetInvalid -> error.adjustmentId == candidate.id
@@ -369,6 +393,16 @@ private fun findAdjustmentError(
             else -> false
         }
     }
+    if (validatorError != null || candidate.overridesExisting) return validatorError
+    val blocker = schedule.coveredByOverrideCards(candidate).firstOrNull() ?: return null
+    return ScheduleError.AdjustmentConflict(
+        adjustmentId = candidate.id,
+        courseName = schedule.courses.firstOrNull { it.id == candidate.courseId }?.name.orEmpty(),
+        conflictName = blocker.course.name,
+        dayOfWeek = candidate.toDayOfWeek,
+        startSlot = candidate.toStartSlot,
+        endSlot = candidate.toStartSlot + candidate.toSpan - 1,
+    )
 }
 
 /**

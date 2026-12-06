@@ -45,6 +45,7 @@ class ScheduleValidatorTest {
         toDay: Int = 4,
         toStartSlot: Int = 1,
         toSpan: Int = 1,
+        overridesExisting: Boolean = false,
     ) = CourseAdjustment(
         id = id,
         courseId = courseId,
@@ -53,6 +54,7 @@ class ScheduleValidatorTest {
         toDayOfWeek = toDay,
         toStartSlot = toStartSlot,
         toSpan = toSpan,
+        overridesExisting = overridesExisting,
     )
 
     private fun course(
@@ -638,6 +640,53 @@ class ScheduleValidatorTest {
                 ),
             ),
         )
+    }
+
+    @Test
+    fun `overriding adjustment may cover a course on the target day`() {
+        // 调休口径：调过来的课直接盖掉目标日原有课，不再报冲突（被覆盖的课数据仍保留）
+        val other = course(id = "c2", day = 4, startSlot = 2, name = "大学物理")
+        val errors = ScheduleValidator.validate(
+            schedule(
+                courses = listOf(course(), other),
+                adjustments = listOf(
+                    adjust(toWeek = 2, toDay = 4, toStartSlot = 2, overridesExisting = true),
+                ),
+            ),
+        )
+        assertEquals(emptyList<ScheduleError>(), errors)
+    }
+
+    @Test
+    fun `non overriding adjustment ignores a course already covered that week`() {
+        // 目标日的大学物理已被覆盖卡盖掉、当周不显示：另一条调课落到同一时间不该点名它
+        val other = course(id = "c2", day = 4, startSlot = 2, span = 2, name = "大学物理")
+        val errors = ScheduleValidator.validate(
+            schedule(
+                courses = listOf(course(), other, course(id = "c3", name = "线性代数")),
+                adjustments = listOf(
+                    adjust(id = "a1", toWeek = 2, toDay = 4, toStartSlot = 2, overridesExisting = true),
+                    adjust(id = "a2", courseId = "c3", toWeek = 2, toDay = 4, toStartSlot = 3),
+                ),
+            ),
+        )
+        assertNo<ScheduleError.AdjustmentConflict>(errors)
+    }
+
+    @Test
+    fun `overriding adjustment may cover an earlier adjustment card`() {
+        // 目标日已有一张单次调课卡，调休调过来的课同样直接覆盖它
+        val errors = ScheduleValidator.validate(
+            schedule(
+                courses = listOf(course(), course(id = "c2", day = 5, startSlot = 1, span = 2)),
+                adjustments = listOf(
+                    adjust(id = "a1", courseId = "c1", toWeek = 2, toDay = 5, toStartSlot = 1, toSpan = 2),
+                    adjust(id = "a2", courseId = "c2", toWeek = 2, toDay = 5, toStartSlot = 1, toSpan = 2, overridesExisting = true),
+                ),
+            ),
+        )
+        assertNo<ScheduleError.AdjustmentConflict>(errors)
+        assertEquals(emptyList<ScheduleError>(), errors)
     }
 
     @Test

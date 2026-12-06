@@ -143,8 +143,15 @@ data class CourseEntry(
  * （一门课每周至多一次，由 [CourseEntry] 的单个 dayOfWeek 决定）。[toSpan] 建单时取
  * 原课程 span，之后独立保存——课程后续改跨度不会反过来改写已调好的课次。
  *
+ * [overridesExisting] 由「整天调休」生成时置 true：允许这条调课的目标时间覆盖目标日
+ * 原有的课次（常规课或更早的调课卡）。被覆盖的课**不删除**，只是当周不再出现；删除
+ * 本条调课即自动还原（覆盖是纯派生口径，见 `ScheduleOccurrences`）。单次调课默认
+ * false，仍按时间冲突拦截。
+ *
  * 默认值让旧数据、导入/导出、备份与分享天然兼容；旧版本 app 读到新字段会按
  * `ignoreUnknownKeys` 忽略，再保存即丢弃，是否 bump 格式版本由发布策略决定。
+ * 旧版本读到 overridesExisting 的调课会按冲突报错（数据本身不丢），
+ * 与新版本互导时以新版本为准。
  */
 @Serializable
 data class CourseAdjustment(
@@ -164,6 +171,11 @@ data class CourseAdjustment(
     val teacher: String? = null,
     /** 本次课次改用的地点；null = 沿用课程原值 */
     val location: String? = null,
+    /**
+     * 允许覆盖目标时间上原有的课次（调休生成）：被覆盖的课次当周不再显示、数据保留，
+     * 删除本条调课后自动还原。false = 按时间冲突拦截（单次调课的默认口径）。
+     */
+    val overridesExisting: Boolean = false,
 )
 
 /**

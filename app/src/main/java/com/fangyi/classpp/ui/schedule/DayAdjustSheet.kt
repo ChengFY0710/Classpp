@@ -41,10 +41,14 @@ import dev.chrisbanes.haze.rememberHazeState
  * 一次调休展开成每门课一条 [CourseAdjustment]，确认只回调草稿的增/删，
  * 真正的落库仍由编辑栏「保存」统一完成（与单次调课面板同一套语义）。
  *
+ * 目标日可以选任意一天：目标日已有的课**直接覆盖**（连同更早的调课卡），被覆盖的课不删除、
+ * 只是当周不显示，删除本次生成的调课即自动还原——面板内实时列出会被覆盖的课程名。
+ * 生成的记录带 [CourseAdjustment.overridesExisting]，因此落库校验不会把覆盖判成冲突。
+ *
  * [schedule] 是**有效课表**：编辑态由调用方传入 `courses = 课程草稿`、
  * `adjustments = 调课草稿` 的副本，保证列表与校验看到的是用户眼前的数据。
  *
- * 校验走 [buildDayMovePlan]：原日无课、原日=目标日、目标越界、目标日冲突都在面板内实时提示，
+ * 校验走 [buildDayMovePlan]：原日无课、原日=目标日、目标越界都在面板内实时提示，
  * 确认时再拦一次（Toast）。
  */
 @Composable
@@ -81,23 +85,16 @@ internal fun DayAdjustSheet(
     val sameDay = sourceWeek == targetWeek && sourceDay == targetDay
 
     val context = LocalContext.current
-    val weekdayNames = stringArrayResource(R.array.weekdays)
     val weekdaysShort = stringArrayResource(R.array.weekdays_short).toList()
     val emptyText = stringResource(R.string.error_day_adjust_empty)
     val unchangedText = stringResource(R.string.error_day_adjust_unchanged)
     val targetInvalidText = stringResource(R.string.error_day_adjust_target_invalid)
 
-    // 冲突按课程名去重后聚合成一行；其余错误（越界/无变化）按类型映射，避免逐门课刷屏
-    val conflictText = plan.errors
-        .filterIsInstance<ScheduleError.AdjustmentConflict>()
-        .map { it.conflictName }
-        .distinct()
-        .takeIf { it.isNotEmpty() }
-        ?.let { names ->
-            stringResource(R.string.error_day_adjust_conflict, names.joinToString("、"))
-        }
-    val otherErrorTexts = plan.errors
-        .filterNot { it is ScheduleError.AdjustmentConflict }
+    // 目标日已有的课（常规课或更早的调课卡）会被这次调休覆盖：不删、当周不显示，删调课即还原
+    val coveredNames = plan.covered.map { it.course.name }.distinct()
+
+    // 其余错误（越界/无变化）按类型映射，避免逐门课刷屏；冲突已由覆盖语义接管
+    val errorTexts = plan.errors
         .map { error ->
             when (error) {
                 is ScheduleError.AdjustmentUnchanged -> unchangedText
@@ -109,7 +106,7 @@ internal fun DayAdjustSheet(
     val errorLines = when {
         plan.occurrences.isEmpty() -> emptyList()
         sameDay -> listOf(unchangedText)
-        else -> listOfNotNull(conflictText) + otherErrorTexts
+        else -> errorTexts
     }
 
     // 崩溃与修复史（26d8c1f 退让）：每次点星期格都会重写采样源子树（课程行 0↔N、
@@ -134,7 +131,7 @@ internal fun DayAdjustSheet(
         val message = when {
             plan.occurrences.isEmpty() -> emptyText
             sameDay -> unchangedText
-            else -> (listOfNotNull(conflictText) + otherErrorTexts).firstOrNull()
+            else -> errorTexts.firstOrNull()
         }
         if (message != null) {
             AppToasts.show(context, message)
@@ -233,32 +230,27 @@ internal fun DayAdjustSheet(
                     labels = weekdaysShort,
                     selected = setOf(targetDay),
                     onToggle = { picked ->
-                        // 目标日切换改写汇总条 / 周末隐藏提示 / 错误区：同走退让
+                        // 目标日切换改写覆盖提示 / 周末隐藏提示 / 警示条：同走退让
                         retreat.forRewrite {
                             targetDay = picked
                             touched = true
                         }
                     },
                 )
-                if (plan.occurrences.isNotEmpty()) {
+                // 目标日有课：直接覆盖，被覆盖的课不删、删调课即还原
+                if (coveredNames.isNotEmpty()) {
                     SheetInfoBanner(
                         text = stringResource(
-                            R.string.day_adjust_summary,
-                            sourceWeek,
-                            weekdayNames.getOrElse(sourceDay - 1) { "" },
-                            plan.occurrences.size,
-                            targetWeek,
-                            weekdayNames.getOrElse(targetDay - 1) { "" },
+                            R.string.adjust_cover_hint,
+                            coveredNames.joinToString("、"),
                         ),
                     )
                 }
                 if (targetDay > schedule.daysPerWeek) {
                     SheetInfoBanner(text = stringResource(R.string.day_adjust_weekend_hidden))
                 }
-            }
-
-            if (touched && errorLines.isNotEmpty()) {
-                CardSection {
+                // 校验警示（目标越界 / 无变化）并入「调到」分组，不再单独起一段
+                if (touched && errorLines.isNotEmpty()) {
                     SheetInfoBanner(
                         text = errorLines.joinToString("\n"),
                         isError = true,

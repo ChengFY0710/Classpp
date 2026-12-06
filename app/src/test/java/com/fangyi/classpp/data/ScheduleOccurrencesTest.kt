@@ -175,6 +175,123 @@ class ScheduleOccurrencesTest {
         assertFalse(activeWeek3.single().adjusted)
     }
 
+    // ---------- 调休覆盖：被覆盖的课当周不显示，删除调课即还原 ----------
+
+    @Test
+    fun `adjustment hides the regular course it covers only for the target week`() {
+        val other = course(id = "c2", day = 4, startSlot = 2, span = 2)
+        val adjustment = adjust(
+            id = "a1",
+            courseId = "c1",
+            fromWeek = 1,
+            toWeek = 2,
+            toDay = 4,
+            toStartSlot = 2,
+            toSpan = 2,
+        ).copy(overridesExisting = true)
+        val schedule = schedule(courses = listOf(course(), other), adjustments = listOf(adjustment))
+
+        val week2 = schedule.courses.occurrencesForWeek(2, termStart, termEnd, schedule.adjustments)
+        assertTrue("被覆盖的常规课第 2 周不出现", week2.none { it.course.id == "c2" })
+        assertEquals(setOf("c1"), week2.map { it.course.id }.toSet())
+
+        // 只影响目标那一周：第 3 周照常上课
+        val week3 = schedule.courses.occurrencesForWeek(3, termStart, termEnd, schedule.adjustments)
+        assertTrue(week3.any { it.course.id == "c2" })
+
+        // 删除调课即还原：第 2 周两门课都回来（c1 常规课 + c2 常规课）
+        val restored = schedule.copy(adjustments = emptyList())
+            .courses
+            .occurrencesForWeek(2, termStart, termEnd)
+        assertEquals(setOf("c1", "c2"), restored.map { it.course.id }.toSet())
+    }
+
+    @Test
+    fun `overriding card wins over an earlier card on the same target slot`() {
+        val c1 = course(id = "c1", day = 3, startSlot = 1, span = 1)
+        val c2 = course(id = "c2", day = 5, startSlot = 1, span = 1)
+        val earlier = adjust(
+            id = "a1",
+            courseId = "c1",
+            fromWeek = 1,
+            toWeek = 2,
+            toDay = 4,
+            toStartSlot = 3,
+            toSpan = 1,
+        )
+        val covering = adjust(
+            id = "a2",
+            courseId = "c2",
+            fromWeek = 3,
+            toWeek = 2,
+            toDay = 4,
+            toStartSlot = 3,
+            toSpan = 1,
+        ).copy(overridesExisting = true)
+        val schedule = schedule(courses = listOf(c1, c2), adjustments = listOf(earlier, covering))
+
+        val week2 = schedule.courses.occurrencesForWeek(2, termStart, termEnd, schedule.adjustments)
+        val cards = week2.filter { it.adjusted }
+        assertEquals(1, cards.size)
+        assertEquals("a2", cards.single().adjustment?.id)
+
+        // 删掉覆盖卡，早先那张调课卡重新出现
+        val restored = schedule
+            .copy(adjustments = listOf(earlier))
+            .courses
+            .occurrencesForWeek(2, termStart, termEnd, listOf(earlier))
+        assertEquals("a1", restored.single { it.adjusted }.adjustment?.id)
+    }
+
+    @Test
+    fun `occurrencesOn drops a covered course from the target day`() {
+        val other = course(id = "c2", day = 4, startSlot = 2, span = 2)
+        val adjustment = adjust(
+            id = "a1",
+            courseId = "c1",
+            fromWeek = 1,
+            toWeek = 2,
+            toDay = 4,
+            toStartSlot = 2,
+            toSpan = 2,
+        ).copy(overridesExisting = true)
+        val schedule = schedule(courses = listOf(course(), other), adjustments = listOf(adjustment))
+        val targetDate = termStart + 7 + 3 // 第 2 周周四
+
+        val day = schedule.occurrencesOn(targetDate)
+        assertEquals(1, day.size)
+        assertTrue(day.single().adjusted)
+        assertEquals("c1", day.single().course.id)
+    }
+
+    @Test
+    fun `coveredByOverrideCards lists the card a normal adjustment would hide under`() {
+        val c1 = course(id = "c1", day = 3, startSlot = 1, span = 1)
+        val c2 = course(id = "c2", day = 5, startSlot = 1, span = 1)
+        val covering = adjust(
+            id = "a1",
+            courseId = "c2",
+            fromWeek = 3,
+            toWeek = 2,
+            toDay = 4,
+            toStartSlot = 1,
+            toSpan = 1,
+        ).copy(overridesExisting = true)
+        val schedule = schedule(courses = listOf(c1, c2), adjustments = listOf(covering))
+        val candidate = adjust(
+            id = "a2",
+            courseId = "c1",
+            fromWeek = 1,
+            toWeek = 2,
+            toDay = 4,
+            toStartSlot = 1,
+            toSpan = 1,
+        )
+
+        // 普通调课钻进覆盖卡占着的格子：面板据此拦下（校验器本身对覆盖卡豁免冲突）
+        assertEquals(listOf("a1"), schedule.coveredByOverrideCards(candidate).map { it.adjustment?.id })
+    }
+
     // ---------- 学期日期边界（开学日周中 / 结束日周中） ----------
 
     /**

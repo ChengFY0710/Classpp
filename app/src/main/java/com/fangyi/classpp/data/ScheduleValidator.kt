@@ -20,6 +20,7 @@ import com.fangyi.classpp.data.model.changesAppearance
  *  R13 同一天 span 相交且周数相交 ⇒ 冲突
  *  R14 课程最后一次上课不得晚于 termEnd（按**日期**判定；termEnd 可停在周中）
  *  R15 单次调课：源课次成立、目标越界/无变化、同课次唯一、目标格与常规课/其他调课冲突
+ *     （调休生成的覆盖卡除外：它按定义盖掉目标时间上的课次，见 [CourseAdjustment.overridesExisting]）
  * （原 R1「termStart 必须周一」已取消：开学日可为任意一天，周数一律按日历周对齐。）
  *
  * 另有两条"视图切换友好"约定：
@@ -216,6 +217,11 @@ object ScheduleValidator {
      *
      * 目标周里被**别的调课**移走的常规课次是空出来的格子，不参与冲突判定；
      * 同一周同一格内改节次时源课次会被移除，也不与自身冲突。
+     *
+     * **覆盖（调休口径）**：[CourseAdjustment.overridesExisting] 的卡不再参与冲突判定——
+     * 它与目标时间重叠的课次本来就会被它覆盖（见 `ScheduleOccurrences` 的派生规则），
+     * 冲突判定只会把「刚调过来的整日」误拦回去。反向也要自洽：非覆盖卡不会与被覆盖的
+     * 常规课或覆盖卡报冲突——那些课次当周本来就看不见，报冲突只会点名一门不显示的课。
      */
     private fun adjustments(schedule: Schedule, settingsValid: Boolean): List<ScheduleError> {
         if (schedule.adjustments.isEmpty()) return emptyList()
@@ -232,6 +238,32 @@ object ScheduleValidator {
         val movedSources = schedule.adjustments
             .filter { sourceExists(it) }
             .mapTo(HashSet()) { it.courseId to it.fromWeek }
+
+        // 覆盖卡占掉、当周不再显示的常规课次（courseId to week）：与 ScheduleOccurrences
+        // 的派生规则同口径——同周、同天、节次相交（同门课自己的课次也算被覆盖，
+        // 与渲染口径保持一致）
+        val coveredCourses = HashSet<Pair<String, Int>>()
+        for (adj in schedule.adjustments) {
+            if (!adj.overridesExisting) continue
+            if (adj.toDayOfWeek !in 1..7 || adj.toSpan !in 1..MAX_SPAN || adj.toStartSlot < 1) continue
+            if (settingsValid) {
+                if (adj.toWeek !in 1..schedule.totalWeeks) continue
+                if (adj.toStartSlot + adj.toSpan - 1 > schedule.slotCount) continue
+                val targetDate = schedule.termStart.mondayOfWeek() +
+                    (adj.toWeek - 1) * 7 + (adj.toDayOfWeek - 1)
+                if (targetDate.epochDay > schedule.termEnd.epochDay) continue
+            }
+            val start = adj.toStartSlot
+            val end = start + adj.toSpan - 1
+            for (other in schedule.courses) {
+                if (other.dayOfWeek != adj.toDayOfWeek) continue
+                if (!other.weeks.contains(adj.toWeek)) continue
+                if ((other.id to adj.toWeek) in movedSources) continue
+                if (start <= other.endSlot && other.startSlot <= end) {
+                    coveredCourses += other.id to adj.toWeek
+                }
+            }
+        }
 
         val seen = HashSet<Pair<String, Int>>()
         for (adj in schedule.adjustments) {
@@ -300,15 +332,18 @@ object ScheduleValidator {
                 }
             }
             if (!targetUsable) continue
+            // 覆盖卡（调休生成）按定义就要盖掉目标时间上的课次，不存在"冲突"
+            if (adj.overridesExisting) continue
 
             val start = adj.toStartSlot
             val end = start + adj.toSpan - 1
             var conflict: ScheduleError? = null
 
-            // 目标周该天真正的常规课（被别的调课移走的那一次不算）
+            // 目标周该天真正的常规课（被别的调课移走、或已被覆盖卡盖掉的那几次都不算）
             for (other in schedule.courses) {
                 if (other.id == course.id && adj.toWeek == adj.fromWeek) continue
                 if ((other.id to adj.toWeek) in movedSources) continue
+                if ((other.id to adj.toWeek) in coveredCourses) continue
                 if (other.dayOfWeek != adj.toDayOfWeek) continue
                 if (!other.weeks.contains(adj.toWeek)) continue
                 if (start <= other.endSlot && other.startSlot <= end) {
@@ -324,10 +359,11 @@ object ScheduleValidator {
                 }
             }
 
-            // 与另一条调课卡的目标时间
+            // 与另一条调课卡的目标时间（覆盖卡会盖掉它，不算冲突）
             if (conflict == null) {
                 for (other in schedule.adjustments) {
                     if (other.id == adj.id) continue
+                    if (other.overridesExisting) continue
                     if (other.toWeek != adj.toWeek || other.toDayOfWeek != adj.toDayOfWeek) continue
                     val otherEnd = other.toStartSlot + other.toSpan - 1
                     if (start <= otherEnd && other.toStartSlot <= end) {

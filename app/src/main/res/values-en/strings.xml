@@ -495,13 +495,12 @@
     <string name="day_adjust_target_week">Target week</string>
     <string name="day_adjust_target_day">Target weekday</string>
     <string name="day_adjust_empty">No classes on this day</string>
-    <string name="day_adjust_summary">Week %1$d %2$s · %3$d classes → Week %4$d %5$s (periods unchanged)</string>
     <string name="day_adjust_weekend_hidden">This is a 5-day schedule; weekend columns are hidden. Switch to the 7-day view to see the moved classes.</string>
+    <string name="adjust_cover_hint">Already scheduled at the target time: %1$s. Confirming covers them; covered classes are not deleted, and deleting the adjustment restores them.</string>
     <string name="day_adjust_source_week_picker_title">Source week</string>
     <string name="day_adjust_target_week_picker_title">Target week</string>
     <string name="error_day_adjust_empty">No classes to move on this day</string>
     <string name="error_day_adjust_unchanged">Source and target days are the same</string>
-    <string name="error_day_adjust_conflict">The target day conflicts with "%1$s"</string>
     <string name="error_day_adjust_target_invalid">The target is outside the term</string>
     <!-- General (Personalization) -->
     <string name="section_general">General</string>

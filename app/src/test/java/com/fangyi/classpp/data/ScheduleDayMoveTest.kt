@@ -166,7 +166,7 @@ class ScheduleDayMoveTest {
     }
 
     @Test
-    fun `conflicting course on the target day is reported by name`() {
+    fun `courses already on the target day are covered instead of rejected`() {
         val s = schedule(
             listOf(
                 course(id = "c1", day = 3, startSlot = 1, span = 2),
@@ -177,8 +177,24 @@ class ScheduleDayMoveTest {
         val plan = buildDayMovePlan(s, 2, 3, 2, 6)
 
         assertEquals(1, plan.upserts.size)
-        val conflict = plan.errors.filterIsInstance<ScheduleError.AdjustmentConflict>().single()
-        assertEquals("线性代数", conflict.conflictName)
+        assertTrue("覆盖不再算冲突", plan.errors.isEmpty())
+        assertTrue("调休生成的记录允许覆盖目标日", plan.upserts.single().overridesExisting)
+        assertEquals(listOf("线性代数"), plan.covered.map { it.course.name })
+    }
+
+    @Test
+    fun `courses on the target day outside the incoming slots are not covered`() {
+        val s = schedule(
+            listOf(
+                course(id = "c1", day = 3, startSlot = 1, span = 2),
+                course(id = "c2", name = "线性代数", day = 6, startSlot = 4, span = 2),
+            ),
+        )
+
+        val plan = buildDayMovePlan(s, 2, 3, 2, 6)
+
+        assertTrue(plan.errors.isEmpty())
+        assertTrue("时间不重叠的课照常上，不算被覆盖", plan.covered.isEmpty())
     }
 
     @Test

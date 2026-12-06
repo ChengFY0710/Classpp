@@ -38,6 +38,13 @@ data class CourseOccurrence(
     val location: String get() = adjustment?.location ?: course.location
 }
 
+/** 调课卡占用的节次区间（[CourseAdjustment.toStartSlot] 起 [CourseAdjustment.toSpan] 节） */
+private fun CourseAdjustment.slotRange(): IntRange = toStartSlot..(toStartSlot + toSpan - 1)
+
+/** 两个节次区间是否相交；空区间（start > end）恒不相交 */
+private fun IntRange.overlaps(other: IntRange): Boolean =
+    !isEmpty() && !other.isEmpty() && first <= other.last && other.first <= last
+
 /**
  * [date] 落在第几个教学周（第 1 周 = termStart 所在日历周，可为 0 / 负数 / 超过总周数）。
  * 与 [ScheduleRepository.calendarWeek] 同一公式，供纯函数与下游共用。
@@ -55,8 +62,11 @@ fun Schedule.weekOf(date: IsoDate): Int =
  *   `active = false`，网格置灰或隐藏、日视图/通知/小组件不再把它们当"要上的课"；
  * - 常规课仍按 [CourseEntry.weeks] 决定 active；调课卡恒为 active（它是一次真实要上的课），
  *   目标日期越出学期（正常数据被 R15 拦住，不会出现）时不加入；
+ * - **覆盖**：调入本周的调课卡先占位（`overridesExisting` 的卡优先，同级后添加者优先），
+ *   与占位卡节次相交的**本周要上的**常规课次、以及更早的调课卡本周不再出现。被覆盖的课
+ *   只是不显示，[Schedule.courses] 原样保留——删除那条调课卡后它们自动回来；
  * - 顺序沿用原课程列表顺序，调课卡追加在后。交替课的"先添加者补位"规则因此不受影响
- *   （调课卡是在课卡，解析时先占位）。
+ *   （调课卡先占位，被覆盖的交替课不再参与补位）。
  */
 fun List<CourseEntry>.occurrencesForWeek(
     week: Int,
@@ -73,30 +83,56 @@ fun List<CourseEntry>.occurrencesForWeek(
         .filter { it.fromWeek == week }
         .mapTo(HashSet()) { it.courseId }
 
-    val result = ArrayList<CourseOccurrence>(size + adjustments.size)
+    // 调入本周的调课卡（目标日期须落在学期内），按「override 优先、同级后添加优先」排序：
+    // 先占位的卡显示，后到且与它相交的卡被覆盖
+    val coursesById = associateBy { it.id }
+    val incoming = adjustments.withIndex()
+        .filter { (_, adjustment) ->
+            adjustment.toWeek == week &&
+                adjustment.courseId in coursesById &&
+                (weekMonday + (adjustment.toDayOfWeek - 1)).epochDay in
+                termStart.epochDay..termEnd.epochDay
+        }
+        .sortedWith(
+            compareByDescending<IndexedValue<CourseAdjustment>> { it.value.overridesExisting }
+                .thenByDescending { it.index },
+        )
+
+    val occupied = mutableListOf<Pair<Int, IntRange>>()
+    val cards = ArrayList<CourseOccurrence>(incoming.size)
+    for ((_, adjustment) in incoming) {
+        val range = adjustment.slotRange()
+        if (occupied.any { (day, slots) -> day == adjustment.toDayOfWeek && slots.overlaps(range) }) {
+            continue
+        }
+        occupied += adjustment.toDayOfWeek to range
+        cards += CourseOccurrence(coursesById.getValue(adjustment.courseId), active = true, adjustment = adjustment)
+    }
+
+    val result = ArrayList<CourseOccurrence>(size + cards.size)
     for (course in this) {
         if (course.id in movedSources) continue
         val courseDate = weekMonday + (course.dayOfWeek - 1)
-        val inTerm = courseDate.epochDay in termStart.epochDay..termEnd.epochDay
-        result += CourseOccurrence(course, active = course.weeks.contains(week) && inTerm)
+        val active = course.weeks.contains(week) && courseDate.epochDay in termStart.epochDay..termEnd.epochDay
+        // 只覆盖本周真要上的课；本周不上的交替课保留（置灰 / 色条口径不变）
+        val covered = active && occupied.any { (day, slots) ->
+            day == course.dayOfWeek && slots.overlaps(course.startSlot..course.endSlot)
+        }
+        if (covered) continue
+        result += CourseOccurrence(course, active = active)
     }
-    for (adjustment in adjustments) {
-        if (adjustment.toWeek != week) continue
-        val targetDate = weekMonday + (adjustment.toDayOfWeek - 1)
-        if (targetDate.epochDay !in termStart.epochDay..termEnd.epochDay) continue
-        val course = firstOrNull { it.id == adjustment.courseId } ?: continue
-        result += CourseOccurrence(course, active = true, adjustment = adjustment)
-    }
+    result += cards
     return result
 }
 
-/** 第 [week] 周的全部课次（学期边界与调课规则见列表版同名扩展），课表自带起止日 */
+/** 第 [week] 周的全部课次（学期边界与调课/覆盖规则见列表版同名扩展），课表自带起止日 */
 fun Schedule.occurrencesForWeek(week: Int): List<CourseOccurrence> =
     courses.occurrencesForWeek(week, termStart, termEnd, adjustments)
 
 /**
  * [date] 这一天真正要上的课（含调课），按起始节排序。日视图、上课提醒与"下一节课"
- * 共用这一口径：源课次在源日期消失，调课卡在目标日期以目标节次出现。
+ * 共用这一口径：源课次在源日期消失，调课卡在目标日期以目标节次出现，被调课卡覆盖的
+ * 常规课次当天不再计入（删除调课即还原）。
  *
  * 日期边界先于周号判断：早于 termStart 或晚于 termEnd 的日期一律无课——周号只对齐
  * 日历周（开学日是周中时，第 1 周里开学前的那几天、末周里 termEnd 之后的那几天
@@ -109,22 +145,39 @@ fun Schedule.occurrencesOn(date: IsoDate): List<CourseOccurrence> {
     val week = weekOf(date)
     if (week !in 1..totalWeeks) return emptyList()
     val day = date.isoDayOfWeek()
-
-    val movedSources = adjustments
-        .filter { it.fromWeek == week }
-        .mapTo(HashSet()) { it.courseId }
-
-    val result = ArrayList<CourseOccurrence>(courses.size + adjustments.size)
-    for (course in courses) {
-        if (course.dayOfWeek != day) continue
-        if (!course.weeks.contains(week)) continue
-        if (course.id in movedSources) continue
-        result += CourseOccurrence(course, active = true)
-    }
-    for (adjustment in adjustments) {
-        if (adjustment.toWeek != week || adjustment.toDayOfWeek != day) continue
-        val course = courses.firstOrNull { it.id == adjustment.courseId } ?: continue
-        result += CourseOccurrence(course, active = true, adjustment = adjustment)
-    }
-    return result.sortedBy { it.startSlot }
+    return occurrencesForWeek(week)
+        .filter { it.active && it.dayOfWeek == day }
+        .sortedBy { it.startSlot }
 }
+
+/**
+ * 候选调课落在目标时间时，会覆盖掉的目标日**本来要上的**课次（常规课或更早的调课卡）。
+ * 浮层用它给提示；调休计划另按同一口径汇总被覆盖的课程。
+ *
+ * 计算前先把候选自身从课表摘掉——编辑已有记录时它已经在课表里，摘掉后看到的才是
+ * 「没有这条调课时的目标日」。只统计与候选节次相交、且不是同一门课的课次：同门课
+ * 自己的课次不算"被覆盖"，避免提示成「会覆盖自己」。目标越界时返回空表。
+ */
+fun Schedule.coveredOccurrences(candidate: CourseAdjustment): List<CourseOccurrence> {
+    if (candidate.toWeek !in 1..totalWeeks || candidate.toDayOfWeek !in 1..7) return emptyList()
+    if (candidate.toSpan < 1) return emptyList()
+    val date = termStart.mondayOfWeek() +
+        (candidate.toWeek - 1) * 7 + (candidate.toDayOfWeek - 1)
+    if (date.epochDay !in termStart.epochDay..termEnd.epochDay) return emptyList()
+    val range = candidate.slotRange()
+    return copy(adjustments = adjustments.filterNot { it.id == candidate.id })
+        .occurrencesOn(date)
+        .filter { occurrence ->
+            occurrence.course.id != candidate.courseId &&
+                (occurrence.startSlot..occurrence.endSlot).overlaps(range)
+        }
+}
+
+/**
+ * 目标时间上被**覆盖卡**（调休生成，[CourseAdjustment.overridesExisting]）占着的课次。
+ *
+ * 校验器对覆盖卡豁免冲突（调休本来就要盖掉目标日的旧卡），但一张普通调课卡钻到覆盖卡
+ * 下面只会变成「调了却看不见」——单次调课编辑面板据此仍按冲突拦一次。
+ */
+fun Schedule.coveredByOverrideCards(candidate: CourseAdjustment): List<CourseOccurrence> =
+    coveredOccurrences(candidate).filter { it.adjustment?.overridesExisting == true }

@@ -2009,11 +2009,10 @@ fun ScheduleScreen(
                             if (session != null) {
                                 removals.forEach(session::removeAdjustment)
                                 upserts.forEach { adjustment ->
-                                    if (session.adjustments.any { it.id == adjustment.id }) {
-                                        session.updateAdjustment(adjustment.id, adjustment)
-                                    } else {
-                                        session.addAdjustment(adjustment)
-                                    }
+                                    // 统一「先删再追加」：本次调休的卡排到列表末尾。同格重叠时
+                                    // 后添加的卡优先显示（覆盖口径），就地更新会让旧卡反压新卡
+                                    session.removeAdjustment(adjustment.id)
+                                    session.addAdjustment(adjustment)
                                 }
                             }
                             dayAdjustVisible = false
