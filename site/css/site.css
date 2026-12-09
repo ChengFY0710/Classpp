@@ -14,8 +14,8 @@
   --background-dark: #0F1114;
   --surface-light: #FFFFFF;
   --surface-dark: #292D32;
-  --surface-container-high-light: #EAEDF1;
-  --surface-container-high-dark: #1E2227;
+  --surface-container-high-light: rgb(0 0 0 / 6%);
+  --surface-container-high-dark: rgb(255 255 255 / 10%);
   --on-surface-light: #000000;
   --on-surface-dark: #E4E7EA;
   --secondary-text-light: #ABAFB4;
@@ -585,7 +585,7 @@ button {
 .hero {
   position: relative;
   isolation: isolate;
-  padding-block: clamp(76px, 10vw, 132px) clamp(64px, 9vw, 120px);
+  padding-block: clamp(40px, 5vw, 72px) clamp(64px, 9vw, 120px);
   text-align: center;
 }
 
@@ -621,7 +621,7 @@ button {
   gap: clamp(8px, 1.5vw, 24px);
   max-width: 1240px;
   padding-inline: clamp(20px, 3.4vw, 52px);
-  margin-top: clamp(56px, 7vw, 96px);
+  margin-top: clamp(64px, 9vw, 116px);
 }
 
 .hero-shot {
