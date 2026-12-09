@@ -23,6 +23,10 @@
   };
   root.classList.add('js');
   if (query.get('reveal') === 'off') root.classList.add('no-reveal');
+  /* 刷新/重新打开时从顶部开始：关掉浏览器的滚动位置恢复，带锚点的地址仍会跳到对应章节 */
+  if (!location.hash && 'scrollRestoration' in history) {
+    history.scrollRestoration = 'manual';
+  }
   var theme = query.get('theme') || stored('classpp.theme');
   if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
   var accent = query.get('accent') || stored('classpp.accent');

@@ -282,17 +282,24 @@
 
     buttons.forEach(function (button) {
       button.addEventListener('click', function () {
-        var step = Number(button.dataset.showcase) * cardStep();
+        var dir = Number(button.dataset.showcase) < 0 ? -1 : 1;
+        var unit = cardStep();
         var behavior = reduceMotion.matches ? 'auto' : 'smooth';
 
         if (!pinned) {
-          track.scrollBy({ left: step, behavior: behavior });
+          /* 按卡片序号定位，而不是相对当前位置加减一步：
+             横向停在两张之间时，相对位移会把落点带到两张中间 */
+          var pos = track.scrollLeft / unit;
+          var index = dir > 0 ? Math.floor(pos + 0.001) + 1 : Math.ceil(pos - 0.001) - 1;
+          track.scrollTo({ left: Math.max(index, 0) * unit, behavior: behavior });
           return;
         }
 
-        /* 目标夹在吸顶行程内，避免翻到末张时把页面推到展示区之外 */
+        /* 同理：先把当前纵向进度换算成卡片序号，再定位到相邻那一张，最后夹在吸顶行程内 */
         var startY = spacer.getBoundingClientRect().top + window.scrollY - band.offsetHeight;
-        var target = Math.min(Math.max(window.scrollY - startY + step, 0), travel);
+        var at = (window.scrollY - startY) / unit;
+        var next = dir > 0 ? Math.floor(at + 0.001) + 1 : Math.ceil(at - 0.001) - 1;
+        var target = Math.min(Math.max(next * unit, 0), travel);
         navHoldUntil = Date.now() + 1200;
         window.scrollTo({ top: startY + target, behavior: behavior });
       });

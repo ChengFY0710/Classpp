@@ -923,13 +923,16 @@ button {
 }
 
 .showcase-track {
+  /* 左内缩与页头文字对齐；右内缩 = 视口宽 − 卡片宽 − 左内缩，
+     使最后一张卡片也能翻到与其余卡片相同的那条竖线（否则最后一页会停在半路） */
+  --track-inset: max(24px, calc((100% - var(--wrap)) / 2 + 24px));
   display: flex;
   gap: clamp(16px, 2.4vw, 28px);
   margin-block-start: clamp(28px, 3.6vw, 44px);
-  padding-inline: max(24px, calc((100% - var(--wrap)) / 2 + 24px));
+  padding-inline: var(--track-inset) max(0px, calc(100% - var(--showcase-card-w) - var(--track-inset)));
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline-start: max(24px, calc((100% - var(--wrap)) / 2 + 24px));
+  scroll-padding-inline-start: var(--track-inset);
   scrollbar-width: none;
 }
 
@@ -1445,8 +1448,9 @@ html.no-reveal [data-reveal] {
   }
 
   .showcase-track {
-    padding-inline: 16px;
-    scroll-padding-inline-start: 16px;
+    --track-inset: 16px;
+    padding-inline: var(--track-inset) max(0px, calc(100% - var(--showcase-card-w) - var(--track-inset)));
+    scroll-padding-inline-start: var(--track-inset);
   }
 
   .nav-links {
