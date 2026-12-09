@@ -423,7 +423,8 @@ button {
 }
 
 .nav-inner {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 16px;
   height: 100%;
@@ -435,6 +436,7 @@ button {
 .brand {
   display: inline-flex;
   align-items: center;
+  justify-self: start;
   gap: 8px;
   font-size: 17px;
   font-weight: 400;
@@ -447,8 +449,9 @@ button {
 
 .nav-links {
   display: flex;
+  justify-self: center;
   gap: 2px;
-  margin-inline: auto;
+  margin-inline: 0;
 }
 
 .nav-links a {
@@ -471,7 +474,9 @@ button {
 
 .nav-actions {
   display: flex;
+  grid-column: 3;
   align-items: center;
+  justify-self: end;
   gap: 4px;
 }
 
