@@ -217,6 +217,123 @@
     });
   }
 
+  /* ===== 横向展示区 ===== */
+
+  var showcaseBands = Array.prototype.slice.call(document.querySelectorAll('.showcase'));
+  var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  showcaseBands.forEach(function (band) {
+    var track = band.querySelector('.showcase-track');
+    var spacer = band.nextElementSibling;
+    var buttons = Array.prototype.slice.call(band.querySelectorAll('[data-showcase]'));
+    if (!track || !spacer) return;
+
+    var pinned = false;
+    var travel = 0;
+
+    var cardStep = function () {
+      var card = track.querySelector('.showcase-card');
+      if (!card) return track.clientWidth;
+      var gap = parseFloat(window.getComputedStyle(track).columnGap) || 0;
+      return card.getBoundingClientRect().width + gap;
+    };
+
+    var sync = function () {
+      var max = track.scrollWidth - track.clientWidth;
+      var atStart = track.scrollLeft <= 1;
+      var atEnd = track.scrollLeft >= max - 1;
+
+      buttons.forEach(function (button) {
+        button.disabled = Number(button.dataset.showcase) < 0 ? atStart : atEnd;
+      });
+    };
+
+    /* 吸顶期间：展示区静态顶边越过视口顶多少，轨道就横移多少，到行程走完后自然放行 */
+    var update = function () {
+      if (!pinned) return;
+      var startY = spacer.getBoundingClientRect().top + window.scrollY - band.offsetHeight;
+      track.scrollLeft = Math.min(Math.max(window.scrollY - startY, 0), travel);
+    };
+
+    var layout = function () {
+      pinned = finePointer.matches;
+      band.classList.toggle('is-pinned', pinned);
+
+      if (!pinned) {
+        spacer.style.height = '';
+        band.style.removeProperty('--showcase-lift');
+        sync();
+        return;
+      }
+
+      travel = Math.max(track.scrollWidth - track.clientWidth, 0);
+      spacer.style.height = travel + 'px';
+
+      /* 整组上移半个「标题行高 + 间距」再回退 28px：标题位置不变，卡片内容略低于视口垂直中心 */
+      var head = band.querySelector('.showcase-head');
+      var gap = parseFloat(window.getComputedStyle(track).marginBlockStart) || 0;
+      var lift = (head ? head.offsetHeight + gap : 0) / 2 - 28;
+      band.style.setProperty('--showcase-lift', lift + 'px');
+
+      update();
+      sync();
+    };
+
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        var step = Number(button.dataset.showcase) * cardStep();
+        var behavior = reduceMotion.matches ? 'auto' : 'smooth';
+
+        if (!pinned) {
+          track.scrollBy({ left: step, behavior: behavior });
+          return;
+        }
+
+        /* 目标夹在吸顶行程内，避免翻到末张时把页面推到展示区之外 */
+        var startY = spacer.getBoundingClientRect().top + window.scrollY - band.offsetHeight;
+        var target = Math.min(Math.max(window.scrollY - startY + step, 0), travel);
+        navHoldUntil = Date.now() + 1200;
+        window.scrollTo({ top: startY + target, behavior: behavior });
+      });
+    });
+
+    track.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', layout);
+    if (finePointer.addEventListener) finePointer.addEventListener('change', layout);
+
+    layout();
+  });
+
+  /* ===== 导航：向下收起，向上出现 ===== */
+
+  var navLastY = window.scrollY;
+  var navTicking = false;
+  var navHoldUntil = 0;
+
+  var updateNav = function () {
+    navTicking = false;
+    if (!siteNav) return;
+
+    var y = window.scrollY;
+    var delta = y - navLastY;
+    if (Math.abs(delta) < 6) return;
+    navLastY = y;
+
+    /* 箭头翻页触发的程序滚动不算用户上滑，保持顶栏当前显隐 */
+    if (Date.now() < navHoldUntil) return;
+
+    var keepVisible = y <= 52 || siteNav.classList.contains('is-open') || siteNav.contains(document.activeElement);
+    siteNav.classList.toggle('is-hidden', delta > 0 && !keepVisible);
+  };
+
+  window.addEventListener('scroll', function () {
+    if (navTicking) return;
+    navTicking = true;
+    window.requestAnimationFrame(updateNav);
+  }, { passive: true });
+
   /* ===== 初始化 ===== */
 
   applyLang(lang);

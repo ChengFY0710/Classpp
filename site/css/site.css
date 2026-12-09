@@ -415,6 +415,11 @@ button {
   background: color-mix(in srgb, var(--bg) 72%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.6);
   backdrop-filter: blur(20px) saturate(1.6);
+  transition: transform .32s var(--ease);
+}
+
+.site-nav.is-hidden {
+  transform: translateY(-100%);
 }
 
 .nav-inner {
@@ -833,6 +838,134 @@ button {
   backdrop-filter: blur(18px) saturate(1.4);
 }
 
+/* ===== 设计：横向展示区 ===== */
+
+.section:has(> .showcase) {
+  padding-block-end: 0;
+}
+
+.showcase {
+  margin-block-start: clamp(56px, 7vw, 88px);
+  padding-block: clamp(64px, 7vw, 96px);
+  background: var(--bg-elev);
+}
+
+/* 桌面端吸顶翻页：纵向滚动按 1:1 推着卡片横移，行程由 app.js 写进展示区后的占位元素高度 */
+.showcase.is-pinned {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+/* 整组上移「标题行高 + 间距」的一半：标题与卡片间距不变，只改内容与视窗上下间距，让卡片内容落在垂直中心 */
+.showcase.is-pinned .showcase-head,
+.showcase.is-pinned .showcase-track {
+  translate: 0 calc(var(--showcase-lift, 0px) * -1);
+}
+
+.showcase.is-pinned .showcase-track {
+  margin-block-start: 40px;
+  scroll-snap-type: none;
+}
+
+.showcase.is-pinned .showcase-card {
+  width: clamp(272px, min(64vw, (100vh - 340px) * 1.6), 880px);
+}
+
+.showcase-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.showcase-head h3 {
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  line-height: 1.15;
+  font-weight: 450;
+  letter-spacing: -.02em;
+}
+
+.showcase-track {
+  display: flex;
+  gap: clamp(16px, 2.4vw, 28px);
+  margin-block-start: clamp(28px, 3.6vw, 44px);
+  padding-inline: max(24px, calc((100% - var(--wrap)) / 2 + 24px));
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline-start: max(24px, calc((100% - var(--wrap)) / 2 + 24px));
+  scrollbar-width: none;
+}
+
+.showcase-track::-webkit-scrollbar {
+  display: none;
+}
+
+.showcase-card {
+  flex: 0 0 auto;
+  width: clamp(272px, 64vw, 820px);
+  scroll-snap-align: start;
+}
+
+.showcase-media {
+  aspect-ratio: 16 / 10;
+  border-radius: var(--r-xl);
+  background: var(--bg);
+}
+
+.showcase-card h4 {
+  margin: 22px 0 0;
+  font-size: 19px;
+  font-weight: 450;
+  letter-spacing: -.012em;
+}
+
+.showcase-card p {
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 300;
+}
+
+.showcase-nav {
+  display: flex;
+  flex: none;
+  gap: 12px;
+}
+
+.showcase-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 22px;
+  transition: transform .2s var(--ease), opacity .2s var(--ease), background-color .2s var(--ease), color .2s var(--ease);
+}
+
+.showcase-btn:active {
+  transform: scale(.94);
+}
+
+.showcase-btn:disabled {
+  background: var(--bg-soft);
+  color: var(--text-2);
+  opacity: .6;
+  cursor: default;
+  transform: none;
+}
+
 /* ===== 功能板块 ===== */
 
 .product {
@@ -1205,6 +1338,10 @@ html.no-reveal [data-reveal] {
   .shot-sm {
     translate: none;
   }
+
+  .site-nav {
+    transition: none;
+  }
 }
 
 /* ===== 响应式 ===== */
@@ -1274,6 +1411,11 @@ html.no-reveal [data-reveal] {
   .wrap,
   .nav-inner {
     padding-inline: 16px;
+  }
+
+  .showcase-track {
+    padding-inline: 16px;
+    scroll-padding-inline-start: 16px;
   }
 
   .nav-links {
