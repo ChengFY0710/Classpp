@@ -340,7 +340,7 @@ button {
 .eyebrow {
   margin-bottom: 14px;
   color: var(--accent);
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 400;
 }
 
@@ -588,21 +588,18 @@ button {
 }
 
 .hero h1 {
-  font-size: clamp(2.5rem, 7.6vw, 5.25rem);
-  line-height: 1.06;
+  font-size: clamp(2rem, 4.8vw, 3.5rem);
+  line-height: 1.36;
   font-weight: 450;
   letter-spacing: -.025em;
 }
 
-.hero h1 span {
+.hero h1 > span {
   display: block;
 }
 
-.hero .grad {
-  background: linear-gradient(100deg, var(--accent), var(--grad-2) 55%, var(--grad-3));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.hero h1 .accent {
+  color: var(--accent);
 }
 
 .hero-shots {
@@ -845,6 +842,8 @@ button {
 }
 
 .showcase {
+  --showcase-card-w: clamp(272px, 64vw, 820px);
+  --showcase-btn-size: clamp(44px, calc(var(--showcase-card-w) * .06), 56px);
   margin-block-start: clamp(56px, 7vw, 88px);
   padding-block: clamp(64px, 7vw, 96px);
   background: var(--bg-elev);
@@ -852,6 +851,7 @@ button {
 
 /* 桌面端吸顶翻页：纵向滚动按 1:1 推着卡片横移，行程由 app.js 写进展示区后的占位元素高度 */
 .showcase.is-pinned {
+  --showcase-card-w: clamp(272px, min(64vw, (100vh - 340px) * 1.6), 880px);
   position: sticky;
   top: 0;
   display: flex;
@@ -869,10 +869,6 @@ button {
 .showcase.is-pinned .showcase-track {
   margin-block-start: 40px;
   scroll-snap-type: none;
-}
-
-.showcase.is-pinned .showcase-card {
-  width: clamp(272px, min(64vw, (100vh - 340px) * 1.6), 880px);
 }
 
 .showcase-head {
@@ -907,7 +903,7 @@ button {
 
 .showcase-card {
   flex: 0 0 auto;
-  width: clamp(272px, 64vw, 820px);
+  width: var(--showcase-card-w);
   scroll-snap-align: start;
 }
 
@@ -943,14 +939,14 @@ button {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: var(--showcase-btn-size);
+  height: var(--showcase-btn-size);
   padding: 0;
   border: 0;
   border-radius: var(--r-pill);
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 22px;
+  font-size: calc(var(--showcase-btn-size) * .46);
   transition: transform .2s var(--ease), opacity .2s var(--ease), background-color .2s var(--ease), color .2s var(--ease);
 }
 

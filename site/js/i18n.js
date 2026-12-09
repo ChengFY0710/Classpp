@@ -18,10 +18,12 @@ window.__I18N__ = {
     'nav.menu': 'Menu',
     'nav.download': 'Download',
 
-    'hero.h1a': 'Timetable, agenda, to-dos',
-    'hero.h1b': 'all in one app',
+    'hero.h1a': 'More than a timetable',
+    'hero.h1b1': 'An ',
+    'hero.h1bAi': 'AI',
+    'hero.h1b2': '-powered time management tool',
     'hero.lead': 'A clean, good-looking Android timetable app',
-    'hero.cta': 'Download Classpp',
+    'hero.cta': 'Download',
     'hero.cta2': 'Learn more',
 
     'design.k': 'Design',
