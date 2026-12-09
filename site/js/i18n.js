@@ -25,6 +25,11 @@ window.__I18N__ = {
     'hero.lead': 'A clean, good-looking Android timetable app',
     'hero.cta': 'Download',
     'hero.cta2': 'Learn more',
+    'hero.shotDay': 'Agenda screen',
+    'hero.shotSchedule': 'Timetable screen',
+    'hero.shotTodo': 'To-do screen',
+    'hero.shotSchedule2': 'Agenda calendar screen',
+    'hero.shotTodo2': 'To-do list screen',
 
     'design.k': 'Design',
     'design.h': 'Every detail is adjustable',

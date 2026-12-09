@@ -611,22 +611,49 @@ button {
   color: var(--accent);
 }
 
+/* 首屏五张实拍图：等宽同尺寸、无阴影、连续曲率圆角，
+   中间课表最高，向外两层依次下沉，形成浅弧状错位排布；
+   这一行突破 --wrap 网格，按视口宽度铺开 */
 .hero-shots {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
-  justify-items: center;
-  gap: clamp(16px, 3vw, 36px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.5vw, 24px);
+  max-width: 1240px;
+  padding-inline: clamp(20px, 3.4vw, 52px);
   margin-top: clamp(56px, 7vw, 96px);
 }
 
-.hero-shots .shot-main {
-  width: min(100%, 320px);
+.hero-shot {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 340px;
+  aspect-ratio: 9 / 20;
+  overflow: hidden;
+  border-radius: clamp(8px, 1.8vw, 24px);
+  corner-shape: superellipse(2.5);
+  background: var(--bg-soft);
 }
 
-.hero-shots .shot-side {
-  width: min(100%, 250px);
-  translate: 0 clamp(18px, 3vw, 46px);
+.hero-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero-shot.is-schedule {
+  translate: 0 calc(-1 * clamp(6px, 1.8vw, 32px));
+  z-index: 1;
+}
+
+.hero-shot.is-day,
+.hero-shot.is-todo {
+  translate: 0 clamp(6px, 1.5vw, 30px);
+}
+
+.hero-shot.is-schedule2,
+.hero-shot.is-todo2 {
+  translate: 0 clamp(14px, 3.6vw, 72px);
 }
 
 /* ===== 卡片与瓷片 ===== */
@@ -1339,7 +1366,6 @@ html.no-reveal [data-reveal] {
     transition: opacity 120ms linear;
   }
 
-  .hero-shots .shot-side,
   .shot-sm {
     translate: none;
   }
@@ -1432,15 +1458,11 @@ html.no-reveal [data-reveal] {
   }
 
   .hero-shots {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
 
-  .hero-shots .shot-side {
-    display: none;
-  }
-
-  .hero-shots .shot-main {
-    width: min(100%, 280px);
+  .hero-shot {
+    max-width: none;
   }
 
   .shot-sm {
