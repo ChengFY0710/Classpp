@@ -475,6 +475,10 @@ button {
   gap: 4px;
 }
 
+.nav-actions .btn {
+  margin-inline-start: 12px;
+}
+
 .icon-btn {
   display: inline-flex;
   align-items: center;
