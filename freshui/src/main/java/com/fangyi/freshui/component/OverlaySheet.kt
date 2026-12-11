@@ -79,11 +79,11 @@ import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.PageHorizontalSpacing
-import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.SheetShape
 import com.fangyi.freshui.theme.TopBarRowHorizontalPadding
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
+import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.isGlassStyleEnabled
@@ -1182,19 +1182,21 @@ fun SheetPillButton(
 ) {
     // 按压态的唯一来源：glassPressFeedback/pressScale 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
     val pressInteraction = remember { MutableInteractionSource() }
+    // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
+    val pillShape = glassPillShape(hazeState)
     Row(
         modifier = modifier
             // 玻璃模式换 Q弹按压放大（官方软弹簧果冻过冲 + 沿轮廓加色提亮）；
             // 非玻璃维持 pressFeedback（封装见 effect/HazeGlass + motion）
             .glassPressFeedback(
                 interactionSource = pressInteraction,
-                shape = PillShape,
+                shape = pillShape,
                 state = hazeState,
             )
             // 大柔影：高 shadowElevation 撑开模糊半径，低透明度阴影色压住存在感
             //（同设置页返回按钮的投影做法）
             .graphicsLayer {
-                shape = PillShape
+                shape = pillShape
                 clip = true
                 shadowElevation = 45.dp.toPx()
                 spotShadowColor = Color.Black.copy(alpha = 0.3f)
@@ -1206,6 +1208,7 @@ fun SheetPillButton(
             .glassSurface(
                 containerColor = containerColor,
                 state = hazeState,
+                fallbackShape = pillShape,
             )
             .clickable(
                 interactionSource = pressInteraction,

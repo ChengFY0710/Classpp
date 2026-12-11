@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazeInput
@@ -49,8 +50,9 @@ import dev.chrisbanes.haze.glass.hazeGlass
  * contrast −0.31 / whitePoint −0.23 / chroma ×1.25，会把玻璃往中灰压。这里把
  * 差异通道全部写死，深浅只由主题令牌控制：
  * - shape：连续圆角，默认 16dp（玻璃卡同尺寸，见 [HazeGlassCornerRadius]）；胶囊 /
- *   圆形按钮传 [HazeGlassPillShape]。Haze 只接受自己的 RoundedCornerShape /
- *   ContinuousRoundedCornerShape，吃不了 kyant shapes 的 RoundedRectangle；
+ *   圆形按钮传 [HazeGlassPillShape]（percent 50：短边一半作半径、正圆端，方形即正圆）。
+ *   Haze 只接受自己的 RoundedCornerShape / ContinuousRoundedCornerShape，吃不了
+ *   kyant shapes 的 RoundedRectangle；
  * - optics：模糊半径固定 [HazeGlassBlurRadius]，depth 固定 1（纯模糊输入）——内置
  *   regular 的深度是按最短边响应式的（0.65→1），小尺寸表面落在插值区会把清晰背景混进
  *   材质，背后文字出现「轮廓清晰的残影」；
@@ -156,13 +158,31 @@ val HazeGlassCardBlurRadius: Dp = 10.dp
 val HazeGlassCornerRadius: Dp = 16.dp
 
 /**
- * 胶囊玻璃形状：`percent = 50` 即胶囊（Haze 的 KDoc 明示，短边一半作半径、两端正圆）。
- * 注意 Haze 的硬限制：半径达到短边一半时 `fitSmoothingTo` 会把 continuous smoothing
- * 压到 0，端部强制正圆——**做不到** kyant Capsule 那种连续曲率端（2026-12-06 确认，
- * 刻意保持标准胶囊轮廓）。同时用作玻璃材质形状与 [glassSurface] 的边光 / 非玻璃回退
- * 形状——方形组件传它即正圆（设置页 47dp 圆钮）。
+ * 胶囊玻璃形状：`percent = 50` 标准胶囊（短边一半作半径，两端正圆；
+ * 方形组件传它即正圆——设置页 47dp 圆钮、AI 发送圆钮）。
+ *
+ * 端部为什么不是连续曲率：Haze 的 `fitSmoothingTo` 每边上限为
+ * `(边长 − 相邻两角半径和) / (0.5287 × 半径和)`，percent = 50 时短边上限为 0，
+ * smoothing 被强制归零——「标准胶囊 + 连续曲率端」不可兼得（KDoc 明示 capsule
+ * draws circular ends）。半径压到短边一半以下可解锁连续端（percent 45 ≈ 0.21、
+ * 40 ≈ 0.47、33 ≈ 0.97，拟合后足迹与标准胶囊完全一致），2026-12-11 试过 45 档后
+ * 决定保持正圆端。
+ *
+ * 调用点的 clip / 描边 / 投影 / 按压提亮形状统一经 [glassPillShape] 解析：
+ * 玻璃态 = 本形状，非玻璃态回退 shapes 库 [PillShape]（kyant Capsule）。
  */
 val HazeGlassPillShape: ContinuousRoundedCornerShape = ContinuousRoundedCornerShape(percent = 50)
+
+/**
+ * 胶囊形状按当前材质解析（门控与 [glassSurface] / [glassPressFeedback] 同口径）：
+ * 玻璃开启（[state] 非空且 [isGlassStyleEnabled]）= [HazeGlassPillShape]（标准胶囊，
+ * 正圆端，材质与轮廓同形状）；否则回退 shapes 库 [PillShape]（kyant Capsule 的
+ * 连续曲率全圆角）。玻璃胶囊调用点的 clip / 描边 / 投影 / 按压提亮形状统一用它，
+ * 开关切换时轮廓由材质层一次接好，调用点不再各自判断开关。
+ */
+@Composable
+fun glassPillShape(state: HazeState?): Shape =
+    if (state != null && isGlassStyleEnabled()) HazeGlassPillShape else PillShape
 
 /** 自绘边光：内缘亮线宽（外侧柔光按 [HazeGlassEdgeLightSoftWidthRatio] 加宽再叠一遍）。 */
 private val HazeGlassEdgeLightWidth = 1.dp
@@ -280,6 +300,10 @@ fun HazeGlassSurface(
  * 开关门控收在本函数内（[isGlassStyleEnabled]，含 SDK 双门控）：[state] 为 null 或开关
  * 关闭即原实心底——宿主只判断「有没有采样源」，不必各自再叠一遍开关判定（内容色的
  * 二选一除外）。
+ *
+ * 非玻璃回退形状：[fallbackShape] 只用于 null / 开关关闭时的实心底。胶囊调用点传
+ * [PillShape]（shapes 库 Capsule 的连续曲率全圆角）——非玻璃态与全 app 实心胶囊
+ * 同源，玻璃的回退底不再沿用 Haze 形状；不传则沿用 [shape]（玻璃卡场景两者一致）。
  */
 @Composable
 fun Modifier.glassSurface(
@@ -287,10 +311,11 @@ fun Modifier.glassSurface(
     containerColor: Color,
     tint: Color? = null,
     shape: ContinuousRoundedCornerShape = HazeGlassPillShape,
+    fallbackShape: Shape = shape,
     edgeLightColor: Color = defaultGlassEdgeLightColor(tint ?: containerColor),
     baseColor: Color = MaterialTheme.colorScheme.background,
 ): Modifier {
-    if (state == null || !isGlassStyleEnabled()) return background(containerColor, shape)
+    if (state == null || !isGlassStyleEnabled()) return background(containerColor, fallbackShape)
     val style = hazeGlassStyle(
         shape = shape,
         tint = tint ?: containerColor.copy(alpha = HazeGlassButtonTintAlpha),

@@ -56,6 +56,7 @@ import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.effect.HazeGlassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
@@ -338,8 +339,10 @@ private fun SettingsTopCircleButton(
                 spotShadowColor = Color.Black.copy(alpha = 0.2f)
             }
             // 玻璃模式改由 Haze Glass 出底（采样内容裁进圆形，表面叠染色——
-            // 白玻璃 / primary 玻璃）；非玻璃实心底
+            // 白玻璃 / primary 玻璃）；非玻璃实心底。方形的 50 档胶囊形状即正圆，
+            // 与 CircleShape 的裁剪同心同径
             .glassSurface(
+                shape = HazeGlassPillShape,
                 containerColor = containerColor,
                 state = hazeState,
             )
@@ -353,6 +356,7 @@ private fun SettingsTopCircleButton(
                 spotShadowColor = Color.Black.copy(alpha = 0.2f)
             }
             .glassSurface(
+                shape = HazeGlassPillShape,
                 containerColor = containerColor,
                 state = hazeState,
             )

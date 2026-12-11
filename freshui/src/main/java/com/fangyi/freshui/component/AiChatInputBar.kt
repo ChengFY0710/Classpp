@@ -496,6 +496,7 @@ fun AiChatInputBar(
                     pressedScale = SendPressScale,
                 )
                 .glassSurface(
+                    // 方形球钮：50 档胶囊形状即正圆（方形无连续曲率拟合余量）
                     shape = HazeGlassPillShape,
                     containerColor = if (actionEnabled) {
                         MaterialTheme.colorScheme.primary

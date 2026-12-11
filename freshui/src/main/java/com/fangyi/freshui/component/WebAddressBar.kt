@@ -49,11 +49,11 @@ import com.fangyi.freshui.component.fieldTapHotZone
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.effect.HazeGlassPillShape
-import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
+import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
 import dev.chrisbanes.haze.HazeState
@@ -99,7 +99,8 @@ internal fun resolveWebAddressBarAction(
 }
 
 /**
- * 网页地址栏：视觉规格与 [SheetSearchField] 完全一致——白底胶囊卡（[PillShape]）、
+ * 网页地址栏：视觉规格与 [SheetSearchField] 完全一致——白底胶囊卡（玻璃 / 非玻璃形状
+ * 经 [glassPillShape] 同源解析）、
  * 行内距水平 16 / 垂直 14、24dp 行首图标、12dp 间距、输入值 16sp Medium 蓝色
  * （fieldValue）、占位 16sp Medium 灰色（fieldPlaceholder）、聚焦 2dp 蓝描边与
  * SheetTextField 同走一条生长/萎缩动画；整条点击热区、键盘唤回与 glass 材质也沿用
@@ -227,15 +228,18 @@ fun WebAddressBar(
         onOpen()
     }
 
+    // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
+    val pillShape = glassPillShape(hazeState)
     // 外层 Box 只负责给 PopupMenuPopup 一个等于整条地址栏的锚点（Row 的坐标）
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(PillShape)
+                .clip(pillShape)
                 // 玻璃开启时由 Haze Glass 出底；null 回退实心 surface
                 .glassSurface(
                     shape = HazeGlassPillShape,
+                    fallbackShape = pillShape,
                     containerColor = MaterialTheme.colorScheme.surface,
                     state = hazeState,
                 )
@@ -244,7 +248,7 @@ fun WebAddressBar(
                         Modifier.border(
                             width = strokeWidth,
                             color = strokeColor.copy(alpha = strokeColor.alpha * strokeProgress),
-                            shape = PillShape,
+                            shape = pillShape,
                         )
                     } else {
                         Modifier

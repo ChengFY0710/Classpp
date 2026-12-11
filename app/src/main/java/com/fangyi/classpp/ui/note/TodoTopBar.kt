@@ -88,9 +88,9 @@ import com.fangyi.freshui.theme.EditActionShape
 import com.fangyi.freshui.theme.EditBarTopPadding
 import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.PageHorizontalSpacing
-import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
+import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -711,8 +711,8 @@ private fun BarActionMenuPopup(
 }
 
 /** 顶栏胶囊的柔影：graphicsLayer 定形状投影（与 WeekPill / NavPill 同款范式） */
-private fun Modifier.topBarPillShadow(): Modifier = graphicsLayer {
-    shape = PillShape
+private fun Modifier.topBarPillShadow(shape: Shape): Modifier = graphicsLayer {
+    this.shape = shape
     clip = true
     shadowElevation = PillShadowElevation.toPx()
     spotShadowColor = PillShadowColor
@@ -731,17 +731,21 @@ private fun Modifier.topBarPillMaterial(
     pressInteraction: MutableInteractionSource,
     containerColor: Color,
     hazeState: HazeState?,
-): Modifier =
-    glassPressFeedback(
+): Modifier {
+    // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
+    val pillShape = glassPillShape(hazeState)
+    return glassPressFeedback(
         interactionSource = pressInteraction,
-        shape = PillShape,
+        shape = pillShape,
         state = hazeState,
     )
-        .topBarPillShadow()
+        .topBarPillShadow(pillShape)
         .glassSurface(
             containerColor = containerColor,
             state = hazeState,
+            fallbackShape = pillShape,
         )
+}
 
 /**
  * 分组胶囊：选中 = primary 底 onPrimary 字，未选 = surface 底黑字（与 NavPill 同一配色逻辑）；

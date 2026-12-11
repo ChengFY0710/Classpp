@@ -41,10 +41,9 @@ import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTextTokens
-import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.effect.glassSurface
-import com.fangyi.freshui.effect.HazeGlassPillShape
+import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.motion.glassPressFeedback
 import dev.chrisbanes.haze.HazeState
 
@@ -180,6 +179,9 @@ private fun SwitchChip(
     val anchorBounds = remember { ChipAnchorBounds() }
     // 按压态的唯一来源：glassPressFeedback/pressScale 与 clickable 共用（涟漪由按压反馈取代）
     val pressInteraction = remember { MutableInteractionSource() }
+    // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
+    //（本胶囊无 clip，形状即轮廓，按压提亮与底材必须同形状）
+    val pillShape = glassPillShape(glassState)
     val contentColor = if (enabled) {
         MaterialTheme.colorScheme.onSurface
     } else {
@@ -203,15 +205,14 @@ private fun SwitchChip(
                 // pressScale Q 弹，否则 pressFeedback，封装见 effect/HazeGlass + motion）
                 .glassPressFeedback(
                     interactionSource = pressInteraction,
-                    // 与全局胶囊同源：shapes 库 Capsule 的连续曲率圆角，替代 CircleShape
-                    shape = PillShape,
+                    shape = pillShape,
                     state = glassState,
                 )
                 // 玻璃开关开启时由 Haze Glass 出底；无采样状态 / 开关关闭回退实心 surface
                 .glassSurface(
-                    shape = HazeGlassPillShape,
                     containerColor = MaterialTheme.colorScheme.surface,
                     state = glassState,
+                    fallbackShape = pillShape,
                 )
                 .clickable(
                     interactionSource = pressInteraction,

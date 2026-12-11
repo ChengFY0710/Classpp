@@ -40,9 +40,9 @@ import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
-import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
 import dev.chrisbanes.haze.HazeState
@@ -190,6 +190,8 @@ private fun NavPill(
     // 按压态的唯一来源：pressFeedback 与 combinedClickable 共用（涟漪由按压反馈取代，
     // 故手势不再挂 Indication）
     val pressInteraction = remember { MutableInteractionSource() }
+    // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
+    val pillShape = glassPillShape(hazeState)
     // 长按语义：仅启用的选中项声明标签，无障碍朗读与触感同步
     val isSelected = selected
     val longClickLabel = if (onLongClick != null) {
@@ -207,12 +209,12 @@ private fun NavPill(
             // 与原实现同一取舍
             .glassPressFeedback(
                 interactionSource = pressInteraction,
-                shape = PillShape,
+                shape = pillShape,
                 state = hazeState,
                 pressedScale = 1.15f,
             )
             .graphicsLayer {
-                shape = PillShape
+                shape = pillShape
                 clip = true
                 shadowElevation = 45.dp.toPx()
                 spotShadowColor = Color.Black.copy(alpha = 0.3f)
@@ -225,6 +227,7 @@ private fun NavPill(
                 containerColor = MaterialTheme.colorScheme.surface,
                 state = hazeState,
                 tint = surfaceTint,
+                fallbackShape = pillShape,
             )
             // selectable 换成 combinedClickable（长按需与单击同源分流）：按压反馈仍共用
             // 同一个 interactionSource；Tab 角色与选中态经 semantics 补回，无障碍语义不变
@@ -252,7 +255,7 @@ private fun NavPill(
                     .padding(PillIndicatorInset)
                     .background(
                         MaterialTheme.colorScheme.primaryContainer,
-                        PillShape,
+                        pillShape,
                     ),
             )
         }

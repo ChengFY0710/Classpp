@@ -86,6 +86,7 @@ import com.fangyi.freshui.effect.HazeGlassCardBlurRadius
 import com.fangyi.freshui.effect.HazeTopBarTintAlpha
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.effect.hazeGlassStyle
 import com.fangyi.freshui.theme.isGlassStyleEnabled
@@ -107,7 +108,6 @@ import com.fangyi.freshui.theme.Error
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarInsets
-import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.kyant.shapes.RoundedRectangle
@@ -972,6 +972,8 @@ private fun WeekPill(
         } else {
             MaterialTheme.colorScheme.background
         }
+        // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
+        val pillShape = glassPillShape(hazeState)
         // 胶囊 = 按压反馈 + 柔影 + 手势 + 内容；底材单独拆成底层子 Box——玻璃要随
         // blurProgress 淡入，只有独立子图层才能只淡玻璃底、不牵连文字内容
         //（graphicsLayer 若放在同一链上，alpha 会连子内容一起淡掉）
@@ -983,12 +985,12 @@ private fun WeekPill(
                 // 接在带 clip 的图层之前，投影随组件一起放大
                 .glassPressFeedback(
                     interactionSource = pressInteraction,
-                    shape = PillShape,
+                    shape = pillShape,
                     state = hazeState,
                 )
                 // 投影随模糊进度长出；graphicsLayer 在 draw 阶段读进度 State，不引发重组
                 .graphicsLayer {
-                    shape = PillShape
+                    shape = pillShape
                     clip = true
                     shadowElevation = 45.dp.toPx() * pillProgress()
                     spotShadowColor = Color.Black.copy(alpha = 0.2f)
@@ -1025,6 +1027,7 @@ private fun WeekPill(
                                     // 采样透明区补本页页面底（BrightFresh 为 surface，
                                     // 简约高级为 background）：不补则玻璃整块透明、染色不可见
                                     baseColor = pillBackground,
+                                    fallbackShape = pillShape,
                                 )
                         } else {
                             Modifier
