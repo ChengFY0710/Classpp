@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isGlassStyleEnabled
+import com.fangyi.freshui.theme.toHslColor
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
@@ -66,10 +67,11 @@ import dev.chrisbanes.haze.glass.hazeGlass
  *   Haze 的 edgeOutline 画在形状外侧，会被外层形状 clip 裁掉；
  * - 边光：Haze 内置 rim 颜色固定白（`vec3(highlight)`）、沿边只有上下权重，无颜色变化，
  *   一律显式关闭；改由 [HazeGlassSurface] / `glassSurface` / [HazeGlassOutline] 自绘
- *   **加色边光**（`BlendMode.Plus` + 左上→右下定向渐变）——光色由玻璃染色向白色混合、
+ *   **加色边光**（`BlendMode.Plus` + 左上→右下定向渐变，两端隐没点卡在圆角上）——光色由玻璃染色向白色混合、
  *   叠加在染纱后的玻璃面上，边光自然呈染色提亮、不再是一道固定白光，
  *   对齐旧 backdrop Highlight 的手感。强度恒取浅色档 70%（深色不再降到 20%、几乎不可见），
- *   光色仍随染色提亮：白面出白边、蓝玻璃出浅蓝边、深色面出灰边（不是纯白描边）。
+ *   光色仍随染色提亮、彩色染色保留更多本色：白面出白边、蓝玻璃出浅蓝边、深色面出灰边
+ *   （不是纯白描边）。
  *   specular 方向对齐旧 backdrop：exponent 24 → 14（比预设更宽柔、比 10 更集中）、
  *   光源移左上形成斜向反光。边光常亮、随所在图层缩放（不做渐入）。
  *
@@ -203,25 +205,33 @@ private const val HazeGlassEdgeLightIntensity = 0.70f
 /** 边光峰值 = 强度 × 此系数（70% → ~49%）。 */
 private const val HazeGlassEdgeLightPeakScale = 0.7f
 
-/** 边光取色：染色向白色混合的比例——「染色提亮」：白面出白边、蓝玻璃出浅蓝边、深色面出灰边。 */
+/** 中性染色的向白混合比例——「染色提亮」的基本盘：白面出白边、深色面出灰边。 */
 private const val HazeGlassEdgeLightWhiten = 0.6f
 
+/** 全饱和染色的向白混合比例：比中性少混白、保留更多染色本色（蓝 / 红玻璃的染色感更明显）。 */
+private const val HazeGlassEdgeLightWhitenTinted = 0.45f
+
 /**
- * 边光默认取色：由玻璃自身染色（忽略其 alpha）向白色混合 [HazeGlassEdgeLightWhiten]，
- * 「提亮染色」而不是画白描边——深色档的黑 / 深灰染纱因此出灰边而非纯白。
+ * 边光默认取色：由玻璃自身染色（忽略其 alpha）向白色混合，「提亮染色」而不是画白描边。
+ * 混合比例随染色饱和度从 [HazeGlassEdgeLightWhiten]（中性 → 白 / 灰边）降到
+ * [HazeGlassEdgeLightWhitenTinted]（彩色保留更多本色、染色更明显）。
  * 强度恒取浅色档 [HazeGlassEdgeLightIntensity]：光色随染色、亮度不随深浅降档。
  */
-private fun defaultGlassEdgeLightColor(base: Color): Color =
-    lerp(base.copy(alpha = 1f), Color.White, HazeGlassEdgeLightWhiten)
+private fun defaultGlassEdgeLightColor(base: Color): Color {
+    val opaque = base.copy(alpha = 1f)
+    val whiten = HazeGlassEdgeLightWhiten -
+        (HazeGlassEdgeLightWhiten - HazeGlassEdgeLightWhitenTinted) * opaque.toHslColor().saturation
+    return lerp(opaque, Color.White, whiten)
         .copy(alpha = HazeGlassEdgeLightIntensity)
+}
 
-/** 对角渐变近端（左上）比例：80%。 */
+/** 定向渐变近端（左上）比例：80%。 */
 private const val HazeGlassEdgeLightStartRatio = 0.8f
 
-/** 对角渐变中段比例：左上后衰减到 10%。 */
+/** 定向渐变中段比例：左上后衰减到 10%。 */
 private const val HazeGlassEdgeLightMidRatio = 0.1f
 
-/** 对角渐变远端（右下）比例：回亮到 75%，与左上主光形成对角呼应。 */
+/** 定向渐变远端（右下）比例：回亮到 75%，与左上主光形成呼应。 */
 private const val HazeGlassEdgeLightEndRatio = 0.75f
 
 /**
@@ -362,8 +372,9 @@ internal fun HazeGlassOutline(
 /**
  * 沿形状内缘画自绘边光（旧 backdrop Highlight 的等价物）：加色（[BlendMode.Plus]）叠在
  * 染纱后的玻璃面上，边光自然呈染色提亮。光照方向固定左上（与 specular 的
- * `lightPosition = TopStart` 同向）：对角渐变左上 80% → 中段 10% → 右下 75%，
- * 边光因此有明确的投影方向感，而不是均匀一圈。
+ * `lightPosition = TopStart` 同向）：渐变轴按形状对角的垂足方向取，
+ * 左上 80% → 中段 10% → 右下 75%——中段隐没线（t=0.5）恰好穿过右上 / 左下两个圆角，
+ * 两端隐没点卡在胶囊的曲线上；边光因此有明确的投影方向感，而不是均匀一圈。
  * 两遍叠画：宽而淡的外侧柔光 + 窄而亮的内缘线，近似旧 Highlight 的模糊带。
  * 描边整体内缩半线宽，避免被形状 clip 切掉一半。
  */
@@ -371,12 +382,19 @@ private fun DrawScope.drawGlassEdgeLight(shape: Shape, lightColor: Color) {
     if (lightColor.alpha <= 0f) return
     val core = HazeGlassEdgeLightWidth.toPx()
     val peak = lightColor.alpha * HazeGlassEdgeLightPeakScale
+    // 渐变轴终点按对角垂足取（2wh²/D, 2w²h/D，D = w²+h²）：由此 t=0 / 0.5 / 1 恰好
+    // 投影到左上角 / 右上与左下角 / 右下角——中段隐没线穿过右上、左下两个圆角，
+    // 两端隐没点落在胶囊曲线上，与形状宽高比无关（圆形即对角 45°）
+    val diagonal = size.width * size.width + size.height * size.height
     fun bandBrush(alpha: Float): Brush = Brush.linearGradient(
         0f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightStartRatio),
         0.5f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightMidRatio),
         1f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightEndRatio),
         start = Offset.Zero,
-        end = Offset(size.width, size.height),
+        end = Offset(
+            x = 2f * size.width * size.height * size.height / diagonal,
+            y = 2f * size.width * size.width * size.height / diagonal,
+        ),
     )
     // 各自按自身线宽内缩，两遍都完整落在形状内侧（不外溢成光晕）
     drawGlassEdgeStroke(
