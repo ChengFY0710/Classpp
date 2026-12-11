@@ -96,12 +96,8 @@ data class FreshColors(
      */
     val hazeTint: Color,
     /**
-     * 玻璃自绘边光强度载体：光色已随玻璃染色取色（见 HazeGlass 的
-     * defaultGlassEdgeLightColor），只取本色的 alpha 作强度——浅 70% / 深 20%。
-     */
-    val glassRimHighlight: Color,
-    /**
      * 玻璃材质染纱（含 alpha）：浅 = 白 50% 奶白，深 = 纯黑 50% 压暗。
+     * （自绘边光强度常量在 HazeGlass 内，恒取浅色档。）
      */
     val glassTint: Color,
     /**
@@ -160,7 +156,6 @@ private val LightFreshColors = FreshColors(
     primaryContainerSolid = PrimaryContainerSolid,
     onSurfaceCard = OnSurfaceCard,
     hazeTint = HazeTint,
-    glassRimHighlight = GlassRimHighlight,
     glassTint = GlassTint,
     glassSpecular = GlassSpecular,
     glassAmbient = GlassAmbient,
@@ -188,7 +183,6 @@ private val DarkFreshColors = FreshColors(
     primaryContainerSolid = DarkPrimaryContainerSolid,
     onSurfaceCard = DarkOnSurfaceCard,
     hazeTint = DarkHazeTint,
-    glassRimHighlight = DarkGlassRimHighlight,
     glassTint = DarkGlassTint,
     glassSpecular = DarkGlassSpecular,
     glassAmbient = DarkGlassAmbient,

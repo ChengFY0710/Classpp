@@ -68,7 +68,8 @@ import dev.chrisbanes.haze.glass.hazeGlass
  *   一律显式关闭；改由 [HazeGlassSurface] / `glassSurface` / [HazeGlassOutline] 自绘
  *   **加色边光**（`BlendMode.Plus` + 左上→右下定向渐变）——光色由玻璃染色向白色混合、
  *   叠加在染纱后的玻璃面上，边光自然呈染色提亮、不再是一道固定白光，
- *   对齐旧 backdrop Highlight 的手感。
+ *   对齐旧 backdrop Highlight 的手感。强度恒取浅色档 70%（深色不再降到 20%、几乎不可见），
+ *   光色仍随染色提亮：白面出白边、蓝玻璃出浅蓝边、深色面出灰边（不是纯白描边）。
  *   specular 方向对齐旧 backdrop：exponent 24 → 14（比预设更宽柔、比 10 更集中）、
  *   光源移左上形成斜向反光。边光常亮、随所在图层缩放（不做渐入）。
  *
@@ -193,21 +194,26 @@ private const val HazeGlassEdgeLightSoftWidthRatio = 1.8f
 /** 外侧柔光的透明度（亮线保持 1）。 */
 private const val HazeGlassEdgeLightSoftAlpha = 0.28f
 
-/** 边光峰值 = 令牌 alpha × 此系数（浅白 70% → ~49%，对齐旧 backdrop Highlight 的 50%）。 */
+/**
+ * 边光强度：恒取浅色档 70%（深色不再降档到 20%——那一档几乎不可见），
+ * 峰值再乘 [HazeGlassEdgeLightPeakScale]（~49%，对齐旧 backdrop Highlight 的 50%）。
+ */
+private const val HazeGlassEdgeLightIntensity = 0.70f
+
+/** 边光峰值 = 强度 × 此系数（70% → ~49%）。 */
 private const val HazeGlassEdgeLightPeakScale = 0.7f
 
-/** 边光取色：染色向白色混合的比例——蓝玻璃出浅蓝边、深色面出灰边，不再是固定白。 */
+/** 边光取色：染色向白色混合的比例——「染色提亮」：白面出白边、蓝玻璃出浅蓝边、深色面出灰边。 */
 private const val HazeGlassEdgeLightWhiten = 0.6f
 
 /**
  * 边光默认取色：由玻璃自身染色（忽略其 alpha）向白色混合 [HazeGlassEdgeLightWhiten]，
- * 强度取主题令牌 `glassRimHighlight` 的 alpha（浅 70% / 深 20%）。这样边光是「染色提亮」
- * 而不是固定白光，复杂背景上不会像一道白描边。
+ * 「提亮染色」而不是画白描边——深色档的黑 / 深灰染纱因此出灰边而非纯白。
+ * 强度恒取浅色档 [HazeGlassEdgeLightIntensity]：光色随染色、亮度不随深浅降档。
  */
-@Composable
 private fun defaultGlassEdgeLightColor(base: Color): Color =
     lerp(base.copy(alpha = 1f), Color.White, HazeGlassEdgeLightWhiten)
-        .copy(alpha = MaterialTheme.freshColors.glassRimHighlight.alpha)
+        .copy(alpha = HazeGlassEdgeLightIntensity)
 
 /** 对角渐变近端（左上）比例：80%。 */
 private const val HazeGlassEdgeLightStartRatio = 0.8f
@@ -242,7 +248,7 @@ val HazeGlassButtonTintAlpha: Float = 0.70f
  *
  * [input] 统一经 [hazeSources] 构造（采样 z 序约定见 docs/AGENTS.md）；
  * [edgeLightColor] 默认由玻璃染纱 `freshColors.glassTint` 向白色混合取色（浅色白 / 深色灰），
- * 强度取 `freshColors.glassRimHighlight` 的 alpha：以 `BlendMode.Plus` 叠在材质上、
+ * 强度恒取浅色档、深色下不再变暗：以 `BlendMode.Plus` 叠在材质上、
  * 沿左上→右下定向渐变——加色光随染色提亮，复杂背景上不会像固定白描边；传
  * `Color.Transparent` 关闭。Haze 内置 rim 固定白、edgeOutline 又画在形状外侧会被
  * clip 裁掉，故边光在层内自绘。
@@ -292,8 +298,8 @@ fun HazeGlassSurface(
  * `colorScheme.background`；特殊页面（如课表 BrightFresh 的周数胶囊）传本页页面底。
  *
  * 边光：[edgeLightColor] 默认由 `(tint ?: containerColor)` 向白色混合取色（浅蓝玻璃出
- * 浅蓝边、白 / 深色面出白 / 灰边），以加色渐变叠在内缘（见 drawGlassEdgeLight），
- * 光随染纱提亮、沿周长有强弱；传 `Color.Transparent` 关闭。
+ * 浅蓝边、白 / 深色面出白 / 灰边），强度恒取浅色档、不随深色变暗，以加色渐变叠在内缘
+ * （见 drawGlassEdgeLight），光随染纱提亮、沿周长有强弱；传 `Color.Transparent` 关闭。
  *
  * 采样：调用方把本组件的采样源（页面 / 浮层内容）挂 `hazeSource(state)`，[state] 传同一个
  * HazeState；玻璃节点必须在采样源之外（读写同一层是 GPU 反馈环，玻璃会照见自己）。
