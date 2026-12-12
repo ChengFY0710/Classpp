@@ -59,6 +59,7 @@ import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.motion.rememberPopupMotion
 import com.fangyi.freshui.theme.CardShadowBottomPadding
 import com.fangyi.freshui.theme.CardShadowPadding
+import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.first
 
@@ -604,8 +605,10 @@ fun PopupMenuPopup(
     val resolvedPaneTitle = paneTitle ?: stringResource(R.string.cd_popup_menu)
     // 液态拖拽（按住鼓起 + 拖动拉伸 + 指尖光斑 + 松手回弹）：只在「在场且展开」时挂手势，
     // 退场 / 收起的那一帧立即清零——它占独立图层，不与 popupMotionScale 的缩放抢同一个
-    // graphicsLayer（同层会互相覆盖，出现「边退边歪」）
-    val liquidEnabled = motion.shown && expanded
+    // graphicsLayer（同层会互相覆盖，出现「边退边歪」）。
+    // **玻璃材质门控**：开关关闭 / 低于 API 31 时整套液态（形变 + 光斑 + 边光指向）直接
+    // 不挂——回退的是毛玻璃或白卡，那两态本来就没有这套高光语义，变形只会读作卡片抖动
+    val liquidEnabled = motion.shown && expanded && hazeState != null && isGlassStyleEnabled()
     val liquid = rememberLiquidGlassState(enabled = liquidEnabled)
     // 投影留白圈的点按要用最新的收起回调（宿主 lambda 每次重组都可能换实例）
     val currentOnDismiss by rememberUpdatedState(onDismiss)

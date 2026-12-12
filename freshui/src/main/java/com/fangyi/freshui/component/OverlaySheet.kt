@@ -1185,8 +1185,8 @@ fun SheetPillButton(
     val pressInteraction = remember { MutableInteractionSource() }
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     val pillShape = glassPillShape(hazeState)
-    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）
-    val liquid = rememberLiquidGlassState(enabled = hazeState != null)
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。与玻璃材质同门控
+    val liquid = rememberLiquidGlassState(enabled = hazeState != null && isGlassStyleEnabled())
     Row(
         modifier = modifier
             // 玻璃模式换 Q弹按压放大（官方软弹簧果冻过冲 + 沿轮廓加色提亮）；

@@ -42,6 +42,7 @@ import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.motion.glassPressFeedback
@@ -183,8 +184,10 @@ private fun SwitchChip(
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     //（本胶囊无 clip，形状即轮廓，按压提亮与底材必须同形状）
     val pillShape = glassPillShape(glassState)
-    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）
-    val liquid = rememberLiquidGlassState(enabled = glassState != null)
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。与玻璃材质同门控
+    val liquid = rememberLiquidGlassState(
+        enabled = glassState != null && isGlassStyleEnabled(),
+    )
     val contentColor = if (enabled) {
         MaterialTheme.colorScheme.onSurface
     } else {

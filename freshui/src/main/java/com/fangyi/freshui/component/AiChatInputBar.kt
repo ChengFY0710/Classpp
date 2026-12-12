@@ -206,8 +206,8 @@ fun AiChatInputBar(
     var menuDismissedAtMillis by remember { mutableLongStateOf(0L) }
     val interactionSource = remember { MutableInteractionSource() }
     val sendInteractionSource = remember { MutableInteractionSource() }
-    // 液态：发送钮的指尖光斑（按钮只上光斑，不做形变）。无采样状态时恒为无效果值
-    val sendLiquid = rememberLiquidGlassState(enabled = hazeState != null)
+    // 液态：发送钮的指尖光斑（按钮只上光斑，不做形变）。与玻璃材质同门控
+    val sendLiquid = rememberLiquidGlassState(enabled = hazeState != null && isGlassStyleEnabled())
     // 整行热区的聚焦目标：输入卡内距 / 留白点下去都落到本输入框
     val tapFocusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current

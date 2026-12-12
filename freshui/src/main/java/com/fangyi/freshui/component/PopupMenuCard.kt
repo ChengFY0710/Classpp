@@ -166,6 +166,9 @@ fun PopupMenuCard(
     liquid: LiquidGlassState? = null,
 ) {
     val glassEnabled = isGlassStyleEnabled()
+    // 液态（鼓起 / 形变 / 光斑 / 边光指向）只在玻璃分支真正有东西可画：开关关闭、低于
+    // API 31 或没有采样源时手势一起关掉，回退的毛玻璃 / 白卡上没有这套高光语义
+    val liquidOn = liquid != null && glassEnabled && hazeState != null
     // 三个 lambda 只在绘制阶段读状态（不重组）；用 remember 钉住实例——每次重组新建
     // lambda 会让 HazeGlassOutline 的高光层参数变化、白白触发一次重绘失效
     val lightOrigin = remember(liquid) { liquid?.let { state -> { state.light } } }
@@ -201,7 +204,7 @@ fun PopupMenuCard(
             sections = sections,
             // 手势挂在内容区：投影留白上的按下是「点外收起」，不该起液态；
             // 只观察不消费，行点击 / 长按 / 滚动照常
-            modifier = Modifier.liquidGlassGesture(liquid, enabled = interactive),
+            modifier = Modifier.liquidGlassGesture(liquid, enabled = interactive && liquidOn),
             interactive = interactive,
             paneTitle = paneTitle,
             focusFirstItem = focusFirstItem,

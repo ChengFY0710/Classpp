@@ -52,6 +52,7 @@ import com.fangyi.freshui.motion.blurRevealLayer
 import com.fangyi.freshui.motion.transitionFreeze
 import com.fangyi.classpp.ui.schedule.totalWeeks
 import com.fangyi.freshui.theme.FreshTheme
+import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.icon.FreshIcons
@@ -327,8 +328,8 @@ private fun SettingsTopCircleButton(
     enabled: Boolean = true,
 ) {
     val press = remember { MutableInteractionSource() }
-    // 液态：按住时指尖亮起光斑、松手扩散（圆钮只上光斑，不做形变）
-    val liquid = rememberLiquidGlassState(enabled = hazeState != null)
+    // 液态：按住时指尖亮起光斑、松手扩散（圆钮只上光斑，不做形变）。与玻璃材质同门控
+    val liquid = rememberLiquidGlassState(enabled = hazeState != null && isGlassStyleEnabled())
     val feedbackModifier = if (enabled) {
         Modifier
             // 按压反馈接在柔影图层之前：缩放连投影一起放大。玻璃模式换官方 Q弹
