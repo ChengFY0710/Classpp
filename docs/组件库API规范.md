@@ -171,6 +171,12 @@ fun ExampleCard(
   不会消失，读作一帧跳变；
 - 按钮 / 胶囊不做形变（尺寸小、周围没有留白，位移会被容器裁或压到邻粒；见 PR checklist
   的「防压邻」），但边光与光斑都跟手——它们才是小控件上唯一读得出来的部分；
+- **整套只属于玻璃材质**：`isGlassStyleEnabled()` 关闭（或低于 API 31）时，`pressScale`
+  的 Q弹放大、`liquidGlassLayer` 的形变、`liquidGlassGesture` 的手势、`glassSurface` /
+  `HazeGlassSurface` 的光斑与边光全部不生效，宿主连 `rememberLiquidGlassState` 都传
+  `false`（状态恒为无效果值、零开销）。**非玻璃的按压反馈刻意保留**：`glassPressFeedback`
+  回退 `pressFeedback`（`1.04` tween 缩放 + 提亮），那是玻璃材质之前的老手感，不算
+  「玻璃效果」；
 - 两条硬上限写在形变纯函数里、不靠调用点自觉：放大 ≤ `1.03`、位移 ≤ `8dp`——弹层卡的
   投影留白只有左右上 16dp、下 48dp，超出会被宿主窗口切边；
 - 光斑 / 边光指向的取色与半径常量属 `effect`（`HazeGlass.kt` 私有）：层序不允许
