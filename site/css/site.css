@@ -1304,6 +1304,11 @@ button {
   font-weight: 300;
 }
 
+.footer-note .footer-link {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
 .footer-link {
   color: var(--text-2);
   font-size: 13px;

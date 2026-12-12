@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""把 tools/icons 的 VectorDrawable 转成 SVG，并生成 index.html 用的内联 sprite。
+"""把图标源转成 SVG，并生成 index.html 用的内联 sprite。
 
 页面必须内联 sprite：Chrome 在 file:// 下会拦截外部 SVG <use href="x.svg#id">。
-本脚本复用 gen_fresh_icons.parse_vector 的解析与断言，pathData 原样保留。
+两路来源：
+  tools/icons/*.xml   Fluent 派生的 VectorDrawable，复用 gen_fresh_icons.parse_vector 的解析与断言
+  tools/site_fluent/  fluentui-system-icons 官方 SVG 原文件（https://github.com/microsoft/fluentui-system-icons）
 
 用法（从仓库根运行）：
   python tools/site_icons_to_svg.py                 # 写 site/assets/icons/*.svg 并打印 sprite
@@ -24,6 +26,7 @@ from gen_fresh_icons import ANDROID, parse_vector  # noqa: E402
 
 ROOT = TOOLS_DIR.parent
 ICON_DIR = ROOT / "tools/icons"
+FLUENT_DIR = ROOT / "tools/site_fluent"
 OUT_DIR = ROOT / "site/assets/icons"
 INDEX = ROOT / "site/index.html"
 
@@ -35,7 +38,6 @@ ICONS = [
     "ic_note",
     "ic_ai",
     "ic_bot_sparkle",
-    "ic_arrow_download",
     "ic_lock_closed",
     "ic_image",
     "ic_globe",
@@ -50,6 +52,16 @@ ICONS = [
     "ic_database_person",
     "ic_checkmark_circle",
 ]
+
+# 官方 SVG 原文件 → 站内 symbol id（name 去掉 ic_ 前缀即 i-xxx）
+FLUENT_SVGS = [
+    ("ic_chevron_left", "ic_fluent_chevron_left_24_regular.svg"),
+    ("ic_chevron_right", "ic_fluent_chevron_right_24_regular.svg"),
+    ("ic_navigation", "ic_fluent_navigation_24_regular.svg"),
+    ("ic_dark_theme", "ic_fluent_dark_theme_24_regular.svg"),
+]
+
+SVG_NS = "{http://www.w3.org/2000/svg}"
 
 
 class CheckError(Exception):
@@ -105,6 +117,35 @@ def source_path_data(icon_name: str) -> list[str]:
     return [el.get(f"{ANDROID}pathData") for el in root.iter("path")]
 
 
+def parse_fluent_svg(name: str, filename: str) -> dict:
+    """解析官方 Fluent SVG：保持 path 原样，仅把填充色统一成 currentColor。"""
+    source = FLUENT_DIR / filename
+    if not source.exists():
+        raise CheckError(f"缺少 Fluent 图标源文件：{source}")
+    root = ET.parse(source).getroot()
+    if root.tag != f"{SVG_NS}svg":
+        raise CheckError(f"{filename}: 根元素不是 svg")
+    parts = (root.get("viewBox") or "").replace(",", " ").split()
+    if len(parts) != 4:
+        raise CheckError(f"{filename}: viewBox 缺失或不是四段")
+    try:
+        vw, vh = float(parts[2]), float(parts[3])
+    except ValueError:
+        raise CheckError(f"{filename}: viewBox 无法解析") from None
+    paths = []
+    for el in root.iter(f"{SVG_NS}path"):
+        path_data = el.get("d")
+        if not path_data:
+            raise CheckError(f"{filename}: 存在没有 d 属性的 path")
+        fill = (el.get("fill") or "").strip().lower()
+        if fill not in ("", "none", "#212121"):
+            raise CheckError(f"{filename}: 非预期填充色 {fill}")
+        paths.append((path_data, 1.0, None))
+    if not paths:
+        raise CheckError(f"{filename}: 没有任何 path")
+    return {"name": name, "paths": paths, "translate": (0, 0), "viewport": (vw, vh)}
+
+
 def build_icons() -> list[dict]:
     icons = []
     for name in ICONS:
@@ -118,6 +159,11 @@ def build_icons() -> list[dict]:
         if parsed != source_path_data(name):
             raise CheckError(f"{name}: pathData 与源 XML 不一致")
         icons.append(icon)
+    for name, filename in FLUENT_SVGS:
+        icons.append(parse_fluent_svg(name, filename))
+    names = [icon["name"] for icon in icons]
+    if len(set(names)) != len(names):
+        raise CheckError(f"图标名重复：{names}")
     return icons
 
 
