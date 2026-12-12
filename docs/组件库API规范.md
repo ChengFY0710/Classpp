@@ -145,9 +145,12 @@ fun ExampleCard(
   `liquidPressSpring()`、`LiquidDragSettleFloat`；
 - 宿主接法：`rememberLiquidGlassState()`（`motion`）+ `Modifier.liquidGlassLayer(…,
   contentOffset = …)`（整卡变形，必须有留白外的图层；`contentOffset` 交出手势节点在该
-  图层里的偏移，**不传就是绕错点**）+ `Modifier.glassPressFeedback(liquid = …)`
-  （按钮 / 胶囊：放大与高光共用同一条指针探针）+ `glassSurface(lightOrigin /
+  图层里的偏移，**不传就是绕错点**）+ `Modifier.liquidGlassGesture(…)`（挂在卡片
+  **内容区**，不是投影留白；`state` / 不启用时自动不挂）+ `Modifier.glassPressFeedback
+  (liquid = …)`（按钮 / 胶囊：放大与高光共用同一条指针探针）+ `glassSurface(lightOrigin /
   spotStrength / spotSpread)`（`effect`，只收纯 lambda）；
+- 两个宿主已接：`PopupMenuCard`（菜单卡）与周数选择弹窗的 `WeekPickerCardShell`
+  （app 侧，手势挂周数网格、变形层在投影留白之外，`contentOffset` = 左右 / 顶部留白）；
 - `lightOrigin` 同时是**边光渐变轴的近端**与**光斑中心**：按住时那圈高光与光斑一起跟手，
   抬手按权重交叉淡回固定左上（不会跳轴，静止帧与既有观感逐像素一致）；`spotStrength`
   既是光斑强度也是这条「跟手权重」，所以「跟手」和「熄灭」是同一段进度；

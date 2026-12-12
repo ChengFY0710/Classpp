@@ -309,36 +309,43 @@ fun rememberLiquidGlassState(enabled: Boolean = true): LiquidGlassState {
  * 被滚动吃掉的位移另由手势层逐帧判掉，见 [liquidGlassGesture]）。
  *
  * 全部量在绘制阶段读，不触发重组；两端点与幅度上限见 [liquidDeform]。
+ *
+ * [state] 为 null 时不挂图层（调用点不必分支，与 [liquidGlassGesture] 同口径）。
  */
 fun Modifier.liquidGlassLayer(
-    state: LiquidGlassState,
+    state: LiquidGlassState?,
     enabled: Boolean = true,
     deform: Boolean = enabled,
     contentOffset: DpOffset = DpOffset.Zero,
-): Modifier = graphicsLayer {
-    val result = if (enabled && deform && state.active) {
-        liquidDeform(
-            size = size,
-            pressProgress = state.pressProgress,
-            drag = state.dragOffset,
-            density = this,
-        )
-    } else {
-        LiquidDeform.Identity
-    }
-    scaleX = result.scaleX
-    scaleY = result.scaleY
-    translationX = result.translationX
-    translationY = result.translationY
-    // 绕指尖变形：内容区 px 点 → 叠上留白偏移 → 除以图层尺寸（未按下时缩放为 1，无影响）
-    val anchor = state.deformOrigin
-    transformOrigin = if (size.width > 0f && size.height > 0f) {
-        TransformOrigin(
-            pivotFractionX = ((contentOffset.x.toPx() + anchor.x) / size.width).coerceIn(0f, 1f),
-            pivotFractionY = ((contentOffset.y.toPx() + anchor.y) / size.height).coerceIn(0f, 1f),
-        )
-    } else {
-        TransformOrigin.Center
+): Modifier {
+    if (state == null) return this
+    return graphicsLayer {
+        val result = if (enabled && deform && state.active) {
+            liquidDeform(
+                size = size,
+                pressProgress = state.pressProgress,
+                drag = state.dragOffset,
+                density = this,
+            )
+        } else {
+            LiquidDeform.Identity
+        }
+        scaleX = result.scaleX
+        scaleY = result.scaleY
+        translationX = result.translationX
+        translationY = result.translationY
+        // 绕指尖变形：内容区 px 点 → 叠上留白偏移 → 除以图层尺寸（未按下时缩放为 1，无影响）
+        val anchor = state.deformOrigin
+        transformOrigin = if (size.width > 0f && size.height > 0f) {
+            TransformOrigin(
+                pivotFractionX = ((contentOffset.x.toPx() + anchor.x) / size.width)
+                    .coerceIn(0f, 1f),
+                pivotFractionY = ((contentOffset.y.toPx() + anchor.y) / size.height)
+                    .coerceIn(0f, 1f),
+            )
+        } else {
+            TransformOrigin.Center
+        }
     }
 }
 
@@ -360,9 +367,12 @@ fun Modifier.liquidGlassLayer(
  * 位移上限仍由 [liquidDeform] 钳住（≤ 8dp、≤ 1.03），扯再远也不会把卡拖走。
  *
  * [deform] 传 false 时只跟手、不记位移；按钮 / 胶囊由 [pressScale] 的探针统一驱动
- * （同一条 `pointerInput`，见 [glassPressFeedback]），这里只服务可形变的宿主。
+ * （同一条 `pointerInput`，见 [glassPressFeedback]），不必再挂本手势。
+ *
+ * 公开给宿主自有的大卡（如周数选择弹窗的周数网格）使用：库内只有
+ * [com.fangyi.freshui.component.PopupMenuCard] 用到它；`state` 为 null 或不启用时不挂手势。
  */
-internal fun Modifier.liquidGlassGesture(
+fun Modifier.liquidGlassGesture(
     state: LiquidGlassState?,
     enabled: Boolean = true,
     deform: Boolean = true,

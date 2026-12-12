@@ -66,6 +66,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -92,10 +93,13 @@ import com.fangyi.freshui.effect.hazeGlassStyle
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.BlurText
+import com.fangyi.freshui.motion.LiquidGlassState
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PageOverlayTransitionState
 import com.fangyi.freshui.motion.PopupGlassCard
+import com.fangyi.freshui.motion.liquidGlassGesture
+import com.fangyi.freshui.motion.liquidGlassLayer
 import com.fangyi.freshui.motion.popupMotionScale
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rememberLiquidGlassState
@@ -1126,7 +1130,12 @@ private fun WeekPill(
         }
 
         // 开关动画与菜单族同款（rememberPopupMotion）：果冻曲线 + 只淡内容行 + 尾淡兜底；
-        // 缩放锚点跟随胶囊实际中心（见上方 anchorSnapshot），收起播完才移除 Popup
+        // 缩放锚点跟随胶囊实际中心（见上方 anchorSnapshot），收起播完才移除 Popup。
+        // 液态（与菜单卡同一套：按住鼓起 + 拖拽形变 + 指尖光斑跟手）门控也在这一档：
+        // 只在「在场且展开」+ 玻璃材质开启时挂，退场那一帧立即清零——它占独立图层，
+        // 与 popupMotionScale 的缩放各占一层，否则「边退边歪」
+        val pickerLiquidEnabled = motion.shown && menuExpanded && useGlass
+        val pickerLiquid = rememberLiquidGlassState(enabled = pickerLiquidEnabled)
         if (motion.shown) {
             Popup(
                 onDismissRequest = { closeMenu() },
@@ -1141,6 +1150,8 @@ private fun WeekPill(
                     overImage = overImage,
                     hazeState = hazeState,
                     geometry = geometry,
+                    liquid = pickerLiquid,
+                    liquidEnabled = pickerLiquidEnabled,
                     blurOrigin = { size ->
                         // 胶囊中心在卡面坐标下的位置（扣一圈投影留白），随快照实时跟随
                         TransformOrigin(
@@ -1266,6 +1277,8 @@ private fun WeekPickerCardShell(
     overImage: Boolean,
     hazeState: HazeState?,
     geometry: WeekPickerGeometry,
+    liquid: LiquidGlassState?,
+    liquidEnabled: Boolean,
     blurOrigin: (Size) -> TransformOrigin,
     blurScale: () -> Float,
     contentAlpha: () -> Float,
@@ -1286,6 +1299,11 @@ private fun WeekPickerCardShell(
     } else {
         null
     }
+    // 三个 lambda 只在绘制阶段读状态（不重组）；remember 钉住实例，避免每次重组让
+    // HazeGlassOutline 的高光层参数变化而白掉一次重绘
+    val lightOrigin = remember(liquid) { liquid?.let { state -> { state.light } } }
+    val spotStrength = remember(liquid) { liquid?.let { state -> { state.pressProgress } } }
+    val spotSpread = remember(liquid) { liquid?.let { state -> { state.spotSpread } } }
     Box(modifier = modifier) {
         // 留白层的点按语义等同「点卡片外」→ 收起弹窗：顶部 50dp 留白会盖住胶囊下半，
         // 不接住点击就是「点了没反应」的死区（窗口无法把点击穿透给下层窗口）
@@ -1304,7 +1322,14 @@ private fun WeekPickerCardShell(
             // 左右/底部为剩余空间——投影高度也随 scale 缩，留白比例在任何尺寸下都成立；
             // 没有这层留白投影会整体画在窗口外被裁掉，卡片落位也会偏移（gapPx 按窗口含留白反推）
             modifier = Modifier
-                .padding(
+                // 液态变形层：在投影留白之外（padding 之前）、进出场缩放图层之内，
+                // 整卡（含柔影）一起变形。contentOffset 交出手势节点（周数网格）在本图层
+                // 里的偏移——留白不补，绕出来的锚点会比指尖偏一圈（顶部 50dp 最明显）
+                .liquidGlassLayer(
+                    state = liquid,
+                    enabled = liquidEnabled,
+                    contentOffset = DpOffset(geometry.sidePadding, geometry.topPadding),
+                )                .padding(
                     start = geometry.sidePadding,
                     top = geometry.topPadding,
                     end = geometry.sidePadding,
@@ -1317,6 +1342,10 @@ private fun WeekPickerCardShell(
             blurScale = blurScale,
             contentAlpha = contentAlpha,
             blurProgress = blurProgress,
+            // 每个 lambda 都在绘制阶段才读状态（不重组）：指尖位置 / 光斑强度 / 松手扩散
+            lightOrigin = lightOrigin,
+            spotStrength = spotStrength,
+            spotSpread = spotSpread,
             // 周数网格按内容自适应宽度，不吃外壳最小约束（与原壳行为一致）
             propagateMinConstraints = false,
         ) {
@@ -1327,6 +1356,9 @@ private fun WeekPickerCardShell(
                 overImage = overImage,
                 geometry = geometry,
                 onWeekSelected = onWeekSelected,
+                // 手势挂在周数网格（卡片内容区）上：投影留白上的按下是「点外收起」，
+                // 不该起液态；只观察不消费，方格点击 / 长按 / 网格滚动照常
+                modifier = Modifier.liquidGlassGesture(liquid, enabled = liquidEnabled),
             )
         }
     }
