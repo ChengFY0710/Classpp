@@ -8,13 +8,16 @@ import org.junit.Test
 import kotlin.math.abs
 
 /**
- * 指尖高光的两条纯数学（[glassEdgeLightAxis] / [glassSpotRadius]）的守卫：
+ * 指尖高光的三条纯数学（[glassEdgeLightAxis] / [glassLightDirectedProximity] /
+ * [glassSpotRadius]）的守卫：
  *
  * - **无指尖时与既有实现同一条轴**：左上角 → 对角垂足（`2wh²/D, 2w²h/D`），三段
  *   0.8 / 0.1 / 0.75。这条断言就是「静止态逐像素一致」的可测部分，改轴必被审；
- * - **指尖贴中心时退化回同一条轴**：距离不足短边 15%，避免渐变轴在中点来回翻；
+ * - **指尖贴正中心时轴退化回同一条轴**：两端点重合，零长度渐变没有方向；
  * - **有指尖时轴指向指尖**：近端起于指尖（先钳进卡面）、远端是指尖关于中心的对称点
  *   再外推 15%，三段 1 / 0.25 / 0.55；
+ * - **指向权重是连续斜坡**：死区内恒 0（与旧语义一致）、死区外 smoothstep 到 1，
+ *   没有硬切点——早先在死区边界上直接换轴，按住划过中心会看到边光「啪」地翻方向；
  * - **指尖落在左上角时与固定轴同向**：按下瞬间只拉长、不跳轴；
  * - **光斑半径**：短边的 0.9 倍为基准，随强度从 20% 长到 100%；松手扩散只在强度
  *   衰减段生效（按住不动时不会突然缩小）。
@@ -24,6 +27,8 @@ class GlassEdgeLightAxisTest {
     private val card = Size(200f, 200f)
 
     private fun axis(light: Offset?) = glassEdgeLightAxis(card, light)
+
+    private fun proximity(light: Offset?) = glassLightDirectedProximity(card, light)
 
     @Test
     fun noLightKeepsTheFixedTopStartAxis() {
@@ -37,6 +42,7 @@ class GlassEdgeLightAxisTest {
         assertEquals(0.75f, fixed.far, 0f)
     }
 
+    /** 指尖压在正中心：轴两端重合，退化回固定轴（零长度渐变没有方向可言）。 */
     @Test
     fun lightAtCenterFallsBackToTheFixedAxis() {
         val centered = axis(Offset(100f, 100f))
@@ -44,13 +50,40 @@ class GlassEdgeLightAxisTest {
         assertEquals(fixed, centered)
     }
 
+    /**
+     * 死区以内权重恒 0（等价于旧的「退回固定左上」）；死区外 smoothstep 爬到 1。
+     * 短边 200 → 死区半径 30px、斜坡宽 10px，满权重在 40px 处。
+     */
     @Test
-    fun lightInsideTheDeadZoneFallsBackToTheFixedAxis() {
-        // 短边 200 → 死区半径 30px；25px 仍算贴中心
-        assertEquals(axis(null), axis(Offset(100f, 75f)))
-        // 31px 已经出死区：轴开始指向指尖
-        val directed = axis(Offset(100f, 69f))
-        assertEquals(Offset(100f, 69f), directed.start)
+    fun directedWeightRampsOutsideTheDeadZoneInsteadOfSwitching() {
+        assertEquals(0f, proximity(Offset(100f, 75f)), 1e-4f)
+        assertEquals(0f, proximity(Offset(100f, 70f)), 1e-4f)
+        // 35px：斜坡中点，smoothstep 恰为 0.5
+        assertEquals(0.5f, proximity(Offset(100f, 65f)), 1e-3f)
+        assertEquals(1f, proximity(Offset(100f, 60f)), 1e-4f)
+        assertEquals(1f, proximity(Offset(160f, 100f)), 1e-4f)
+    }
+
+    /** 权重沿径向单调不减、且没有跳变（相邻采样差不超过斜坡的最大斜率）。 */
+    @Test
+    fun directedWeightIsContinuousAndMonotonic() {
+        val samples = (0..40).map { step -> proximity(Offset(100f, 100f - step * 2.5f)) }
+        samples.zipWithNext { inner, outer ->
+            assertTrue("权重应单调不减：$inner → $outer", outer >= inner - 1e-5f)
+            // smoothstep 峰值斜率 1.5 / 斜坡宽(10px) = 0.15/px，采样步长 2.5px → 0.375
+            assertTrue("权重跳变：$inner → $outer", abs(outer - inner) <= 0.38f)
+        }
+        assertEquals(0f, samples.first(), 1e-4f)
+        assertEquals(1f, samples.last(), 1e-4f)
+    }
+
+    /** 轴本身不再做死区退化：死区里的指尖也照样把近端钉在自己身上。 */
+    @Test
+    fun axisStillStartsAtTheFingerInsideTheDeadZone() {
+        val directed = axis(Offset(100f, 75f))
+        assertEquals(Offset(100f, 75f), directed.start)
+        // 死区内权重为 0，绘制层因此只画固定轴（等价于旧观感）
+        assertEquals(0f, proximity(Offset(100f, 75f)), 1e-4f)
     }
 
     @Test

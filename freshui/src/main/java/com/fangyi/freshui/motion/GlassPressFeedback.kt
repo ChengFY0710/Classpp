@@ -23,12 +23,14 @@ import dev.chrisbanes.haze.HazeState
  * 分支开启**（[pressScale] 的 `holdOutsideBounds` 只在这里传 true）：玻璃材质关闭后
  * 走 [pressFeedback]，`Cancel` 一律立即回弹，手感与改动前完全一致。
  *
- * [liquid]（可选）：给按钮 / 胶囊挂一条**只观察不消费**的手势（[liquidGlassGesture]，
- * `deform = false`）——按住时逐帧报告指尖位置，边光与光斑因此真正跟手；按钮不做形变
- * （尺寸小、周围没有留白，位移会被容器裁或压到邻粒），所以只取位置与按压进度，
- * 调用点把 `glassSurface(lightOrigin / spotStrength / spotSpread)` 接到同一个状态即可。
+ * [liquid]（可选）：指尖高光（边光指向 + 光斑 + 松手扩散）的状态机，交给 [pressScale]
+ * 的指针探针**统一驱动**——按下、逐帧位置、抬起与「被滚动抢走」都取自同一份采样，
+ * 因此放大与高光永远同进同出（旧的「独立挂一条 liquidGlassGesture」会让两条探针各跑一遍，
+ * 且 stolen 判定不一致：放大收了、光斑还在跟手）。按钮不做形变（尺寸小、周围没有留白，
+ * 位移会被容器裁或压到邻粒），所以只取位置与按压进度，调用点把
+ * `glassSurface(lightOrigin / spotStrength / spotSpread)` 接到同一个状态即可。
  * 手势不消费任何事件：点击、长按、滚动照常。玻璃关闭（[state] 为 null 或开关关）或
- * [enabled] 为 false 时不挂手势，状态恒为无效果值。
+ * [enabled] 为 false 时既不挂手势也不挂探针，状态恒为无效果值。
  *
  * 为什么不用 `InteractionSource` 的 `PressInteraction.Press.pressPosition`：那里只有按下
  * 那一刻的位置，`Release` 之前没有第二个采样点——按住滑动时光斑会僵在原地。触摸位置
@@ -48,32 +50,25 @@ fun Modifier.glassPressFeedback(
     enabled: Boolean = true,
 ): Modifier {
     val glassOn = state != null && isGlassStyleEnabled()
-    return this
-        .then(
-            // 禁用态不发按压事件（pressScale 自然不动），手势也一起关：否则禁用的按钮
-            // 仍会在按下时亮一颗光斑，读作「可以点」
-            if (glassOn && liquid != null && enabled) {
-                Modifier.liquidGlassGesture(liquid, enabled = true, deform = false)
-            } else {
-                Modifier
-            },
-        )
-        .then(
-            if (glassOn) {
-                Modifier.pressScale(
-                    interactionSource = interactionSource,
-                    shape = shape,
-                    pressedScale = pressedScale,
-                    // 按住滑出边界仍保持放大：只属玻璃材质，非玻璃分支（pressFeedback）
-                    // 保持原行为
-                    holdOutsideBounds = true,
-                )
-            } else {
-                Modifier.pressFeedback(
-                    interactionSource = interactionSource,
-                    shape = shape,
-                    scale = pressedScale,
-                )
-            },
-        )
+    return this.then(
+        if (glassOn) {
+            Modifier.pressScale(
+                interactionSource = interactionSource,
+                shape = shape,
+                pressedScale = pressedScale,
+                // 按住滑出边界仍保持放大：只属玻璃材质，非玻璃分支（pressFeedback）
+                // 保持原行为
+                holdOutsideBounds = true,
+                // 指尖高光与放大共用这一条探针（见 KDoc）；禁用态传 null —— clickable 在
+                // disabled 时不发 Press，手势却仍会观察到按下，读作「可以点」
+                liquid = if (enabled) liquid else null,
+            )
+        } else {
+            Modifier.pressFeedback(
+                interactionSource = interactionSource,
+                shape = shape,
+                scale = pressedScale,
+            )
+        },
+    )
 }

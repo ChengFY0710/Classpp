@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -685,8 +686,14 @@ fun PopupMenuPopup(
                             }
                         }
                         // 液态变形层：在投影留白之外（padding 之前）、进出场缩放图层之外，
-                        // 整卡（含柔影）一起变形；位移是绘制期变换，不参与定位
-                        .liquidGlassLayer(liquid, enabled = liquidEnabled)
+                        // 整卡（含柔影）一起变形；位移是绘制期变换，不参与定位。
+                        // contentOffset 交出手势节点（内容区）在本图层里的偏移——锚点是
+                        // 内容区 px 点，不补这圈留白就会「绕的不是手指」
+                        .liquidGlassLayer(
+                            liquid,
+                            enabled = liquidEnabled,
+                            contentOffset = DpOffset(CardShadowPadding, CardShadowPadding),
+                        )
                         .popupMotionScale(
                             motion,
                             origin = { size ->

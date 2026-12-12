@@ -141,21 +141,31 @@ fun ExampleCard(
 
 - 形变与回弹：`Motion.LiquidPressLiftDp`、`LiquidPressReferenceMin/Max`、
   `LiquidStretchRatio`、`LiquidTranslationDamping`、`LiquidMaxScale`、
-  `LiquidMaxTranslationDp`、`LiquidPressIn/OutResponse`、`liquidPressSpring()`、
-  `LiquidDragSettleFloat`；
-- 宿主接法：`rememberLiquidGlassState()`（`motion`）+ `Modifier.liquidGlassLayer()`
-  （整卡变形，必须有留白外的图层）+ `Modifier.glassPressFeedback(liquid = …)`
-  （按钮 / 胶囊共用同一颗 `InteractionSource`）+ `glassSurface(lightOrigin / spotStrength /
-  spotSpread)`（`effect`，只收纯 lambda）；
+  `LiquidMaxTranslationDp`、`LiquidPressIn/OutResponse`、`LiquidResidualResponse`、
+  `liquidPressSpring()`、`LiquidDragSettleFloat`；
+- 宿主接法：`rememberLiquidGlassState()`（`motion`）+ `Modifier.liquidGlassLayer(…,
+  contentOffset = …)`（整卡变形，必须有留白外的图层；`contentOffset` 交出手势节点在该
+  图层里的偏移，**不传就是绕错点**）+ `Modifier.glassPressFeedback(liquid = …)`
+  （按钮 / 胶囊：放大与高光共用同一条指针探针）+ `glassSurface(lightOrigin /
+  spotStrength / spotSpread)`（`effect`，只收纯 lambda）；
 - `lightOrigin` 同时是**边光渐变轴的近端**与**光斑中心**：按住时那圈高光与光斑一起跟手，
   抬手按权重交叉淡回固定左上（不会跳轴，静止帧与既有观感逐像素一致）；`spotStrength`
   既是光斑强度也是这条「跟手权重」，所以「跟手」和「熄灭」是同一段进度；
+- 指向权重还乘一个**离中心的连续斜坡**（`glassLightDirectedProximity`）：死区内为 0
+  （袖珍圆钮点正中时边光留在左上），死区外 smoothstep 到 1。**不要改回硬阈值**——
+  旧实现在死区边界直接换轴，按住划过中心会看到边光「啪」地翻方向；
+- 位移分「跟随」与「残余」两截：按下打断上一轮回弹、或拖动被内部滚动接管时，
+  位移一律并入残余交给短弹簧收零，**禁止硬写 `Offset.Zero`**（那一帧卡片会跳回原点）；
+- 减少动态效果门控收在 `rememberLiquidGlassState`：`enabled` 之外还要与
+  `rememberSystemAnimationsEnabled()` 取与——系统关动画后弹簧被压成瞬时，但位移幅度
+  不会消失，读作一帧跳变；
 - 按钮 / 胶囊不做形变（尺寸小、周围没有留白，位移会被容器裁或压到邻粒；见 PR checklist
   的「防压邻」），但边光与光斑都跟手——它们才是小控件上唯一读得出来的部分；
 - 两条硬上限写在形变纯函数里、不靠调用点自觉：放大 ≤ `1.03`、位移 ≤ `8dp`——弹层卡的
   投影留白只有左右上 16dp、下 48dp，超出会被宿主窗口切边；
 - 光斑 / 边光指向的取色与半径常量属 `effect`（`HazeGlass.kt` 私有）：层序不允许
-  `effect` 反向 import `motion`，所以这一族的视觉真值只能落在材质层。
+  `effect` 反向 import `motion`，所以这一族的视觉真值只能落在材质层。绘制几何
+  （形状轮廓 + 两档描边路径）走 `drawWithCache` 缓存，只在尺寸变化时重建。
 
 ---
 

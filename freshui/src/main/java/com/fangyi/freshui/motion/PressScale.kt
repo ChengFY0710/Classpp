@@ -68,6 +68,12 @@ import kotlinx.coroutines.launch
  * 探针（零额外指针开销）。这是刻意的门控口径——该特性只属于玻璃材质
  * （[glassPressFeedback] 的玻璃分支传 true），玻璃关闭走 pressFeedback 时行为保持原样。
  *
+ * [liquid]（可选）：把指尖高光的状态机交给**同一条指针探针**驱动——按下 / 逐帧位置 /
+ * 抬起（含 stolen）都从这一份采样喂给 [LiquidGlassState]，不再另挂一条
+ * `liquidGlassGesture`。两条探针并存时各跑一遍 `awaitEachGesture`，指针开销翻倍；
+ * 更要紧的是「被滚动抢走」的判定会出现分歧（放大收了、光斑还在跟手）。玻璃按钮通过
+ * [glassPressFeedback] 传它，禁用态传 null（否则禁用按钮也会亮一颗光斑）。
+ *
  * 用法：接在调用方自己的 modifier 链上，惯例位置与 pressFeedback 相同——
  * 带 clip 的图层之前（放大会被 clip 裁掉）：
  * ```
@@ -87,6 +93,7 @@ fun Modifier.pressScale(
     pressedScale: Float = DefaultPressedScale,
     shade: PressShade = PressShade.Brighten,
     holdOutsideBounds: Boolean = false,
+    liquid: LiquidGlassState? = null,
 ): Modifier {
     val scope = rememberCoroutineScope()
     val driver = remember(scope, holdOutsideBounds) {
@@ -109,15 +116,18 @@ fun Modifier.pressScale(
         }
     }
     return this
-        // 指针探针（仅 holdOutsideBounds 时挂）：三条硬约束同 liquidGlassGesture——
+        // 指针探针（holdOutsideBounds 或挂了液态时）：三条硬约束同 liquidGlassGesture——
         // requireUnconsumed = false（clickable 按下即消费这颗 down，仍要能观察）、
-        // 只读 Final pass、绝不 consume，点击 / 长按 / 滚动照常
+        // 只读 Final pass、绝不 consume，点击 / 长按 / 滚动照常。
+        // **一条探针同时驱动两条反馈**：放大与指尖高光由同一份指针采样决定，滑出边界 /
+        // 被滚动抢走的判定只有一处，不会出现「放大收了、光斑还亮着」。
         .then(
-            if (holdOutsideBounds) {
-                Modifier.pointerInput(driver) {
+            if (holdOutsideBounds || liquid != null) {
+                Modifier.pointerInput(driver, liquid) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         driver.onPointerDown()
+                        liquid?.press(down.position)
                         var stolen = false
                         try {
                             while (true) {
@@ -126,6 +136,7 @@ fun Modifier.pressScale(
                                     .firstOrNull { it.id == down.id } ?: break
                                 // 抬起（边界内外都算）＝这一轮按压真的结束了，走完整松手节奏
                                 if (!change.pressed) break
+                                liquid?.move(change.position, deform = false)
                                 // 位移被外层消费＝拖动被滚动抢走，按压立即收（列表起手不闪）。
                                 // down 的消费不算：clickable 按下就 consume 那颗 down，
                                 // 那只是「本组件接管了这次点按」
@@ -138,6 +149,8 @@ fun Modifier.pressScale(
                             }
                         } finally {
                             driver.onPointerGone(stolen)
+                            // 光斑与放大同一收束口径：stolen（滚动抢走）与真正抬起都收
+                            liquid?.release()
                         }
                     }
                 }

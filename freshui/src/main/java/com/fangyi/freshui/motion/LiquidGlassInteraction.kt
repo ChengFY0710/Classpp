@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -39,12 +39,17 @@ import kotlin.math.tanh
  * 设计口径：
  * - **只在绘制阶段被读**（`graphicsLayer` / `drawWithContent`），不触发重组。宿主只持有
  *   实例、不读写字段，驱动的入口是内部的 press / move / release / reset；
- * - **门控收在 [rememberLiquidGlassState]**：关闭时四组量立即归零、不做优雅收尾，
- *   调用点不必各自分支；
- * - **拖动期不重设变形锚点**：锚点只在按下那一次写成卡面比例点（[deformOrigin]），
- *   卡面尺寸变化时物理点自动跟着走——逐帧重置会让变形每帧绕新点抖一下；
+ * - **门控收在 [rememberLiquidGlassState]**（材质开关 + 系统「减少动态效果」）：关闭时
+ *   四组量立即归零，且后续 press / move 一律忽略；
+ * - **拖动期不重设变形锚点**：锚点在按下那一次写成手势节点坐标系下的 px 点
+ *   （[deformOrigin]），由 [liquidGlassLayer] 叠上内容偏移再除以图层尺寸换算成
+ *   `transformOrigin`——锚点存 px 而不是比例，是因为手势节点（内容区）与变形图层
+ *   （内容 + 投影留白）不是同一个坐标系，比例点会被留白稀释；
  * - **指尖位置严格跟手、松手不动**（[light]）：熄灭靠按压进度衰减与光斑扩散，
  *   指尖本身不做回弹，否则光斑会在抬手的瞬间往回窜。
+ *
+ * 位移拆两截（[dragOffset] = 跟随 + 残余）：按下或拖动被滚动接管时都不硬清零，而是把
+ * 当前值并进残余、交给 [Motion.LiquidResidualResponse] 的短弹簧平滑收掉。
  *
  * 位移与放大都有硬上限（[Motion.LiquidMaxScale] / [Motion.LiquidMaxTranslationDp]），
  * 钳在 [liquidDeform] 里：变形层外面还有左右上 16dp、下 48dp 的投影留白，超出就会被
@@ -59,7 +64,18 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
      * 而不是 `Animatable`：手势协程是受限挂起域，逐帧写必须是普通赋值。
      */
     private var press by mutableStateOf(0f)
-    private var drag by mutableStateOf(Offset.Zero)
+
+    /** 指尖相对按下点的位移（px）：拖动期逐帧跟手，滚动接管后不再增长。 */
+    private var follow by mutableStateOf(Offset.Zero)
+
+    /**
+     * 正在弹簧收零的残余位移（px）：与 [follow] 相加才是真正写进图层的位移。
+     *
+     * 拆分的原因：按下（打断上一轮回弹）与「拖动被滚动接管」都会让位移失去来源，
+     * 硬清零会让卡片在一帧内跳回原点。改为把当前值并进残余、交给
+     * [Motion.LiquidResidualResponse] 的短弹簧平滑收掉，接力点连续。
+     */
+    private var residual by mutableStateOf(Offset.Zero)
 
     /** 本轮按下的指尖起点（px）：拖动位移一律相对它算，抬起后保留到下一轮按下。 */
     private var pressPoint = Offset.Zero
@@ -67,11 +83,17 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
     /** 本轮是否还在跟踪（按下 → 抬起 / 取消）之间：位移的有效性靠它判断。 */
     private var tracking = false
 
+    /**
+     * 材质 / 减少动态效果门控（见 [rememberLiquidGlassState]）：关闭时 press / move 直接
+     * 忽略、四组量归零。普通字段而不是状态——它只在事件入口读，不需要触发失效。
+     */
+    private var motionEnabled = true
+
     private var pressJob: Job? = null
     private var settleJob: Job? = null
+    private var residualJob: Job? = null
 
     private var lightPoint by mutableStateOf(Offset.Zero)
-    private var originFraction by mutableStateOf(Offset.Zero)
 
     /**
      * 按压进度 0..1：按下快起（[Motion.LiquidPressInResponse]）、抬起慢灭
@@ -80,23 +102,24 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
     val pressProgress: Float get() = press
 
     /** 相对按下点的位移（px）：拖动期逐帧跟手，松手按 [Motion.LiquidDragSettleFloat] 过冲弹回零。 */
-    val dragOffset: Offset get() = drag
+    val dragOffset: Offset get() = follow + residual
 
     /** 指尖在卡面局部坐标系的位置（px）：严格跟手，松手原地不动。 */
     val light: Offset get() = lightPoint
 
     /**
-     * 变形锚点的卡面比例点（0..1）：按下点。用比例而不是像素，卡面尺寸变化时锚点
-     * 仍钉在同一个物理位置。
+     * 变形锚点：按下点在手势节点（内容区）坐标系下的 px 位置。存 px 而不是比例，
+     * 由 [liquidGlassLayer] 叠上内容偏移后除以图层尺寸换算成 `transformOrigin`
+     * ——两个坐标系不同（手势节点 = 内容区，图层 = 内容 + 投影留白），比例无法跨层复用。
      */
-    val deformOrigin: Offset get() = originFraction
+    val deformOrigin: Offset get() = pressPoint
 
     /**
      * 是否还有未归零的量（跟踪中 / 按压未灭 / 位移未回零）：变形层据此早退，
      * 静止时零成本空转。绘制阶段读，不触发重组。
      */
     val active: Boolean
-        get() = tracking || press > 0f || drag != Offset.Zero
+        get() = tracking || press > 0f || dragOffset != Offset.Zero
 
     /** 抬起那一刻的按压进度：扩散进度以它为起点，抬手瞬间不会突然跳大一圈。 */
     private var releasePress = 0f
@@ -113,26 +136,25 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
         }
 
     /**
-     * 按下：记下指尖与锚点、位移清零、按压进度按进档弹簧鼓满。
+     * 按下：记下指尖与锚点、按压进度按进档弹簧鼓满。
      *
      * 全部量都是直接赋值（手势协程逐帧写，不起协程、不堆 launch）；弹簧另起协程跑，
      * 本函数立即返回，手势循环继续收事件。上一轮若还在播回弹，这里直接打断、从当前值
      * 接着走——快速连点不会把按压拖成两拍。
+     *
+     * 位移**不清零**：上一轮残余原样保留、交给短弹簧继续收，[follow] 归零，于是按下那
+     * 一帧的总位移恰好等于残余（连续），卡片不会被拽回原点再重新拉。
      */
-    internal fun press(point: Offset, layoutSize: IntSize) {
+    internal fun press(point: Offset) {
+        if (!motionEnabled) return
         pressJob?.cancel()
         settleJob?.cancel()
         tracking = true
         releasePress = 0f
         pressPoint = point
         lightPoint = point
-        if (layoutSize.width > 0 && layoutSize.height > 0) {
-            originFraction = Offset(
-                x = (point.x / layoutSize.width).coerceIn(0f, 1f),
-                y = (point.y / layoutSize.height).coerceIn(0f, 1f),
-            )
-        }
-        drag = Offset.Zero
+        follow = Offset.Zero
+        decayResidual()
         pressJob = scope.launch {
             animate(
                 initialValue = press,
@@ -145,19 +167,23 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
     }
 
     /**
-     * 拖动：指尖位置逐帧跟手（不滞后再不插值），位移换算成「相对按下点」写进状态。
+     * 拖动：指尖位置逐帧跟手（不滞后再不插值），位移换算成「相对按下点」写进 [follow]。
      * 非跟踪态忽略——手势层不必自己记状态。
      *
-     * [deform] 传 false 表示这一帧的位移被内部滚动吃掉了：不拉伸，并把已有位移立刻收回
-     * 零轴（指尖照样跟手）——否则长菜单滚动时会出现「内容在滚、卡在拉」的双重运动。
+     * [deform] 传 false 表示这一帧的位移被内部滚动吃掉了：不跟随，并把已经跟出来的位移
+     * 并入残余、交给短弹簧收回（**不是硬清零**）——否则长菜单滚动时会出现「内容在滚、
+     * 卡在拉」的双重运动，且归零那一帧卡片会跳回原点。
      */
     internal fun move(point: Offset, deform: Boolean = true) {
-        if (!tracking) return
+        if (!motionEnabled || !tracking) return
         lightPoint = point
         when {
-            deform -> drag = point - pressPoint
-            // 被滚动接管：只在还留着形变时收一次，滚动期间不逐帧空写
-            drag != Offset.Zero -> drag = Offset.Zero
+            deform -> follow = point - pressPoint
+            follow != Offset.Zero -> {
+                residual += follow
+                follow = Offset.Zero
+                decayResidual()
+            }
         }
     }
 
@@ -179,7 +205,12 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
                 press = value
             }
         }
-        val from = drag
+        // 残余与跟随位移并成一截，交给同一条过冲弹簧收零（中途被再次按下则改由
+        // [decayResidual] 的无过冲短弹簧接力，接力点连续）
+        residualJob?.cancel()
+        val from = residual + follow
+        residual = from
+        follow = Offset.Zero
         settleJob?.cancel()
         if (from == Offset.Zero) return
         settleJob = scope.launch {
@@ -190,33 +221,68 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
                 targetValue = 1f,
                 animationSpec = Motion.LiquidDragSettleFloat,
             ) { progress, _ ->
-                drag = from * (1f - progress)
+                residual = from * (1f - progress)
             }
-            drag = Offset.Zero
+            residual = Offset.Zero
         }
     }
 
     /**
-     * 立即清零（门控翻转：弹层退场、玻璃开关关闭）：四组量直接归到无效果值，不播收尾
-     * 动画——退场期再跑变形会与进出场的缩放叠在同一画面上，出现「边退边歪」。
-     * 纯赋值、非挂起，翻的那一帧就生效。
+     * 残余位移的短弹簧收零（无过冲）：按下打断回弹、或拖动被滚动接管时接力。从当前值
+     * 起步，因此接力点连续；已归零则直接早退。
+     */
+    private fun decayResidual() {
+        if (residual == Offset.Zero) return
+        residualJob?.cancel()
+        val from = residual
+        residualJob = scope.launch {
+            animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = Motion.liquidPressSpring(Motion.LiquidResidualResponse),
+            ) { progress, _ ->
+                residual = from * (1f - progress)
+            }
+            residual = Offset.Zero
+        }
+    }
+
+    /**
+     * 按压 / 拖动 / 减少动态效果的总门控（见 [rememberLiquidGlassState]）。翻转时立即
+     * 清零：关闭后再跑一帧效果会与进出场动画叠在同一画面上，出现「边退边歪」。
+     */
+    internal fun setMotionEnabled(enabled: Boolean) {
+        if (motionEnabled == enabled) return
+        motionEnabled = enabled
+        if (!enabled) reset()
+    }
+
+    /**
+     * 立即清零（门控翻转：弹层退场、玻璃开关关闭 / 系统关动画）：四组量直接归到无效果值，
+     * 不播收尾动画。纯赋值、非挂起，翻的那一帧就生效。
      */
     internal fun reset() {
         pressJob?.cancel()
         settleJob?.cancel()
+        residualJob?.cancel()
         tracking = false
         releasePress = 0f
         pressPoint = Offset.Zero
         press = 0f
-        drag = Offset.Zero
+        follow = Offset.Zero
+        residual = Offset.Zero
         lightPoint = Offset.Zero
-        originFraction = Offset.Zero
     }
 }
 
 /**
- * 持有一次液态拖拽周期的状态。默认开启；[enabled] 传 false 时把已有形变立即清零
- * （门控口径见 [LiquidGlassState.reset]）。
+ * 持有一次液态拖拽周期的状态。默认开启；[enabled] 传 false、或系统关闭动画
+ * （开发者选项「动画程序时长缩放」归零、无障碍「移除动画」）时把已有形变立即清零、
+ * 并让后续手势忽略（门控口径见 [LiquidGlassState.setMotionEnabled]）。
+ *
+ * 为什么还要看系统动画开关：Compose 的弹簧会随动画时长缩放一起被压成瞬时，但**位移
+ * 幅度**不会因此消失——鼓起 / 拉伸 / 光斑扩散读作一帧跳变。装饰性位移必须自己门控，
+ * 判定统一从 [rememberSystemAnimationsEnabled] 取（全 app 同一口径，见 SystemMotion）。
  *
  * 只在 [enabled] 时挂手势的接线由宿主完成：关闭时全部量恒为无效果值，调用点不必分支。
  */
@@ -224,8 +290,9 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
 fun rememberLiquidGlassState(enabled: Boolean = true): LiquidGlassState {
     val scope = rememberCoroutineScope()
     val state = remember(scope) { LiquidGlassState(scope) }
-    LaunchedEffect(state, enabled) {
-        if (!enabled) state.reset()
+    val animationsEnabled = rememberSystemAnimationsEnabled()
+    LaunchedEffect(state, enabled, animationsEnabled) {
+        state.setMotionEnabled(enabled && animationsEnabled)
     }
     return state
 }
@@ -240,6 +307,11 @@ fun rememberLiquidGlassState(enabled: Boolean = true): LiquidGlassState {
  * - 与进出场的缩放图层（如 `popupMotionScale`）**各占一层**：同层会互相覆盖，出现
  *   「边退边歪」。退场期由 [enabled] 立即归零，两层不会同时非恒等。
  *
+ * [contentOffset]：手势节点（内容区）左上角在**本图层坐标系**里的偏移——即本图层之内、
+ * 内容之外的那圈投影留白（菜单卡为左右上 16dp、下 48dp）。锚点是内容区 px 点，必须
+ * 叠上这个偏移再除以图层尺寸才是本层的 `transformOrigin`；漏掉它，绕出来的点会比指尖
+ * 偏一圈留白（底部最多 48dp），「绕指尖变形」就不是手指那个点。
+ *
  * [deform] 传 false 时只保留指尖光斑、不做形变（内部可滚的宿主静态声明用；运行期
  * 被滚动吃掉的位移另由手势层逐帧判掉，见 [liquidGlassGesture]）。
  *
@@ -249,6 +321,7 @@ fun Modifier.liquidGlassLayer(
     state: LiquidGlassState,
     enabled: Boolean = true,
     deform: Boolean = enabled,
+    contentOffset: DpOffset = DpOffset.Zero,
 ): Modifier = graphicsLayer {
     val result = if (enabled && deform && state.active) {
         liquidDeform(
@@ -264,8 +337,16 @@ fun Modifier.liquidGlassLayer(
     scaleY = result.scaleY
     translationX = result.translationX
     translationY = result.translationY
-    // 绕指尖变形：锚点是按下点的图层比例位置；未按下时退化为左上（缩放为 1，无影响）
-    transformOrigin = TransformOrigin(state.deformOrigin.x, state.deformOrigin.y)
+    // 绕指尖变形：内容区 px 点 → 叠上留白偏移 → 除以图层尺寸（未按下时缩放为 1，无影响）
+    val anchor = state.deformOrigin
+    transformOrigin = if (size.width > 0f && size.height > 0f) {
+        TransformOrigin(
+            pivotFractionX = ((contentOffset.x.toPx() + anchor.x) / size.width).coerceIn(0f, 1f),
+            pivotFractionY = ((contentOffset.y.toPx() + anchor.y) / size.height).coerceIn(0f, 1f),
+        )
+    } else {
+        TransformOrigin.Center
+    }
 }
 
 /**
@@ -280,9 +361,12 @@ fun Modifier.liquidGlassLayer(
  *   长按计时、点外收起、内部滚动全部失效；
  * - 只跟随第一根手指：多指时按 id 过滤，主指抬起即收束，不会跳到另一根手指上。
  *
- * [deform] 传 false 时只跟手、不记位移（按钮 / 胶囊用：它们配 [glassPressFeedback]
- * 只显示边光与光斑，不做形变）。内部滚动吃掉位移时同样只跟手——长菜单滚动期间不会
- * 出现「内容在滚、卡在拉」的双重运动。
+ * 位移被外层消费（拖动被列表滚走）时与按压放大**同一口径**：这一轮就地收束
+ * （[LiquidGlassState.release]），而不是让光斑继续亮着跟手——两条输入线必须一起收，
+ * 否则会读作「放大已经收了、高光还亮着」。
+ *
+ * [deform] 传 false 时只跟手、不记位移；按钮 / 胶囊由 [pressScale] 的探针统一驱动
+ * （同一条 `pointerInput`，见 [glassPressFeedback]），这里只服务可形变的宿主。
  */
 internal fun Modifier.liquidGlassGesture(
     state: LiquidGlassState?,
@@ -294,13 +378,19 @@ internal fun Modifier.liquidGlassGesture(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             try {
-                state.press(down.position, size)
+                state.press(down.position)
                 while (true) {
                     val change = awaitPointerEvent(PointerEventPass.Final)
                         .changes
                         .firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) break
-                    state.move(change.position, deform = deform && !change.isConsumed)
+                    // 位移被外层消费＝拖动被滚动抢走：与 [pressScale] 的 stolen 同口径，
+                    // 按压与光斑就地收束（finally 的 release 幂等跳过）
+                    if (change.isConsumed && change.position != change.previousPosition) {
+                        state.release()
+                        break
+                    }
+                    state.move(change.position, deform = deform)
                 }
             } finally {
                 // 抬起、取消、协程被取消走同一条收束（幂等）

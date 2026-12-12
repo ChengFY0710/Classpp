@@ -166,6 +166,11 @@ fun PopupMenuCard(
     liquid: LiquidGlassState? = null,
 ) {
     val glassEnabled = isGlassStyleEnabled()
+    // 三个 lambda 只在绘制阶段读状态（不重组）；用 remember 钉住实例——每次重组新建
+    // lambda 会让 HazeGlassOutline 的高光层参数变化、白白触发一次重绘失效
+    val lightOrigin = remember(liquid) { liquid?.let { state -> { state.light } } }
+    val spotStrength = remember(liquid) { liquid?.let { state -> { state.pressProgress } } }
+    val spotSpread = remember(liquid) { liquid?.let { state -> { state.spotSpread } } }
     PopupGlassCard(
         shape = MenuShape,
         // 玻璃开：44dp 柔影（玻璃卡需要更重投影压住背景）；回退毛玻璃/白卡：原 36dp
@@ -188,9 +193,9 @@ fun PopupMenuCard(
         contentAlpha = contentAlpha,
         blurProgress = blurProgress,
         // 每个 lambda 都在绘制阶段才读状态（不重组）：指尖位置 / 光斑强度 / 松手扩散
-        lightOrigin = liquid?.let { state -> { state.light } },
-        spotStrength = liquid?.let { state -> { state.pressProgress } },
-        spotSpread = liquid?.let { state -> { state.spotSpread } },
+        lightOrigin = lightOrigin,
+        spotStrength = spotStrength,
+        spotSpread = spotSpread,
     ) {
         PopupMenuContent(
             sections = sections,
