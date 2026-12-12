@@ -167,24 +167,17 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
     }
 
     /**
-     * 拖动：指尖位置逐帧跟手（不滞后再不插值），位移换算成「相对按下点」写进 [follow]。
+     * 拖动：指尖位置逐帧跟手（不滞后、不插值），位移换算成「相对按下点」写进 [follow]。
      * 非跟踪态忽略——手势层不必自己记状态。
      *
-     * [deform] 传 false 表示这一帧的位移被内部滚动吃掉了：不跟随，并把已经跟出来的位移
-     * 并入残余、交给短弹簧收回（**不是硬清零**）——否则长菜单滚动时会出现「内容在滚、
-     * 卡在拉」的双重运动，且归零那一帧卡片会跳回原点。
+     * **[deform] 只用来关掉位移**（按钮 / 胶囊传 false：它们没有形变，只取指尖位置）。
+     * 可形变的宿主（菜单卡）**整个按住期间都跟手**，哪怕内容列在滚、哪怕指尖已经滑出
+     * 卡面——「手指还在，就一直被扯着」，绝不中途收回；只有真正抬起（[release]）才回弹。
      */
     internal fun move(point: Offset, deform: Boolean = true) {
         if (!motionEnabled || !tracking) return
         lightPoint = point
-        when {
-            deform -> follow = point - pressPoint
-            follow != Offset.Zero -> {
-                residual += follow
-                follow = Offset.Zero
-                decayResidual()
-            }
-        }
+        if (deform) follow = point - pressPoint
     }
 
     /**
@@ -361,9 +354,10 @@ fun Modifier.liquidGlassLayer(
  *   长按计时、点外收起、内部滚动全部失效；
  * - 只跟随第一根手指：多指时按 id 过滤，主指抬起即收束，不会跳到另一根手指上。
  *
- * 位移被外层消费（拖动被列表滚走）时与按压放大**同一口径**：这一轮就地收束
- * （[LiquidGlassState.release]），而不是让光斑继续亮着跟手——两条输入线必须一起收，
- * 否则会读作「放大已经收了、高光还亮着」。
+ * **整个按住期间都不回弹**：内容列开始滚动、指尖滑出卡面和留白，都不中断这一轮——
+ * 形状一直「被指尖扯着」，只有真正抬起（`!change.pressed`）才走回弹。中途收回（旧的
+ * 「被滚动接管即收／硬归零」）会读作「手指还在，卡自己弹回去了」。
+ * 位移上限仍由 [liquidDeform] 钳住（≤ 8dp、≤ 1.03），扯再远也不会把卡拖走。
  *
  * [deform] 传 false 时只跟手、不记位移；按钮 / 胶囊由 [pressScale] 的探针统一驱动
  * （同一条 `pointerInput`，见 [glassPressFeedback]），这里只服务可形变的宿主。
@@ -384,12 +378,7 @@ internal fun Modifier.liquidGlassGesture(
                         .changes
                         .firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) break
-                    // 位移被外层消费＝拖动被滚动抢走：与 [pressScale] 的 stolen 同口径，
-                    // 按压与光斑就地收束（finally 的 release 幂等跳过）
-                    if (change.isConsumed && change.position != change.previousPosition) {
-                        state.release()
-                        break
-                    }
+                    // 不判 isConsumed：内容列滚走不算松手，形变照常跟手（见 KDoc）
                     state.move(change.position, deform = deform)
                 }
             } finally {
