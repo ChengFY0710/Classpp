@@ -3,6 +3,7 @@ package com.fangyi.freshui.component
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +54,8 @@ import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 import com.fangyi.freshui.component.SheetPillButton
 import com.fangyi.freshui.component.TopBarPillHeight
@@ -109,9 +112,14 @@ private val CardBlurRadius: Dp = 20.dp
  * hazeSource 后将同一状态传进来。
  *
  * 顶栏两颗胶囊在「更高级的玻璃材质」开关开启时（API 31+）改玻璃底 + Q弹按压
- * （[SheetPillButton] 内置，采样状态由本组件下发：与整卡磨砂同源的宿主 hazeState——
- * 卡面本身就是对同一背景的磨砂，玻璃按钮是其上更清晰的一层）；按钮在采样节点之外的
- * 顶栏 overlay 层，玻璃不会照见自己；开关关闭维持原实心底。
+ * （[SheetPillButton] 内置）；开关关闭维持原实心底。
+ *
+ * **胶囊的采样源是卡面自己，不是宿主 hazeState**：卡片底色（bottomSheetColor）不透明，
+ * 胶囊又贴在卡面上，吃宿主状态等于把玻璃采成一块穿过卡面照见底层页面的「透视窗」——
+ * 卡面上冒出与卡面无关的内容色块。故卡面单独成一层（底色 + 磨砂）并标记 hazeSource，
+ * 胶囊采样它就得到「贴在不透明卡面上的玻璃」：采样 α 恒满、色与卡面同源，只在
+ * 染色 / 高光 / 形变上读出玻璃感。这一层同时也把胶囊与宿主内容列解耦（宿主内容重写
+ * 不再牵动胶囊的采样图）。
  *
  * [cancelLabel] / [confirmLabel] 由宿主传入（库内不持有站内文案，便于换语言/换措辞）；确认按钮的点击回调
  * [onConfirm] 只在非收场状态下放行（防双击重复提交），[confirmEnabled] = false 时点击与
@@ -155,10 +163,14 @@ fun BottomSelectSheet(
     // 吃掉落在卡片上的点击，避免穿透到遮罩把弹窗关掉（卡内控件的消费优先）
     val cardInteraction = remember { MutableInteractionSource() }
 
-    // 顶栏两侧按钮与整卡磨砂同源：都用宿主下发的 hazeState。按钮的玻璃开关判定还要
-    // 算上「更高级的玻璃材质」（材质层内部也会判一次，这里只用于内容色二选一）。
-    // hazeState = null 时卡片是平底、按钮是实心底
+    // 顶栏两侧按钮**不吃**宿主 hazeState（那会采到卡面背后的页面内容，见 KDoc）：
+    // 它们采样卡面层自己的状态 cardHazeState。这里只判「玻璃是否成立」（宿主给了采样源
+    // 且材质开关开启），推理同 [isGlassStyleEnabled]；另用于确认钮内容色二选一。
     val glassEnabled = hazeState != null && isGlassStyleEnabled()
+    // 卡面层的采样状态：卡面（底色 + 磨砂）挂成它的 source，顶栏胶囊消费它。
+    val cardHazeState = rememberHazeState()
+    // 给胶囊的状态：玻璃不成立时传 null，让 [SheetPillButton] 退回实心底（与整卡平底同源）
+    val cardGlassState = if (glassEnabled) cardHazeState else null
 
     // ——— 进出场共用一条进度：0 = 完全显示，1 = 完全滑出屏幕下方 ———
     // 滑动位移与遮罩透明度都从它派生
@@ -275,27 +287,40 @@ fun BottomSelectSheet(
                 shape = BottomSelectSheetShape,
                 color = MaterialTheme.freshColors.bottomSheetColor,
             ) {
-                // 卡片磨砂（hazeState 非空时）挂在容器上：hazeBlur 画在 Surface 底色之上、
-                // 内容之下（同 PopupMenuCard 白卡毛玻璃配方），玻璃感由 tint 统一。
-                // 结构为「内容层 + 顶栏 overlay」两槽（OverlaySheet 同款）：顶栏从内容流里
-                // 提出来浮在上层，内容列顶部才留得出顶栏区；按钮在宿主采样节点之外，
-                // 玻璃不会照见自己。
-                // 内容列顶部让位 = 顶栏内距 + 按钮高 + 内容顶距，卡片总高与原平铺结构一致
-                Box(
-                    modifier = Modifier
-                        .then(
-                            if (hazeState != null) {
-                                Modifier.hazeBlur(
-                                    input = hazeSources(hazeState),
-                                    style = hazeCardStyle(radius = CardBlurRadius),
-                                    performanceMode = HazePerformanceMode.Balanced,
-                                )
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
-                    // 内容槽（玻璃采样源）：距顶栏按钮底缘 [ContentTopSpacing]、距卡片
+                Box {
+                    // ——— 卡面层：卡底色 + 磨砂，同时是顶栏胶囊的采样源 ———
+                    // 磨砂（hazeState 非空时）画在底色之上、内容之下（同 PopupMenuCard 白卡
+                    // 毛玻璃配方），玻璃感由 tint 统一；本层铺满整卡、无内容。
+                    // hazeSource 必须排在底色 / 磨砂**之前**：它只录自己内侧的绘制，排在后面
+                    // 就录不到卡面（胶囊会采到空）。底色也画进本层，采样 α 才是 1——否则
+                    // 玻璃会拿 colorScheme.background 去补缺，与卡面不是同一个颜色。
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .then(
+                                if (cardGlassState != null) {
+                                    Modifier.hazeSource(cardHazeState)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .background(MaterialTheme.freshColors.bottomSheetColor)
+                            .then(
+                                if (hazeState != null) {
+                                    Modifier.hazeBlur(
+                                        input = hazeSources(hazeState),
+                                        style = hazeCardStyle(radius = CardBlurRadius),
+                                        performanceMode = HazePerformanceMode.Balanced,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                    // 结构为「内容层 + 顶栏 overlay」两槽（OverlaySheet 同款）：顶栏从内容流里
+                    // 提出来浮在上层，内容列顶部才留得出顶栏区。
+                    // 内容列顶部让位 = 顶栏内距 + 按钮高 + 内容顶距，卡片总高与原平铺结构一致
+                    // 内容槽：距顶栏按钮底缘 [ContentTopSpacing]、距卡片
                     // 底缘 [ContentBottomPadding]，卡片高度随内容自适应
                     Column(
                         modifier = Modifier
@@ -329,7 +354,8 @@ fun BottomSelectSheet(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.height(TopBarPillHeight),
-                                hazeState = hazeState,
+                                // 采样卡面层（不是宿主 hazeState，见 KDoc）
+                                hazeState = cardGlassState,
                                 onClick = { if (!closeRequested) onDismiss() },
                             )
                             SheetPillButton(
@@ -350,7 +376,7 @@ fun BottomSelectSheet(
                                 modifier = Modifier.height(TopBarPillHeight),
                                 iconAtEnd = true,
                                 enabled = confirmEnabled,
-                                hazeState = hazeState,
+                                hazeState = cardGlassState,
                                 onClick = { if (!closeRequested && confirmEnabled) onConfirm() },
                             )
                         }

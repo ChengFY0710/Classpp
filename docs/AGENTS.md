@@ -42,6 +42,10 @@
   只录一次）；`isGlassStyleEnabled`（开关 + API 31+）的门控收在材质层，调用点只判断
   「有没有采样状态」。只录底色型页面（WebView）把底色画进 hazeSource 内侧，见
   `WebViewPageScaffold`。
+- 玻璃**只能采样自己真正压着的那一层**：贴在不透明卡面上的玻璃（如 `BottomSelectSheet`
+  顶栏的取消 / 确认胶囊）不得直接用宿主页面 / 浮层的 hazeState——卡面不透明，玻璃会变成
+  穿过卡面照见底层内容的「透视窗」。做法是把卡面单独成层（底色 + 磨砂，`hazeSource` 排在
+  底色与磨砂之前才录得到），胶囊采样卡面自己的 state。
 - 弹层（PopupMenuPopup）退场保持活采样毛玻璃，调用点不得按退场把 hazeState 置 null。
   崩溃防护不变量为「弹层在场（含退场）期间，被采样源不发生结构重写」：收起类重写动作
   经 `rememberPopupActionGate` 延后到退场播完；开关类（菜单不收起，如待办分组显隐）包
