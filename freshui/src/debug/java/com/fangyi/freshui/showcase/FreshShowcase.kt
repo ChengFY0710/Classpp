@@ -17,6 +17,8 @@ import androidx.compose.ui.tooling.preview.Preview
  * - 浮层：主浮层（含钉顶搜索条接法）、底部选择卡、淡入浮层、确认框（[OverlaySheetGallery]）
  * - 弹卡与菜单：四种底部弹卡、磨砂菜单卡、加载层（[OverlayMenuGallery]）
  * - 卡片：信息卡、校验横幅、待办清单卡、可滑卡壳、AI 输入条、通用行卡（[CardGallery]）
+ * - 液态玻璃：指尖光斑 / 边光指向、形变量级（[LiquidGlassShowcase]；玻璃本体的磨砂与
+ *   染纱需真机，预览只锁高光与形变）
  *
  * ## 不在此陈列的 public API
  * - `clearFocusOnTap` / `fieldTapHotZone` / `menuOutsideTapDismiss` / `BackHandlerHidesKeyboard` /
@@ -64,3 +66,11 @@ private fun CardLightPreview() = ShowcasePage(darkTheme = false) { CardGallery()
 @Preview(name = "卡片 · 深色", showBackground = true, backgroundColor = 0xFF121212, widthDp = 390, heightDp = 1800)
 @Composable
 private fun CardDarkPreview() = ShowcasePage(darkTheme = true) { CardGallery() }
+
+@Preview(name = "液态玻璃 · 浅色", showBackground = true, backgroundColor = 0xFFF2F4F6, widthDp = 390, heightDp = 1000)
+@Composable
+private fun LiquidGlassLightPreview() = ShowcasePage(darkTheme = false) { LiquidGlassShowcase() }
+
+@Preview(name = "液态玻璃 · 深色", showBackground = true, backgroundColor = 0xFF121212, widthDp = 390, heightDp = 1000)
+@Composable
+private fun LiquidGlassDarkPreview() = ShowcasePage(darkTheme = true) { LiquidGlassShowcase() }

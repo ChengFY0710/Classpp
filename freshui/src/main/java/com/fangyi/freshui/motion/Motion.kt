@@ -10,6 +10,9 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.PI
 
 /**
  * 全局动效规格（时长 / 曲线 / 弹簧）的唯一定义点：动画调用点从这里取 token，
@@ -480,4 +483,74 @@ object Motion {
         stiffness = Spring.StiffnessMediumLow,
         visibilityThreshold = visibilityThreshold,
     )
+
+    // ---- 玻璃面液态拖拽（LiquidGlassInteraction）----
+    //
+    // 这一族只服务「按住鼓起 + 拖动拉伸 + 松手回弹」：幅度刻意极小（放大 ≤3%、
+    // 位移 ≤8dp），观感目标是被指尖「黏住拉走一点」的错觉，不是把卡片拉长或拖走。
+    // 全部数值在绘制阶段读，不引入布局动画。幅度上限来自投影留白约束——变形层外面
+    // 还有左右上 16dp、下 48dp 的柔影留白，超出就会被宿主窗口切边。
+
+    /**
+     * 按住不动时的鼓起量（dp）：换算成参考高度（[LiquidPressReferenceMin]～
+     * [LiquidPressReferenceMax]）上的约 1%～2.5% 放大，读作「被手指按住按下去」而不是
+     * 整体变大。分母不直接取卡高——整屏高的卡会被摊薄到看不见，矮控件又会撑得过大。
+     */
+    const val LiquidPressLiftDp = 2f
+
+    /** 鼓起换算的高度下限：比它矮的控件（45dp 胶囊）按此向上取，鼓起上限约 2.5%。 */
+    val LiquidPressReferenceMin: Dp = 80.dp
+
+    /** 鼓起换算的高度上限：比它高的卡按此向下取，鼓起仍看得见（约 1%）而不被摊薄。 */
+    val LiquidPressReferenceMax: Dp = 240.dp
+
+    /**
+     * 拖动拉伸比：轴向位移每满一个短边，该轴放大 1.2%（再乘方向投影与长宽比惩罚）。
+     * 量级刻意极小——一次拖满短边也只是一条肉眼刚能察觉的膨胀。
+     */
+    const val LiquidStretchRatio = 0.012f
+
+    /**
+     * 位移阻尼：指针位移先过一遍 `tanh(阻尼 × 位移 / 短边)` 才写进图层——渐近而非线性，
+     * 拖再远位移也只在短边的 3%～10% 区间收敛，卡片不会真的离开锚点。
+     */
+    const val LiquidTranslationDamping = 0.032f
+
+    /**
+     * 变形幅度上限（放大档）：超过这条线，放大 + 位移会把卡缘推出投影留白、被宿主
+     * 窗口切掉。钳位写在形变纯函数里，不靠调用点自觉。
+     */
+    const val LiquidMaxScale = 1.03f
+
+    /** 变形幅度上限（位移，dp）：同 [LiquidMaxScale]，同为投影留白约束。 */
+    const val LiquidMaxTranslationDp = 8f
+
+    /**
+     * 按压「鼓满」的响应时长（秒）：快起。由 [liquidPressSpring] 换算刚度，
+     * 临界阻尼、无过冲——鼓起不能跟着弹簧抖，否则读作抖动。
+     */
+    const val LiquidPressInResponse = 0.15f
+
+    /** 按压「熄灭」的响应时长（秒）：比进慢一档，避免收起时与位移回弹抢节奏。 */
+    const val LiquidPressOutResponse = 0.4f
+
+    /**
+     * 按压弹簧：给定响应时长，刚度按 `(2π / 响应)²` 换算（质量取 1）、临界阻尼。
+     * 手感只用响应时长描述，不直接暴露刚度数字；改节奏只改两个 response token。
+     */
+    fun liquidPressSpring(responseSeconds: Float): AnimationSpec<Float> {
+        val omega = (2.0 * PI / responseSeconds).toFloat()
+        return spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = omega * omega,
+        )
+    }
+
+    /**
+     * 松手回位弹簧：欠阻尼（ζ = 0.5）中刚度，带 8%～16% 过冲——「Q弹」的来源，单调
+     * 收束就没有回弹感。**不能复用 [Settle]**：那是无过冲的收敛，语义正好相反。
+     * 驱动的是回位进度（0→1，位移按 `位移 × (1 − 进度)` 折算），所以只要标量版；
+     * 阈值 0.001 让末帧吸附在位移上不可见。
+     */
+    val LiquidDragSettleFloat: AnimationSpec<Float> = spring(0.5f, 300f, 0.001f)
 }

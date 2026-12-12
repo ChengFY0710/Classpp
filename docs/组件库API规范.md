@@ -96,7 +96,8 @@ fun ExampleCard(
 ### 1.7 预览
 
 - 位置：`freshui/src/debug/java/com/fangyi/freshui/showcase/`，不进 release AAR；
-- 入口：`FreshShowcase.kt`（10 个 `@Preview`，五组分页 × 深浅）；
+- 入口：`FreshShowcase.kt`（12 个 `@Preview`，六组分页 × 深浅；第六组「液态玻璃」是
+  `LiquidGlassShowcase`，锁指尖光斑 / 边光指向与形变量级——玻璃本体的磨砂与染纱需真机）；
 - 规则：每个 `public` 组件至少在一页中出现一次，浅色 / 深色各渲染一遍；预览可用
   `remember`、假数据、裸色值（不在守卫扫描面内）；
 - 行为型 API 无视觉，不配预览：`Modifier.clearFocusOnTap`、`Modifier.fieldTapHotZone`、
@@ -135,6 +136,26 @@ fun ExampleCard(
 
 动画时长与曲线只从 `freshui/motion` 的 `Motion` 取（`Motion.Overlay` / `Motion.Settle` /
 `Motion.PopupExitMillis` …）。库内出现字面量时长时，把新值登记进 `Motion`，而不是就地写死。
+
+液态拖拽（按住鼓起 + 拖动拉伸 + 指尖光斑 + 松手过冲回弹）另成一族，全部登记在同一处：
+
+- 形变与回弹：`Motion.LiquidPressLiftDp`、`LiquidPressReferenceMin/Max`、
+  `LiquidStretchRatio`、`LiquidTranslationDamping`、`LiquidMaxScale`、
+  `LiquidMaxTranslationDp`、`LiquidPressIn/OutResponse`、`liquidPressSpring()`、
+  `LiquidDragSettleFloat`；
+- 宿主接法：`rememberLiquidGlassState()`（`motion`）+ `Modifier.liquidGlassLayer()`
+  （整卡变形，必须有留白外的图层）+ `Modifier.glassPressFeedback(liquid = …)`
+  （按钮 / 胶囊共用同一颗 `InteractionSource`）+ `glassSurface(lightOrigin / spotStrength /
+  spotSpread)`（`effect`，只收纯 lambda）；
+- `lightOrigin` 同时是**边光渐变轴的近端**与**光斑中心**：按住时那圈高光与光斑一起跟手，
+  抬手按权重交叉淡回固定左上（不会跳轴，静止帧与既有观感逐像素一致）；`spotStrength`
+  既是光斑强度也是这条「跟手权重」，所以「跟手」和「熄灭」是同一段进度；
+- 按钮 / 胶囊不做形变（尺寸小、周围没有留白，位移会被容器裁或压到邻粒；见 PR checklist
+  的「防压邻」），但边光与光斑都跟手——它们才是小控件上唯一读得出来的部分；
+- 两条硬上限写在形变纯函数里、不靠调用点自觉：放大 ≤ `1.03`、位移 ≤ `8dp`——弹层卡的
+  投影留白只有左右上 16dp、下 48dp，超出会被宿主窗口切边；
+- 光斑 / 边光指向的取色与半径常量属 `effect`（`HazeGlass.kt` 私有）：层序不允许
+  `effect` 反向 import `motion`，所以这一族的视觉真值只能落在材质层。
 
 ---
 

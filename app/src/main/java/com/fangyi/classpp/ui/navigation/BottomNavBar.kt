@@ -45,6 +45,7 @@ import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import dev.chrisbanes.haze.HazeState
 
 enum class AppTab(
@@ -192,6 +193,8 @@ private fun NavPill(
     val pressInteraction = remember { MutableInteractionSource() }
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     val pillShape = glassPillShape(hazeState)
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。无采样状态时恒为无效果值
+    val liquid = rememberLiquidGlassState(enabled = hazeState != null)
     // 长按语义：仅启用的选中项声明标签，无障碍朗读与触感同步
     val isSelected = selected
     val longClickLabel = if (onLongClick != null) {
@@ -212,6 +215,7 @@ private fun NavPill(
                 shape = pillShape,
                 state = hazeState,
                 pressedScale = 1.15f,
+                liquid = liquid,
             )
             .graphicsLayer {
                 shape = pillShape
@@ -228,6 +232,10 @@ private fun NavPill(
                 state = hazeState,
                 tint = surfaceTint,
                 fallbackShape = pillShape,
+                // 指尖光斑：与按压放大共用同一颗 interactionSource（绘制期读，不重组）
+                lightOrigin = { liquid.light },
+                spotStrength = { liquid.pressProgress },
+                spotSpread = { liquid.spotSpread },
             )
             // selectable 换成 combinedClickable（长按需与单击同源分流）：按压反馈仍共用
             // 同一个 interactionSource；Tab 角色与选中态经 semantics 补回，无障碍语义不变

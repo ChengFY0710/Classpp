@@ -17,6 +17,17 @@ import dev.chrisbanes.haze.HazeState
  * [state] 与底材 [com.fangyi.freshui.effect.glassSurface] 的 state 参数同源传入：
  * 两者门控口径一致，不会出现「玻璃底 + 实心按压」或反过来的混搭。
  *
+ * [liquid]（可选）：给按钮 / 胶囊挂一条**只观察不消费**的手势（[liquidGlassGesture]，
+ * `deform = false`）——按住时逐帧报告指尖位置，边光与光斑因此真正跟手；按钮不做形变
+ * （尺寸小、周围没有留白，位移会被容器裁或压到邻粒），所以只取位置与按压进度，
+ * 调用点把 `glassSurface(lightOrigin / spotStrength / spotSpread)` 接到同一个状态即可。
+ * 手势不消费任何事件：点击、长按、滚动照常。玻璃关闭（[state] 为 null 或开关关）或
+ * [enabled] 为 false 时不挂手势，状态恒为无效果值。
+ *
+ * 为什么不用 `InteractionSource` 的 `PressInteraction.Press.pressPosition`：那里只有按下
+ * 那一刻的位置，`Release` 之前没有第二个采样点——按住滑动时光斑会僵在原地。触摸位置
+ * 必须逐帧从指针事件里拿。
+ *
  * **为什么在 `ui.motion` 而不是材质层**：它是 [pressScale] / [pressFeedback] 二选一的
  * 组合，本质是动效；放在 effect 会让 effect 反向依赖 motion（层序 theme ← effect ←
  * motion ← component）。
@@ -27,18 +38,33 @@ fun Modifier.glassPressFeedback(
     shape: Shape,
     state: HazeState? = null,
     pressedScale: Float = 1.10f,
-): Modifier = then(
-    if (state != null && isGlassStyleEnabled()) {
-        Modifier.pressScale(
-            interactionSource = interactionSource,
-            shape = shape,
-            pressedScale = pressedScale,
+    liquid: LiquidGlassState? = null,
+    enabled: Boolean = true,
+): Modifier {
+    val glassOn = state != null && isGlassStyleEnabled()
+    return this
+        .then(
+            // 禁用态不发按压事件（pressScale 自然不动），手势也一起关：否则禁用的按钮
+            // 仍会在按下时亮一颗光斑，读作「可以点」
+            if (glassOn && liquid != null && enabled) {
+                Modifier.liquidGlassGesture(liquid, enabled = true, deform = false)
+            } else {
+                Modifier
+            },
         )
-    } else {
-        Modifier.pressFeedback(
-            interactionSource = interactionSource,
-            shape = shape,
-            scale = pressedScale,
+        .then(
+            if (glassOn) {
+                Modifier.pressScale(
+                    interactionSource = interactionSource,
+                    shape = shape,
+                    pressedScale = pressedScale,
+                )
+            } else {
+                Modifier.pressFeedback(
+                    interactionSource = interactionSource,
+                    shape = shape,
+                    scale = pressedScale,
+                )
+            },
         )
-    },
-)
+}

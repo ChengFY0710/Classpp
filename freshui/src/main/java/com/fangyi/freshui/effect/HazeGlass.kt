@@ -33,6 +33,7 @@ import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
+import kotlin.math.min
 
 /**
  * 全 app 唯一的玻璃材质（Haze Glass）：
@@ -235,6 +236,43 @@ private const val HazeGlassEdgeLightMidRatio = 0.1f
 private const val HazeGlassEdgeLightEndRatio = 0.75f
 
 /**
+ * 指向指尖时的三段比例：近端全亮、中段隐没、远端轻微回亮（1 / 0.25 / 0.55）。
+ * 比固定方向光的 0.8 / 0.1 / 0.75 更「近亮远暗」——光源是一个点而不是一个方向。
+ */
+private const val HazeGlassDirectedNearRatio = 1f
+private const val HazeGlassDirectedMidRatio = 0.25f
+private const val HazeGlassDirectedEndRatio = 0.55f
+
+/**
+ * 指尖离卡面中心不足短边的 15% 时，边光退化回固定左上轴：此时「远近」已经不可分辨，
+ * 硬跟手只会让渐变轴在中点附近来回翻，观感是抖。
+ */
+private const val HazeGlassLightOriginDeadZone = 0.15f
+
+/**
+ * 指向指尖时渐变轴远端的再外推比例（相对「指尖关于中心的对称点」）：推到形状之外，
+ * 保证远端那一侧完全落地、不在卡缘突然截断。
+ */
+private const val HazeGlassLightAxisOvershoot = 0.15f
+
+/** 指尖光斑：半径取短边的 0.9 倍，随强度从 20% 长到 100%。 */
+private const val HazeGlassSpotRadiusRatio = 0.9f
+private const val HazeGlassSpotStartRatio = 0.2f
+
+/** 指尖光斑峰值：边光强度的 30%，明显可见但不把底下的图文洗白。 */
+private const val HazeGlassSpotPeak = 0.30f
+
+/**
+ * 松手后的扩散倍率：半径在淡出中从 1 倍扩到约 2.2 倍（`0.2 + 2 × 1`），
+ * 读作抬手后余光散开，而不是光斑原地收缩熄灭。
+ */
+private const val HazeGlassSpotReleaseSpread = 2f
+
+/** 指尖光斑径向渐变的两个内档：中心满强度、0.55 处衰减到 35%、边缘归零。 */
+private const val HazeGlassSpotMidStop = 0.55f
+private const val HazeGlassSpotMidRatio = 0.35f
+
+/**
  * 按钮 / 胶囊玻璃的默认染色浓度：未显式传 tint 时 `containerColor` 按这档染色
  * （迁移前 backdrop 的 Pill 档同值）。显式 tint 自带浓度、不在此覆盖（导航选中 0.70 /
  * 未选 0.55）；玻璃卡不算按钮，走 [hazeGlassStyle] 的 `glassTint` 令牌浓度。
@@ -268,6 +306,15 @@ val HazeGlassButtonTintAlpha: Float = 0.70f
  * s × 卡面 + 1/s 反向缩放」的形状跟卡方案（见 PopupGlassCard 的
  * glassMotionCompensation），把 [hazeGlassStyle] 的 `cornerScale` 接同一缩放值，
  * 并把边光改挂到随卡缩放的图层（[HazeGlassOutline]）。
+ *
+ * 指尖（液态）参数全部是可空 lambda、在绘制阶段才求值，静止时传 null 即与既有观感
+ * 逐像素一致：
+ * - [lightOrigin]：指尖在卡面局部坐标系的 px 位置。非空时边光渐变轴由它反推
+ *   （近端指向指尖），并成为光斑中心；
+ * - [spotStrength]：光斑强度 0..1（一般接按压进度），0 或 null 不画光斑；
+ * - [spotSpread]：松手后的扩散进度 0..1，让光斑在淡出中向外散开。
+ *
+ * 光斑画在内容之下、边光画在内容之上——顺序反了会把内容一起加色洗白。
  */
 @Composable
 fun HazeGlassSurface(
@@ -276,6 +323,9 @@ fun HazeGlassSurface(
     modifier: Modifier = Modifier,
     style: GlassStyle = hazeGlassStyle(),
     edgeLightColor: Color = defaultGlassEdgeLightColor(MaterialTheme.freshColors.glassTint),
+    lightOrigin: (() -> Offset)? = null,
+    spotStrength: (() -> Float)? = null,
+    spotSpread: (() -> Float)? = null,
 ) {
     Box(
         modifier = modifier
@@ -285,8 +335,18 @@ fun HazeGlassSurface(
                 performanceMode = HazePerformanceMode.Balanced,
             )
             .drawWithContent {
+                // 三个 lambda 每帧只求值一次：光斑与边光共用同一个指尖位置与同一段进度
+                val light = lightOrigin?.invoke()
+                val strength = spotStrength?.invoke() ?: 0f
+                drawGlassSpotlight(
+                    shape = shape,
+                    center = light,
+                    lightColor = edgeLightColor,
+                    strength = strength,
+                    spread = spotSpread?.invoke() ?: 0f,
+                )
                 drawContent()
-                drawGlassEdgeLight(shape, edgeLightColor)
+                drawGlassEdgeLight(shape, edgeLightColor, light, strength)
             },
     )
 }
@@ -320,6 +380,13 @@ fun HazeGlassSurface(
  * 非玻璃回退形状：[fallbackShape] 只用于 null / 开关关闭时的实心底。胶囊调用点传
  * [PillShape]（shapes 库 Capsule 的连续曲率全圆角）——非玻璃态与全 app 实心胶囊
  * 同源，玻璃的回退底不再沿用 Haze 形状；不传则沿用 [shape]（玻璃卡场景两者一致）。
+ *
+ * 指尖（液态）参数同样只在玻璃分支生效、绘制阶段才求值，null 即既有观感：
+ * [lightOrigin] 指尖位置（卡面局部 px）——**同时**决定边光渐变轴的近端与光斑中心，
+ * 所以按住时那圈高光会跟着手指转过去；[spotStrength] 光斑强度 0..1（一般与
+ * `glassPressFeedback` 的按压进度同源）；[spotSpread] 松手扩散进度 0..1。
+ * 按钮 / 胶囊不做形变（尺寸小，形变读作抖动），但边光与光斑都跟手——它们才是
+ * 「液态」在小控件上唯一读得出来的部分。
  */
 @Composable
 fun Modifier.glassSurface(
@@ -330,6 +397,9 @@ fun Modifier.glassSurface(
     fallbackShape: Shape = shape,
     edgeLightColor: Color = defaultGlassEdgeLightColor(tint ?: containerColor),
     baseColor: Color = MaterialTheme.colorScheme.background,
+    lightOrigin: (() -> Offset)? = null,
+    spotStrength: (() -> Float)? = null,
+    spotSpread: (() -> Float)? = null,
 ): Modifier {
     if (state == null || !isGlassStyleEnabled()) return background(containerColor, fallbackShape)
     val style = hazeGlassStyle(
@@ -344,8 +414,19 @@ fun Modifier.glassSurface(
             performanceMode = HazePerformanceMode.Balanced,
         )
         .drawWithContent {
+            val light = lightOrigin?.invoke()
+            val strength = spotStrength?.invoke() ?: 0f
+            // 光斑在内容之下（否则文字/图标一起被加色洗白），边光在内容之上；
+            // 两者共用同一个指尖位置：边光的近端与光斑中心都指向手指
+            drawGlassSpotlight(
+                shape = shape,
+                center = light,
+                lightColor = edgeLightColor,
+                strength = strength,
+                spread = spotSpread?.invoke() ?: 0f,
+            )
             drawContent()
-            drawGlassEdgeLight(shape, edgeLightColor)
+            drawGlassEdgeLight(shape, edgeLightColor, light, strength)
         }
 }
 
@@ -354,56 +435,220 @@ fun Modifier.glassSurface(
  * 随卡缩放的图层——补偿子层（1/s 反向缩放）里的边光会失去卡壳的缩放。形状按本层
  * 尺寸创建、随所在图层一起缩放；通常 `Modifier.matchParentSize()` 铺在玻璃层之上、
  * 内容之下，颜色默认同 [HazeGlassSurface]。
+ *
+ * 弹层玻璃卡的指尖高光也挂在这里：卡面子层的边光是透明的（否则形变层与补偿层会各画
+ * 一份边光），光斑与指向指尖的边光在本层统一画。
  */
 @Composable
 internal fun HazeGlassOutline(
     shape: Shape,
     modifier: Modifier = Modifier,
     edgeLightColor: Color = defaultGlassEdgeLightColor(MaterialTheme.freshColors.glassTint),
+    lightOrigin: (() -> Offset)? = null,
+    spotStrength: (() -> Float)? = null,
+    spotSpread: (() -> Float)? = null,
 ) {
     Box(
         modifier = modifier.drawWithContent {
+            val light = lightOrigin?.invoke()
+            val strength = spotStrength?.invoke() ?: 0f
+            drawGlassSpotlight(
+                shape = shape,
+                center = light,
+                lightColor = edgeLightColor,
+                strength = strength,
+                spread = spotSpread?.invoke() ?: 0f,
+            )
             drawContent()
-            drawGlassEdgeLight(shape, edgeLightColor)
+            drawGlassEdgeLight(shape, edgeLightColor, light, strength)
         },
     )
 }
 
 /**
+ * 边光渐变轴：`start` 是近端、`end` 是远端，三段比例按 [near] / [mid] / [far] 取。
+ * 把两端点与三条比例绑在一起，形状 / 指向只在这里算一次。
+ */
+internal data class GlassEdgeLightAxis(
+    val start: Offset,
+    val end: Offset,
+    val near: Float,
+    val mid: Float,
+    val far: Float,
+)
+
+/**
+ * 由指尖反推边光渐变轴（纯函数，便于单测）：
+ * - **无指尖 / 指尖贴着中心**（距中心不足短边 15%）→ 固定左上：渐变轴从左上角指向
+ *   对角垂足（`2wh²/D, 2w²h/D`，D = w²+h²），三段 0.8 / 0.1 / 0.75。这条就是既有实现的
+ *   那一条，静止态逐像素不变；
+ * - **有指尖** → 近端放在指尖、远端放在「指尖关于卡面中心的对称点」再向外推 15%，
+ *   三段 1 / 0.25 / 0.55；指尖落在左上角时与固定轴同向，只是拉长——按下不会有跳轴。
+ *
+ * 指尖先钳进卡面矩形（指针在留白上时不会把轴拽到卡外），RTL 无镜像问题：两端点都是
+ * 左上原点的 px。
+ */
+internal fun glassEdgeLightAxis(size: Size, lightOrigin: Offset?): GlassEdgeLightAxis {
+    val width = size.width
+    val height = size.height
+    val diagonal = width * width + height * height
+    val fixed = GlassEdgeLightAxis(
+        start = Offset.Zero,
+        end = if (diagonal > 0f) {
+            Offset(
+                x = 2f * width * height * height / diagonal,
+                y = 2f * width * width * height / diagonal,
+            )
+        } else {
+            Offset.Zero
+        },
+        near = HazeGlassEdgeLightStartRatio,
+        mid = HazeGlassEdgeLightMidRatio,
+        far = HazeGlassEdgeLightEndRatio,
+    )
+    val light = lightOrigin ?: return fixed
+    val clamped = Offset(
+        x = light.x.coerceIn(0f, width),
+        y = light.y.coerceIn(0f, height),
+    )
+    val center = Offset(width / 2f, height / 2f)
+    if ((clamped - center).getDistance() < HazeGlassLightOriginDeadZone * min(width, height)) {
+        return fixed
+    }
+    val mirrored = center * 2f - clamped
+    return GlassEdgeLightAxis(
+        start = clamped,
+        end = mirrored + (mirrored - clamped) * HazeGlassLightAxisOvershoot,
+        near = HazeGlassDirectedNearRatio,
+        mid = HazeGlassDirectedMidRatio,
+        far = HazeGlassDirectedEndRatio,
+    )
+}
+
+/**
+ * 指尖光斑半径（px，纯函数）：短边的 [HazeGlassSpotRadiusRatio] 倍为基准，随强度从 20%
+ * 长到 100%；松手扩散进度再把它放大到约 2.2 倍，且只在强度衰减段生效（按住不动时
+ * 扩散项恒为 0，光斑不会在按下瞬间从大缩到小）。
+ */
+internal fun glassSpotRadius(size: Size, strength: Float, spread: Float): Float {
+    val progress = strength.coerceIn(0f, 1f)
+    val release = spread.coerceIn(0f, 1f)
+    // 0.2 起步 → 强度满时 1.0 → 松手扩散再叠加到 2.2（且只在强度衰减段生效）
+    val growth = HazeGlassSpotStartRatio +
+        (1f - HazeGlassSpotStartRatio) * progress +
+        HazeGlassSpotReleaseSpread * release * (1f - progress)
+    return min(size.width, size.height) * HazeGlassSpotRadiusRatio * growth
+}
+
+/**
  * 沿形状内缘画自绘边光（旧 backdrop Highlight 的等价物）：加色（[BlendMode.Plus]）叠在
- * 染纱后的玻璃面上，边光自然呈染色提亮。光照方向固定左上（与 specular 的
- * `lightPosition = TopStart` 同向）：渐变轴按形状对角的垂足方向取，
- * 左上 80% → 中段 10% → 右下 75%——中段隐没线（t=0.5）恰好穿过右上 / 左下两个圆角，
- * 两端隐没点卡在胶囊的曲线上；边光因此有明确的投影方向感，而不是均匀一圈。
+ * 染纱后的玻璃面上，边光自然呈染色提亮。
+ *
+ * 渐变轴有三种落法：
+ * - 无 [lightOrigin] 或 [directedWeight] 为 0（静止）→ 固定左上，与 specular 的
+ *   `lightPosition = TopStart` 同向：左上 80% → 中段 10% → 右下 75%，中段隐没线
+ *   （t=0.5）恰好穿过右上 / 左下两个圆角，两端隐没点卡在胶囊曲线上——与形状宽高比
+ *   无关（圆形即对角 45°）。这就是既有实现的逐像素原样；
+ * - 有 [lightOrigin] 且权重满（按住 / 拖动）→ 由指尖反推（[glassEdgeLightAxis]），
+ *   近端全亮：点光源比方向光更「近亮远暗」，读作指尖压出的那一圈亮边；
+ * - 两者之间（抬手淡出）→ 两条轴按权重叠画，边光**转**回左上而不是啪地跳回去。
+ *   权重与光斑强度同源，所以高光的"跟手"和"熄灭"是同一段进度。
+ *
  * 两遍叠画：宽而淡的外侧柔光 + 窄而亮的内缘线，近似旧 Highlight 的模糊带。
  * 描边整体内缩半线宽，避免被形状 clip 切掉一半。
  */
-private fun DrawScope.drawGlassEdgeLight(shape: Shape, lightColor: Color) {
+private fun DrawScope.drawGlassEdgeLight(
+    shape: Shape,
+    lightColor: Color,
+    lightOrigin: Offset? = null,
+    directedWeight: Float = 0f,
+) {
     if (lightColor.alpha <= 0f) return
+    if (size.width <= 0f || size.height <= 0f) return
     val core = HazeGlassEdgeLightWidth.toPx()
     val peak = lightColor.alpha * HazeGlassEdgeLightPeakScale
-    // 渐变轴终点按对角垂足取（2wh²/D, 2w²h/D，D = w²+h²）：由此 t=0 / 0.5 / 1 恰好
-    // 投影到左上角 / 右上与左下角 / 右下角——中段隐没线穿过右上、左下两个圆角，
-    // 两端隐没点落在胶囊曲线上，与形状宽高比无关（圆形即对角 45°）
-    val diagonal = size.width * size.width + size.height * size.height
-    fun bandBrush(alpha: Float): Brush = Brush.linearGradient(
-        0f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightStartRatio),
-        0.5f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightMidRatio),
-        1f to lightColor.copy(alpha = alpha * HazeGlassEdgeLightEndRatio),
-        start = Offset.Zero,
-        end = Offset(
-            x = 2f * size.width * size.height * size.height / diagonal,
-            y = 2f * size.width * size.width * size.height / diagonal,
-        ),
+    val fixed = glassEdgeLightAxis(size, null)
+    val weight = if (lightOrigin == null) 0f else directedWeight.coerceIn(0f, 1f)
+    when {
+        weight <= 0f -> drawGlassEdgeBand(shape, fixed, lightColor, peak, core)
+        weight >= 1f -> drawGlassEdgeBand(
+            shape,
+            glassEdgeLightAxis(size, lightOrigin),
+            lightColor,
+            peak,
+            core,
+        )
+        else -> {
+            // 两条轴都是加色（BlendMode.Plus），各自按权重取 alpha，叠出来就是交叉淡变：
+            // 权重 0.5 时两条各半，亮度与单画一条时相当，不会出现中段变暗的凹陷
+            drawGlassEdgeBand(shape, fixed, lightColor, peak, core, alpha = 1f - weight)
+            drawGlassEdgeBand(
+                shape,
+                glassEdgeLightAxis(size, lightOrigin),
+                lightColor,
+                peak,
+                core,
+                alpha = weight,
+            )
+        }
+    }
+}
+
+/** 一条渐变轴上的两遍描边（外侧柔光 + 内缘亮线）。[alpha] 供两条轴交叉淡变时加权。 */
+private fun DrawScope.drawGlassEdgeBand(
+    shape: Shape,
+    axis: GlassEdgeLightAxis,
+    lightColor: Color,
+    peak: Float,
+    core: Float,
+    alpha: Float = 1f,
+) {
+    fun bandBrush(weight: Float): Brush = Brush.linearGradient(
+        0f to lightColor.copy(alpha = weight * axis.near),
+        0.5f to lightColor.copy(alpha = weight * axis.mid),
+        1f to lightColor.copy(alpha = weight * axis.far),
+        start = axis.start,
+        end = axis.end,
     )
     // 各自按自身线宽内缩，两遍都完整落在形状内侧（不外溢成光晕）
     drawGlassEdgeStroke(
         shape,
         core * HazeGlassEdgeLightSoftWidthRatio,
         bandBrush(peak),
-        alpha = HazeGlassEdgeLightSoftAlpha,
+        alpha = HazeGlassEdgeLightSoftAlpha * alpha,
     )
-    drawGlassEdgeStroke(shape, core, bandBrush(peak), alpha = 1f)
+    drawGlassEdgeStroke(shape, core, bandBrush(peak), alpha = alpha)
+}
+
+/**
+ * 指尖光斑：以指尖为中心的加色径向光斑（`BlendMode.Plus`），画在**内容之下**——
+ * 画在内容之上会把按钮文字与图标一起提亮洗白，白底浅色模式下尤其明显（顺序见
+ * [HazeGlassSurface] / [HazeGlassOutline]）。
+ *
+ * 强度为 0（未按下 / 无指尖）时直接早退，静止帧零成本；半径按 [glassSpotRadius]
+ * 随强度与松手扩散变化，松手后原地扩散熄灭。
+ */
+private fun DrawScope.drawGlassSpotlight(
+    shape: Shape,
+    center: Offset?,
+    lightColor: Color,
+    strength: Float,
+    spread: Float,
+) {
+    if (center == null || strength <= 0f || lightColor.alpha <= 0f) return
+    val peak = lightColor.alpha * HazeGlassSpotPeak * strength.coerceIn(0f, 1f)
+    if (peak <= 0f) return
+    drawPath(
+        path = shape.createOutline(size, layoutDirection, this).asPath(),
+        brush = Brush.radialGradient(
+            0f to lightColor.copy(alpha = peak),
+            HazeGlassSpotMidStop to lightColor.copy(alpha = peak * HazeGlassSpotMidRatio),
+            1f to Color.Transparent,
+            center = center,
+            radius = glassSpotRadius(size, strength, spread),
+        ),
+        blendMode = BlendMode.Plus,
+    )
 }
 
 private fun DrawScope.drawGlassEdgeStroke(shape: Shape, stroke: Float, brush: Brush, alpha: Float) {

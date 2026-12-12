@@ -86,6 +86,7 @@ import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
@@ -1184,6 +1185,8 @@ fun SheetPillButton(
     val pressInteraction = remember { MutableInteractionSource() }
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     val pillShape = glassPillShape(hazeState)
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）
+    val liquid = rememberLiquidGlassState(enabled = hazeState != null)
     Row(
         modifier = modifier
             // 玻璃模式换 Q弹按压放大（官方软弹簧果冻过冲 + 沿轮廓加色提亮）；
@@ -1192,6 +1195,8 @@ fun SheetPillButton(
                 interactionSource = pressInteraction,
                 shape = pillShape,
                 state = hazeState,
+                liquid = liquid,
+                enabled = enabled,
             )
             // 大柔影：高 shadowElevation 撑开模糊半径，低透明度阴影色压住存在感
             //（同设置页返回按钮的投影做法）
@@ -1209,6 +1214,10 @@ fun SheetPillButton(
                 containerColor = containerColor,
                 state = hazeState,
                 fallbackShape = pillShape,
+                // 指尖光斑：与按压放大共用同一颗 pressInteraction（绘制期读，不重组）
+                lightOrigin = { liquid.light },
+                spotStrength = { liquid.pressProgress },
+                spotSpread = { liquid.spotSpread },
             )
             .clickable(
                 interactionSource = pressInteraction,

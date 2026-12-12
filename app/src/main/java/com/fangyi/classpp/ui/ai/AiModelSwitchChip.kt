@@ -45,6 +45,7 @@ import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import dev.chrisbanes.haze.HazeState
 
 /** 胶囊高度：固定在输入栏上方头寸内，切换显示/隐藏不改变钉底槽总高度 */
@@ -182,6 +183,8 @@ private fun SwitchChip(
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     //（本胶囊无 clip，形状即轮廓，按压提亮与底材必须同形状）
     val pillShape = glassPillShape(glassState)
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）
+    val liquid = rememberLiquidGlassState(enabled = glassState != null)
     val contentColor = if (enabled) {
         MaterialTheme.colorScheme.onSurface
     } else {
@@ -207,12 +210,18 @@ private fun SwitchChip(
                     interactionSource = pressInteraction,
                     shape = pillShape,
                     state = glassState,
+                    liquid = liquid,
+                    enabled = enabled,
                 )
                 // 玻璃开关开启时由 Haze Glass 出底；无采样状态 / 开关关闭回退实心 surface
                 .glassSurface(
                     containerColor = MaterialTheme.colorScheme.surface,
                     state = glassState,
                     fallbackShape = pillShape,
+                    // 指尖光斑：与按压放大共用同一颗 pressInteraction（绘制期读，不重组）
+                    lightOrigin = { liquid.light },
+                    spotStrength = { liquid.pressProgress },
+                    spotSpread = { liquid.spotSpread },
                 )
                 .clickable(
                     interactionSource = pressInteraction,

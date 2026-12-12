@@ -74,6 +74,7 @@ import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.rememberOffsetOverscrollFactory
 import com.fangyi.freshui.motion.rubberBandHorizontalScroll
@@ -734,16 +735,23 @@ private fun Modifier.topBarPillMaterial(
 ): Modifier {
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     val pillShape = glassPillShape(hazeState)
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）
+    val liquid = rememberLiquidGlassState(enabled = hazeState != null)
     return glassPressFeedback(
         interactionSource = pressInteraction,
         shape = pillShape,
         state = hazeState,
+        liquid = liquid,
     )
         .topBarPillShadow(pillShape)
         .glassSurface(
             containerColor = containerColor,
             state = hazeState,
             fallbackShape = pillShape,
+            // 指尖光斑：与按压放大共用同一颗 pressInteraction（绘制期读，不重组）
+            lightOrigin = { liquid.light },
+            spotStrength = { liquid.pressProgress },
+            spotSpread = { liquid.spotSpread },
         )
 }
 

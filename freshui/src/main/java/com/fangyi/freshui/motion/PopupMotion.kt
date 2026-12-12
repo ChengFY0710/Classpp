@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -407,6 +408,11 @@ fun Modifier.popupMotionScale(
  * 行为），玻璃模式菜单卡依赖它，换壳时不能丢。
  * [blurStyle] 毛玻璃样式（[hazeCardStyle] 组合期构建，tint 读主题），调用方单独覆盖
  * 半径/染色时不影响其他玻璃卡。
+ *
+ * 指尖（液态）参数只在玻璃分支生效，且**只挂在 [HazeGlassOutline] 上**——卡面子层的
+ * 边光是 `Color.Transparent`，两边都画会叠出两份描边：`lightOrigin` 指尖位置
+ * （卡面 px）、`spotStrength` 光斑强度 0..1、`spotSpread` 松手扩散进度 0..1。
+ * 三者默认 null，静止态与既有观感一致。
  */
 @Composable
 fun PopupGlassCard(
@@ -422,6 +428,9 @@ fun PopupGlassCard(
     contentAlpha: () -> Float = { 1f },
     blurProgress: () -> Float = { 1f },
     propagateMinConstraints: Boolean = true,
+    lightOrigin: (() -> Offset)? = null,
+    spotStrength: (() -> Float)? = null,
+    spotSpread: (() -> Float)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
@@ -479,10 +488,14 @@ fun PopupGlassCard(
                     .glassMotionCompensation(blurScale),
                 edgeLightColor = Color.Transparent,
             )
-            // 描边不能留在补偿层内（1/s 反向缩放会丢掉卡壳的缩放），挂回随卡缩放的卡壳层
+            // 描边不能留在补偿层内（1/s 反向缩放会丢掉卡壳的缩放），挂回随卡缩放的卡壳层；
+            // 指尖光斑与指向指尖的边光同样画在这一层（卡面子层的边光是透明的）
             HazeGlassOutline(
                 shape = shape,
                 modifier = Modifier.matchParentSize(),
+                lightOrigin = lightOrigin,
+                spotStrength = spotStrength,
+                spotSpread = spotSpread,
             )
         }
         // 只淡内容：白底 + 毛玻璃壳在本组件内恒为满 alpha（整卡首尾淡入淡出由宿主缩放层统一做）

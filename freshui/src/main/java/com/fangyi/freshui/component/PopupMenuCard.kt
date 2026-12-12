@@ -53,7 +53,9 @@ import com.fangyi.freshui.R
 import com.fangyi.freshui.effect.HazeGlassCardBlurRadius
 import com.fangyi.freshui.effect.hazeCardStyle
 import com.fangyi.freshui.effect.hazeGlassStyle
+import com.fangyi.freshui.motion.LiquidGlassState
 import com.fangyi.freshui.motion.PopupGlassCard
+import com.fangyi.freshui.motion.liquidGlassGesture
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressSelectable
 import com.fangyi.freshui.theme.MenuShape
@@ -142,6 +144,10 @@ data class PopupMenuSection(
  * 单独调过的值）；null（如 @Preview）退化为不透明白卡。宿主
  * [com.fangyi.freshui.component.PopupMenuPopup]
  * 退场全程保持活采样（防护约定见其 KDoc 与 PopupActionGate），玻璃 / 毛玻璃不中途卸载。
+ *
+ * 指尖（液态）参数 [liquid]：传同一个 [LiquidGlassState] 即可——卡片玻璃层的边光指向、
+ * 指尖光斑、松手扩散由它驱动，手势（按下 / 拖动 / 抬起）挂在内容区、
+ * 不消费任何事件；只在玻璃分支生效。默认 null，静止态与既有观感一致。
  */
 @Composable
 fun PopupMenuCard(
@@ -157,6 +163,7 @@ fun PopupMenuCard(
     focusFirstItem: Boolean = false,
     maxHeight: Dp? = null,
     selectionMode: Boolean? = null,
+    liquid: LiquidGlassState? = null,
 ) {
     val glassEnabled = isGlassStyleEnabled()
     PopupGlassCard(
@@ -180,9 +187,16 @@ fun PopupMenuCard(
         blurScale = blurScale,
         contentAlpha = contentAlpha,
         blurProgress = blurProgress,
+        // 每个 lambda 都在绘制阶段才读状态（不重组）：指尖位置 / 光斑强度 / 松手扩散
+        lightOrigin = liquid?.let { state -> { state.light } },
+        spotStrength = liquid?.let { state -> { state.pressProgress } },
+        spotSpread = liquid?.let { state -> { state.spotSpread } },
     ) {
         PopupMenuContent(
             sections = sections,
+            // 手势挂在内容区：投影留白上的按下是「点外收起」，不该起液态；
+            // 只观察不消费，行点击 / 长按 / 滚动照常
+            modifier = Modifier.liquidGlassGesture(liquid, enabled = interactive),
             interactive = interactive,
             paneTitle = paneTitle,
             focusFirstItem = focusFirstItem,

@@ -56,6 +56,7 @@ import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.effect.HazeGlassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -326,12 +327,14 @@ private fun SettingsTopCircleButton(
     enabled: Boolean = true,
 ) {
     val press = remember { MutableInteractionSource() }
+    // 液态：按住时指尖亮起光斑、松手扩散（圆钮只上光斑，不做形变）
+    val liquid = rememberLiquidGlassState(enabled = hazeState != null)
     val feedbackModifier = if (enabled) {
         Modifier
             // 按压反馈接在柔影图层之前：缩放连投影一起放大。玻璃模式换官方 Q弹
             // 按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮）；非玻璃维持 pressFeedback
             //（封装见 effect/HazeGlass + motion）。放大两态同取 1.10（不随全局默认）
-            .glassPressFeedback(press, CircleShape, state = hazeState)
+            .glassPressFeedback(press, CircleShape, state = hazeState, liquid = liquid)
             .graphicsLayer {    // 圆钮投影
                 shape = CircleShape
                 clip = true
@@ -345,6 +348,10 @@ private fun SettingsTopCircleButton(
                 shape = HazeGlassPillShape,
                 containerColor = containerColor,
                 state = hazeState,
+                // 指尖光斑：与按压放大共用同一颗 press（绘制期读，不重组）
+                lightOrigin = { liquid.light },
+                spotStrength = { liquid.pressProgress },
+                spotSpread = { liquid.spotSpread },
             )
             .clickable(interactionSource = press, indication = null, onClick = onClick)
     } else {

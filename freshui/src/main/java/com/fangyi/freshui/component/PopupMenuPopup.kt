@@ -52,7 +52,9 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.fangyi.freshui.R
 import com.fangyi.freshui.component.LocalMenuOutsideTap
+import com.fangyi.freshui.motion.liquidGlassLayer
 import com.fangyi.freshui.motion.popupMotionScale
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.motion.rememberPopupMotion
 import com.fangyi.freshui.theme.CardShadowBottomPadding
 import com.fangyi.freshui.theme.CardShadowPadding
@@ -389,6 +391,13 @@ fun Modifier.menuScrollDismiss(signal: MenuScrollSignal): Modifier {
  * [hazeState] 下发给 [PopupMenuCard] 做毛玻璃（跨 Popup 窗口采样宿主页面 hazeSource），
  * null（如 @Preview、浮层内嵌宿主）退化为不透明白卡。
  *
+ * 指尖液态（玻璃卡才看得出来）：在场且展开期间挂一条只观察不消费的手势——按下鼓起、
+ * 拖动时整卡沿拖动方向轻微拉伸并跟手偏移（`tanh` 阻尼、上限 8dp）、玻璃边光指向指尖、
+ * 指尖处一颗加色光斑，松手带过冲弹回。位移与缩放都是绘制期变换，不参与 Popup 定位；
+ * 手势挂在卡片内容区，投影留白上的按下仍走「点外收起」。退场与收起当帧清零，不与
+ * 进出场缩放叠加。行点击、长按、方向键、点外收起、内部滚动均不受影响——内部滚动吃掉
+ * 位移时只跟手、不拉伸。
+ *
  * [focusable] 默认 true：弹层窗口接管焦点，返回键收起、点外部收起（focusable 窗口会消费
  * 外部触摸），并把首焦点落到第一个可用项、支持上下方向键。**它只影响弹层窗口焦点**：
  * 窗口失焦可能让系统收起 IME，但不会清除宿主的 Compose 焦点（输入框描边仍在），关闭弹层后
@@ -592,6 +601,11 @@ fun PopupMenuPopup(
     }
 
     val resolvedPaneTitle = paneTitle ?: stringResource(R.string.cd_popup_menu)
+    // 液态拖拽（按住鼓起 + 拖动拉伸 + 指尖光斑 + 松手回弹）：只在「在场且展开」时挂手势，
+    // 退场 / 收起的那一帧立即清零——它占独立图层，不与 popupMotionScale 的缩放抢同一个
+    // graphicsLayer（同层会互相覆盖，出现「边退边歪」）
+    val liquidEnabled = motion.shown && expanded
+    val liquid = rememberLiquidGlassState(enabled = liquidEnabled)
     // 投影留白圈的点按要用最新的收起回调（宿主 lambda 每次重组都可能换实例）
     val currentOnDismiss by rememberUpdatedState(onDismiss)
 
@@ -653,6 +667,9 @@ fun PopupMenuPopup(
                     selectionMode = selectionMode,
                     focusFirstItem = focusable,
                     maxHeight = maxMenuHeight,
+                    // 指尖液态：玻璃层的边光指向 / 光斑 / 松手扩散由这个状态驱动，
+                    // 手势挂在卡片内容区（见 PopupMenuCard），投影留白不参与
+                    liquid = liquid,
                     // 投影留白垫在卡外（裁切线 = Popup 窗口边缘，留白多大柔影就有多少活动空间）：
                     // 左右上 16dp、底部 48dp——光源在上投影向下坠得最远（WeekPicker 同款配方，
                     // 留白取值不同：周数弹窗顶部 50dp、左右按屏宽封顶、底部 60dp）；
@@ -667,6 +684,9 @@ fun PopupMenuPopup(
                                 false
                             }
                         }
+                        // 液态变形层：在投影留白之外（padding 之前）、进出场缩放图层之外，
+                        // 整卡（含柔影）一起变形；位移是绘制期变换，不参与定位
+                        .liquidGlassLayer(liquid, enabled = liquidEnabled)
                         .popupMotionScale(
                             motion,
                             origin = { size ->

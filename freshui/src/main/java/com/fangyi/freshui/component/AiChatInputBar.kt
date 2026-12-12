@@ -63,6 +63,7 @@ import com.fangyi.freshui.component.fieldTapHotZone
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.ChatImageShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
@@ -205,6 +206,8 @@ fun AiChatInputBar(
     var menuDismissedAtMillis by remember { mutableLongStateOf(0L) }
     val interactionSource = remember { MutableInteractionSource() }
     val sendInteractionSource = remember { MutableInteractionSource() }
+    // 液态：发送钮的指尖光斑（按钮只上光斑，不做形变）。无采样状态时恒为无效果值
+    val sendLiquid = rememberLiquidGlassState(enabled = hazeState != null)
     // 整行热区的聚焦目标：输入卡内距 / 留白点下去都落到本输入框
     val tapFocusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -494,6 +497,8 @@ fun AiChatInputBar(
                     shape = CircleShape,
                     state = hazeState,
                     pressedScale = SendPressScale,
+                    liquid = sendLiquid,
+                    enabled = actionEnabled,
                 )
                 .glassSurface(
                     // 方形球钮：50 档胶囊形状即正圆（方形无连续曲率拟合余量）
@@ -504,6 +509,10 @@ fun AiChatInputBar(
                         MaterialTheme.colorScheme.surface
                     },
                     state = hazeState,
+                    // 指尖光斑：与按压放大共用同一颗 sendInteractionSource
+                    lightOrigin = { sendLiquid.light },
+                    spotStrength = { sendLiquid.pressProgress },
+                    spotSpread = { sendLiquid.spotSpread },
                 )
                 .clickable(
                     interactionSource = sendInteractionSource,

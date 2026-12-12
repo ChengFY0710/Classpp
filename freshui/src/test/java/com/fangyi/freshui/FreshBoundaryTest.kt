@@ -173,6 +173,58 @@ class FreshBoundaryTest {
         )
     }
 
+    /**
+     * 命名守卫：实现代码零外部出处痕迹。玻璃面液态拖拽的动效骨架参考过外部工程，出处只
+     * 留在文档里（`docs` 与 `.mimocode` 的计划 / 排查记录）；源码里的符号名、KDoc 与注释
+     * 一律只描述行为——顺手抄来的名字会让后来者误以为本项目依赖那个库。
+     *
+     * 扫描面是库与宿主的 `src/main`：文档与测试（含本方法自带的正则）不算违规。
+     * `HyperOS` / `MIUI` 这类平台名不在扫描面内，那些是设备事实，不是参考来源。
+     */
+    @Test
+    fun implementationCarriesNoExternalAttribution() {
+        val banned = Regex(
+            "(?i)nexio|haooz|softglass|glassdrag|computedragtransform|" +
+                "interactivehighlight|inspectdraggestures",
+        )
+        val hostRoot = locateHostRoot()
+        val hostFiles = hostRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .sortedBy { it.path }
+            .toList()
+        val violations = (libFiles + hostFiles).flatMap { file ->
+            file.readLines(Charsets.UTF_8).mapIndexedNotNull { index, line ->
+                val match = banned.find(line) ?: return@mapIndexedNotNull null
+                "${file.relativeToHostOrLib(hostRoot)}:${index + 1}: ${match.value} -> ${line.trim()}"
+            }
+        }
+        assertTrue(
+            "命名守卫失败：源码里出现外部工程的名称 / 符号名，出处只允许留在文档里。" +
+                "改注释与符号名（不是参数值，数值来自行为标定）：\n" +
+                violations.joinToString("\n"),
+            violations.isEmpty(),
+        )
+    }
+
+    /** 报错路径优先按宿主根相对、否则按库根相对 */
+    private fun File.relativeToHostOrLib(hostRoot: File): String {
+        val root = listOf(hostRoot, libRoot).firstOrNull { isUnder(it) }
+            ?: return invariantSeparatorsPath
+        return relativeTo(root).invariantSeparatorsPath
+    }
+
+    /** 宿主源码根（`app/src/main/java`），与库根同一套「模块目录 / 仓库根」双候选 */
+    private fun locateHostRoot(): File {
+        val candidates = listOf(
+            "app/src/main/java",
+            "../app/src/main/java",
+            "../../app/src/main/java",
+        )
+        return candidates.map(::File)
+            .firstOrNull { File(it, hostPackagePrefix.replace('.', '/')).isDirectory }
+            ?: error("Cannot locate :app source root from ${File(".").absolutePath}")
+    }
+
     /** 剥离块注释与行注释，保留换行与行号（块注释按行替换为空白）。 */
     private fun String.stripComments(): String {
         val noBlock = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL).replace(this) { match ->

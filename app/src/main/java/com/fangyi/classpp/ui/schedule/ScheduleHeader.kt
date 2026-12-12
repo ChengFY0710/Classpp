@@ -98,6 +98,7 @@ import com.fangyi.freshui.motion.PageOverlayTransitionState
 import com.fangyi.freshui.motion.PopupGlassCard
 import com.fangyi.freshui.motion.popupMotionScale
 import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.motion.rememberPopupMotion
 import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.transitionFreeze
@@ -974,6 +975,9 @@ private fun WeekPill(
         }
         // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
         val pillShape = glassPillShape(hazeState)
+        // 液态：按住时光斑亮在指尖、松手扩散（按钮类只上光斑，不做形变——尺寸小，
+        // 形变会读作抖动）。玻璃关闭时状态恒为无效果值
+        val liquid = rememberLiquidGlassState(enabled = useGlass)
         // 胶囊 = 按压反馈 + 柔影 + 手势 + 内容；底材单独拆成底层子 Box——玻璃要随
         // blurProgress 淡入，只有独立子图层才能只淡玻璃底、不牵连文字内容
         //（graphicsLayer 若放在同一链上，alpha 会连子内容一起淡掉）
@@ -987,6 +991,7 @@ private fun WeekPill(
                     interactionSource = pressInteraction,
                     shape = pillShape,
                     state = hazeState,
+                    liquid = liquid,
                 )
                 // 投影随模糊进度长出；graphicsLayer 在 draw 阶段读进度 State，不引发重组
                 .graphicsLayer {
@@ -1028,6 +1033,10 @@ private fun WeekPill(
                                     // 简约高级为 background）：不补则玻璃整块透明、染色不可见
                                     baseColor = pillBackground,
                                     fallbackShape = pillShape,
+                                    // 指尖光斑：位置与强度都从同一颗按压源来（绘制期读）
+                                    lightOrigin = { liquid.light },
+                                    spotStrength = { liquid.pressProgress },
+                                    spotSpread = { liquid.spotSpread },
                                 )
                         } else {
                             Modifier
