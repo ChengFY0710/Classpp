@@ -17,6 +17,12 @@ import dev.chrisbanes.haze.HazeState
  * [state] 与底材 [com.fangyi.freshui.effect.glassSurface] 的 state 参数同源传入：
  * 两者门控口径一致，不会出现「玻璃底 + 实心按压」或反过来的混搭。
  *
+ * 玻璃分支的按压语义见 [pressScale]：指尖滑出玻璃边界但未松手时保持放大，真正抬手
+ * 才回弹——照 `PressInteraction.Cancel` 立即回弹会读作「按着按着按钮自己缩了」。
+ * 与指尖高光（[liquid]）的跟手口径一致：手指还在屏上，按压就还在。该行为**只在玻璃
+ * 分支开启**（[pressScale] 的 `holdOutsideBounds` 只在这里传 true）：玻璃材质关闭后
+ * 走 [pressFeedback]，`Cancel` 一律立即回弹，手感与改动前完全一致。
+ *
  * [liquid]（可选）：给按钮 / 胶囊挂一条**只观察不消费**的手势（[liquidGlassGesture]，
  * `deform = false`）——按住时逐帧报告指尖位置，边光与光斑因此真正跟手；按钮不做形变
  * （尺寸小、周围没有留白，位移会被容器裁或压到邻粒），所以只取位置与按压进度，
@@ -58,6 +64,9 @@ fun Modifier.glassPressFeedback(
                     interactionSource = interactionSource,
                     shape = shape,
                     pressedScale = pressedScale,
+                    // 按住滑出边界仍保持放大：只属玻璃材质，非玻璃分支（pressFeedback）
+                    // 保持原行为
+                    holdOutsideBounds = true,
                 )
             } else {
                 Modifier.pressFeedback(
