@@ -50,3 +50,6 @@ __pycache__/
 # baselineprofile 模块的构建产物（该目录下仅有 build/，无纳入构建的模块源码）
 /baselineprofile/build/
 
+# IDE 搁置区（shelve）产物：checkout 时自动暂存的补丁，随操作逐次生成，不入库
+/.idea/shelf/
+

@@ -32,8 +32,8 @@ window.__I18N__ = {
     'hero.shotTodo2': 'To-do list screen',
 
     'design.k': 'Design',
-    'design.h': 'Every detail is adjustable',
-    'design.lead': 'Colour, appearance, background and card style, mix them your way',
+    'design.h': 'Clean and comfortable, efficient and coherent',
+    'design.lead': 'A system-level app aesthetic, extremely simple and efficient',
     'design.theme': 'Accent',
     'design.aBlue': 'Blue',
     'design.aXmu': 'XMU Blue',
