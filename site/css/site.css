@@ -205,7 +205,9 @@
   .swatch,
   .swatch::after,
   .chapter-rail a,
-  .live-progress {
+  .live-progress,
+  .showcase-dots,
+  .showcase-dot {
     corner-shape: round;
   }
 }
@@ -880,31 +882,9 @@ button {
 .showcase {
   --showcase-card-w: clamp(272px, 64vw, 820px);
   --showcase-btn-size: clamp(44px, calc(var(--showcase-card-w) * .06), 56px);
-  margin-block-start: clamp(56px, 7vw, 88px);
-  padding-block: clamp(64px, 7vw, 96px);
+  margin-block-start: clamp(40px, 5vw, 64px);
+  padding-block: clamp(44px, 5vw, 72px);
   background: var(--bg-elev);
-}
-
-/* 桌面端吸顶翻页：纵向滚动按 1:1 推着卡片横移，行程由 app.js 写进展示区后的占位元素高度 */
-.showcase.is-pinned {
-  --showcase-card-w: clamp(272px, min(64vw, (100vh - 340px) * 1.6), 880px);
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 100vh;
-}
-
-/* 整组上移「标题行高 + 间距」的一半：标题与卡片间距不变，只改内容与视窗上下间距，让卡片内容落在垂直中心 */
-.showcase.is-pinned .showcase-head,
-.showcase.is-pinned .showcase-track {
-  translate: 0 calc(var(--showcase-lift, 0px) * -1);
-}
-
-.showcase.is-pinned .showcase-track {
-  margin-block-start: 40px;
-  scroll-snap-type: none;
 }
 
 .showcase-head {
@@ -999,6 +979,66 @@ button {
   opacity: .6;
   cursor: default;
   transform: none;
+}
+
+/* 分页指示器：由 app.js 按卡片数生成，挂在展示区末尾。
+   sticky 让它在展示区内顶住视口底部，滚出展示区后跟着页面一起走 */
+.showcase-dots {
+  --dot: 8px;
+  --dot-active: 48px;
+  --dot-gap: 13px;
+  --dots-pad-y: 24px;
+  --dots-pad-x: 21px;
+  position: sticky;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: var(--dot-gap);
+  width: max-content;
+  margin: clamp(20px, 2.6vw, 32px) auto 0;
+  padding: var(--dots-pad-y) var(--dots-pad-x);
+  border-radius: var(--r-pill);
+  background: var(--bg-soft);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(16px);
+  transition: opacity .32s var(--ease), transform .32s var(--ease-out), visibility 0s linear .32s;
+}
+
+.showcase-dots.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+/* 非当前项是小圆球，当前项拉长成胶囊 */
+.showcase-dot {
+  position: relative;
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--text-2);
+  cursor: pointer;
+  transition: width .32s var(--ease), background-color .2s var(--ease);
+}
+
+/* 圆点只有 8px，用透明外扩把可点区域撑到 24px 以上 */
+.showcase-dot::before {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+
+.showcase-dot[aria-current="true"] {
+  width: var(--dot-active);
+  background: var(--accent);
 }
 
 /* ===== 功能板块 ===== */
@@ -1379,6 +1419,11 @@ html.no-reveal [data-reveal] {
   }
 
   .site-nav {
+    transition: none;
+  }
+
+  .showcase-dots,
+  .showcase-dot {
     transition: none;
   }
 }

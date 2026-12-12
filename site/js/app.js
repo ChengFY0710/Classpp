@@ -41,6 +41,7 @@
   }, []);
 
   var langToggle = document.getElementById('lang-toggle');
+  var langHooks = [];
 
   function applyLang(next) {
     lang = next === 'en' ? 'en' : 'zh';
@@ -53,6 +54,10 @@
     attrNodes.forEach(function (pair) {
       var value = (lang === 'en' && dict[pair.key]) || pair.zh;
       if (value !== null) pair.el.setAttribute(pair.attr, value);
+    });
+
+    langHooks.forEach(function (hook) {
+      hook();
     });
 
     if (langToggle) {
@@ -220,17 +225,34 @@
   /* ===== 横向展示区 ===== */
 
   var showcaseBands = Array.prototype.slice.call(document.querySelectorAll('.showcase'));
-  var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var dotBars = [];
 
   showcaseBands.forEach(function (band) {
     var track = band.querySelector('.showcase-track');
-    var spacer = band.nextElementSibling;
     var buttons = Array.prototype.slice.call(band.querySelectorAll('[data-showcase]'));
-    if (!track || !spacer) return;
+    if (!track) return;
 
-    var pinned = false;
-    var travel = 0;
+    var cards = Array.prototype.slice.call(track.querySelectorAll('.showcase-card'));
+
+    /* 指示器挂在展示区末尾：sticky 让它在展示区内顶住视口底部，滚出展示区后跟着页面走 */
+    var dots = document.createElement('div');
+    dots.className = 'showcase-dots';
+    dots.setAttribute('role', 'group');
+
+    var dotButtons = cards.map(function (card, index) {
+      var dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'showcase-dot';
+      dot.dataset.index = String(index);
+      dots.appendChild(dot);
+      return dot;
+    });
+
+    band.appendChild(dots);
+    dotBars.push({ band: band, dots: dots });
+
+    var step = 0;
 
     var cardStep = function () {
       var card = track.querySelector('.showcase-card');
@@ -238,6 +260,18 @@
       var gap = parseFloat(window.getComputedStyle(track).columnGap) || 0;
       return card.getBoundingClientRect().width + gap;
     };
+
+    /* 圆点文案取卡片标题，语言切换后重新同步 */
+    var syncDotLabels = function () {
+      dots.setAttribute('aria-label', track.getAttribute('aria-label') || '');
+      dotButtons.forEach(function (dot, index) {
+        var title = cards[index].querySelector('h4');
+        dot.setAttribute('aria-label', title ? title.textContent : String(index + 1));
+      });
+    };
+
+    langHooks.push(syncDotLabels);
+    syncDotLabels();
 
     var sync = function () {
       var max = track.scrollWidth - track.clientWidth;
@@ -247,77 +281,70 @@
       buttons.forEach(function (button) {
         button.disabled = Number(button.dataset.showcase) < 0 ? atStart : atEnd;
       });
+
+      var active = Math.min(Math.max(Math.round(track.scrollLeft / (step || 1)), 0), dotButtons.length - 1);
+      dotButtons.forEach(function (dot, index) {
+        if (index === active) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
+      });
     };
 
-    /* 吸顶期间：展示区静态顶边越过视口顶多少，轨道就横移多少，到行程走完后自然放行 */
-    var update = function () {
-      if (!pinned) return;
-      var startY = spacer.getBoundingClientRect().top + window.scrollY - band.offsetHeight;
-      track.scrollLeft = Math.min(Math.max(window.scrollY - startY, 0), travel);
+    var goTo = function (index) {
+      var unit = cardStep();
+      var target = Math.min(Math.max(index, 0) * unit, Math.max(track.scrollWidth - track.clientWidth, 0));
+      track.scrollTo({ left: target, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
     };
 
     var layout = function () {
-      pinned = finePointer.matches;
-      band.classList.toggle('is-pinned', pinned);
-
-      if (!pinned) {
-        spacer.style.height = '';
-        band.style.removeProperty('--showcase-lift');
-        sync();
-        return;
-      }
-
-      travel = Math.max(track.scrollWidth - track.clientWidth, 0);
-      spacer.style.height = travel + 'px';
-
-      /* 整组上移半个「标题行高 + 间距」再回退 28px：标题位置不变，卡片内容略低于视口垂直中心 */
-      var head = band.querySelector('.showcase-head');
-      var gap = parseFloat(window.getComputedStyle(track).marginBlockStart) || 0;
-      var lift = (head ? head.offsetHeight + gap : 0) / 2 - 28;
-      band.style.setProperty('--showcase-lift', lift + 'px');
-
-      update();
+      step = cardStep();
       sync();
     };
 
     buttons.forEach(function (button) {
       button.addEventListener('click', function () {
+        /* 按卡片序号定位，而不是相对当前位置加减一步：
+           横向停在两张之间时，相对位移会把落点带到两张中间 */
         var dir = Number(button.dataset.showcase) < 0 ? -1 : 1;
-        var unit = cardStep();
-        var behavior = reduceMotion.matches ? 'auto' : 'smooth';
+        var pos = track.scrollLeft / cardStep();
+        goTo(dir > 0 ? Math.floor(pos + 0.001) + 1 : Math.ceil(pos - 0.001) - 1);
+      });
+    });
 
-        if (!pinned) {
-          /* 按卡片序号定位，而不是相对当前位置加减一步：
-             横向停在两张之间时，相对位移会把落点带到两张中间 */
-          var pos = track.scrollLeft / unit;
-          var index = dir > 0 ? Math.floor(pos + 0.001) + 1 : Math.ceil(pos - 0.001) - 1;
-          track.scrollTo({ left: Math.max(index, 0) * unit, behavior: behavior });
-          return;
-        }
-
-        /* 同理：先把当前纵向进度换算成卡片序号，再定位到相邻那一张，最后夹在吸顶行程内 */
-        var startY = spacer.getBoundingClientRect().top + window.scrollY - band.offsetHeight;
-        var at = (window.scrollY - startY) / unit;
-        var next = dir > 0 ? Math.floor(at + 0.001) + 1 : Math.ceil(at - 0.001) - 1;
-        var target = Math.min(Math.max(next * unit, 0), travel);
-        navHoldUntil = Date.now() + 1200;
-        window.scrollTo({ top: startY + target, behavior: behavior });
+    dotButtons.forEach(function (dot) {
+      dot.addEventListener('click', function () {
+        goTo(Number(dot.dataset.index));
       });
     });
 
     track.addEventListener('scroll', sync, { passive: true });
-    window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', layout);
-    if (finePointer.addEventListener) finePointer.addEventListener('change', layout);
 
     layout();
   });
+
+  /* 展示区顶边滚到视口中线时指示器弹出；位置交给 sticky，不做 JS 跟随 */
+  var dotsTicking = false;
+
+  var updateDots = function () {
+    dotsTicking = false;
+    var trigger = window.innerHeight * 0.5;
+    dotBars.forEach(function (item) {
+      item.dots.classList.toggle('is-shown', item.band.getBoundingClientRect().top <= trigger);
+    });
+  };
+
+  window.addEventListener('scroll', function () {
+    if (dotsTicking) return;
+    dotsTicking = true;
+    window.requestAnimationFrame(updateDots);
+  }, { passive: true });
+  window.addEventListener('resize', updateDots);
+  updateDots();
 
   /* ===== 导航：向下收起，向上出现 ===== */
 
   var navLastY = window.scrollY;
   var navTicking = false;
-  var navHoldUntil = 0;
 
   var updateNav = function () {
     navTicking = false;
@@ -327,9 +354,6 @@
     var delta = y - navLastY;
     if (Math.abs(delta) < 6) return;
     navLastY = y;
-
-    /* 箭头翻页触发的程序滚动不算用户上滑，保持顶栏当前显隐 */
-    if (Date.now() < navHoldUntil) return;
 
     var keepVisible = y <= 52 || siteNav.classList.contains('is-open') || siteNav.contains(document.activeElement);
     siteNav.classList.toggle('is-hidden', delta > 0 && !keepVisible);
