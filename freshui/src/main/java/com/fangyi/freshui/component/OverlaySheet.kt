@@ -85,6 +85,7 @@ import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
+import com.fangyi.freshui.effect.glassTopEdgeLight
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.isGlassStyleEnabled
@@ -231,6 +232,12 @@ val LocalOverlayTopBarBlur = staticCompositionLocalOf { false }
  * 遮罩，顶段不透明、底缘按 smoothstep 平滑渐隐（[TopBarFadeHeight]）；开启且本浮层参与 Haze 时 = 原来的
  * 渐变磨砂（不透明兜底 + hazeBlur，与设置页顶栏同规格）。滚动内容从顶栏下滚过时柔和
  * 淡出/模糊，由 Surface 的 shape clip 收敛在圆角内，不溢出卡片。
+ *
+ * 卡片顶边还叠一层「顶缘光束」（[com.fangyi.freshui.effect.glassTopEdgeLight]）：复用
+ * 玻璃边光的加色描边（窄亮线 + 宽软晕、光色同玻璃染纱向白混合），中心最亮、整条顶边都有
+ * 光、两端沿 36dp 圆角散尽，读作一束光打在浮层顶边上。它是卡片里**最后**一张子层
+ * （顶栏顶段不透明，画在顶栏之下会被整段盖掉），空内容、无指针输入，不影响顶栏按钮的
+ * 点击与下拉手势。
  *
  * 进出场与拖拽关闭由组件自己完成：
  * - 挂载即入场：从屏幕底部滑入（起步即快、长尾缓收，ui.motion 的 Motion.Overlay），
@@ -959,6 +966,17 @@ fun OverlaySheet(
                                     }
                                 }
                             }
+                            // 顶缘光束：把玻璃边光的观感搬到卡片顶边（见 effect 的
+                            // glassTopEdgeLight）——加色、光色由玻璃染纱向白混合、窄亮线 + 宽软晕，
+                            // 中心最亮、整条顶边都有光，两端沿 36dp 圆角的弧线散尽，读作「一束光
+                            // 打在浮层顶边上」。必须是本层最后一张卡片子层：顶栏顶段是不透明底色
+                            // （渐变遮罩 / 磨砂兜底），画在顶栏之下会被整段盖掉。空内容、
+                            // 无指针输入，不参与命中测试，压在顶栏胶囊之外的那一截也不挡点击。
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .glassTopEdgeLight(shape = SheetShape),
+                            )
                         }
                     }
                 }

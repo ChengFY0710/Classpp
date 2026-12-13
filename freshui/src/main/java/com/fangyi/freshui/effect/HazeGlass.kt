@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
@@ -35,6 +36,7 @@ import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
+import kotlin.math.abs
 import kotlin.math.min
 
 /**
@@ -427,6 +429,204 @@ fun Modifier.glassSurface(
             spotStrength = spotStrength,
             spotSpread = spotSpread,
         )
+}
+
+/**
+ * 浮层顶缘光束：把玻璃边光的**观感**搬到一片不透明卡面的顶边上——
+ * [com.fangyi.freshui.component.OverlaySheet] 的卡片顶边是它唯一的宿主。
+ *
+ * 与玻璃边光同源的三件事：`BlendMode.Plus` 加色、光色由玻璃染纱向白色混合
+ * （[defaultGlassEdgeLightColor]：浅色白 / 深色灰）、「窄亮线 + 宽软晕」的多层描边。
+ * 不同的两件事：
+ * - **只画顶缘**：[shape] 的内缘描边按高度裁掉，圆角以下不画；
+ * - **横向是「一束光」**：中心最亮、整条顶边都有光，两端在 [cornerFadeWidth] 内沿圆角
+ *   隐没（剖面见 [sheetTopEdgeLightFalloff]）——所以光会**一直铺到圆角上**：圆角处的
+ *   横向位置 x 随弧线下降而变小，浓度随之掉到 0，裁剪高度上那 0 出头的一截本来就看不见，
+ *   不会留下断口。读作一束光打在卡片顶边、沿两侧圆角散下去。
+ *
+ * 浓度按卡面的**加色余量**定（见 [sheetTopEdgeLightAlpha]）：加色最多把像素推到纯白，
+ * 浅色卡面（`colorScheme.background` 已接近白）只剩几个百分点的余量、深色卡面几乎全余量，
+ * 所以同一套配方浅色下是一条细亮边、深色下才读得出柔和光晕——与玻璃边光的深浅表现同源。
+ *
+ * 本层没有材质、没有内容：形状路径在 [drawWithCache] 里只建一次，尺寸变化（缩放补偿 /
+ * 弹出生长）才重建。宿主把它挂成**最后**一层铺满卡片（`matchParentSize`）——顶栏顶段是
+ * 不透明底色（渐变遮罩 / 磨砂兜底），画在顶栏下面会被整段盖掉。
+ *
+ * [cornerFadeWidth] 是「两端沿圆角隐没」的宽度，默认取 [com.fangyi.freshui.theme.SheetShape]
+ * 顶角半径的 2/3（见 [SheetTopEdgeLightCornerFadeWidth]）。它不能比想照亮的弧长还窄：
+ * 圆角末端的横向浓度掉不到 0，裁剪高度就会把亮线切断，留下硬断口。
+ *
+ * [intensity] 是总浓度系数（1 = 令牌原样，0 = 不画、连路径都不建）。
+ */
+@Composable
+fun Modifier.glassTopEdgeLight(
+    shape: Shape,
+    color: Color = defaultGlassEdgeLightColor(MaterialTheme.freshColors.glassTint),
+    cornerFadeWidth: Dp = SheetTopEdgeLightCornerFadeWidth,
+    intensity: Float = 1f,
+): Modifier {
+    val background = MaterialTheme.colorScheme.background
+    val peak = sheetTopEdgeLightAlpha(
+        background = background,
+        lightAlpha = color.alpha * intensity.coerceIn(0f, 1f),
+    )
+    if (peak <= 0f) return this
+    val light = color.copy(alpha = peak)
+    return drawWithCache {
+        val bands = glassTopEdgeLightBands(shape, size, layoutDirection, this)
+        val fadePx = with(this) { cornerFadeWidth.toPx() }
+        val stops = glassTopEdgeLightStops(light, size.width, fadePx)
+        onDrawBehind {
+            if (bands.bands.isEmpty() || size.width <= 0f) return@onDrawBehind
+            // 只画顶缘：按高度裁剪，左右直边（小圆角形状才有）也落在横向 0 浓度处、看不见
+            clipRect(right = size.width, bottom = bands.clipHeight) {
+                val brush = Brush.horizontalGradient(
+                    colorStops = stops,
+                    startX = 0f,
+                    endX = size.width,
+                )
+                bands.bands.forEach { band ->
+                    drawGlassEdgeStroke(band.path, band.width, brush, alpha = band.scale)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 顶缘光束五层描边的深度（从卡缘往里量）：最里面 1dp 亮线 + 3 / 7 / 15 / 28dp 软晕。
+ * 层数越多纵向衰减越像渐变（少一层就能看出硬折线，深色卡面上尤其明显）；
+ * 最外一层 28dp 决定「光铺开多宽」——再往里加一层意义不大（浮层顶栏 78dp，
+ * 30dp 之后浓度只剩百分之几，肉眼已经收干净了）。
+ */
+private val SheetTopEdgeLightDepths: List<Dp> = listOf(1.dp, 3.dp, 7.dp, 15.dp, 28.dp)
+
+/**
+ * 顶缘光束的纵向剖面（与 [SheetTopEdgeLightDepths] 同序的**累计**浓度）：第 k 层的
+ * 实际浓度 = 本层 − 下一层，五层加色叠起来就是一条从卡缘往外衰减的柔光。
+ * 峰值 1.0 落在最里面那条 1dp 亮线上。
+ */
+private val SheetTopEdgeLightProfile: List<Float> =
+    listOf(1f, 0.50f, 0.24f, 0.10f, 0.035f)
+
+/** 横向剖面的采样段数：曲线折点够密就看不出接缝（同顶栏渐变遮罩的做法）。 */
+private const val SheetTopEdgeLightStopCount = 48
+
+/**
+ * 「两端沿圆角隐没」段（[glassTopEdgeLight] 的 `cornerFadeWidth`）的默认宽度：取
+ * [com.fangyi.freshui.theme.SheetShape] 顶角半径 36dp 的 2/3。
+ *
+ * 为什么不是整个半径：横向位置与弧长的关系不是线性的（`x = R(1 − sinθ)`），弧一半走到
+ * θ=45° 时 x 才 0.29R。段宽取一整个半径，圆角就只在开头 1/3 弧长上亮一下、中段只剩一成；
+ * 取 2/3 半径则整条平直顶边都是满浓度，弧上的中段还有三到四成，读得出「光沿圆角散下去」。
+ * 再窄（< 半径 1/2）圆角末端会掉得太急、读作断口。
+ */
+private val SheetTopEdgeLightCornerFadeWidth: Dp = 24.dp
+
+/**
+ * 横向剖面的「谷底」：两端（圆角处）至少保留多少比例。0 = 圆角完全暗掉（旧观感），
+ * 0.42 = 光铺满整条顶边、沿圆角散下去，仍能读出一束光的中心更亮（中心 : 圆角 ≈ 1 : 0.42）。
+ */
+private const val SheetTopEdgeLightBeamFloor = 0.42f
+
+/** 加色余量 → 浓度的增益：浅色卡面余量 ~4% 时顶到下限，深色卡面顶到上限。 */
+private const val SheetTopEdgeLightHeadroomGain = 1.6f
+
+/** 浓度下限：再暗也要留一条能读出来的亮边（浅色卡面就到这一档）。 */
+private const val SheetTopEdgeLightPeakMin = 0.08f
+
+/** 浓度上限：深色卡面几乎全余量，压到这一档免得顶缘糊成一条白条。 */
+private const val SheetTopEdgeLightPeakMax = 0.85f
+
+/**
+ * 顶缘光束的峰值浓度：加色（`BlendMode.Plus`）最多把像素推到纯白，能加多少取决于卡面
+ * 还剩多少余量——浅色 `background` 已经接近白（余量只有几个百分点），深色几乎全余量。
+ * 所以按 [sRGBLuminance] 求余量再换算浓度：同一个配方在浅色下是细亮边、深色下是柔光晕，
+ * 不必为深浅各写一套（与 `isDarkTheme` 手动挑色不同，这里算的是物理上的可加空间）。
+ */
+private fun sheetTopEdgeLightAlpha(background: Color, lightAlpha: Float): Float {
+    if (lightAlpha <= 0f) return 0f
+    val headroom = (1f - background.sRGBLuminance()).coerceIn(0f, 1f)
+    val gain = (headroom * SheetTopEdgeLightHeadroomGain)
+        .coerceIn(SheetTopEdgeLightPeakMin, SheetTopEdgeLightPeakMax)
+    return lightAlpha * gain
+}
+
+/** 三通道加权亮度（0..1，sRGB 空间）：加色在 sRGB 里截断，余量也按同一空间算。 */
+private fun Color.sRGBLuminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+
+/**
+ * 横向剖面（纯函数，便于单测）：`t = 0 / 1` 是顶边的两端、`t = 0.5` 是正中，
+ * [fadeRatio] 是「隐没段」占全宽的比例（= 段宽 / 卡宽，默认段宽取顶角半径的 2/3）。两段相乘：
+ * - **两端隐没**：`smoothstep(t / fadeRatio)` × 端侧镜像，在 `t = 0` 处恰好为 0、到
+ *   `t = fadeRatio` 处爬到 1。圆角处的横向位置随弧线下降而变小，浓度就跟着这条曲线
+ *   自然掉到 0——光因此能一直铺到圆角上，又不会在裁剪高度上留下断口；
+ * - **中心亮起来**：`谷底 [SheetTopEdgeLightBeamFloor] + (1 − 谷底) × (1 − u²)²`
+ *   （`u = |2t − 1|`），中心平顶、两端斜率归零，读作一束光而不是一条等亮的边。
+ *
+ * 两段都在两端导数归零，加色叠在卡面上不会读出折线（Mach band）。
+ */
+internal fun sheetTopEdgeLightFalloff(t: Float, fadeRatio: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    val fade = fadeRatio.coerceIn(1e-3f, 0.5f)
+    val edge = smoothStep(x / fade) * smoothStep((1f - x) / fade)
+    val u = abs(2f * x - 1f)
+    val k = 1f - u * u
+    val beam = SheetTopEdgeLightBeamFloor + (1f - SheetTopEdgeLightBeamFloor) * k * k
+    return edge * beam
+}
+
+/** 两端导数为 0 的平滑插值（0..1 输入，越界钳住）。 */
+private fun smoothStep(t: Float): Float {
+    val c = t.coerceIn(0f, 1f)
+    return c * c * (3f - 2f * c)
+}
+
+/**
+ * 横向剖面的色标：浓度按 [sheetTopEdgeLightFalloff] 取，RGB 保持光色不变（只降 alpha）。
+ * [fadePx] 是两端隐没段宽度（px），换算成比例后与 [width] 无关地作用于每个采样点。
+ */
+private fun glassTopEdgeLightStops(
+    lightColor: Color,
+    width: Float,
+    fadePx: Float,
+): Array<Pair<Float, Color>> {
+    val fadeRatio = if (width > 0f) fadePx / width else 0.5f
+    return Array(SheetTopEdgeLightStopCount + 1) { index ->
+        val t = index / SheetTopEdgeLightStopCount.toFloat()
+        t to lightColor.copy(alpha = lightColor.alpha * sheetTopEdgeLightFalloff(t, fadeRatio))
+    }
+}
+
+/** 顶缘光束的一层描边：[path] 是已内缩到 [width] 的轮廓，[scale] 是本层占峰值的比例。 */
+private class GlassTopEdgeLightBand(val path: Path, val width: Float, val scale: Float)
+
+/**
+ * 顶缘光束的缓存几何：[clipHeight] 是裁剪高度（最外那层软晕的深度），描边只在这个高度内
+ * 才有意义；[bands] 按深度从内到外排列，各自的浓度是纵向剖面相邻两档之差。
+ */
+private class GlassTopEdgeLightBands(
+    val clipHeight: Float,
+    val bands: List<GlassTopEdgeLightBand>,
+)
+
+/** 构建 [GlassTopEdgeLightBands]（只在缓存失效时调用）。 */
+private fun glassTopEdgeLightBands(
+    shape: Shape,
+    size: Size,
+    layoutDirection: LayoutDirection,
+    density: Density,
+): GlassTopEdgeLightBands {
+    val depths = SheetTopEdgeLightDepths.map { width -> with(density) { width.toPx() } }
+    val bands = depths.mapIndexedNotNull { index, width ->
+        val scale = SheetTopEdgeLightProfile[index] -
+            (SheetTopEdgeLightProfile.getOrNull(index + 1) ?: 0f)
+        if (scale <= 0f) return@mapIndexedNotNull null
+        val path = insetOutlinePath(shape, size, width, layoutDirection, density)
+            ?: return@mapIndexedNotNull null
+        GlassTopEdgeLightBand(path, width, scale)
+    }
+    return GlassTopEdgeLightBands(clipHeight = depths.lastOrNull() ?: 0f, bands = bands)
 }
 
 /**

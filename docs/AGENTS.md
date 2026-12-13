@@ -38,6 +38,10 @@
   按钮与胶囊底材一律用 `glassSurface` + `glassPressFeedback`（传同一个 HazeState），
   玻璃卡用 `HazeGlassSurface`。不得在调用点自行拼 `Modifier.hazeGlass`，也不得再引入
   第二套玻璃库（kyant backdrop 已于 2026-12-06 全量删除）。
+- 浮层卡片顶边的「顶缘光束」也是这套边光的派生：唯一入口 `glassTopEdgeLight`
+  （同文件，加色 + 玻璃染色向白混合 + 五层软晕 1→28dp + 横向「中心亮 × 两端沿圆角隐没」，
+  光铺满整条顶边并沿 36dp 圆角散尽），`OverlaySheet` 挂成卡片最后一张子层（顶栏顶段
+  不透明，画在下面会被盖掉）。观感调 `SheetTopEdgeLight*` 常量，不得在调用点自绘第二份顶缘光。
 - 玻璃的采样源一律复用本页 / 本浮层已有的 HazeState（同一节点同时喂顶栏磨砂与玻璃，
   只录一次）；`isGlassStyleEnabled`（开关 + API 31+）的门控收在材质层，调用点只判断
   「有没有采样状态」。只录底色型页面（WebView）把底色画进 hazeSource 内侧，见
