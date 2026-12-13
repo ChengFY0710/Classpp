@@ -151,9 +151,8 @@
     <!-- Acknowledgements sheet: header card + what each third-party project is used for in the app -->
     <string name="about_thanks_header_title">Acknowledgement list</string>
     <string name="about_thanks_header_description">Classpp would not be possible without these excellent projects.</string>
-    <string name="about_thanks_haze">Frosted glass blur for top bars, sheets, and popup menus</string>
+    <string name="about_thanks_haze">Frosted glass blur and glass materials for top bars, sheets, popup menus, and buttons</string>
     <string name="about_thanks_shapes">Continuous rounded corners and smooth shapes</string>
-    <string name="about_thanks_liquid_glass">Liquid glass material with refraction</string>
     <string name="about_thanks_coil">Image loading and caching for schedule backgrounds, AI chat images, and avatars</string>
     <string name="about_thanks_markdown">Markdown rendering for AI chat bubbles and About documents</string>
     <string name="about_thanks_okhttp">Network requests and streaming for AI chat and school sync</string>
@@ -410,7 +409,7 @@
     <string name="appearance_accent_naming_hint">Enter a color name</string>
     <string name="appearance_accent_saved_toast">Saved “%1$s”</string>
     <string name="glass_material">Advanced glass material</string>
-    <string name="glass_material_desc">Liquid glass blur and refraction. Requires Android 13+. Uses more performance, best off on low-end devices</string>
+    <string name="glass_material_desc">Glass material blur and refraction. Requires Android 12+. Uses more performance, best off on low-end devices</string>
     <string name="overlay_topbar_blur">Overlay top bar blur</string>
     <string name="overlay_topbar_blur_desc">Gradient blur for overlay sheet top bars. Uses more performance, best off on low-end devices</string>
     <string name="section_days">Days per week</string>

@@ -5,11 +5,12 @@ import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 import com.kyant.shapes.UnevenRoundedRectangle
+import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 
 /**
- * 全局形状常量，统一走 [RoundedRectangle] 的 Continuous（连续曲率）风格，
- * 即 iOS 同款"圆角与直边平滑过渡"，替代 androidx 的 RoundedCornerShape。
- * 小圆角（课表格子 6dp 等）不做平滑，保留各文件内的 RoundedCornerShape。
+ * 全局形状常量，统一走连续曲率风格（kyant [RoundedRectangle] 的 Continuous 与 Haze 的
+ * [ContinuousRoundedCornerShape]），即 iOS 同款"圆角与直边平滑过渡"，替代 androidx 的
+ * RoundedCornerShape。小圆角（课表格子 6dp 等）不做平滑，保留各文件内的 RoundedCornerShape。
  */
 
 /** 底部浮层：顶部 36dp 平滑圆角，模糊与内容裁剪共用 */
@@ -20,6 +21,12 @@ val BottomSelectSheetShape = RoundedRectangle(36.dp)
 
 /** 浮层内卡片 */
 val SheetCardShape = RoundedRectangle(20.dp)
+
+/**
+ * [SheetCardShape] 的玻璃材质形状：Haze Glass 只接受自家的连续圆角形状，玻璃表层用它、
+ * 外层裁剪与投影仍用 [SheetCardShape]（两者同为 20dp 连续曲率，视觉重合）。
+ */
+val SheetCardGlassShape = ContinuousRoundedCornerShape(20.dp)
 
 /** 页内对话框卡片（换课选择、切换器删除/放弃确认框） */
 val DialogShape = RoundedRectangle(32.dp)

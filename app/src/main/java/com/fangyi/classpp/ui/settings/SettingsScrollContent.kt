@@ -18,14 +18,12 @@ import com.fangyi.freshui.motion.OffsetOverscrollEffect
 import com.fangyi.freshui.motion.blockScrollWhile
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.SettingsSectionSpacing
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
 /**
  * 设置子页通用滚动正文（个性化 / 通知 / AI / 账号与同步共用），统一四件事：
- * - 整页铺开并挂 Haze 采样源（顶栏模糊背后始终有内容可采），可选玻璃返回按钮采样标记；
+ * - 整页铺开并挂 Haze 采样源（顶栏模糊与玻璃返回按钮同一个源，背后始终有内容可采）；
  * - 标准 verticalScroll + 页面自有 [OffsetOverscrollEffect]：内容可滚时边缘橡皮筋、
  *   顶栏标题渐显都读同一实例；
  * - 正文至少一屏高、并留 [OverScrollSlack] 可滚余量——内容偏短的子页（如移走连接表单后的
@@ -38,7 +36,6 @@ internal fun SettingsScrollContent(
     scrollState: ScrollState,
     overscrollEffect: OffsetOverscrollEffect,
     hazeState: HazeState,
-    glassBackdrop: LayerBackdrop?,
     topPadding: Dp,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
@@ -52,14 +49,6 @@ internal fun SettingsScrollContent(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(hazeState)
-                // 玻璃返回按钮开启时同一节点再挂液态玻璃采样标记
-                .then(
-                    if (glassBackdrop != null) {
-                        Modifier.layerBackdrop(glassBackdrop)
-                    } else {
-                        Modifier
-                    },
-                )
                 // 必须在 verticalScroll 之前（祖先位）：pre 阶段整份消费滚动量
                 .blockScrollWhile(scrollBlocked)
                 .verticalScroll(

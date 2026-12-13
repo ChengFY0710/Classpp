@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
@@ -42,13 +41,12 @@ import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTextTokens
-import com.fangyi.freshui.theme.LiquidGlassStyle
-import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
+import com.fangyi.freshui.theme.isGlassStyleEnabled
+import com.fangyi.freshui.effect.glassSurface
+import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.motion.glassPressFeedback
-import com.fangyi.freshui.theme.glassSurface
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.shadow.Shadow
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import dev.chrisbanes.haze.HazeState
 
 /** 胶囊高度：固定在输入栏上方头寸内，切换显示/隐藏不改变钉底槽总高度 */
@@ -69,16 +67,6 @@ private class ChipAnchorBounds {
 }
 
 /**
- * 胶囊的玻璃外投影：与发送圆球同档（下移 2dp、黑 1%），只走玻璃路径；
- * 非玻璃回退的实心底不画投影。
- */
-private val SwitchChipGlassShadow = Shadow(
-    radius = 24.dp,
-    offset = DpOffset(0.dp, 2.dp),
-    color = Color.Black.copy(alpha = 0.01f),
-)
-
-/**
  * 对话浮层输入栏上方的模型切换胶囊：行首机器人图标 + 当前模型名，点开列出本方案保存的模型
  * （骨架与交互见 [SwitchChip]）。
  *
@@ -93,7 +81,7 @@ fun AiModelSwitchChip(
     enabled: Boolean,
     hazeState: HazeState?,
     onSwitch: (String) -> Unit,
-    backdrop: Backdrop? = null,
+    glassState: HazeState? = null,
     modifier: Modifier = Modifier,
 ) {
     val switchDescription = stringResource(R.string.cd_ai_switch_model, currentModel)
@@ -110,7 +98,7 @@ fun AiModelSwitchChip(
                 onPick = { onSwitch(model) },
             )
         },
-        backdrop = backdrop,
+        glassState = glassState,
         modifier = modifier,
     )
 }
@@ -134,7 +122,7 @@ fun AiReasoningSwitchChip(
     enabled: Boolean,
     hazeState: HazeState?,
     onSwitch: (String) -> Unit,
-    backdrop: Backdrop? = null,
+    glassState: HazeState? = null,
     offSupported: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -152,7 +140,7 @@ fun AiReasoningSwitchChip(
                 onPick = { onSwitch(level) },
             )
         },
-        backdrop = backdrop,
+        glassState = glassState,
         modifier = modifier,
     )
 }
@@ -172,11 +160,10 @@ private data class SwitchChipItem(
  *   这次「打开」，避免退场动画播到一半又反向进场；
  * - 锚点取点开那一刻的胶囊窗口坐标，键盘让位/inset 变化时菜单不跟着漂。
  *
- * 玻璃材质：宿主按「更高级的玻璃材质」开关下发 [backdrop]（null = 普通材质），与输入栏
- * 同源（整卡光场背景采样层）。非空时胶囊改 [glassSurface] 出底（通用 Pill 玻璃参数，染色
- * 70%），按压走 [glassPressFeedback]——玻璃 + API 31+ 为 pressScale Q 弹放大，否则
- * 维持 pressFeedback，两者都是整体放大提亮；null 时底材与按压反馈完全回退：实心
- * surface 底 + pressFeedback。
+ * 玻璃材质：宿主下发 [glassState]（null = 普通材质），与输入栏同源。非空且玻璃材质
+ * 开启时胶囊改 [glassSurface] 出底（全 app 同一套 Haze Glass 样式），按压走
+ * [glassPressFeedback]（pressScale Q 弹放大），否则维持 pressFeedback，两者都是整体放大
+ * 提亮；null / 开关关闭时底材与按压反馈完全回退：实心 surface 底 + pressFeedback。
  */
 @Composable
 private fun SwitchChip(
@@ -186,7 +173,7 @@ private fun SwitchChip(
     enabled: Boolean,
     hazeState: HazeState?,
     items: List<SwitchChipItem>,
-    backdrop: Backdrop?,
+    glassState: HazeState?,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -194,6 +181,13 @@ private fun SwitchChip(
     val anchorBounds = remember { ChipAnchorBounds() }
     // 按压态的唯一来源：glassPressFeedback/pressScale 与 clickable 共用（涟漪由按压反馈取代）
     val pressInteraction = remember { MutableInteractionSource() }
+    // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
+    //（本胶囊无 clip，形状即轮廓，按压提亮与底材必须同形状）
+    val pillShape = glassPillShape(glassState)
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。与玻璃材质同门控
+    val liquid = rememberLiquidGlassState(
+        enabled = glassState != null && isGlassStyleEnabled(),
+    )
     val contentColor = if (enabled) {
         MaterialTheme.colorScheme.onSurface
     } else {
@@ -214,20 +208,23 @@ private fun SwitchChip(
             modifier = Modifier
                 .height(ModelSwitchChipHeight)
                 // 按压反馈接在底材之前：整体放大 + 提亮覆盖文字与箭头（玻璃模式为
-                // pressScale Q 弹，否则 pressFeedback，封装见 ui.theme LiquidGlass）
+                // pressScale Q 弹，否则 pressFeedback，封装见 effect/HazeGlass + motion）
                 .glassPressFeedback(
                     interactionSource = pressInteraction,
-                    // 与全局胶囊同源：shapes 库 Capsule 的连续曲率圆角，替代 CircleShape
-                    shape = PillShape,
-                    backdrop = backdrop,
+                    shape = pillShape,
+                    state = glassState,
+                    liquid = liquid,
+                    enabled = enabled,
                 )
-                // 玻璃开关开启时由 drawBackdrop 出底；backdrop = null 回退实心 surface
+                // 玻璃开关开启时由 Haze Glass 出底；无采样状态 / 开关关闭回退实心 surface
                 .glassSurface(
-                    shape = PillShape,
                     containerColor = MaterialTheme.colorScheme.surface,
-                    backdrop = backdrop,
-                    style = LiquidGlassStyle.Pill,
-                    shadow = SwitchChipGlassShadow,
+                    state = glassState,
+                    fallbackShape = pillShape,
+                    // 指尖光斑：与按压放大共用同一颗 pressInteraction（绘制期读，不重组）
+                    lightOrigin = { liquid.light },
+                    spotStrength = { liquid.pressProgress },
+                    spotSpread = { liquid.spotSpread },
                 )
                 .clickable(
                     interactionSource = pressInteraction,

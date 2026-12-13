@@ -66,7 +66,6 @@ import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.accentSpec
-import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.text.SimpleDateFormat
@@ -210,9 +209,7 @@ fun AISettingsScreen(
                 .padding(contentPadding),
         ) {
             val hazeState = rememberHazeState()
-            // 顶栏返回按钮的液态玻璃：采样层挂下方正文列（与 hazeSource 同一节点，
-            // Haze 管顶栏磨砂、Backdrop 只喂返回按钮）；null = 玻璃关闭，标记不挂载
-            val glassBackdrop = rememberSettingsGlassBackdrop()
+            // 顶栏磨砂与返回按钮的玻璃同一个采样源：正文列挂 hazeSource，按钮在顶栏层
             var topBarHeight by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
             // 滚动状态上提：冻结键要读滚动位置
@@ -262,14 +259,7 @@ fun AISettingsScreen(
                 aiChatRepository == null || !loaded -> Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .hazeSource(hazeState)
-                        .then(
-                            if (glassBackdrop != null) {
-                                Modifier.layerBackdrop(glassBackdrop)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        .hazeSource(hazeState),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
@@ -292,7 +282,6 @@ fun AISettingsScreen(
                         scrollState = scrollState,
                         overscrollEffect = overscrollEffect,
                         hazeState = hazeState,
-                        glassBackdrop = glassBackdrop,
                         topPadding = topBarHeight + TopBarContentGap,
                         bottomPadding = navBarPadding + SheetBottomSlack,
                         // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
@@ -448,7 +437,6 @@ fun AISettingsScreen(
                 onBack = onBack,
                 // 只在活跃期挂 Haze 效果，避免对屏外页面做源捕获/模糊
                 hazeState = if (hazeActive) hazeState else null,
-                buttonBackdrop = glassBackdrop,
                 freezeKey = freezeKey,
                 recordWhen = { hazeActive },
                 isTransforming = settingsTransforming,

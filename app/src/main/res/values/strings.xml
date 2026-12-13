@@ -276,9 +276,8 @@
     <!-- 致谢浮层：顶部信息头部卡 + 第三方项目在 app 内的具体用途 -->
     <string name="about_thanks_header_title">致谢列表</string>
     <string name="about_thanks_header_description">Classpp的成功运行，离不开这些优秀项目</string>
-    <string name="about_thanks_haze">毛玻璃模糊效果（顶栏、浮层与弹出菜单）</string>
+    <string name="about_thanks_haze">毛玻璃模糊与玻璃材质（顶栏、浮层、弹出菜单与按钮）</string>
     <string name="about_thanks_shapes">连续圆角与平滑形状</string>
-    <string name="about_thanks_liquid_glass">液态玻璃材质与折射效果</string>
     <string name="about_thanks_coil">图片加载与缓存（日程背景、AI 对话图片、头像）</string>
     <string name="about_thanks_markdown">Markdown 渲染（AI 对话气泡与关于页文档）</string>
     <string name="about_thanks_okhttp">网络请求与流式响应（AI 对话、教务同步）</string>
@@ -533,7 +532,7 @@
     <string name="appearance_accent_naming_hint">输入颜色名称</string>
     <string name="appearance_accent_saved_toast">已保存「%1$s」</string>
     <string name="glass_material">更高级的玻璃材质</string>
-    <string name="glass_material_desc">液态玻璃模糊与折射，需 Android 13 及以上，较耗性能，低端设备建议关闭</string>
+    <string name="glass_material_desc">玻璃材质模糊与折射，需 Android 12 及以上，较耗性能，低端设备建议关闭</string>
     <string name="overlay_topbar_blur">浮层顶栏模糊</string>
     <string name="overlay_topbar_blur_desc">浮层顶栏渐变模糊效果，较耗性能，低端设备建议关闭</string>
     <string name="section_days">每周上课天数</string>

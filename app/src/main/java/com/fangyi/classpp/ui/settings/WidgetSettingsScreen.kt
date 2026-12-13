@@ -86,9 +86,7 @@ fun WidgetSettingsScreen(
 
     // 采样源状态提到 Scaffold 之外：选择行菜单（Popup 窗口）也要用它做卡片磨砂
     val hazeState = rememberHazeState()
-    // 顶栏返回按钮的液态玻璃：采样层挂正文列（与 hazeSource 同一节点，Haze 管顶栏
-    // 磨砂、Backdrop 只喂返回按钮）；null = 玻璃关闭，标记不挂载
-    val glassBackdrop = rememberSettingsGlassBackdrop()
+    // 顶栏磨砂与返回按钮的玻璃同一个采样源：正文列挂 hazeSource，按钮在顶栏层
     // 滚动状态上提：冻结键要读滚动位置
     val scrollState = rememberScrollState()
     // 滚动位置不跨次留存：本页退场播完后滚回顶部，下次进入从顶部开始
@@ -144,7 +142,6 @@ fun WidgetSettingsScreen(
                 scrollState = scrollState,
                 overscrollEffect = overscrollEffect,
                 hazeState = hazeState,
-                glassBackdrop = glassBackdrop,
                 topPadding = topBarHeight + TopBarContentGap,
                 bottomPadding = navBarPadding + SheetBottomSlack,
                 // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
@@ -205,7 +202,6 @@ fun WidgetSettingsScreen(
                 // 子页在覆盖层隐藏时仍常驻组合、整页停在屏外：只在活跃期挂 Haze 效果，
                 // 避免对屏外页面做源捕获/模糊（Haze 2 下会触发 RenderThread 递归崩溃）
                 hazeState = if (hazeActive) hazeState else null,
-                buttonBackdrop = glassBackdrop,
                 freezeKey = freezeKey,
                 recordWhen = { hazeActive },
                 isTransforming = settingsTransforming,

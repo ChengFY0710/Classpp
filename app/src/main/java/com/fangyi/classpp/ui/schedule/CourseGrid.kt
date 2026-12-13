@@ -275,7 +275,7 @@ fun CourseGrid(
     pagerState: PagerState,
     timeSlots: List<TimeSlot>,
     contentForPage: (Int) -> WeekPageContent,
-    // 根容器（包住旧周快照与移动网格）的修饰符：Haze / Backdrop 采样标记挂在这里。
+    // 根容器（包住旧周快照与移动网格）的修饰符：Haze 采样源挂在这里。
     // 采样源必须是这个坐标固定的容器——跨多周跳转的位移发生在其子层，源节点窗口坐标
     // 不变，顶栏磨砂才能连续采到「旧周快照 + 目标周」的合成内容；挂在移动中的网格上
     // 会让源滑出屏幕，磨砂采不到快照、露出兜底色

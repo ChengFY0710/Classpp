@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "com.fangyi.classpp"
     compileSdk {
-        // backdrop 2.0.2 要求 compileSdk ≥ 37.2（compose 1.13.1 要求 37.1），四个模块同口径
+        // compose 1.13.1 要求 compileSdk ≥ 37.1，四个模块统一配 37.2（minorApiLevel = 2）
         version = release(37) {
             minorApiLevel = 2
         }
@@ -111,7 +111,6 @@ dependencies {
     implementation(libs.haze.core)
     implementation(libs.haze.blur)
     implementation(libs.kyant.shapes)
-    implementation(libs.kyant.backdrop)
     implementation(libs.coil.compose)
     implementation(libs.androidx.exifinterface)
     implementation(libs.okhttp)

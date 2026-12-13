@@ -1,6 +1,5 @@
 package com.fangyi.classpp.ui.schedule
 
-import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -55,6 +54,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringArrayResource
@@ -67,6 +67,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -83,18 +84,29 @@ import com.fangyi.freshui.component.PopupMenuItem
 import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.effect.HazeGlassCardBlurRadius
 import com.fangyi.freshui.effect.HazeTopBarTintAlpha
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.glassPillShape
+import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.effect.hazeGlassStyle
+import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.BlurText
+import com.fangyi.freshui.motion.LiquidGlassState
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PageOverlayTransitionState
 import com.fangyi.freshui.motion.PopupGlassCard
+import com.fangyi.freshui.motion.PressDragTargets
+import com.fangyi.freshui.motion.liquidGlassGesture
+import com.fangyi.freshui.motion.liquidGlassLayer
 import com.fangyi.freshui.motion.popupMotionScale
+import com.fangyi.freshui.motion.pressDragSelect
 import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.motion.rememberLiquidGlassState
+import com.fangyi.freshui.motion.rememberPressDragTargets
 import com.fangyi.freshui.motion.rememberPopupMotion
 import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.transitionFreeze
@@ -102,18 +114,11 @@ import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.Correct
 import com.fangyi.freshui.theme.Error
-import com.fangyi.freshui.theme.LiquidGlassStyle
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarInsets
-import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.isDarkTheme
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.motion.glassPressFeedback
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
 import com.kyant.shapes.RoundedRectangle
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
@@ -393,10 +398,9 @@ internal fun collapsedPillX(
  * transform 进行中整帧重放就位时录制的画面（含模糊输出），绕开 Haze 对转场中间态
  * 几何的重采样，杜绝快速切 tab / 开关设置页时顶栏闪出展开态的白/黑帧。
  *
- * [pillBackdrop] 非空（宿主经「更高级的玻璃材质」开关 + SDK 双门控下发）时周数胶囊
- * 折叠终态改液态玻璃底 + Q弹按压放大——玻璃随 [blurProgress] 淡入接替实心底渐变
- * （展开态的扁平灰底形态不变，见 WeekPill）；null（默认，如 @Preview / 玻璃开关
- * 关闭）维持原实心底 + pressFeedback。
+ * [hazeState] 非空且玻璃材质开启时周数胶囊折叠终态改 Haze Glass 底 + Q弹按压放大——
+ * 玻璃随 [blurProgress] 淡入接替实心底渐变（展开态的扁平灰底形态不变，见 WeekPill）；
+ * null（默认，如 @Preview / 无采样源）维持原实心底 + pressFeedback。
  *
  * [style] 为个性化页「课表」分组的样式选择（默认 [ScheduleCardStyle.SimplePremium]）：
  * [ScheduleCardStyle.BrightFresh] 下页面底取 surface、展开态顶栏带取 background（与页面底
@@ -421,7 +425,6 @@ fun ScheduleHeader(
     onAppearanceClick: () -> Unit = {},
     blurProgress: State<Float>? = null,
     hazeState: HazeState? = null,
-    pillBackdrop: Backdrop? = null,
     weekRange: IntRange = 1..20,
     daysPerWeek: Int = 5,
     onDaysPerWeekToggle: (() -> Unit)? = null,
@@ -709,7 +712,6 @@ fun ScheduleHeader(
                 onWeekSelected = onWeekSelected,
                 blurProgress = blurProgress,
                 hazeState = hazeState,
-                backdrop = pillBackdrop,
                 onMenuExpandedChange = onMenuExpandedChange,
                 style = style,
                 overImage = overImage,
@@ -871,7 +873,6 @@ private fun WeekPill(
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier,
     blurProgress: State<Float>? = null,
-    backdrop: Backdrop? = null,
     style: ScheduleCardStyle = ScheduleCardStyle.SimplePremium,
     onMenuExpandedChange: (Boolean) -> Unit = {},
     // 背景图在场：胶囊常驻收起态材质——玻璃（开关开着时）或 surface 白底 + 投影，
@@ -965,8 +966,8 @@ private fun WeekPill(
 
         // 按压态的唯一来源：glassPressFeedback 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
         val pressInteraction = remember { MutableInteractionSource() }
-        // 玻璃双门控（开关 + SDK）已由宿主完成，此处只看非空
-        val useGlass = backdrop != null && Build.VERSION.SDK_INT >= 31
+        // 玻璃：有采样状态且材质开关开启（开关/SDK 判定收在材质层）
+        val useGlass = hazeState != null && isGlassStyleEnabled()
         // 滚动进度只在绘制期读；null 视作 0（预览 / 无进度宿主）。
         // 背景图在场时直接取 1：底材、投影与玻璃 alpha 全都停在「收起态」——展开态压在
         // 照片上，原扁平灰底会糊成一块；玻璃关闭时同样恒为 surface，不再有灰→白过渡
@@ -980,8 +981,11 @@ private fun WeekPill(
         } else {
             MaterialTheme.colorScheme.background
         }
-        // 玻璃表面染色：叠原 surface 底色——白玻璃
-        val surfaceTint = pillSurface.copy(alpha = LiquidGlassStyle.Pill.tintAlpha)
+        // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
+        val pillShape = glassPillShape(hazeState)
+        // 液态：按住时光斑亮在指尖、松手扩散（按钮类只上光斑，不做形变——尺寸小，
+        // 形变会读作抖动）。玻璃关闭时状态恒为无效果值
+        val liquid = rememberLiquidGlassState(enabled = useGlass)
         // 胶囊 = 按压反馈 + 柔影 + 手势 + 内容；底材单独拆成底层子 Box——玻璃要随
         // blurProgress 淡入，只有独立子图层才能只淡玻璃底、不牵连文字内容
         //（graphicsLayer 若放在同一链上，alpha 会连子内容一起淡掉）
@@ -989,16 +993,17 @@ private fun WeekPill(
             modifier = Modifier
                 .height(WeekPillHeight)
                 // 按压反馈：玻璃模式官方 Q弹按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮），
-                // 非玻璃维持 pressFeedback（封装见 ui.theme LiquidGlass）；两态同取 1.10。
+                // 非玻璃维持 pressFeedback（封装见 effect/HazeGlass + motion）；两态同取 1.10。
                 // 接在带 clip 的图层之前，投影随组件一起放大
                 .glassPressFeedback(
                     interactionSource = pressInteraction,
-                    shape = PillShape,
-                    backdrop = backdrop,
+                    shape = pillShape,
+                    state = hazeState,
+                    liquid = liquid,
                 )
                 // 投影随模糊进度长出；graphicsLayer 在 draw 阶段读进度 State，不引发重组
                 .graphicsLayer {
-                    shape = PillShape
+                    shape = pillShape
                     clip = true
                     shadowElevation = 45.dp.toPx() * pillProgress()
                     spotShadowColor = Color.Black.copy(alpha = 0.2f)
@@ -1016,9 +1021,8 @@ private fun WeekPill(
             contentAlignment = Alignment.Center,
         ) {
             // 底材层：扁平灰底 → surface 的原渐变原样保留（玻璃模式也不改终点；明快清新两端
-            // 同色）——
-            // 玻璃输出本身不透明（采样层画了页面底色），直接在不透明底材上淡入即可：
-            // 中段是两张不透明图像的干净叠化，不会有半透明底透出原始网格的发暗感。
+            // 同色）——玻璃在不透明底材上按进度淡入，中段是两张不透明图像的干净叠化，
+            // 不会有半透明底透出原始网格的发暗感。
             // 底材插值与玻璃 alpha 都在 draw 阶段读进度，滚动期间零重组
             Box(
                 Modifier
@@ -1027,22 +1031,20 @@ private fun WeekPill(
                         drawRect(lerp(pillBackground, pillSurface, pillProgress()))
                     }
                     .then(
-                        if (useGlass && backdrop != null) {
+                        if (useGlass) {
                             Modifier
                                 .graphicsLayer { alpha = pillProgress() }
-                                .drawBackdrop(
-                                    backdrop = backdrop,
-                                    shape = { PillShape },
-                                    effects = {
-                                        blur(LiquidGlassStyle.Pill.blurRadius.toPx())
-                                        if (Build.VERSION.SDK_INT >= 33) {
-                                            lens(
-                                                LiquidGlassStyle.Pill.lensHeight.toPx(),
-                                                LiquidGlassStyle.Pill.lensDepth.toPx(),
-                                            )
-                                        }
-                                    },
-                                    onDrawSurface = { drawRect(surfaceTint) },
+                                .glassSurface(
+                                    containerColor = pillSurface,
+                                    state = hazeState,
+                                    // 采样透明区补本页页面底（BrightFresh 为 surface，
+                                    // 简约高级为 background）：不补则玻璃整块透明、染色不可见
+                                    baseColor = pillBackground,
+                                    fallbackShape = pillShape,
+                                    // 指尖光斑：位置与强度都从同一颗按压源来（绘制期读）
+                                    lightOrigin = { liquid.light },
+                                    spotStrength = { liquid.pressProgress },
+                                    spotSpread = { liquid.spotSpread },
                                 )
                         } else {
                             Modifier
@@ -1132,7 +1134,12 @@ private fun WeekPill(
         }
 
         // 开关动画与菜单族同款（rememberPopupMotion）：果冻曲线 + 只淡内容行 + 尾淡兜底；
-        // 缩放锚点跟随胶囊实际中心（见上方 anchorSnapshot），收起播完才移除 Popup
+        // 缩放锚点跟随胶囊实际中心（见上方 anchorSnapshot），收起播完才移除 Popup。
+        // 液态（与菜单卡同一套：按住鼓起 + 拖拽形变 + 指尖光斑跟手）门控也在这一档：
+        // 只在「在场且展开」+ 玻璃材质开启时挂，退场那一帧立即清零——它占独立图层，
+        // 与 popupMotionScale 的缩放各占一层，否则「边退边歪」
+        val pickerLiquidEnabled = motion.shown && menuExpanded && useGlass
+        val pickerLiquid = rememberLiquidGlassState(enabled = pickerLiquidEnabled)
         if (motion.shown) {
             Popup(
                 onDismissRequest = { closeMenu() },
@@ -1147,6 +1154,8 @@ private fun WeekPill(
                     overImage = overImage,
                     hazeState = hazeState,
                     geometry = geometry,
+                    liquid = pickerLiquid,
+                    liquidEnabled = pickerLiquidEnabled,
                     blurOrigin = { size ->
                         // 胶囊中心在卡面坐标下的位置（扣一圈投影留白），随快照实时跟随
                         TransformOrigin(
@@ -1230,11 +1239,22 @@ private fun WeekPickerCard(
     } else {
         Modifier
     }
+    // 按住拖动选周：与菜单同一套原语（pressDragSelect）。key 直接用周数，
+    // 方格把坐标与按压源登记进来——按下某周后滑到别的周，高亮跟手，松手即跳周
+    val dragTargets = rememberPressDragTargets()
 
     Column(
         modifier = modifier
             .then(scrollModifier)
-            .padding(horizontal = geometry.cellSpace, vertical = geometry.cellSpace),
+            .padding(horizontal = geometry.cellSpace, vertical = geometry.cellSpace)
+            // 网格自身的坐标是命中换算基准（方格 → 网格，见 PressDragTargets.targetAt）
+            .onGloballyPositioned { dragTargets.placeContainer(it) }
+            .pressDragSelect(
+                targets = dragTargets,
+                onSelect = { week -> onWeekSelected(week) },
+                // 网格可滚（矮屏）时拖动就是滚动：跨格跟踪与滚动是同一个手势，二选一
+                canStart = { !geometry.scrollable },
+            ),
         verticalArrangement = Arrangement.spacedBy(geometry.cellSpace),
     ) {
         weeks.chunked(6).forEach { rowWeeks ->
@@ -1248,6 +1268,7 @@ private fun WeekPickerCard(
                         shape = cellShape,
                         numberStyle = numberStyle,
                         plainNumberColor = plainNumberColor,
+                        targets = dragTargets,
                         onClick = { onWeekSelected(week) },
                     )
                 }
@@ -1272,6 +1293,8 @@ private fun WeekPickerCardShell(
     overImage: Boolean,
     hazeState: HazeState?,
     geometry: WeekPickerGeometry,
+    liquid: LiquidGlassState?,
+    liquidEnabled: Boolean,
     blurOrigin: (Size) -> TransformOrigin,
     blurScale: () -> Float,
     contentAlpha: () -> Float,
@@ -1281,13 +1304,22 @@ private fun WeekPickerCardShell(
     modifier: Modifier = Modifier,
 ) {
     val cardShape = remember(geometry.cardCorner) { RoundedRectangle(geometry.cardCorner) }
-    // 玻璃材质（开关 + API 31+ 门控）：与菜单卡同一配方；形状跟卡补偿的圆角逐帧取
-    // 卡圆角 × s（cornerScale），玻璃轮廓贴住缩放后的卡缘，边光常亮
+    // 玻璃材质（开关 + API 31+ 门控）：与菜单卡同一配方、同一档更深模糊（10dp）；
+    // 形状跟卡补偿的圆角逐帧取卡圆角 × s（cornerScale），玻璃轮廓贴住缩放后的卡缘
     val glassStyle = if (hazeState != null && isGlassStyleEnabled()) {
-        hazeGlassStyle(cornerRadius = geometry.cardCorner, cornerScale = blurScale)
+        hazeGlassStyle(
+            blurRadius = HazeGlassCardBlurRadius,
+            cornerRadius = geometry.cardCorner,
+            cornerScale = blurScale,
+        )
     } else {
         null
     }
+    // 三个 lambda 只在绘制阶段读状态（不重组）；remember 钉住实例，避免每次重组让
+    // HazeGlassOutline 的高光层参数变化而白掉一次重绘
+    val lightOrigin = remember(liquid) { liquid?.let { state -> { state.light } } }
+    val spotStrength = remember(liquid) { liquid?.let { state -> { state.pressProgress } } }
+    val spotSpread = remember(liquid) { liquid?.let { state -> { state.spotSpread } } }
     Box(modifier = modifier) {
         // 留白层的点按语义等同「点卡片外」→ 收起弹窗：顶部 50dp 留白会盖住胶囊下半，
         // 不接住点击就是「点了没反应」的死区（窗口无法把点击穿透给下层窗口）
@@ -1306,7 +1338,14 @@ private fun WeekPickerCardShell(
             // 左右/底部为剩余空间——投影高度也随 scale 缩，留白比例在任何尺寸下都成立；
             // 没有这层留白投影会整体画在窗口外被裁掉，卡片落位也会偏移（gapPx 按窗口含留白反推）
             modifier = Modifier
-                .padding(
+                // 液态变形层：在投影留白之外（padding 之前）、进出场缩放图层之内，
+                // 整卡（含柔影）一起变形。contentOffset 交出手势节点（周数网格）在本图层
+                // 里的偏移——留白不补，绕出来的锚点会比指尖偏一圈（顶部 50dp 最明显）
+                .liquidGlassLayer(
+                    state = liquid,
+                    enabled = liquidEnabled,
+                    contentOffset = DpOffset(geometry.sidePadding, geometry.topPadding),
+                )                .padding(
                     start = geometry.sidePadding,
                     top = geometry.topPadding,
                     end = geometry.sidePadding,
@@ -1319,6 +1358,10 @@ private fun WeekPickerCardShell(
             blurScale = blurScale,
             contentAlpha = contentAlpha,
             blurProgress = blurProgress,
+            // 每个 lambda 都在绘制阶段才读状态（不重组）：指尖位置 / 光斑强度 / 松手扩散
+            lightOrigin = lightOrigin,
+            spotStrength = spotStrength,
+            spotSpread = spotSpread,
             // 周数网格按内容自适应宽度，不吃外壳最小约束（与原壳行为一致）
             propagateMinConstraints = false,
         ) {
@@ -1329,6 +1372,9 @@ private fun WeekPickerCardShell(
                 overImage = overImage,
                 geometry = geometry,
                 onWeekSelected = onWeekSelected,
+                // 手势挂在周数网格（卡片内容区）上：投影留白上的按下是「点外收起」，
+                // 不该起液态；只观察不消费，方格点击 / 长按 / 网格滚动照常
+                modifier = Modifier.liquidGlassGesture(liquid, enabled = liquidEnabled),
             )
         }
     }
@@ -1351,6 +1397,9 @@ private data class PopupAnchorSnapshot(
 /**
  * 周数网格中的一格：方形圆角（随 scale 缩放）；选中态主色底白字，本周（未选中）浅蓝底蓝字；
  * 普通格数字色由调用方经 [plainNumberColor] 下发（深色 + 背景图取课程卡教师/地点近白墨）。
+ *
+ * 按压源由 [PressDragTargets] 按周数持有（不是格内 remember）：同一次按住里网格层的
+ * 跨格跟踪要能代它补发 Press / Cancel，所以 pressFeedback 与 clickable 必须共用这个源。
  */
 @Composable
 private fun WeekCell(
@@ -1361,15 +1410,19 @@ private fun WeekCell(
     shape: Shape,
     numberStyle: TextStyle,
     plainNumberColor: Color,
+    targets: PressDragTargets,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val description = stringResource(R.string.week_format, week)
     // 按压态的唯一来源：pressFeedback 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
-    val press = remember { MutableInteractionSource() }
+    val press = targets.sourceOf(week)
     Box(
         modifier = Modifier
             .size(size)
+            // 坐标取未缩放的那一档（必须在 pressFeedback 的图层之外），
+            // 拖动划过时命中框不会随按压放大而抖动
+            .onGloballyPositioned { targets.placeTarget(week, it) }
             // 按压反馈接在 clip 之前：缩放/提亮作用于整格，圆角裁剪在其内侧
             .pressFeedback(press, shape)
             .clip(shape)

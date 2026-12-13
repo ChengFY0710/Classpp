@@ -44,6 +44,9 @@ __pycache__/
 # 跟踪只会让每次 Sync/增删模块产生无意义 diff
 /.idea/gradle.xml
 
+# IDE 的 shelve 暂存区：本机临时搁置的改动，不属于项目历史
+/.idea/shelf/
+
 # 构建产物：release APK / 混淆映射 / 元数据，不入库（本地保留）
 /app/release/
 

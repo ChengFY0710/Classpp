@@ -112,10 +112,7 @@ import com.fangyi.classpp.ui.note.rememberTodoAttachmentOpener
 import com.fangyi.classpp.ui.note.todoAttachmentSources
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
-import com.fangyi.freshui.theme.isGlassStyleEnabled
-import com.fangyi.freshui.theme.rememberGlassBackdrop
 import com.fangyi.freshui.theme.accentSpec
-import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.text.SimpleDateFormat
@@ -566,13 +563,9 @@ fun ScheduleScreen(
     } else {
         null
     }
-    // 顶栏周数胶囊的液态玻璃：设置页「更高级的玻璃材质」开关 + API 31+（RenderEffect）
-    // 双门控，关闭即原实心底（blurProgress 渐变的扁平灰底→surface）。采样层 = 页面
-    // 底色 + 课程网格——网格从顶栏下滚过，玻璃才有东西可折射（底色必须画进采样层，
-    // 否则漏透明像素）；胶囊在采样节点之外，玻璃不会照见自己。采样与顶栏的 Haze
-    // 磨砂同源（hazeSource / layerBackdrop 挂同一节点），两套采样互不干扰
-    val glassPillEnabled = isGlassStyleEnabled()
-    val weekPillBackdrop = rememberGlassBackdrop(pageBackground)
+    // 顶栏周数胶囊的玻璃：与整条顶栏的磨砂同一采样源（下面根容器的 hazeSource）——
+    // 网格从顶栏下滚过，玻璃才有东西可折射；胶囊在采样节点之外，玻璃不会照见自己。
+    // 开关判定收在材质层（glassSurface / glassPressFeedback），这里只传状态
 
     // 顶栏实测高度（含状态栏 inset）→ 网格顶部留白。两种模式各存一份：
     // 编辑转场期间 CourseGrid 按 editProgress 在两个实测值之间插值，网格随顶栏
@@ -1201,16 +1194,7 @@ fun ScheduleScreen(
                     // 模糊采不到快照、只剩兜底色
                     modifier = Modifier
                         .fillMaxSize()
-                        .hazeSource(hazeState)
-                        // 玻璃周数胶囊开启时同一节点再挂液态玻璃采样标记（Haze 管顶栏
-                        // 磨砂、Backdrop 只喂周数胶囊）；关闭时不挂载，采样层零开销
-                        .then(
-                            if (glassPillEnabled) {
-                                Modifier.layerBackdrop(weekPillBackdrop)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        .hazeSource(hazeState),
                     gridModifier = Modifier
                         .fillMaxSize()
                         // 跨多周跳转的目标周滑入：位移 = 方向 × (1 − 进度) × 自身宽度，
@@ -1278,7 +1262,6 @@ fun ScheduleScreen(
                             onDaysPerWeekToggle = onToggleDaysPerWeek,
                             blurProgress = blurProgressState,
                             hazeState = hazeState,
-                            pillBackdrop = if (glassPillEnabled) weekPillBackdrop else null,
                             tabTransition = tabTransition,
                             // AI/教务网页视差期间顶栏冻结（Haze 不重采样中间态几何）
                             overlayTransitionState = effectiveOverlayTransform,

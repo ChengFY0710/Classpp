@@ -35,8 +35,8 @@ import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isGlassStyleEnabled
-import com.fangyi.freshui.theme.rememberGlassBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 /**
  * 全屏 WebView 页顶栏的确认 / 停止动作：图标、无障碍描述与可用态。
@@ -61,9 +61,9 @@ internal data class WebViewPageAction(
  * - 底部 [WebAddressBar] 浮在网页之上（导航栏 inset + 键盘避让 + 10dp 呼吸量），
  *   地址栏可以采样页面做玻璃；固定入口页传 [addressEditable] = false，地址只读但
  *   「手机版 / 电脑版」UA 菜单仍可用；
- * - 液态玻璃采样层只记录整页底色：WebView 是 AndroidView，放进 Compose 采样层会
- *   反复录制导致页面概率性闪烁（与识别页同一取舍）；顶栏圆钮 / 地址栏仍拿到
- *   [rememberGlassBackdrop] 下发的 backdrop。
+ * - 玻璃采样源只记录整页底色：WebView 是 AndroidView，放进 Compose 采样层会
+ *   反复录制导致页面概率性闪烁（与识别页同一取舍）；顶栏圆钮 / 地址栏仍采样这一层
+ *   纯底色（[buttonHazeState]，玻璃材质与按压反馈不受影响）。
  *
  * 网页加载进度统一交给地址栏左侧圆环（[loading]）；错误提示由宿主页面自己走
  * `AppToasts`，本骨架不再画错误遮罩 / 内联文案。
@@ -88,9 +88,9 @@ internal fun WebViewPageScaffold(
 ) {
     val background = MaterialTheme.colorScheme.background
     val glassEnabled = isGlassStyleEnabled()
-    // 液态玻璃采样层：只记录整页底色；顶栏圆钮与地址栏在采样节点之外，玻璃不照见自己
-    val glassBackdrop = rememberGlassBackdrop(background)
-    val buttonBackdrop = if (glassEnabled) glassBackdrop else null
+    // 玻璃采样源：只记录整页底色；顶栏圆钮与地址栏在采样节点之外，玻璃不照见自己
+    val glassHazeState = rememberHazeState()
+    val buttonHazeState = if (glassEnabled) glassHazeState else null
     val confirmContentColor = if (glassEnabled) {
         MaterialTheme.freshColors.onPrimaryGlass
     } else {
@@ -122,7 +122,8 @@ internal fun WebViewPageScaffold(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(glassBackdrop),
+                    .hazeSource(glassHazeState)
+                    .background(background),
             )
         }
         // 内容区在采样层之外：顶栏以下才是 WebView 的加载 / 显示范围
@@ -158,7 +159,7 @@ internal fun WebViewPageScaffold(
                     onAddressChange != null && onOpenAddress != null,
                 desktopMode = desktopMode,
                 onDesktopModeChange = onDesktopModeChange,
-                backdrop = buttonBackdrop,
+                hazeState = buttonHazeState,
             )
         }
         // 顶栏最后绘制：圆钮投影盖在内容与底栏之上，玻璃圆钮采样整页底色 / 内容
@@ -166,7 +167,7 @@ internal fun WebViewPageScaffold(
             title = title,
             onBack = onBack,
             trailingAction = topAction,
-            buttonBackdrop = buttonBackdrop,
+            buttonHazeState = buttonHazeState,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .onGloballyPositioned { coords ->

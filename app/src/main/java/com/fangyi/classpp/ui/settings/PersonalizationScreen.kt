@@ -90,7 +90,6 @@ import com.fangyi.freshui.theme.ThemeAccent
 import com.fangyi.freshui.theme.ThemeMode
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
-import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -254,9 +253,7 @@ fun PersonalizationScreen(
                 .fillMaxSize()
                 .padding(contentPadding),
         ) {
-            // 顶栏返回按钮的液态玻璃：采样层挂下方正文列（与 hazeSource 同一节点，
-            // Haze 管顶栏磨砂、Backdrop 只喂返回按钮）；null = 玻璃关闭，标记不挂载
-            val glassBackdrop = rememberSettingsGlassBackdrop()
+            // 顶栏磨砂与返回按钮的玻璃同一个采样源：正文列挂 hazeSource，按钮在顶栏层
             var topBarHeight by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
             // 滚动状态上提：冻结键要读滚动位置
@@ -301,7 +298,6 @@ fun PersonalizationScreen(
                 scrollState = scrollState,
                 overscrollEffect = overscrollEffect,
                 hazeState = hazeState,
-                glassBackdrop = glassBackdrop,
                 topPadding = topBarHeight + TopBarContentGap,
                 bottomPadding = navBarPadding + SheetBottomSlack,
                 // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
@@ -366,7 +362,6 @@ fun PersonalizationScreen(
                 // 子页在覆盖层隐藏时仍常驻组合、整页停在屏外：只在活跃期挂 Haze 效果，
                 // 避免对屏外页面做源捕获/模糊（Haze 2 下会触发 RenderThread 递归崩溃）
                 hazeState = if (hazeActive) hazeState else null,
-                buttonBackdrop = glassBackdrop,
                 freezeKey = freezeKey,
                 recordWhen = { hazeActive },
                 isTransforming = settingsTransforming,
@@ -1146,8 +1141,8 @@ private fun AgendaSection(
  * 同组下方为
  * 「更高级的玻璃材质」开关（[glassStyle] /
  * [onGlassStyleChange]，控制底部导航栏三胶囊、待办页顶栏胶囊、设置页顶栏返回按钮、
- * 课表页顶栏周数胶囊与 OverlaySheet / BottomSelectSheet 顶栏按钮的 Backdrop 液态
- * 玻璃渲染 + Q弹按压；关闭即各自原实现，低版本与性能说明见描述文案，持久化见
+ * 课表页顶栏周数胶囊与 OverlaySheet / BottomSelectSheet 顶栏按钮的 Haze Glass 玻璃
+ * 渲染 + Q弹按压；关闭即各自原实现，低版本与性能说明见描述文案，持久化见
  * GlassPreferences）。「浮层顶栏模糊」开关（[overlayTopBarBlur] /
  * [onOverlayTopBarBlurChange]，开启时 OverlaySheet 顶栏恢复 Haze 渐变磨砂，关闭用
  * Background 同色渐变遮罩；持久化见 OverlayTopBarPreferences）与其同卡：两者同属

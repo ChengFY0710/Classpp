@@ -139,14 +139,6 @@ val DarkNegative = Color(0xFF666666)
 val HazeTint = Color.White
 val DarkHazeTint = Color.Black
 
-/** 玻璃材质高光描边（PopupGlassCard 卡内自绘）：浅色白 50% 提亮，深色黑 20% 轻压边 */
-val GlassHighlightOutline = Color(0x80FFFFFF)
-val DarkGlassHighlightOutline = Color(0x33000000)
-
-/** 玻璃 rim 光带强度载体：Haze rim 颜色固定白、只取 alpha 作强度；浅白 70% / 深 onSurface 20% */
-val GlassRimHighlight = Color(0xB3FFFFFF)
-val DarkGlassRimHighlight = Color(0x33E4E7EA)
-
 /** 玻璃材质染纱（含 alpha）：浅色白 50% 奶白，深色纯黑 50% 压暗 */
 val GlassTint = Color(0x80FFFFFF)
 val DarkGlassTint = Color(0x80000000)

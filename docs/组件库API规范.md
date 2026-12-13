@@ -96,7 +96,8 @@ fun ExampleCard(
 ### 1.7 预览
 
 - 位置：`freshui/src/debug/java/com/fangyi/freshui/showcase/`，不进 release AAR；
-- 入口：`FreshShowcase.kt`（10 个 `@Preview`，五组分页 × 深浅）；
+- 入口：`FreshShowcase.kt`（12 个 `@Preview`，六组分页 × 深浅；第六组「液态玻璃」是
+  `LiquidGlassShowcase`，锁指尖光斑 / 边光指向与形变量级——玻璃本体的磨砂与染纱需真机）；
 - 规则：每个 `public` 组件至少在一页中出现一次，浅色 / 深色各渲染一遍；预览可用
   `remember`、假数据、裸色值（不在守卫扫描面内）；
 - 行为型 API 无视觉，不配预览：`Modifier.clearFocusOnTap`、`Modifier.fieldTapHotZone`、
@@ -135,6 +136,76 @@ fun ExampleCard(
 
 动画时长与曲线只从 `freshui/motion` 的 `Motion` 取（`Motion.Overlay` / `Motion.Settle` /
 `Motion.PopupExitMillis` …）。库内出现字面量时长时，把新值登记进 `Motion`，而不是就地写死。
+
+液态拖拽（按住鼓起 + 拖动拉伸 + 指尖光斑 + 松手过冲回弹）另成一族，全部登记在同一处：
+
+- 形变与回弹：`Motion.LiquidPressLiftDp`、`LiquidPressReferenceMin/Max`、
+  `LiquidStretchRatio`、`LiquidTranslationDamping`、`LiquidMaxScale`、
+  `LiquidMaxTranslationDp`、`LiquidPressIn/OutResponse`、`LiquidResidualResponse`、
+  `liquidPressSpring()`、`LiquidDragSettleFloat`；
+- 宿主接法：`rememberLiquidGlassState()`（`motion`）+ `Modifier.liquidGlassLayer(…,
+  contentOffset = …)`（整卡变形，必须有留白外的图层；`contentOffset` 交出手势节点在该
+  图层里的偏移，**不传就是绕错点**）+ `Modifier.liquidGlassGesture(…)`（挂在卡片
+  **内容区**，不是投影留白；`state` / 不启用时自动不挂）+ `Modifier.glassPressFeedback
+  (liquid = …)`（按钮 / 胶囊：放大与高光共用同一条指针探针）+ `glassSurface(lightOrigin /
+  spotStrength / spotSpread)`（`effect`，只收纯 lambda）；
+- 两个宿主已接：`PopupMenuCard`（菜单卡）与周数选择弹窗的 `WeekPickerCardShell`
+  （app 侧，手势挂周数网格、变形层在投影留白之外，`contentOffset` = 左右 / 顶部留白）；
+- `lightOrigin` 同时是**边光渐变轴的近端**与**光斑中心**：按住时那圈高光与光斑一起跟手，
+  抬手按权重交叉淡回固定左上（不会跳轴，静止帧与既有观感逐像素一致）；`spotStrength`
+  既是光斑强度也是这条「跟手权重」，所以「跟手」和「熄灭」是同一段进度；
+- 指向权重还乘一个**离中心的连续斜坡**（`glassLightDirectedProximity`）：死区内为 0
+  （袖珍圆钮点正中时边光留在左上），死区外 smoothstep 到 1。**不要改回硬阈值**——
+  旧实现在死区边界直接换轴，按住划过中心会看到边光「啪」地翻方向；
+- **按住期间不回弹**：指尖还在屏上时，形变一直跟手——内容列开始滚动、指尖滑出卡面
+  和留白都不中断这一轮，只有真正抬起才走回弹（「手指还在就一直被扯着」）。禁止沿用
+  「被滚动接管即冻结/收回」的旧口径：那一帧会读作「手指还在，卡自己弹回去了」。
+  位移上限仍由形变纯函数钳住，扯再远也只在 ≤ 8dp / ≤ 1.03 里；
+- 位移分「跟随」与「残余」两截：**按下打断上一轮回弹**时，残余位移交给短弹簧收零，
+  **禁止硬写 `Offset.Zero`**（那一帧卡片会跳回原点）；
+- 按钮 / 胶囊是例外：它们没有可冻结的形变（只有整体放大），列表起手时把放大留在屏上
+  会读作「按住了不动」，所以 `pressScale` 的 stolen 仍是立即收；指尖滑出边界（Cancel
+  但未松手）则由 `holdOutsideBounds` 保持；
+- 减少动态效果门控收在 `rememberLiquidGlassState`：`enabled` 之外还要与
+  `rememberSystemAnimationsEnabled()` 取与——系统关动画后弹簧被压成瞬时，但位移幅度
+  不会消失，读作一帧跳变；
+- 按钮 / 胶囊不做形变（尺寸小、周围没有留白，位移会被容器裁或压到邻粒；见 PR checklist
+  的「防压邻」），但边光与光斑都跟手——它们才是小控件上唯一读得出来的部分；
+- **整套只属于玻璃材质**：`isGlassStyleEnabled()` 关闭（或低于 API 31）时，`pressScale`
+  的 Q弹放大、`liquidGlassLayer` 的形变、`liquidGlassGesture` 的手势、`glassSurface` /
+  `HazeGlassSurface` 的光斑与边光全部不生效，宿主连 `rememberLiquidGlassState` 都传
+  `false`（状态恒为无效果值、零开销）。**非玻璃的按压反馈刻意保留**：`glassPressFeedback`
+  回退 `pressFeedback`（`1.04` tween 缩放 + 提亮），那是玻璃材质之前的老手感，不算
+  「玻璃效果」；
+- 两条硬上限写在形变纯函数里、不靠调用点自觉：放大 ≤ `1.03`、位移 ≤ `8dp`——弹层卡的
+  投影留白只有左右上 16dp、下 48dp，超出会被宿主窗口切边；
+- 光斑 / 边光指向的取色与半径常量属 `effect`（`HazeGlass.kt` 私有）：层序不允许
+  `effect` 反向 import `motion`，所以这一族的视觉真值只能落在材质层。绘制几何
+  （形状轮廓 + 两档描边路径）走 `drawWithCache` 缓存，只在尺寸变化时重建。
+- **聚焦描边不吃玻璃边光**：输入框 / 搜索框聚焦时传
+  `glassSurface(edgeLightAlpha = 1f - 描边进度)`。边光画在 `drawContent()` **之后**
+  （加色 `BlendMode.Plus`），会罩在调用点随后挂的 2dp 聚焦描边上、把蓝色洗成玻璃描边；
+  聚焦态一律呈现普通描边。已接 `SheetSearchField` / `WebAddressBar` / `AiChatInputBar`。
+
+### 1.11 按压拖动选中（`pressDragSelect`）
+
+- 原语：`motion/PressDragSelect.kt` —— `rememberPressDragTargets()`（容器 + 目标的坐标与
+  按压源登记表）+ `Modifier.pressDragSelect(targets, onSelect, enabled, canStart, targetEnabled)`
+  挂在**容器**上。按下某目标后不松手、滑到另一目标，高亮（与普通按下同一套 `pressFeedback`）
+  随指尖换行；在目标上松手即执行；滑出容器 / 目标间隙只清高亮，不执行。
+- 目标侧接线：`pressFeedback(targets.sourceOf(key), shape)` 与 `clickable/selectable` **必须
+  共用同一个源**，否则代发的 `Press` / `Cancel` 落不到它的按压反馈；坐标用
+  `Modifier.onGloballyPositioned { targets.placeTarget(key, it) }`，**排在 `pressFeedback`
+  之前**（取未缩放的那一档，划过时命中框不抖）。
+- 接管规则：目标自己的 clickable 负责普通点按（本手势只观察），触点离开起始目标后才接管、
+  在 **Initial pass** 消费 move（挡滚动与拉伸回弹），down / up 都不消费——一次点按绝不
+  执行两次；`activated` 是粘性的（出去又滑回起点松手仍由本手势执行）。
+- `canStart` 是滚动容器与跨目标跟踪的二选一开关：内容可滚（菜单列 / 矮屏周数网格）时返回
+  false，拖动仍是滚动，接入前后行为一致。
+- 已接：`PopupMenuContent`（行序号为 key）与周数选择弹窗 `WeekPickerCard`（周数为 key，
+  `canStart = { !geometry.scrollable }`）。
+- 「滑出后松手不收起」不需要本原语额外接线：弹层收起由窗口在 **按下** 时判定
+  （`PopupLayout` 只看 ACTION_DOWN 越界与 ACTION_OUTSIDE）。
 
 ---
 

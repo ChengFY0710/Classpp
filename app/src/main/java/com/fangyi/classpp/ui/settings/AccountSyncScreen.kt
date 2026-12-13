@@ -91,7 +91,6 @@ import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.accentSpec
-import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CancellationException
@@ -185,7 +184,6 @@ private fun AccountSyncPlaceholder(
                 .padding(contentPadding),
         ) {
             val hazeState = rememberHazeState()
-            val glassBackdrop = rememberSettingsGlassBackdrop()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -206,7 +204,6 @@ private fun AccountSyncPlaceholder(
                 title = stringResource(R.string.settings_account_sync),
                 onBack = onBack,
                 hazeState = hazeState,
-                buttonBackdrop = glassBackdrop,
                 recordWhen = { true },
                 isTransforming = settingsTransforming,
                 modifier = Modifier.align(Alignment.TopStart),
@@ -708,7 +705,6 @@ private fun AccountSyncContent(
                 .padding(contentPadding),
         ) {
             val hazeState = rememberHazeState()
-            val glassBackdrop = rememberSettingsGlassBackdrop()
             var topBarHeight by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
             // 滚动状态上提：冻结键要读滚动位置
@@ -766,7 +762,6 @@ private fun AccountSyncContent(
                 scrollState = scrollState,
                 overscrollEffect = overscrollEffect,
                 hazeState = hazeState,
-                glassBackdrop = glassBackdrop,
                 topPadding = topBarHeight + TopBarContentGap,
                 bottomPadding = navBarPadding + SheetBottomSlack,
                 // 转场期禁滚（含登录页左右换页）：冻结键含滚动位置，滚动会让键失配回退实时 Haze
@@ -1014,7 +1009,6 @@ private fun AccountSyncContent(
                 // 时磨砂保持挂载（顶栏已被遮罩压暗，观感无差）。覆盖层隐藏时的卸载保留，
                 // 属转场冻结体系的共享约定（见 SettingsTopBar KDoc）。
                 hazeState = if (hazeActive) hazeState else null,
-                buttonBackdrop = glassBackdrop,
                 freezeKey = freezeKey,
                 recordWhen = { hazeActive },
                 // 网页登录页视差期间顶栏同样冻结：与设置页覆盖层转场合并判定，

@@ -68,7 +68,6 @@ import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.ThemeMode
 import com.fangyi.freshui.theme.accentSpec
 import com.fangyi.freshui.theme.isDarkTheme
-import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -765,9 +764,7 @@ private fun SettingsHomePage(
                 .padding(contentPadding),
         ) {
             val hazeState = rememberHazeState()
-            // 顶栏返回按钮的液态玻璃：采样层挂下方滚动内容（与 hazeSource 同一节点，
-            // Haze 管顶栏磨砂、Backdrop 只喂返回按钮）；null = 玻璃关闭，标记不挂载
-            val glassBackdrop = rememberSettingsGlassBackdrop()
+            // 顶栏磨砂与返回按钮的玻璃同一采样源：正文列挂 hazeSource，按钮在顶栏层
             val localTopBarHeight = remember { mutableStateOf(0.dp) }
             val topBarHeightState = rootTopBarHeightState ?: localTopBarHeight
             val density = LocalDensity.current
@@ -827,15 +824,7 @@ private fun SettingsHomePage(
                 repository == null -> Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .hazeSource(hazeState)
-                        // 玻璃返回按钮开启时加载态同样挂采样标记（按钮玻璃一直渲染）
-                        .then(
-                            if (glassBackdrop != null) {
-                                Modifier.layerBackdrop(glassBackdrop)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        .hazeSource(hazeState),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
@@ -846,14 +835,6 @@ private fun SettingsHomePage(
                         modifier = Modifier
                             .fillMaxSize()
                             .hazeSource(hazeState)
-                            // 玻璃返回按钮开启时同一节点再挂液态玻璃采样标记
-                            .then(
-                                if (glassBackdrop != null) {
-                                    Modifier.layerBackdrop(glassBackdrop)
-                                } else {
-                                    Modifier
-                                },
-                            )
                             // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
                             .blockScrollWhile(settingsTransforming)
                             // 橡皮筋增强版 verticalScroll：入口卡不足一屏的大屏上也能拉出
@@ -920,7 +901,6 @@ private fun SettingsHomePage(
                 title = stringResource(R.string.settings_root_title),
                 onBack = onClose,
                 hazeState = if (hazeActive) hazeState else null,
-                buttonBackdrop = glassBackdrop,
                 freezeKey = freezeKey,
                 recordWhen = { hazeActive },
                 isTransforming = settingsTransforming,

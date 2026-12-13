@@ -41,10 +41,10 @@ freshui/
 │   │   ├── AccentDerivation.kt, ThemeMode.kt # HSL 派生规则 / 外观模式与偏好持久化
 │   │   ├── TextTokens.kt, Type.kt, Fonts.kt # 语义化文字 token 与字体家族
 │   │   ├── Spacing.kt, Shape.kt             # 间距与连续曲率形状
-│   │   ├── LiquidGlass.kt                   # 液态玻璃样式与采样层
+│   │   ├── LocalGlassStyle.kt               # 「更高级的玻璃材质」开关与门控
 │   │   ├── Indication.kt                    # 全局涟漪退场（NoOpIndication）
 │   │   └── StableWindowInsets.kt            # 稳定系统栏让位
-│   ├── effect/                              # Haze 2 磨砂采样与崩溃退让状态机
+│   ├── effect/                              # Haze 2 磨砂 / 玻璃材质（HazeGlass）与崩溃退让状态机
 │   ├── motion/                              # Motion token + 按压 / 转场 / 弹层 / 视差等原语
 │   ├── icon/FreshIcons.kt                   # 111 个 ImageVector，由生成脚本产出
 │   └── component/                           # 49 个通用组件源文件（见第 4 节）

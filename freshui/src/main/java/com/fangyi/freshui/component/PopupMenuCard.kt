@@ -1,6 +1,7 @@
 package com.fangyi.freshui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,18 +45,25 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.fangyi.freshui.icon.FreshIcons
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
+import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.effect.HazeGlassCardBlurRadius
 import com.fangyi.freshui.effect.hazeCardStyle
 import com.fangyi.freshui.effect.hazeGlassStyle
+import com.fangyi.freshui.motion.LiquidGlassState
 import com.fangyi.freshui.motion.PopupGlassCard
-import com.fangyi.freshui.motion.pressClickable
-import com.fangyi.freshui.motion.pressSelectable
+import com.fangyi.freshui.motion.PressDragTargets
+import com.fangyi.freshui.motion.liquidGlassGesture
+import com.fangyi.freshui.motion.pressDragSelect
+import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.motion.rememberPressDragTargets
 import com.fangyi.freshui.theme.MenuShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
@@ -141,6 +150,10 @@ data class PopupMenuSection(
  * 单独调过的值）；null（如 @Preview）退化为不透明白卡。宿主
  * [com.fangyi.freshui.component.PopupMenuPopup]
  * 退场全程保持活采样（防护约定见其 KDoc 与 PopupActionGate），玻璃 / 毛玻璃不中途卸载。
+ *
+ * 指尖（液态）参数 [liquid]：传同一个 [LiquidGlassState] 即可——卡片玻璃层的边光指向、
+ * 指尖光斑、松手扩散由它驱动，手势（按下 / 拖动 / 抬起）挂在内容区、
+ * 不消费任何事件；只在玻璃分支生效。默认 null，静止态与既有观感一致。
  */
 @Composable
 fun PopupMenuCard(
@@ -156,8 +169,17 @@ fun PopupMenuCard(
     focusFirstItem: Boolean = false,
     maxHeight: Dp? = null,
     selectionMode: Boolean? = null,
+    liquid: LiquidGlassState? = null,
 ) {
     val glassEnabled = isGlassStyleEnabled()
+    // 液态（鼓起 / 形变 / 光斑 / 边光指向）只在玻璃分支真正有东西可画：开关关闭、低于
+    // API 31 或没有采样源时手势一起关掉，回退的毛玻璃 / 白卡上没有这套高光语义
+    val liquidOn = liquid != null && glassEnabled && hazeState != null
+    // 三个 lambda 只在绘制阶段读状态（不重组）；用 remember 钉住实例——每次重组新建
+    // lambda 会让 HazeGlassOutline 的高光层参数变化、白白触发一次重绘失效
+    val lightOrigin = remember(liquid) { liquid?.let { state -> { state.light } } }
+    val spotStrength = remember(liquid) { liquid?.let { state -> { state.pressProgress } } }
+    val spotSpread = remember(liquid) { liquid?.let { state -> { state.spotSpread } } }
     PopupGlassCard(
         shape = MenuShape,
         // 玻璃开：44dp 柔影（玻璃卡需要更重投影压住背景）；回退毛玻璃/白卡：原 36dp
@@ -165,9 +187,10 @@ fun PopupMenuCard(
         spotShadowColor = Color.Black.copy(alpha = 0.15f),
         hazeState = hazeState,
         // 「更高级的玻璃材质」开关 + API 31+ 双门控（同按钮玻璃）；关闭或低版本回退毛玻璃。
-        // cornerScale 接同一缩放值：玻璃形状跟卡补偿，圆角逐帧取 16dp × s 保持贴合
+        // 弹层玻璃卡取更深一档模糊（10dp）；cornerScale 接同一缩放值：玻璃形状跟卡补偿，
+        // 圆角逐帧取 16dp × s 保持贴合
         glassStyle = if (hazeState != null && glassEnabled) {
-            hazeGlassStyle(cornerScale = blurScale)
+            hazeGlassStyle(blurRadius = HazeGlassCardBlurRadius, cornerScale = blurScale)
         } else {
             null
         },
@@ -178,9 +201,16 @@ fun PopupMenuCard(
         blurScale = blurScale,
         contentAlpha = contentAlpha,
         blurProgress = blurProgress,
+        // 每个 lambda 都在绘制阶段才读状态（不重组）：指尖位置 / 光斑强度 / 松手扩散
+        lightOrigin = lightOrigin,
+        spotStrength = spotStrength,
+        spotSpread = spotSpread,
     ) {
         PopupMenuContent(
             sections = sections,
+            // 手势挂在内容区：投影留白上的按下是「点外收起」，不该起液态；
+            // 只观察不消费，行点击 / 长按 / 滚动照常
+            modifier = Modifier.liquidGlassGesture(liquid, enabled = interactive && liquidOn),
             interactive = interactive,
             paneTitle = paneTitle,
             focusFirstItem = focusFirstItem,
@@ -203,6 +233,12 @@ fun PopupMenuCard(
  * - 宽度：收窄到最宽行（IntrinsicSize.Max，CourseContextMenu 同款），上限 [MenuMaxWidth]；
  *   文案默认单行省略；宿主用 modifier 给固定宽度（width/widthIn/fillMaxWidth）时以其为准；
  * - 高度：[maxHeight] 以内自然高，超出转内部滚动（滚动条本身不额外占宽）；
+ * - 拖动选行：按住一行不松手、滑到另一行时高亮（同一套按压反馈）随指尖换行，在目标行
+ *   松手即执行它；滑出卡片 / 在菜单外松手只清高亮——不执行、也不收起菜单（收起仍只由
+ *   点外的**一次按下**触发）。触点没离开起始行前仍完全由行自己的 clickable 处理，普通
+ *   点按、长按、方向键都不受影响；第二根手指按下即结束跟踪。内容超高（可滚动）时不做
+ *   跟踪——那类菜单里拖动就是滚动，二者互斥（手势原语与契约细节见
+ *   [com.fangyi.freshui.motion.pressDragSelect]）；
  * - 收起由调用方与动作一起处理（这里只管渲染）。
  */
 @Composable
@@ -219,6 +255,10 @@ fun PopupMenuContent(
     val resolvedSelectionMode = selectionMode
         ?: sections.any { section -> section.items.any { it.checked } }
     val scrollState = rememberScrollState()
+    // 拖动选行的接线：行把自己的坐标与按压源登记进来，内容层用一次手势按命中行补发按压
+    // （原语见 motion/PressDragSelect.kt，周数选择弹窗共用同一套）
+    val pressTargets = rememberPressDragTargets()
+    val flatItems = remember(sections) { sections.flatMap { section -> section.items } }
     val firstItemFocusRequester = remember { FocusRequester() }
     // 方向键导航后才显示焦点高亮：手机触摸打开时不抢视觉（首焦点仍然落位，键盘可达）
     var keyboardNavigationActive by remember { mutableStateOf(false) }
@@ -251,7 +291,19 @@ fun PopupMenuContent(
             .width(IntrinsicSize.Max)
             .verticalScroll(scrollState, enabled = interactive)
             .focusGroup()
-            .semantics { announcedPaneTitle?.let { this.paneTitle = it } },
+            .semantics { announcedPaneTitle?.let { this.paneTitle = it } }
+            // 内容列的坐标是拖动选行的换算基准（行 → 内容列，见 PressDragTargets.targetAt）
+            .onGloballyPositioned { pressTargets.placeContainer(it) }
+            // 按住跨行的按压跟踪：只在没离开起始行之后接管，见 pressDragSelect 的 KDoc
+            .pressDragSelect(
+                targets = pressTargets,
+                // 行序号即 key（与 rows 的展开顺序一致）
+                onSelect = { index -> flatItems.getOrNull(index)?.onClick?.invoke() },
+                enabled = interactive,
+                // 能滚的菜单不跟踪：跨行跟踪与滚动是同一个手势，二选一
+                canStart = { !scrollState.canScrollForward && !scrollState.canScrollBackward },
+                targetEnabled = { index -> flatItems.getOrNull(index)?.enabled == true },
+            ),
     ) {
         var itemIndex = 0
         var previousWasDestructive = false
@@ -273,6 +325,8 @@ fun PopupMenuContent(
                 }
                 PopupMenuRow(
                     item = item,
+                    index = itemIndex,
+                    targets = pressTargets,
                     interactive = interactive,
                     selectionMode = resolvedSelectionMode,
                     showFocusHighlight = keyboardNavigationActive,
@@ -308,14 +362,20 @@ private fun MenuDivider() {
  * 内容色：置灰（negative）> 危险（error）> 勾选（primary）> 默认（onSurface），
  * 图标与文案同色。
  *
- * 无障碍（B4）：勾选型菜单走 [pressSelectable]（选中态 + RadioButton 角色），动作型菜单走
- * [pressClickable]（Button 角色）；置灰态由 clickable/selectable 自动带 disabled 语义。
+ * 无障碍（B4）：勾选型菜单走 selectable（选中态 + RadioButton 角色），动作型菜单走
+ * clickable（Button 角色）；置灰态由 clickable/selectable 自动带 disabled 语义。
  * 方向键上下在行间移动焦点（Enter / 空格由 clickable 族自带，不能重复处理，否则一次
  * 按键会执行两次），焦点行在方向键导航后画一层浅 primary 底色。
+ *
+ * 按压源由 [PressDragTargets] 按行序号持有（不是行内 remember）：同一次按住里内容层的
+ * 跨行跟踪要能代它补发 Press / Cancel，所以 pressFeedback 与 clickable 必须共用这一个源
+ * ——观感与普通按下逐帧一致，拖动换行时也不需要行自己知道被谁接管。
  */
 @Composable
 private fun PopupMenuRow(
     item: PopupMenuItem,
+    index: Int,
+    targets: PressDragTargets,
     interactive: Boolean,
     selectionMode: Boolean,
     showFocusHighlight: Boolean,
@@ -331,9 +391,12 @@ private fun PopupMenuRow(
     val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     val enabled = item.enabled && interactive
+    // 行坐标与按压源都登记到目标表：拖动选行的手势把触点换算成行序号
+    val press = targets.sourceOf(index)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { targets.placeTarget(index, it) }
             .onFocusChanged { focused = it.isFocused }
             .then(
                 if (focusRequester != null) {
@@ -359,17 +422,21 @@ private fun PopupMenuRow(
                 }
             }
             // 行无自有 clip：矩形提亮原位接在行上，卡壳 MenuShape clip（祖先）兜住缩放溢出
+            .pressFeedback(interactionSource = press, shape = RectangleShape)
             .then(
                 if (selectionMode) {
-                    Modifier.pressSelectable(
+                    Modifier.selectable(
                         selected = item.checked,
-                        shape = RectangleShape,
+                        interactionSource = press,
+                        indication = null,
                         enabled = enabled,
+                        role = Role.RadioButton,
                         onClick = item.onClick,
                     )
                 } else {
-                    Modifier.pressClickable(
-                        shape = RectangleShape,
+                    Modifier.clickable(
+                        interactionSource = press,
+                        indication = null,
                         enabled = enabled,
                         onClick = item.onClick,
                     )

@@ -7,14 +7,15 @@ import com.fangyi.classpp.data.preferences.UiPrefs
  * 「更高级的玻璃材质」开关持久化：SharedPreferences 单键存储（模式同 ThemePreferences）。
  *
  * 开关开启时玻璃材质应用于底部导航栏三胶囊、待办页顶栏胶囊、设置页顶栏返回按钮、
- * 课表页顶栏周数胶囊与 OverlaySheet / BottomSelectSheet 顶栏按钮（Backdrop
- * 液态玻璃渲染 + Q弹按压）；关闭即各自的原实现。默认开启——新装即用玻璃观感，
- * 已手动关闭过的用户仍读到自己存的 false。
- * 样式参数与组合本地（[com.fangyi.freshui.theme.LocalGlassStyle]）收在 ui.theme
- * 的 LiquidGlass.kt，此处只管持久化。
+ * 课表页顶栏周数胶囊、浮层 / 选择卡顶栏按钮与搜索框 / 地址栏（Haze Glass 渲染 +
+ * Q弹按压）；关闭即各自的原实现。默认开启——新装即用玻璃观感，已手动关闭过的用户
+ * 仍读到自己存的 false。
+ * 材质本体在 :freshui 的 `effect/HazeGlass.kt`（全 app 同一套样式），开关的组合本地是
+ * [com.fangyi.freshui.theme.LocalGlassStyle]（ui.theme 的 LocalGlassStyle.kt），
+ * 此处只管持久化。
  *
- * 低版本降级由各调用侧门控：lens 折射需 API 33+、blur 需 API 31+，
- * API 31 以下玻璃效果不生效，维持原渲染，本偏好只管「用户想要玻璃材质」这件事本身。
+ * 低版本降级由材质层门控：blur 需 API 31+，API 31 以下玻璃效果不生效、维持原渲染，
+ * 本偏好只管「用户想要玻璃材质」这件事本身。
  */
 object GlassPreferences {
     // 文件/键名沿用初版（nav_ 前缀是当时只管导航栏的遗留）：改名会让已存档的

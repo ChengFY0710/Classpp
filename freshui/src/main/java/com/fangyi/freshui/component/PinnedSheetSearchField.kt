@@ -38,8 +38,8 @@ import com.fangyi.freshui.theme.PageHorizontalSpacing
  * 覆盖槽默认画在顶栏之下；钉住位置比顶栏下缘高 5dp，抬高的那一截会压进顶栏的渐变底缘，
  * 被遮罩盖住——因此整层用 zIndex 抬到顶栏之上绘制，搜索条上缘保持完整可见。
  *
- * 玻璃材质经 [LocalOverlayContentGlassBackdrop] 下发：覆盖槽在采样层（卡片底色 +
- * 滚动内容）之外，可安全采样——钉住时折射从条下方滚过的行，不会读写同一层；
+ * 玻璃材质经 [LocalOverlayContentHazeState] 下发：覆盖槽在采样节点（滚动内容列）
+ * 之外，可安全采样——钉住时折射从条下方滚过的行，不会读写同一层；
  * null 回退实心白底，聚焦蓝描边两种材质下原样叠加。
  *
  * @param anchorRootY 占位项在根坐标系里的 y（列表每帧回报，见调用点）；传状态对象而不是值，
@@ -56,7 +56,7 @@ fun BoxScope.PinnedSheetSearchField(
     onHeightMeasured: (Dp) -> Unit,
 ) {
     val density = LocalDensity.current
-    val backdrop = LocalOverlayContentGlassBackdrop.current
+    val hazeState = LocalOverlayContentHazeState.current
     // 覆盖槽自己量一次卡片顶端（同样用状态对象：读它的是定位壳的绘制块，不是本层）：
     // 锚点是根坐标，减掉它才是「相对浮层」的位移
     val containerTopRootY = remember { mutableFloatStateOf(0f) }
@@ -74,7 +74,7 @@ fun BoxScope.PinnedSheetSearchField(
                 onValueChange = onValueChange,
                 placeholder = placeholder,
                 clearContentDescription = clearContentDescription,
-                backdrop = backdrop,
+                hazeState = hazeState,
                 modifier = Modifier
                     .fillMaxWidth()
                     // 实测高度回传列表占位项：首帧用默认值，量准后一次校准

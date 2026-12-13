@@ -96,17 +96,8 @@ data class FreshColors(
      */
     val hazeTint: Color,
     /**
-     * 玻璃材质高光描边（PopupGlassCard 卡内自绘）：浅 = 白 50% 提亮、深 = 黑 20% 轻压边。
-     * 以 alpha 叠在玻璃面上，随背景明暗自然显隐。
-     */
-    val glassHighlightOutline: Color,
-    /**
-     * 玻璃 rim 光带强度载体：Haze 的 rim 颜色固定白，只取本色的 alpha 作强度。
-     * 浅 = 白 70% 绕四边，深 = onSurface（#E4E7EA）20% 的微光。
-     */
-    val glassRimHighlight: Color,
-    /**
      * 玻璃材质染纱（含 alpha）：浅 = 白 50% 奶白，深 = 纯黑 50% 压暗。
+     * （自绘边光强度常量在 HazeGlass 内，恒取浅色档。）
      */
     val glassTint: Color,
     /**
@@ -165,8 +156,6 @@ private val LightFreshColors = FreshColors(
     primaryContainerSolid = PrimaryContainerSolid,
     onSurfaceCard = OnSurfaceCard,
     hazeTint = HazeTint,
-    glassHighlightOutline = GlassHighlightOutline,
-    glassRimHighlight = GlassRimHighlight,
     glassTint = GlassTint,
     glassSpecular = GlassSpecular,
     glassAmbient = GlassAmbient,
@@ -194,8 +183,6 @@ private val DarkFreshColors = FreshColors(
     primaryContainerSolid = DarkPrimaryContainerSolid,
     onSurfaceCard = DarkOnSurfaceCard,
     hazeTint = DarkHazeTint,
-    glassHighlightOutline = DarkGlassHighlightOutline,
-    glassRimHighlight = DarkGlassRimHighlight,
     glassTint = DarkGlassTint,
     glassSpecular = DarkGlassSpecular,
     glassAmbient = DarkGlassAmbient,
