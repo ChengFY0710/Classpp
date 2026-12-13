@@ -182,6 +182,10 @@ fun ExampleCard(
 - 光斑 / 边光指向的取色与半径常量属 `effect`（`HazeGlass.kt` 私有）：层序不允许
   `effect` 反向 import `motion`，所以这一族的视觉真值只能落在材质层。绘制几何
   （形状轮廓 + 两档描边路径）走 `drawWithCache` 缓存，只在尺寸变化时重建。
+- **聚焦描边不吃玻璃边光**：输入框 / 搜索框聚焦时传
+  `glassSurface(edgeLightAlpha = 1f - 描边进度)`。边光画在 `drawContent()` **之后**
+  （加色 `BlendMode.Plus`），会罩在调用点随后挂的 2dp 聚焦描边上、把蓝色洗成玻璃描边；
+  聚焦态一律呈现普通描边。已接 `SheetSearchField` / `WebAddressBar` / `AiChatInputBar`。
 
 ### 1.11 按压拖动选中（`pressDragSelect`）
 

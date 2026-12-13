@@ -125,7 +125,9 @@ internal fun resolveWebAddressBarAction(
  * 玻璃材质：[hazeState] 是宿主下发的采样状态（浮层经 LocalOverlayContentHazeState /
  * LocalOverlayBottomHazeState 下发，null = 关闭），同一状态既喂底材与按钮的玻璃
  * （[glassSurface] / [glassPressFeedback]，全 app 同一套 Haze Glass 样式、surface 染色），
- * 也透传给菜单做毛玻璃。null / 开关关闭时完全回退实心实现。聚焦蓝描边原样叠画在玻璃之上。
+ * 也透传给菜单做毛玻璃。null / 开关关闭时完全回退实心实现。聚焦时玻璃边光随描边进度
+ * 淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边保持普通描边的手感——边光加色
+ * 画在内容之后、会罩在描边上，不淡掉就读成「玻璃描边」（SheetSearchField 同款）。
  *
  * 菜单与 Haze：菜单打开时把 [hazeState] 透传给 PopupMenuCard 做毛玻璃。切换 UA 会触发
  * 网页重载（采样源结构重写），因此菜单项的 [onDesktopModeChange] 经
@@ -242,6 +244,9 @@ fun WebAddressBar(
                     fallbackShape = pillShape,
                     containerColor = MaterialTheme.colorScheme.surface,
                     state = hazeState,
+                    // 聚焦时玻璃边光淡尽：边光画在内容之后（加色 Plus），
+                    // 留着会罩住下面这条 2dp 蓝描边、读成「玻璃描边」
+                    edgeLightAlpha = 1f - strokeProgress,
                 )
                 .then(
                     if (strokeWidth > 0.dp) {

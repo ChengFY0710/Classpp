@@ -172,6 +172,9 @@ private fun Rect.toIntRect(): IntRect = IntRect(
  * 外投影参数，旧实现里只给玻璃路径加的极轻外投影一并去掉——实心底与玻璃底都不带投影。
  * null / 开关关闭时底材与按压反馈完全回退旧实现，采样层由宿主提供（OverlaySheet 钉底槽
  * 经 [com.fangyi.freshui.component.LocalOverlayBottomHazeState] 下发，与顶栏胶囊同源）。
+ * 聚焦时玻璃边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha）：边光画在内容之后、
+ * 以加色叠在下面这条 2dp 主色描边上，不淡掉会把描边洗成玻璃描边
+ * （SheetSearchField / WebAddressBar 同款）。
  */
 @Composable
 fun AiChatInputBar(
@@ -280,6 +283,9 @@ fun AiChatInputBar(
                         shape = SheetCardGlassShape,
                         containerColor = MaterialTheme.colorScheme.surface,
                         state = hazeState,
+                        // 聚焦时玻璃边光淡尽：边光画在内容之后（加色 Plus），
+                        // 留着会罩住下面这条 2dp 主色描边、读成「玻璃描边」
+                        edgeLightAlpha = 1f - strokeProgress,
                     )
                     .then(
                         // 进度归 0 后不挂 border：0 宽描边会被 Skia 画成 1px 发丝线（SheetTextField 同款）

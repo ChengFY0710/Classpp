@@ -368,6 +368,9 @@ fun HazeGlassSurface(
  * 边光：[edgeLightColor] 默认由 `(tint ?: containerColor)` 向白色混合取色（浅蓝玻璃出
  * 浅蓝边、白 / 深色面出白 / 灰边），强度恒取浅色档、不随深色变暗，以加色渐变叠在内缘
  * （见 drawGlassEdgeLight），光随染纱提亮、沿周长有强弱；传 `Color.Transparent` 关闭。
+ * [edgeLightAlpha] 是边光的额外浓度系数（1 = 令牌原样），供聚焦态线性淡尽——边光画在
+ * [`drawContent`] 之后（加色 `BlendMode.Plus`），会罩在调用点后挂的 2dp 聚焦描边上，
+ * 不淡掉的话蓝描边被加色洗白，读作「玻璃描边」。输入框 / 搜索框聚焦时传 `1 - 描边进度`。
  *
  * 采样：调用方把本组件的采样源（页面 / 浮层内容）挂 `hazeSource(state)`，[state] 传同一个
  * HazeState；玻璃节点必须在采样源之外（读写同一层是 GPU 反馈环，玻璃会照见自己）。
@@ -394,6 +397,7 @@ fun Modifier.glassSurface(
     shape: ContinuousRoundedCornerShape = HazeGlassPillShape,
     fallbackShape: Shape = shape,
     edgeLightColor: Color = defaultGlassEdgeLightColor(tint ?: containerColor),
+    edgeLightAlpha: Float = 1f,
     baseColor: Color = MaterialTheme.colorScheme.background,
     lightOrigin: (() -> Offset)? = null,
     spotStrength: (() -> Float)? = null,
@@ -412,8 +416,17 @@ fun Modifier.glassSurface(
             performanceMode = HazePerformanceMode.Balanced,
         )
         // 光斑在内容之下（否则文字/图标一起被加色洗白），边光在内容之上；
-        // 两者共用同一个指尖位置：边光的近端与光斑中心都指向手指
-        .glassHighlights(shape, edgeLightColor, lightOrigin, spotStrength, spotSpread)
+        // 两者共用同一个指尖位置：边光的近端与光斑中心都指向手指。
+        // 边光浓度由 edgeLightAlpha 统一缩放（0 = 不画：路径也不建，见 glassHighlights）
+        .glassHighlights(
+            shape = shape,
+            edgeLightColor = edgeLightColor.copy(
+                alpha = edgeLightColor.alpha * edgeLightAlpha.coerceIn(0f, 1f),
+            ),
+            lightOrigin = lightOrigin,
+            spotStrength = spotStrength,
+            spotSpread = spotSpread,
+        )
 }
 
 /**

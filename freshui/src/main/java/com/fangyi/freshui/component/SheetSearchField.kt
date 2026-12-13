@@ -73,8 +73,10 @@ import dev.chrisbanes.haze.HazeState
  * 玻璃材质：[hazeState] 是宿主下发的采样状态（浮层经 LocalOverlayContentHazeState /
  * LocalOverlayBottomHazeState 下发，null = 关闭）。非空且玻璃材质开启时底材改
  * [glassSurface]（采样源透出下方滚过的内容，全 app 同一套 Haze Glass 样式、surface 染色），
- * 清空钮改 [glassPressFeedback] Q弹按压；聚焦蓝描边原样叠画在玻璃之上（AiChatInputBar
- * 的取舍）。null / 开关关闭时底材与按压反馈完全回退实心实现。
+ * 清空钮改 [glassPressFeedback] Q弹按压；聚焦时蓝描边**不吃玻璃边光**：边光随描边进度
+ * 淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边保持普通描边的手感
+ * （边光加色会罩在描边上、把蓝色洗成玻璃描边，AiChatInputBar 同款）。
+ * null / 开关关闭时底材与按压反馈完全回退实心实现。
  *
  * 键盘行为与 SheetTextField 一致：已聚焦时再点搜索条任意处重新 show 一次键盘——Compose
  * 输入框已聚焦时再点不会拉起键盘，键盘一旦被收起就唤不回来（上机踩过）。
@@ -129,6 +131,9 @@ fun SheetSearchField(
                 fallbackShape = pillShape,
                 containerColor = MaterialTheme.colorScheme.surface,
                 state = hazeState,
+                // 聚焦时玻璃边光随描边生长淡尽：边光画在内容之后（加色 Plus），
+                // 不淡掉会罩住下面这条 2dp 蓝描边、读成「玻璃描边」
+                edgeLightAlpha = 1f - strokeProgress,
             )
             .then(
                 if (strokeWidth > 0.dp) {
