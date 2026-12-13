@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringArrayResource
@@ -98,11 +99,14 @@ import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PageOverlayTransitionState
 import com.fangyi.freshui.motion.PopupGlassCard
+import com.fangyi.freshui.motion.PressDragTargets
 import com.fangyi.freshui.motion.liquidGlassGesture
 import com.fangyi.freshui.motion.liquidGlassLayer
 import com.fangyi.freshui.motion.popupMotionScale
+import com.fangyi.freshui.motion.pressDragSelect
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rememberLiquidGlassState
+import com.fangyi.freshui.motion.rememberPressDragTargets
 import com.fangyi.freshui.motion.rememberPopupMotion
 import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.transitionFreeze
@@ -1235,11 +1239,22 @@ private fun WeekPickerCard(
     } else {
         Modifier
     }
+    // 按住拖动选周：与菜单同一套原语（pressDragSelect）。key 直接用周数，
+    // 方格把坐标与按压源登记进来——按下某周后滑到别的周，高亮跟手，松手即跳周
+    val dragTargets = rememberPressDragTargets()
 
     Column(
         modifier = modifier
             .then(scrollModifier)
-            .padding(horizontal = geometry.cellSpace, vertical = geometry.cellSpace),
+            .padding(horizontal = geometry.cellSpace, vertical = geometry.cellSpace)
+            // 网格自身的坐标是命中换算基准（方格 → 网格，见 PressDragTargets.targetAt）
+            .onGloballyPositioned { dragTargets.placeContainer(it) }
+            .pressDragSelect(
+                targets = dragTargets,
+                onSelect = { week -> onWeekSelected(week) },
+                // 网格可滚（矮屏）时拖动就是滚动：跨格跟踪与滚动是同一个手势，二选一
+                canStart = { !geometry.scrollable },
+            ),
         verticalArrangement = Arrangement.spacedBy(geometry.cellSpace),
     ) {
         weeks.chunked(6).forEach { rowWeeks ->
@@ -1253,6 +1268,7 @@ private fun WeekPickerCard(
                         shape = cellShape,
                         numberStyle = numberStyle,
                         plainNumberColor = plainNumberColor,
+                        targets = dragTargets,
                         onClick = { onWeekSelected(week) },
                     )
                 }
@@ -1381,6 +1397,9 @@ private data class PopupAnchorSnapshot(
 /**
  * 周数网格中的一格：方形圆角（随 scale 缩放）；选中态主色底白字，本周（未选中）浅蓝底蓝字；
  * 普通格数字色由调用方经 [plainNumberColor] 下发（深色 + 背景图取课程卡教师/地点近白墨）。
+ *
+ * 按压源由 [PressDragTargets] 按周数持有（不是格内 remember）：同一次按住里网格层的
+ * 跨格跟踪要能代它补发 Press / Cancel，所以 pressFeedback 与 clickable 必须共用这个源。
  */
 @Composable
 private fun WeekCell(
@@ -1391,15 +1410,19 @@ private fun WeekCell(
     shape: Shape,
     numberStyle: TextStyle,
     plainNumberColor: Color,
+    targets: PressDragTargets,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val description = stringResource(R.string.week_format, week)
     // 按压态的唯一来源：pressFeedback 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
-    val press = remember { MutableInteractionSource() }
+    val press = targets.sourceOf(week)
     Box(
         modifier = Modifier
             .size(size)
+            // 坐标取未缩放的那一档（必须在 pressFeedback 的图层之外），
+            // 拖动划过时命中框不会随按压放大而抖动
+            .onGloballyPositioned { targets.placeTarget(week, it) }
             // 按压反馈接在 clip 之前：缩放/提亮作用于整格，圆角裁剪在其内侧
             .pressFeedback(press, shape)
             .clip(shape)

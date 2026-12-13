@@ -183,6 +183,26 @@ fun ExampleCard(
   `effect` 反向 import `motion`，所以这一族的视觉真值只能落在材质层。绘制几何
   （形状轮廓 + 两档描边路径）走 `drawWithCache` 缓存，只在尺寸变化时重建。
 
+### 1.11 按压拖动选中（`pressDragSelect`）
+
+- 原语：`motion/PressDragSelect.kt` —— `rememberPressDragTargets()`（容器 + 目标的坐标与
+  按压源登记表）+ `Modifier.pressDragSelect(targets, onSelect, enabled, canStart, targetEnabled)`
+  挂在**容器**上。按下某目标后不松手、滑到另一目标，高亮（与普通按下同一套 `pressFeedback`）
+  随指尖换行；在目标上松手即执行；滑出容器 / 目标间隙只清高亮，不执行。
+- 目标侧接线：`pressFeedback(targets.sourceOf(key), shape)` 与 `clickable/selectable` **必须
+  共用同一个源**，否则代发的 `Press` / `Cancel` 落不到它的按压反馈；坐标用
+  `Modifier.onGloballyPositioned { targets.placeTarget(key, it) }`，**排在 `pressFeedback`
+  之前**（取未缩放的那一档，划过时命中框不抖）。
+- 接管规则：目标自己的 clickable 负责普通点按（本手势只观察），触点离开起始目标后才接管、
+  在 **Initial pass** 消费 move（挡滚动与拉伸回弹），down / up 都不消费——一次点按绝不
+  执行两次；`activated` 是粘性的（出去又滑回起点松手仍由本手势执行）。
+- `canStart` 是滚动容器与跨目标跟踪的二选一开关：内容可滚（菜单列 / 矮屏周数网格）时返回
+  false，拖动仍是滚动，接入前后行为一致。
+- 已接：`PopupMenuContent`（行序号为 key）与周数选择弹窗 `WeekPickerCard`（周数为 key，
+  `canStart = { !geometry.scrollable }`）。
+- 「滑出后松手不收起」不需要本原语额外接线：弹层收起由窗口在 **按下** 时判定
+  （`PopupLayout` 只看 ACTION_DOWN 越界与 ACTION_OUTSIDE）。
+
 ---
 
 ## 2. 已登记的例外

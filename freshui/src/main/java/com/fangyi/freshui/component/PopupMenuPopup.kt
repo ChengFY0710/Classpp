@@ -412,6 +412,11 @@ fun Modifier.menuScrollDismiss(signal: MenuScrollSignal): Modifier {
  * 的触摸，窗口内留白是框架层死区。AI 附件菜单贴输入卡上方 8dp 弹出，底部 48dp 留白会压住
  * 输入卡上半截——不补这层，点输入卡那段区域既关不掉菜单也不透到下层。
  *
+ * 按住拖动选行（见 [PopupMenuContent]）：在行上按下后滑到别的行，高亮随指尖换行，在目标行
+ * 松手即执行；滑出卡片 / 弹窗后再**抬起**只清高亮、不收起。收起一律由「按下」触发
+ * （`PopupLayout` 只在 ACTION_DOWN 越界与 ACTION_OUTSIDE 时收起），从卡内起手的一整轮
+ * 按住不会因为抬手落在窗外而关闭菜单——这也是本条交互成立的前提。
+ *
  * 非 focusable 菜单另外经 [MenuOutsideTapRegistry] 在应用窗口根部兜底：部分系统 / 机型上
  * 非焦点窗口收不到 ACTION_OUTSIDE，没有这层时点菜单外不会收起。宿主须在整窗根部挂
  * [menuOutsideTapDismiss] 并下发 [LocalMenuOutsideTap]；未接线时退回仅靠 ACTION_OUTSIDE。
