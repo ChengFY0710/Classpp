@@ -62,9 +62,14 @@ private const val TrackAlpha = 0.8f
 /**
  * 滑动选择条：胶囊轨道 + 与 [FreshSwitch] 同尺寸的白色圆球，宽度由调用方 modifier
  * 决定（需给定宽度，推荐 `Modifier.fillMaxWidth()`）。两种交互：
- * - **拖动**：整条轨道任意位置按住拖动，跟手连续取值（[valueRange] 内任意 Float，无档位）；
+ * - **拖动**：整条轨道任意位置按住拖动，圆球连续跟手（[valueRange] 内任意 Float，无档位）；
  * - **点击跳转**：点轨道任意位置，圆球以 Motion.FastMillis 节奏动画滑到点击处；
  *   落进默认值吸附半径则吸附到默认值，动画到位补一次震动。
+ *
+ * 拖动期间圆球与填充由组件内部的连续跟手值驱动，不直接跟随受控 [value]：调用方若在
+ * [onValueChange] 里把值取整 / 按最小步进分档，受控值只按档位跳变，圆球仍全程连续
+ * 跟手移动，松手后落回受控 [value]（即调用方分档后的值）。[onValueChange] 仍按连续
+ * Float 回吐，是否分档由调用方决定。
  *
  * 颜色主要取自 theme：已填充轨道 = [MaterialTheme.colorScheme.primary]，未填充轨道 =
  * [MaterialTheme.freshColors.onSurfaceCard] 按 [TrackAlpha]（80%）降不透明度叠卡片底，
@@ -75,8 +80,10 @@ private const val TrackAlpha = 0.8f
  * 形状与全局胶囊同源：轨道走 [PillShape] 连续曲率圆角，圆球与标记小球为纯圆（CircleShape）。
  *
  * 吸附与震动：[defaultValue] 处有灰色小球标记，圆球中心拖入 [snapThreshold] 半径即吸附到
- * 默认值并触发一次震动（HapticFeedback，无需权限）；已吸附需拖出 1.5 倍半径才脱离
- * （迟滞防抖，边界不来回跳），松手时若停在吸附区内会以 Motion.FastMillis 节奏补动画归位。
+ * 默认值并触发一次震动（HapticFeedback，无需权限），圆球与填充同时沿 Motion.FastMillis /
+ * Decelerate 补间滑到默认值（不瞬跳）；已吸附需拖出 1.5 倍半径才脱离（迟滞防抖，边界不
+ * 来回跳），脱离时从当前可见位置继续跟手；点击落在吸附区同样走这段连续补间，松手时若
+ * 吸附 / 归位补间尚未播完会继续播完再交还受控值。
  *
  * 受控组件：[onValueChange] 只回吐新值，[value] 状态由调用方持有。
  */
@@ -95,9 +102,13 @@ fun FreshSlider(
     // 标记小球黑色透明度按深浅分档：浅 10% / 深 36%（规范 6.4 第 6 类既定场景）
     val markerAlpha = if (MaterialTheme.isDarkTheme) MarkerAlphaDark else MarkerAlphaLight
     val markerDefaultColor = Color.Black.copy(alpha = markerAlpha)
+    // 拖动期间的连续显示值：null = 未在拖动（展示受控 value）；拖动中按手势连续更新，
+    // 避免调用方对值取整分档时圆球只能逐档跳动
+    var dragValue by remember { mutableStateOf<Float?>(null) }
+    val displayValue = dragValue ?: value
     // 未越过默认值 = 分档黑色；越过之后 = 白色 40%，与开关轨道变色同一节奏
     val markerColor by animateColorAsState(
-        targetValue = if (value > defaultValue) MarkerPassedColor
+        targetValue = if (displayValue > defaultValue) MarkerPassedColor
         else markerDefaultColor,
         animationSpec = tween(Motion.FastMillis, easing = Motion.Decelerate),
         label = "freshSliderMarker",
@@ -124,6 +135,10 @@ fun FreshSlider(
 
     // 点击跳转 / 松手归位共用的动画任务：拖动起手、再次点击都会先取消它
     var settleJob by remember { mutableStateOf<Job?>(null) }
+    // 拖动中吸附 / 脱出接回（磁吸补间）的任务：再次进入吸附、手势取消时中止
+    var dragAnimJob by remember { mutableStateOf<Job?>(null) }
+    // 手指是否仍在拖动中：吸附 / 接回补间播完时据此决定是否交还受控 value（松手后补间继续播完）
+    var dragActive by remember { mutableStateOf(false) }
 
     // 以下槽几何供点击与拖动两套手势共用，轨道实测宽由各自手势作用域给出：
     // 值 → 圆球中心 x（px）
@@ -150,7 +165,7 @@ fun FreshSlider(
 
     val range = valueRange.endInclusive - valueRange.start
     val progress =
-        if (range > 0f) ((value - valueRange.start) / range).coerceIn(0f, 1f) else 0f
+        if (range > 0f) ((displayValue - valueRange.start) / range).coerceIn(0f, 1f) else 0f
     val defaultProgress =
         if (range > 0f) ((defaultValue - valueRange.start) / range).coerceIn(0f, 1f) else 0f
     val thumbOffset: Dp = with(density) { (progress * travelPx).toDp() }
@@ -173,61 +188,115 @@ fun FreshSlider(
                     val r = currentRange.endInclusive - currentRange.start
                     if (r <= 0f) return@detectTapGestures
                     settleJob?.cancel()
+                    settleJob = null
+                    dragAnimJob?.cancel()
+                    dragAnimJob = null
+                    dragActive = false
+                    // 从当前可见位置接管：打断上一次点击 / 吸附补间也能连续续播
+                    val startVisual = dragValue ?: currentValue
                     var target = valueAt(size.width, offset.x)
                     // 落点在吸附半径内 → 吸附默认值（震动等动画到位再补，落定感更实）
                     val snap = abs(
                         centerPx(size.width, target) - centerPx(size.width, currentDefault),
                     ) <= currentSnapThreshold.toPx()
                     if (snap) target = currentDefault
-                    if (target == currentValue) return@detectTapGestures
+                    if (target == currentValue && startVisual == currentValue) {
+                        dragValue = null
+                        return@detectTapGestures
+                    }
+                    // 落定震动按起播时的受控值判定：补间中途受控值会被逐帧改写
+                    val hapticOnSettle = snap && target != currentValue
                     settleJob = scope.launch {
+                        dragValue = startVisual
                         animate(
-                            initialValue = currentValue,
+                            initialValue = startVisual,
                             targetValue = target,
                             animationSpec = tween(Motion.FastMillis, easing = Motion.Decelerate),
-                        ) { v, _ -> currentOnValueChange(v) }
-                        if (snap) {
+                        ) { v, _ ->
+                            dragValue = v
+                            currentOnValueChange(v)
+                        }
+                        currentOnValueChange(target)
+                        dragValue = null
+                        if (hapticOnSettle) {
                             currentHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
                     }
                 }
             }
             .pointerInput(Unit) {
-                // 拖动手势内的持久局部：吸附态与手指位置不参与组合
+                // 拖动手势内的持久局部：吸附态、手指位置与脱出接回进度不参与组合
                 var snapped = false
                 var freeValue = 0f
+                var rejoining = false
+                var rejoinStart = 0f
+                var rejoinProgress = 1f
 
                 detectHorizontalSwipeGestures(
                     onDragStart = {
                         settleJob?.cancel()
                         settleJob = null
-                        freeValue = currentValue
+                        dragAnimJob?.cancel()
+                        dragAnimJob = null
+                        dragActive = true
+                        rejoining = false
+                        rejoinProgress = 1f
+                        // 从当前可见位置起拖：打断点击 / 吸附补间也能连续接管、不跳回受控值
+                        freeValue = dragValue ?: currentValue
+                        dragValue = freeValue
                         // 起手恰好在默认值上：视为已在吸附态，起步不再重复震动
-                        snapped = currentValue == currentDefault
+                        snapped = freeValue == currentDefault
                     },
                     onDragEnd = {
+                        dragActive = false
+                        val releaseVisual = dragValue
+                        val visualInFlight = (snapped || rejoining) &&
+                            dragAnimJob?.isActive == true
+                        val rejoinInFlight = rejoining && visualInFlight
+                        rejoining = false
+                        if (!visualInFlight) {
+                            dragAnimJob?.cancel()
+                            dragAnimJob = null
+                            dragValue = null
+                        }
                         // 松手仍在吸附区内（外部置值等路径的兜底）：动画归位、到位补一次震动
                         if (!snapped &&
+                            !rejoinInFlight &&
                             distanceToDefaultPx(size.width, currentValue) <=
                             currentSnapThreshold.toPx() &&
                             currentValue != currentDefault
                         ) {
+                            val startVisual = releaseVisual ?: currentValue
+                            dragValue = startVisual
                             settleJob = scope.launch {
                                 animate(
-                                    initialValue = currentValue,
+                                    initialValue = startVisual,
                                     targetValue = currentDefault,
                                     animationSpec = tween(
                                         Motion.FastMillis,
                                         easing = Motion.Decelerate,
                                     ),
-                                ) { v, _ -> currentOnValueChange(v) }
-                                currentHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                ) { v, _ ->
+                                    dragValue = v
+                                    currentOnValueChange(v)
+                                }
+                                currentOnValueChange(currentDefault)
+                                dragValue = null
+                                currentHaptics.performHapticFeedback(
+                                    HapticFeedbackType.LongPress,
+                                )
                             }
                         }
                     },
                     onDragCancel = {
                         settleJob?.cancel()
                         settleJob = null
+                        dragAnimJob?.cancel()
+                        dragAnimJob = null
+                        dragActive = false
+                        rejoining = false
+                        rejoinProgress = 1f
+                        dragValue = null
                     },
                     onHorizontalDrag = { change, dragAmount ->
                         // 消费由检测器在 Initial pass 统一完成（横向定轴后父级滚动不再介入）
@@ -242,12 +311,64 @@ fun FreshSlider(
                         var next = freeValue
                         if (snapped) {
                             // 迟滞：拖出 1.5 倍半径才脱离，避免边界抖动反复吸附震动
-                            if (dist > snapPx * 1.5f) snapped = false else next = currentDefault
-                        }
-                        if (!snapped && dist <= snapPx) {
+                            if (dist > snapPx * 1.5f) {
+                                // 脱离吸附区：保留原始手指值维持迟滞，显示从当前可见位置补间接回
+                                snapped = false
+                                dragAnimJob?.cancel()
+                                dragAnimJob = null
+                                val startVisual = dragValue ?: currentDefault
+                                rejoining = true
+                                rejoinStart = startVisual
+                                rejoinProgress = 0f
+                                next = freeValue
+                                dragAnimJob = scope.launch {
+                                    animate(
+                                        initialValue = 0f,
+                                        targetValue = 1f,
+                                        animationSpec = tween(
+                                            Motion.FastMillis,
+                                            easing = Motion.Decelerate,
+                                        ),
+                                    ) { p, _ ->
+                                        rejoinProgress = p
+                                        dragValue = rejoinStart +
+                                            (freeValue - rejoinStart) * p
+                                    }
+                                    rejoinProgress = 1f
+                                    rejoining = false
+                                    dragValue = freeValue
+                                    if (!dragActive) dragValue = null
+                                }
+                            } else {
+                                next = currentDefault
+                            }
+                        } else if (dist <= snapPx) {
                             snapped = true
+                            rejoining = false
                             next = currentDefault
                             currentHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            // 磁吸：从当前可见位置沿微交互节奏滑到默认值，不单帧瞬跳
+                            val startVisual = dragValue ?: freeValue
+                            dragAnimJob?.cancel()
+                            dragAnimJob = scope.launch {
+                                animate(
+                                    initialValue = startVisual,
+                                    targetValue = currentDefault,
+                                    animationSpec = tween(
+                                        Motion.FastMillis,
+                                        easing = Motion.Decelerate,
+                                    ),
+                                ) { v, _ -> dragValue = v }
+                                dragValue = currentDefault
+                                if (!dragActive) dragValue = null
+                            }
+                        } else {
+                            // 未吸附：1:1 连续跟手；脱出吸附后的接回补间内按进度插值到手指
+                            dragValue = if (rejoining) {
+                                rejoinStart + (freeValue - rejoinStart) * rejoinProgress
+                            } else {
+                                next
+                            }
                         }
                         if (next != currentValue) currentOnValueChange(next)
                     },
