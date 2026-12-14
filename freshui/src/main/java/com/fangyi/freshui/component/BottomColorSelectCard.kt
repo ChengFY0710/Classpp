@@ -53,6 +53,7 @@ fun BottomColorSelectCard(
     onDismiss: () -> Unit,
     cancelLabel: String,
     confirmLabel: String,
+    onConfirm: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
     // 色板：默认单 Primary（跟随主题深浅取值）；宿主可传任意色集（如课程 18 色）
     colors: List<Color> = listOf(MaterialTheme.colorScheme.primary),
@@ -70,7 +71,6 @@ fun BottomColorSelectCard(
     longSelectable: ((Int) -> Boolean)? = null,
     // 叠层弹层菜单的采样源标记（见 KDoc）：与 hazeState 分开，避免自采样
     contentHazeState: HazeState? = null,
-    onConfirm: (index: Int) -> Unit,
     onDismissed: () -> Unit = {},
 ) {
     // 选中草稿：挂载期记忆（同滚轮卡的 WheelState），点色球即时高亮、确认才交回。

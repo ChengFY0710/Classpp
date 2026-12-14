@@ -30,6 +30,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.Motion
@@ -88,12 +92,12 @@ private const val TrackAlpha = 0.8f
  * 受控组件：[onValueChange] 只回吐新值，[value] 状态由调用方持有。
  */
 @Composable
-fun FreshSlider(
+internal fun FreshSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
+    defaultValue: Float,
     modifier: Modifier = Modifier,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
-    defaultValue: Float,
     snapThreshold: Dp = 10.dp,
 ) {
     // 未填充轨道取 onSurfaceCard 的 80% 不透明度；标记改走组件私有黑白常量，不再取 theme 扩展色
@@ -179,6 +183,22 @@ fun FreshSlider(
             .onSizeChanged { trackWidthPx = it.width }
             .clip(PillShape)
             .background(trackColor)
+            // 无障碍：暴露滑块范围与当前值，读屏可通过 setProgress 直接调整
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = displayValue.coerceIn(valueRange.start, valueRange.endInclusive),
+                    range = valueRange,
+                )
+                setProgress { targetValue ->
+                    val next = targetValue.coerceIn(valueRange.start, valueRange.endInclusive)
+                    if (next == value) {
+                        false
+                    } else {
+                        onValueChange(next)
+                        true
+                    }
+                }
+            }
             // 点击跳转：点轨道任意位置，圆球以微交互节奏动画滑过去；落进默认值吸附半径则
             // 吸附到默认值、动画到位补一次震动。移动越过方向判定线时拖动检测器接管
             // （Initial pass 消费事件），本检测器随之取消（与 TimeRangeSlider 的 tap/drag

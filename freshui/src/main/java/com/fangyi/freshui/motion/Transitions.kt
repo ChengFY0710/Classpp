@@ -88,6 +88,11 @@ class PageOverlayTransitionState {
 internal fun isOverlayTransforming(progress: Float, targetVisible: Boolean): Boolean =
     progress < 1f && (progress > 0f || targetVisible)
 
+/**
+ * 创建并记住一份整页覆盖层转场状态（[PageOverlayTransition] / [PageSlideOverlay] 的可选
+ * 外部状态）。需要经 [LocalPageOverlayTransform] 下发、供页内冻结层在绘制期读取时由宿主
+ * 创建后传入；不传时各覆盖层调用点自建一份。
+ */
 @Composable
 fun rememberPageOverlayTransitionState(): PageOverlayTransitionState =
     remember { PageOverlayTransitionState() }

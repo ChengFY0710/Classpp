@@ -36,13 +36,13 @@ fun BottomTimeSelectCard(
     onDismiss: () -> Unit,
     cancelLabel: String,
     confirmLabel: String,
+    onConfirm: (hour: Int, minute: Int) -> Unit,
     modifier: Modifier = Modifier,
     title: String = stringResource(R.string.time_select_title),
     initialHour: Int = 8,
     initialMinute: Int = 40,
     shadowAlpha: Float = 0.3f,
     hazeState: HazeState? = null,
-    onConfirm: (hour: Int, minute: Int) -> Unit,
     onDismissed: () -> Unit = {},
 ) {
     val density = LocalDensity.current

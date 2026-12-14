@@ -216,12 +216,15 @@ enum class ThemeAccent(@StringRes val labelRes: Int, private val tokens: AccentT
     ),
     ;
 
+    /** 当前档位主色（浅 / 深两套手调 token） */
     fun primary(darkTheme: Boolean): Color =
         if (darkTheme) tokens.darkPrimary else tokens.lightPrimary
 
+    /** 主色上的前景色（浅 / 深两套手调 token） */
     fun onPrimary(darkTheme: Boolean): Color =
         if (darkTheme) tokens.darkOnPrimary else tokens.lightOnPrimary
 
+    /** 选中方格用的 primaryContainer 不透明实色（浅 / 深两套手调 token） */
     fun containerSolid(darkTheme: Boolean): Color =
         if (darkTheme) tokens.darkContainerSolid else tokens.lightContainerSolid
 
@@ -259,6 +262,7 @@ enum class ThemeAccent(@StringRes val labelRes: Int, private val tokens: AccentT
         else -> derivedOutline(primary(darkTheme).hueDegrees(), darkTheme)
     }
 
+    /** 弹层压暗遮罩色（alpha 固定：浅色 20%、深色 75%） */
     fun scrim(darkTheme: Boolean): Color =
         if (darkTheme) tokens.darkScrim else tokens.lightScrim
 }

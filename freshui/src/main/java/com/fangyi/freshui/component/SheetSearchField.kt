@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,13 +87,13 @@ import dev.chrisbanes.haze.HazeState
  * OverlaySheet 的内容列、顶栏与钉底槽已内置），字段自身无需处理。
  */
 @Composable
-fun SheetSearchField(
+internal fun SheetSearchField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "",
-    /** 清空按钮的无障碍描述（TalkBack 朗读用），空串时按钮对读屏不可见 */
-    clearContentDescription: String = "",
+    /** 清空按钮的无障碍描述（TalkBack 朗读用），默认取库文案「清空搜索」，空串时按钮对读屏不可见 */
+    clearContentDescription: String = stringResource(R.string.cd_search_clear),
     /** 玻璃采样状态：null = 普通实心材质（无采样源 / 「更高级的玻璃材质」开关关闭） */
     hazeState: HazeState? = null,
 ) {
@@ -121,96 +124,114 @@ fun SheetSearchField(
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     val pillShape = glassPillShape(hazeState)
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(pillShape)
-            // 玻璃开启时由 Haze Glass 出底（采样源透出钉住时下方滚过的内容）；null 回退实心 surface
-            .glassSurface(
-                shape = HazeGlassPillShape,
-                fallbackShape = pillShape,
-                containerColor = MaterialTheme.colorScheme.surface,
-                state = hazeState,
-                // 聚焦时玻璃边光随描边生长淡尽：边光画在内容之后（加色 Plus），
-                // 不淡掉会罩住下面这条 2dp 蓝描边、读成「玻璃描边」
-                edgeLightAlpha = 1f - strokeProgress,
+    Box(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(pillShape)
+                // 玻璃开启时由 Haze Glass 出底（采样源透出钉住时下方滚过的内容）；null 回退实心 surface
+                .glassSurface(
+                    shape = HazeGlassPillShape,
+                    fallbackShape = pillShape,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    state = hazeState,
+                    // 聚焦时玻璃边光随描边生长淡尽：边光画在内容之后（加色 Plus），
+                    // 不淡掉会罩住下面这条 2dp 蓝描边、读成「玻璃描边」
+                    edgeLightAlpha = 1f - strokeProgress,
+                )
+                .then(
+                    if (strokeWidth > 0.dp) {
+                        Modifier.border(
+                            width = strokeWidth,
+                            color = strokeColor.copy(alpha = strokeColor.alpha * strokeProgress),
+                            shape = pillShape,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .onFocusChanged { focused = it.hasFocus }
+                // 整行热区（padding 之前）：图标、左右内距与行内空白点下去都聚焦输入框
+                // 并拉起键盘；文本区与清空钮的点击被子级先消费，不会走到这里
+                .fieldTapHotZone(focusRequester, keyboard)
+                .padding(horizontal = RowCardPaddingHorizontal, vertical = RowCardPaddingVertical),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = FreshIcons.Search,
+                contentDescription = null,
+                tint = MaterialTheme.freshColors.secondaryText,
+                modifier = Modifier.size(24.dp),
             )
-            .then(
-                if (strokeWidth > 0.dp) {
-                    Modifier.border(
-                        width = strokeWidth,
-                        color = strokeColor.copy(alpha = strokeColor.alpha * strokeProgress),
-                        shape = pillShape,
-                    )
-                } else {
-                    Modifier
+            Spacer(Modifier.width(12.dp))
+            BasicTextField(
+                value = value,
+                // 键盘/粘贴带入的换行符一律滤掉：搜索词是逻辑单行
+                onValueChange = { onValueChange(it.filterNot { ch -> ch == '\n' || ch == '\r' }) },
+                textStyle = MaterialTheme.freshTextStyles.fieldValue,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                singleLine = true,
+                interactionSource = interactionSource,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focusRequester)
+                    // 参与宿主的「键盘弹起把输入框滚到键盘上方」（OverlaySheet 的 ImeScrollTracker）：
+                    // 宿主没这项能力时此修饰符空转
+                    .imeFieldTracking(),
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        // 搜索框占位空值即显（聚焦也显示，光标停在占位文字首字前），不学表单框聚焦即藏
+                        if (value.isEmpty() && placeholder.isNotEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = MaterialTheme.freshTextStyles.fieldPlaceholder,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        innerTextField()
+                    }
                 },
             )
-            .onFocusChanged { focused = it.hasFocus }
-            // 整行热区（padding 之前）：图标、左右内距与行内空白点下去都聚焦输入框
-            // 并拉起键盘；文本区与清空钮的点击被子级先消费，不会走到这里
-            .fieldTapHotZone(focusRequester, keyboard)
-            .padding(horizontal = RowCardPaddingHorizontal, vertical = RowCardPaddingVertical),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = FreshIcons.Search,
-            contentDescription = null,
-            tint = MaterialTheme.freshColors.secondaryText,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        BasicTextField(
-            value = value,
-            // 键盘/粘贴带入的换行符一律滤掉：搜索词是逻辑单行
-            onValueChange = { onValueChange(it.filterNot { ch -> ch == '\n' || ch == '\r' }) },
-            textStyle = MaterialTheme.freshTextStyles.fieldValue,
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            singleLine = true,
-            interactionSource = interactionSource,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-            modifier = Modifier
-                .weight(1f)
-                .focusRequester(focusRequester)
-                // 参与宿主的「键盘弹起把输入框滚到键盘上方」（OverlaySheet 的 ImeScrollTracker）：
-                // 宿主没这项能力时此修饰符空转
-                .imeFieldTracking(),
-            decorationBox = { innerTextField ->
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    // 搜索框占位空值即显（聚焦也显示，光标停在占位文字首字前），不学表单框聚焦即藏
-                    if (value.isEmpty() && placeholder.isNotEmpty()) {
-                        Text(
-                            text = placeholder,
-                            style = MaterialTheme.freshTextStyles.fieldPlaceholder,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    innerTextField()
-                }
-            },
-        )
+            if (value.isNotEmpty()) {
+                Spacer(Modifier.width(12.dp))
+                // 占位：清空钮由外层 48dp 命中区绘制，行布局与旧版逐字一致
+                Spacer(Modifier.size(24.dp))
+            }
+        }
         if (value.isNotEmpty()) {
-            Spacer(Modifier.width(12.dp))
-            Icon(
-                imageVector = FreshIcons.DismissCircle,
-                contentDescription = clearContentDescription.ifEmpty { null },
-                tint = MaterialTheme.freshColors.secondaryText,
+            // 清空钮命中区：48dp 覆盖在行尾（不改行内距与行高）。
+            // 图标中心距右缘 16+12=28dp；48dp 盒子贴齐右缘时中心距 24dp，故左移 4dp 对齐。
+            // 放外层而非行内：整行热区的 pointerInput 会直接抢走命中区内侧边 12dp 的点击
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .offset(x = (-4).dp)
+                    .size(48.dp)
+                    .clickable(
+                        interactionSource = clearInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { onValueChange("") },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = FreshIcons.DismissCircle,
+                    contentDescription = clearContentDescription.ifEmpty { null },
+                    tint = MaterialTheme.freshColors.secondaryText,
                     // 按压反馈直接落在 24dp 图标圆上：玻璃 + API 31+ 走 pressScale Q弹，
                     // 否则回退 pressFeedback 硬节奏缩放提亮（glassPressFeedback 内部二选一）
                     modifier = Modifier
                         .size(24.dp)
-                        .glassPressFeedback(clearInteraction, CircleShape, state = hazeState)
-                        .clickable(
-                            interactionSource = clearInteraction,
-                            indication = null,
-                            onClick = { onValueChange("") },
-                        ),
-            )
+                        .glassPressFeedback(clearInteraction, CircleShape, state = hazeState),
+                )
+            }
         }
     }
 }

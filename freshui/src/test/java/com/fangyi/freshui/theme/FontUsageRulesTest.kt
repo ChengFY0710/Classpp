@@ -1,15 +1,18 @@
 package com.fangyi.freshui.theme
 
+import com.fangyi.freshui.codeLinesOutsidePreviews
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
  * 字体规范守卫：把《字体使用规范》的静态检查固化为单元测试，随
- * `./gradlew :app:testDebugUnitTest` 执行。
+ * `./gradlew :freshui:testDebugUnitTest` 执行。
  *
- * 扫描范围是**双根**：令牌在 `:freshui`（`freshui/src/main/java/.../ui/theme`），业务代码在
- * `:app`。规则只对「theme 目录之外」的代码生效，与模块归属无关。
+ * 扫描范围是**双根**：令牌在 `:freshui`（`freshui/src/main/java/com/fangyi/freshui/theme`），
+ * 业务代码在 `:app`。规则只对「theme 目录之外」的代码生效，与模块归属无关。
+ * 与 `ColorUsageRulesTest` 同一口径：源码先经 [codeLinesOutsidePreviews] 剥离注释并跳过
+ * 文件末尾的真实预览段（注释里的示例 `TextStyle(` / `14.sp` 不再误报）。
  *
  * 规则：
  * 1. 业务代码（`ui/theme` 外，含库内 effect / motion / component；Glance 文本样式等
@@ -126,9 +129,9 @@ class FontUsageRulesTest {
     }
 
     private fun File.violations(regex: Regex, label: String): List<String> =
-        readLines(Charsets.UTF_8).mapIndexedNotNull { index, line ->
-            if (regex.containsMatchIn(line)) {
-                "${relativePath()}:${index + 1}: $label -> ${line.trim()}"
+        codeLinesOutsidePreviews().mapNotNull { line ->
+            if (regex.containsMatchIn(line.code)) {
+                "${relativePath()}:${line.number}: $label -> ${line.raw.trim()}"
             } else {
                 null
             }

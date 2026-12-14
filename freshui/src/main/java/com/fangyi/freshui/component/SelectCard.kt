@@ -28,13 +28,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PressShade
-import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.motion.pressSelectable
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SettingsCardShape
@@ -59,7 +62,7 @@ import com.fangyi.freshui.component.PopupMenuSection
  * - 多选（[multiSelect] = true）：点击任意项切换其选中/取消，回写切换后的新集合。
  *
  * 规格（对齐 [SettingsCard]）：行内距 16/14 画在点击区内侧（按压反馈铺满整行，
- * pressClickable 取代涟漪；浅色压暗、深色提亮），文字走 fieldLabel（16sp SemiBold），
+ * pressSelectable 取代涟漪并带选中语义；浅色压暗、深色提亮），文字走 fieldLabel（16sp SemiBold），
  * 行与行无缝堆叠、溢出由卡壳圆角裁剪。行高下限 [SheetFieldHeight] 判在**整卡**而非单行
  * （同 [SettingsCard] 的量法）：行自然高 = 上下 14 内距 + 文字高，多行卡各行维持自然高
  * （行距与 SettingsCard 多行卡一致）；整卡内容不足下限时（如只有一个选项）差额均摊给
@@ -112,6 +115,7 @@ fun SelectCard(
                     SelectCardRow(
                         label = label,
                         selected = index in selectedIndices,
+                        role = if (multiSelect) Role.Checkbox else Role.RadioButton,
                         onClick = {
                             val next = when {
                                 // 多选：点击项在集合中切换；单选：已选项不变，未选项替换旧选
@@ -123,7 +127,7 @@ fun SelectCard(
                             }
                             if (next != selectedIndices) onSelectionChange(next)
                         },
-                        // 未启用长按菜单时传 null：行保持原 pressClickable 路径
+                        // 未启用长按菜单时传 null：行保持 pressSelectable 路径
                         onLongPress = longPressMenuItems?.let {
                             { anchor -> showLongPressMenu(index, anchor) }
                         },
@@ -192,6 +196,7 @@ fun SelectCard(
 private fun SelectCardRow(
     label: String,
     selected: Boolean,
+    role: Role,
     onClick: () -> Unit,
     // 长按时上报行窗口坐标（长按菜单锚点）；null = 该行无长按响应（保持旧点击路径）
     onLongPress: ((Rect) -> Unit)? = null,
@@ -215,7 +220,13 @@ private fun SelectCardRow(
     val bounds = remember { RowBounds() }
     val press = remember { MutableInteractionSource() }
     val gestureModifier = if (onLongPress == null) {
-        Modifier.pressClickable(RectangleShape, shade = rowShade, onClick = onClick)
+        Modifier.pressSelectable(
+            selected = selected,
+            shape = RectangleShape,
+            shade = rowShade,
+            role = role,
+            onClick = onClick,
+        )
     } else {
         Modifier
             .onGloballyPositioned { bounds.value = it.boundsInWindow() }
@@ -223,9 +234,12 @@ private fun SelectCardRow(
             .combinedClickable(
                 interactionSource = press,
                 indication = null,
+                role = role,
                 onClick = onClick,
                 onLongClick = { onLongPress(bounds.value) },
             )
+            // selectable 带选中语义；长按路径走 combinedClickable，这里补上同一份语义
+            .semantics { this.selected = selected }
     }
     Row(
         modifier = Modifier

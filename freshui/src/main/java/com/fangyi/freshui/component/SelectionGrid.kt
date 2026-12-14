@@ -24,11 +24,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.blurRevealLayer
-import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.motion.pressSelectable
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.WeekCellShape
@@ -59,7 +60,7 @@ private fun String.hasChinese(): Boolean = any { it in '\u4E00'..'\u9FFF' }
  * 纯数字保持 20sp。布局：每行最少 [CellsPerRowMin] 格，按卡内可用宽均分、
  * 单格宽超 [GridCellMaxWidth] 就加列，末行补空位保证每格同宽同高。选中/取消走 150ms
  * 颜色渐变，背景与字色同步过渡（[Motion.FastMillis] 先快后慢）；按压反馈铺满格子
- * （pressClickable 取代涟漪）。
+ * （pressSelectable 取代涟漪并带选中语义）。
  *
  * 动效：首次组合直接落位——打开浮层 / 分组展开属于「出现」，不播动效（同 BlurReveal
  * 首帧约定）。之后 [values] 改写（换组，如重复设置切「周↔月↔年」）走两段式：旧组先在
@@ -206,11 +207,13 @@ private fun SelectionGridCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .aspectRatio(1f)
-                                    // 按压反馈（自带按压源 + 点击，涟漪由其取代）整体放在 clip 之前：
-                                    // blocked 与换组谢幕期都走 enabled=false，点击与反馈一起失效
-                                    .pressClickable(
-                                        WeekCellShape,
+                                    // 按压反馈（自带按压源 + 选中语义 + 点击，涟漪由其取代）整体放在 clip 之前：
+                                    // blocked 与换组谢幕期都走 enabled=false，点击、选中与反馈一起失效
+                                    .pressSelectable(
+                                        selected = isSelected,
+                                        shape = WeekCellShape,
                                         enabled = !isBlocked && interactionEnabled,
+                                        role = Role.Checkbox,
                                         onClick = { onToggle(value) },
                                     )
                                     .clip(WeekCellShape)

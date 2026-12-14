@@ -1,6 +1,7 @@
 package com.fangyi.freshui.motion
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -135,5 +136,69 @@ class TiltParallaxTest {
         }
         assertEquals(0f, state.shiftX, 0f)
         assertEquals(0f, state.shiftY, 0f)
+    }
+
+    /** 系统关闭动画时的降级落点：立即清零（不等逐帧滑行），且不再有残留运动。 */
+    @Test
+    fun snapHomeClearsShiftImmediately() {
+        val state = TiltParallaxState()
+        repeat(5) { state.consume(0f, 0f) }
+        state.settle()
+        repeat(5) { state.consume(2f, -4.905f) }
+        state.settle()
+        assertTrue(
+            "前提：已有非零位移",
+            state.shiftX != 0f || state.shiftY != 0f,
+        )
+        state.snapHome()
+        assertEquals(0f, state.shiftX, 0f)
+        assertEquals(0f, state.shiftY, 0f)
+        // 清零后追踪一步即收敛休眠，没有残余滑行
+        assertFalse(state.pursueStep(1f / 120f))
+    }
+
+    /** 副作用门控：active、enabled、RESUMED、系统允许动画四项全开才注册传感器与帧循环。 */
+    @Test
+    fun effectsGateRequiresAllFourConditions() {
+        assertTrue(
+            tiltEffectsGateOpen(
+                active = true,
+                enabled = true,
+                resumed = true,
+                animationsEnabled = true,
+            ),
+        )
+        assertFalse(
+            tiltEffectsGateOpen(
+                active = false,
+                enabled = true,
+                resumed = true,
+                animationsEnabled = true,
+            ),
+        )
+        assertFalse(
+            tiltEffectsGateOpen(
+                active = true,
+                enabled = false,
+                resumed = true,
+                animationsEnabled = true,
+            ),
+        )
+        assertFalse(
+            tiltEffectsGateOpen(
+                active = true,
+                enabled = true,
+                resumed = false,
+                animationsEnabled = true,
+            ),
+        )
+        assertFalse(
+            tiltEffectsGateOpen(
+                active = true,
+                enabled = true,
+                resumed = true,
+                animationsEnabled = false,
+            ),
+        )
     }
 }

@@ -242,7 +242,7 @@ fun PopupMenuCard(
  * - 收起由调用方与动作一起处理（这里只管渲染）。
  */
 @Composable
-fun PopupMenuContent(
+internal fun PopupMenuContent(
     sections: List<PopupMenuSection>,
     modifier: Modifier = Modifier,
     interactive: Boolean = true,
@@ -438,6 +438,7 @@ private fun PopupMenuRow(
                         interactionSource = press,
                         indication = null,
                         enabled = enabled,
+                        role = Role.Button,
                         onClick = item.onClick,
                     )
                 },

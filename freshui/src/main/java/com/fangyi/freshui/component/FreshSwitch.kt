@@ -47,7 +47,7 @@ private val ThumbInset = 4.dp
  * 按压涟漪被胶囊圆角裁剪。[onCheckedChange] 为 null 或 [enabled] 为 false 时不可交互（语义与 M3 Switch 一致）。
  */
 @Composable
-fun FreshSwitch(
+internal fun FreshSwitch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,

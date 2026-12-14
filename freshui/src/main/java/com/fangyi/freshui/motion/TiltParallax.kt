@@ -119,7 +119,7 @@ class TiltParallaxState {
      * 消费一帧重力采样（m/s²，设备自然竖屏坐标系；加速度计回退时应先做重力分离滤波
      * 再喂进来）。只算目标、不写渲染值，注册/滤波归 [TiltParallaxEffects] 管。
      */
-    fun consume(gravityX: Float, gravityY: Float) {
+    internal fun consume(gravityX: Float, gravityY: Float) {
         val nx = gravityX / GravityNorm
         val ny = gravityY / GravityNorm
         // 基准：首帧直接定格当前姿态（避免静止开机即带满位移），此后缓慢跟随
@@ -140,7 +140,7 @@ class TiltParallaxState {
      * 帧循环：等请求 → 用组合的帧时钟逐帧 [pursueStep] 到收敛 → 回去等下一个请求。
      * 挂在组合协程上（LaunchedEffect）即拥有帧时钟；组合销毁随协程取消。
      */
-    suspend fun runFrameLoop() {
+    internal suspend fun runFrameLoop() {
         while (coroutineContext.isActive) {
             frameRequests.receive()
             var lastNanos = 0L
@@ -185,7 +185,7 @@ class TiltParallaxState {
      * 渲染值（在途追踪收敛即停，画面原地不动，不跳回中心），并作废基准；重挂后
      * 首个事件按当下姿态重新定格基准，旧位移经追踪平滑续接归位，全程无跳变。
      */
-    fun pause() {
+    internal fun pause() {
         targetX = smoothedX
         targetY = smoothedY
         baselineSet = false
@@ -200,10 +200,24 @@ class TiltParallaxState {
     }
 
     /**
+     * 立即归中：目标、渲染值与追踪状态一并清零（系统关闭动画时的降级落点，
+     * 不做逐帧滑行，落点就是终态位移 0）。
+     */
+    internal fun snapHome() {
+        targetX = 0f
+        targetY = 0f
+        smoothedX = 0f
+        smoothedY = 0f
+        baselineSet = false
+        shiftX = 0f
+        shiftY = 0f
+    }
+
+    /**
      * 归中滑行：逐帧追踪到中心后协程退出（用户关掉开关时画面平滑回正——关闭效果
      * 不该把画面钉在半路）。监听已随开关注销，没有传感器事件打扰，收敛即静止。
      */
-    suspend fun runGlideHome() {
+    internal suspend fun runGlideHome() {
         retargetHome()
         var lastNanos = 0L
         while (true) {
@@ -235,12 +249,25 @@ class TiltParallaxState {
 fun rememberTiltParallaxState(): TiltParallaxState = remember { TiltParallaxState() }
 
 /**
+ * 视差副作用门控：页面侧 [active]、用户开关 [enabled]、宿主 [resumed]、系统允许动画
+ * 全部成立才注册传感器与帧循环（任一失效即注销，见 [TiltParallaxEffects]）。
+ */
+internal fun tiltEffectsGateOpen(
+    active: Boolean,
+    enabled: Boolean,
+    resumed: Boolean,
+    animationsEnabled: Boolean,
+): Boolean = active && enabled && resumed && animationsEnabled
+
+/**
  * 视差副作用宿主（Unit 返回，自成 restart scope）：仅当 [active]（页面侧门控——本页
- * 可见、浮层未开、停在出效果的停留态）、[enabled]（用户开关）、宿主 RESUMED 且设备
- * 有可用传感器同时满足才注册重力传感器与帧循环。[active] 失效即注销并
+ * 可见、浮层未开、停在出效果的停留态）、[enabled]（用户开关）、宿主 RESUMED、系统允许
+ * 动画（[rememberSystemAnimationsEnabled]）且设备有可用传感器同时满足才注册重力传感器
+ * 与帧循环，任一失效即注销。[active] 失效即
  * [TiltParallaxState.pause]——画面定格原地（浮层打开时背景静止不跳变），重挂后从
- * 当下姿态重新定基准平滑续接；[enabled] 失效即注销并
- * [TiltParallaxState.runGlideHome]——关掉效果画面平滑回正。采样率 SENSOR_DELAY_UI
+ * 当下姿态重新定基准平滑续接；[enabled] 失效即
+ * [TiltParallaxState.runGlideHome]——关掉效果画面平滑回正；系统关闭动画则直接
+ * [TiltParallaxState.snapHome] 落位到位移 0。采样率 SENSOR_DELAY_UI
  * （约 16Hz）：手持倾斜是 ~1Hz 级的慢运动，目标更新的粒度由帧循环的逐帧追踪铺满
  * 渲染帧率，又比 GAME（50Hz）省下持续唤醒；真机若嫌目标响应迟钝可上调采样率。
  *
@@ -256,6 +283,7 @@ fun TiltParallaxEffects(
     val activeValue = active.value
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val animationsEnabled = rememberSystemAnimationsEnabled()
     var resumed by remember {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
@@ -272,15 +300,20 @@ fun TiltParallaxEffects(
     }
     // 帧循环与传感器同生命周期：门控全开时逐帧追踪；仅 active 失效（浮层/切后台/
     // 离开 01）什么都不做——画面定格由传感器注销侧的 pause 完成；enabled 失效则
-    // 平滑滑回中心（关掉效果画面该回正，不能钉在半路）
-    LaunchedEffect(state, activeValue, enabled, resumed) {
+    // 平滑滑回中心（关掉效果画面该回正，不能钉在半路）；系统关闭动画则即时清零
+    LaunchedEffect(state, activeValue, enabled, resumed, animationsEnabled) {
         when {
+            !animationsEnabled -> state.snapHome()
             activeValue && enabled && resumed -> state.runFrameLoop()
             !enabled -> state.runGlideHome()
             else -> Unit
         }
     }
-    DisposableEffect(context, activeValue, enabled, resumed) {
+    DisposableEffect(context, activeValue, enabled, resumed, animationsEnabled) {
+        // 门控未全开不注册传感器：后台 / 浮层打开 / 开关关闭期间零采样、零耗电
+        if (!tiltEffectsGateOpen(activeValue, enabled, resumed, animationsEnabled)) {
+            return@DisposableEffect onDispose { }
+        }
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val gravity = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
         val accelerometer = if (gravity == null) {

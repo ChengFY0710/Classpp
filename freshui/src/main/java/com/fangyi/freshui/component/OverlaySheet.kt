@@ -62,6 +62,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.fangyi.freshui.icon.FreshIcons
 import androidx.compose.ui.unit.Dp
@@ -242,7 +243,8 @@ val LocalOverlayTopBarBlur = staticCompositionLocalOf { false }
  * 进出场与拖拽关闭由组件自己完成：
  * - 挂载即入场：从屏幕底部滑入（起步即快、长尾缓收，ui.motion 的 Motion.Overlay），
  *   遮罩同步压暗；
- * - 关闭是「两段式」——[onDismiss]（遮罩点击 / 返回 / 确认 / 顶栏动作 / 下拉松手超过阈值）
+ * - 关闭是「两段式」——[onDismiss]（遮罩点击 / 确认 / 顶栏动作 / 下拉松手超过阈值；返回键由
+ *   宿主经 `BackHandlerHidesKeyboard` 接线）
  *   只表示**请求关闭**，调用方收到后清掉自己的状态使 [visible] 变 false，组件随即向下滑出
  *   （与入场同一条曲线，只是时长更短）、遮罩同步变淡，**播完后才回调 [onDismissed]**，调用方在这一刻把浮层移出组合，
  *   收场期间内容保持原样不闪空；
@@ -311,14 +313,14 @@ val LocalOverlayTopBarBlur = staticCompositionLocalOf { false }
 @Composable
 fun OverlaySheet(
     title: String,
+    rightAction: SheetTopAction,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
     confirmLabel: String? = null,
     onConfirm: () -> Unit = {},
     // 确认胶囊可用态：false 时按钮按项目置灰语义着色、点击与按压反馈一并失效
     //（同 BottomSelectSheet 的 confirmEnabled）；默认 true，既有调用点行为不变
     confirmEnabled: Boolean = true,
-    rightAction: SheetTopAction,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
     visible: Boolean = true,
     // 被上层浮层/弹窗盖住：本层卡片缩小后退（分层动效），与上层进出场同帧同曲线反向播放
     covered: Boolean = false,
@@ -913,7 +915,7 @@ fun OverlaySheet(
                                 dragModifier = topBarDragModifier,
                                 // 顶栏空白/标题也属于「卡片留白」：点击清焦收键盘
                                 //（与内容列的 clearFocusOnTap 一致；拖拽越过触摸阈值时
-                                // clickable 自动取消，不影响下拉关闭）
+                                // 点击检测自动取消，不影响下拉关闭）
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .clearFocusOnTap(),
@@ -1241,6 +1243,7 @@ fun SheetPillButton(
                 interactionSource = pressInteraction,
                 indication = null,
                 enabled = enabled,
+                role = Role.Button,
                 onClick = onClick,
             )
             .padding(

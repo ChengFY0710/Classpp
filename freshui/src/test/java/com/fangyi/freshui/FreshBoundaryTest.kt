@@ -68,9 +68,21 @@ class FreshBoundaryTest {
 
     @Test
     fun libraryNeverImportsHostPackages() {
-        val violations = importLines(libFiles)
+        val importViolations = importLines(libFiles)
             .filter { it.text.contains(hostPackagePrefix) || it.text.contains("androidx.glance") }
             .map { it.toString() }
+        // 全限定名 / 非 import 引用同样拦截（注释先剥离，KDoc 提及不计）
+        val inlineViolations = libFiles.flatMap { file ->
+            file.readText(Charsets.UTF_8).stripComments().lines().mapIndexedNotNull { index, line ->
+                val trimmed = line.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("import ")) return@mapIndexedNotNull null
+                if (!trimmed.contains(hostPackagePrefix) && !trimmed.contains("androidx.glance")) {
+                    return@mapIndexedNotNull null
+                }
+                "${file.relativePath()}:${index + 1}: $trimmed"
+            }
+        }
+        val violations = importViolations + inlineViolations
         assertTrue(
             "边界守卫失败：`:freshui` 不得引用宿主（$hostPackagePrefix.*）或 Glance。" +
                 "依赖方向恒为 app → 库；要用宿主能力，改成参数（文案 / 回调 / slot）由调用方传入：\n" +
@@ -101,10 +113,10 @@ class FreshBoundaryTest {
 
     @Test
     fun sharedStringsStayInHost() {
-        // Kotlin 侧：R.string.<key> 的引用
+        // Kotlin 侧：R.string.<key> 的引用（注释先剥离，KDoc 提及不计）
         val keyPattern = Regex("""R\.string\.(${sharedStringKeys.joinToString("|")})\b""")
         val ktViolations = libFiles.flatMap { file ->
-            file.readLines(Charsets.UTF_8).mapIndexedNotNull { index, line ->
+            file.readText(Charsets.UTF_8).stripComments().lines().mapIndexedNotNull { index, line ->
                 val match = keyPattern.find(line) ?: return@mapIndexedNotNull null
                 "${file.relativePath()}:${index + 1}: R.string.${match.groupValues[1]} -> ${line.trim()}"
             }
@@ -225,21 +237,10 @@ class FreshBoundaryTest {
             ?: error("Cannot locate :app source root from ${File(".").absolutePath}")
     }
 
-    /** 剥离块注释与行注释，保留换行与行号（块注释按行替换为空白）。 */
-    private fun String.stripComments(): String {
-        val noBlock = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL).replace(this) { match ->
-            match.value.map { if (it == '\n') '\n' else ' ' }.joinToString("")
-        }
-        return noBlock.lineSequence().joinToString("\n") { line ->
-            val idx = line.indexOf("//")
-            if (idx >= 0) line.substring(0, idx) else line
-        }
-    }
-
     /** 逐行取出 `import` 语句——只认真正的 import，KDoc 里的包名提及不计（DoD G4 的口径） */
     private fun importLines(files: List<File>): List<SourceLine> = files.flatMap { file ->
         val path = file.relativePath()
-        file.readLines(Charsets.UTF_8).mapIndexedNotNull { index, line ->
+        file.readText(Charsets.UTF_8).stripComments().lines().mapIndexedNotNull { index, line ->
             val trimmed = line.trim()
             if (trimmed.startsWith("import ")) SourceLine(path, index + 1, trimmed) else null
         }

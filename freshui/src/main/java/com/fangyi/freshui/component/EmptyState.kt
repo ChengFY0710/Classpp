@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,7 @@ private val EmptyStateVerticalPadding = 48.dp
 /** 图标 ↔ 标题默认间距：8dp。 */
 private val EmptyStateIconTitleSpacing = 8.dp
 
-/** 标题 ↔ 描述默认间距：3dp。 */
+/** 标题 ↔ 描述默认间距：6dp。 */
 private val EmptyStateTitleDescriptionSpacing = 6.dp
 
 /** 描述 ↔ 操作默认间距：12dp。 */
@@ -55,7 +56,7 @@ private val EmptyStateActionVerticalPadding = 10.dp
  * 纯展示：无背景、无点击；文案与图标由调用方传入，组件不内置任何文案。图标统一使用
  * primary 着色，不开放按场景覆盖——空态之间保持同一视觉语言。
  * 排版固定为上下 48dp；图标 ↔ 标题、标题 ↔ 描述、描述 ↔ 操作三段间距分别由
- * [iconTitleSpacing]（默认 10dp）、[titleDescriptionSpacing]（默认 8dp）、
+ * [iconTitleSpacing]（默认 8dp）、[titleDescriptionSpacing]（默认 6dp）、
  * [descriptionActionSpacing]（默认 12dp）独立控制；描述多行时居中换行，左右各留 24dp。
  * [action] 为可选槽位，操作按钮的样式与点击逻辑都由调用方提供。
  */
@@ -125,7 +126,7 @@ fun EmptyStateActionButton(
 ) {
     Box(
         modifier = modifier
-            .pressClickable(shape = PillShape, onClick = onClick)
+            .pressClickable(shape = PillShape, role = Role.Button, onClick = onClick)
             .clip(PillShape)
             .background(containerColor)
             .padding(

@@ -118,7 +118,7 @@ internal val LocalImeRestoreGate = compositionLocalOf<ImeRestoreGate?> { null }
  * 宿主未提供追踪（不在 [ImeScrollTracker] 作用域内）时不挂任何东西，零开销。
  */
 @Composable
-fun Modifier.imeFieldTracking(): Modifier {
+internal fun Modifier.imeFieldTracking(): Modifier {
     val reporting = LocalImeFieldReporting.current ?: return this
     var focused by remember { mutableStateOf(false) }
     // 卸载时按失焦收尾：卸载未必会走一次 onFocusChanged，宿主的「正在编辑」状态要清掉。
@@ -191,7 +191,7 @@ private const val ImeScrollMillis = TailReserveMillis
  * 效果节点已不在场，结构改写安全。
  */
 @Composable
-fun rememberTailReservePx(
+internal fun rememberTailReservePx(
     target: Int,
     imeVisible: Boolean,
     holdCollapse: Boolean = false,
@@ -494,22 +494,23 @@ internal fun ImeScrollTracker(
         if (!imeVisible) return@LaunchedEffect
         // 有内容列输入框参与本次键盘会话：收起时才需要滚回原位（覆盖「弹起后才聚焦」的路径）
         imeSessionTracked = true
-        val target = targetScrollForIme(
+        val delta = targetScrollForIme(
             fieldTopPx = focused.topPx,
             fieldBottomPx = focused.bottomPx,
-            scrollPx = scrollState.value,
             viewportPx = viewportHeightPx,
             imeInsetPx = imeTargetInsetPx,
             marginPx = with(density) { ImeFieldTopMargin.roundToPx() },
             gapPx = with(density) { ImeFieldGapAboveKeyboard.roundToPx() },
             topInsetPx = topInsetPx,
         )
-        // 与回落同族曲线、同一时长（tween + Motion.Standard）：弹起与收起对称，
-        // 不再出现「弹起快、回落拖尾」
-        scrollState.animateScrollTo(
-            value = target,
-            animationSpec = tween(ImeScrollMillis, easing = Motion.Standard),
-        )
+        if (delta != 0) {
+            // 与回落同族曲线、同一时长（tween + Motion.Standard）：弹起与收起对称，
+            // 不再出现「弹起快、回落拖尾」
+            scrollState.animateScrollBy(
+                value = delta.toFloat(),
+                animationSpec = tween(ImeScrollMillis, easing = Motion.Standard),
+            )
+        }
     }
 
     CompositionLocalProvider(
@@ -521,25 +522,25 @@ internal fun ImeScrollTracker(
 }
 
 /**
- * 目标滚动位置（px）：让正在编辑的输入框落在「键盘正上方那一带」，且**只朝让开键盘的方向滚**
- * （输入框已经满足条件就不动，免得为一点余量来回滚）。
+ * 列模式的键盘让位位移（px）：输入是**视口坐标**（[fieldTopPx] / [fieldBottomPx] 为输入框
+ * 此刻在视口里的位置，已含当前滚动位移，与 [imeScrollDelta] 同一口径），返回还需要滚动的
+ * 距离（px，正数 = 内容向上滚，0 = 不动）。
  *
- * 换算约定（[fieldTopPx] / [fieldBottomPx] 是视口坐标系，已含当前滚动位移 [scrollPx]；
- * 视口原点 = 滚动列（卡片）顶端，内容可见区从 [topInsetPx]（顶栏下缘）开始）：
+ * 视口原点 = 滚动列（卡片）顶端，内容可见区从 [topInsetPx]（顶栏下缘）开始：
  * - 键盘弹起后可见区下缘（= 键盘上缘）= `viewportPx − imeInsetPx`；
  * - **不动**的条件：下缘已在「可见区下缘 − [gapPx]」之上，且上缘没有夹在
  *   `[topInsetPx, topInsetPx + marginPx)` 这条带子里（上缘已经滚出可见区顶部不算问题——
  *   那是上半截被顶栏盖住，不是被键盘压住，不该反手把内容再往上推）；
  * - 需要滚动时：
- *   1. **下缘对齐**（落点）：把下缘停在「可见区下缘 − [gapPx]」，即贴键盘上方停住。
- *      **不想再改停的位置就只调 [gapPx]**（调大 = 让得更多、停得更靠上）；
+ *   1. **下缘对齐**（落点）：把下缘停在「可见区下缘 − [gapPx]」，即贴键盘上方停住，
+ *      滚动量 = 下缘越线的距离。**不想再改停的位置就只调 [gapPx]**（调大 = 让得更多、
+ *      停得更靠上）；
  *   2. **上缘上界**：推得再高也不能让上缘越过「距可见区顶部 [marginPx]」那条线——输入框高到
  *      放不下时（多行备注框）由此接管，表现是上缘贴住可见区顶部（顶栏下缘）、下缘钻进键盘。
- *   取两者较小者，再夹到不早于内容起点（0）。
+ *   取两者较小者，再夹到不小于 0（滚动上限由 ScrollState 自己钳，内容尾部余量已保证够滚）。
  *
- * @param fieldTopPx 输入框上缘的距离（视口坐标系）
- * @param fieldBottomPx 输入框下缘的距离（视口坐标系）
- * @param scrollPx 当前滚动值
+ * @param fieldTopPx 输入框上缘在视口里的位置（视口坐标系）
+ * @param fieldBottomPx 输入框下缘在视口里的位置（视口坐标系）
  * @param viewportPx 滚动视口高度
  * @param imeInsetPx 键盘占去的高度
  * @param marginPx 输入框上缘与可见区顶端（顶栏下缘）之间保留的最小余量
@@ -550,46 +551,36 @@ internal fun ImeScrollTracker(
 internal fun targetScrollForIme(
     fieldTopPx: Int,
     fieldBottomPx: Int,
-    scrollPx: Int,
     viewportPx: Int,
     imeInsetPx: Int,
     marginPx: Int,
     gapPx: Int,
     topInsetPx: Int = 0,
 ): Int {
-    val visibleTop = fieldTopPx - scrollPx
-    val visibleBottom = fieldBottomPx - scrollPx
     val visibleTopLimit = topInsetPx
     val visibleBottomLimit = viewportPx - imeInsetPx
     // 已经达成目标就不用动：整个露在键盘上方，或虽有一截滚出可见区顶部、但下缘已在
     // 键盘上方（这时再滚只会把它推得更高）。上半截被顶栏盖住不算「被键盘压住」——
     // 用户在下滑状态点一个上方的框，不该反手把内容再往上推
     val topVisibleEnough =
-        visibleTop >= visibleTopLimit + marginPx || visibleTop < visibleTopLimit
-    if (topVisibleEnough && visibleBottom <= visibleBottomLimit - gapPx) return scrollPx
-    // 落点：下缘贴键盘上方（留 gapPx）停住——这是默认想要的位置
-    val bottomAligned = visibleBottom - visibleBottomLimit + gapPx + scrollPx
+        fieldTopPx >= visibleTopLimit + marginPx || fieldTopPx < visibleTopLimit
+    if (topVisibleEnough && fieldBottomPx <= visibleBottomLimit - gapPx) return 0
+    // 落点：把下缘带到「键盘上方留 gapPx」处所需的滚动量
+    val bottomAligned = fieldBottomPx - visibleBottomLimit + gapPx
     // 上界：推得再高也不能让上缘越过「距可见区顶部（顶栏下缘）marginPx」那条线
     val topAligned = fieldTopPx - visibleTopLimit - marginPx
     return minOf(bottomAligned, topAligned).coerceAtLeast(0)
 }
 
 /**
- * lazy 列表的键盘让位位移（px）：[targetScrollForIme] 的增量版。
+ * lazy 列表的键盘让位位移（px）：与列模式 [targetScrollForIme] 同一口径——输入都是**视口
+ * 坐标**（`positionInRoot - 视口顶端`，即屏幕上实际看到的位置），返回需要额外滚动的距离
+ * （正数 = 内容向上滚、让出键盘，负数 = 向上回滚）。
  *
- * 输入是**视口坐标**（[fieldTopPx] / [fieldBottomPx] 是 `positionInRoot - 视口顶端`，
- * 即屏幕上实际看到的位置），返回需要额外滚动的距离；正数 = 内容向上滚（让出键盘），
- * 负数 = 向上回滚（高输入框上缘已被顶栏盖住、但下缘又被键盘压住时的冲突解）。
- * 到顶/到底的夹取交给滚动容器（`animateScrollBy` 只消费可用范围）。
- *
- * 与列模式公式的差别：列模式把目标换算成绝对滚动值，`visible = field - scroll` 中的
- * `scroll` 项在两边相减时抵消；这里直接以视觉位置为输入，因此不再需要「当前滚动值」——
- * LazyColumn 也没有全局滚动值。两条规则一致：下缘停在键盘上方留 [gapPx]，
- * 上缘不得高于「顶栏下缘 + [marginPx]」。
- *
- * 无位移条件只判「下缘是否被键盘压住」：为对齐 12dp 余量而主动回滚在列模式里是轻微
- * 修正，但在 lazy 模式里会把**钉在顶栏下缘的 sticky 搜索条**（上缘恰好等于 topInset）
- * 当成「上缘贴边」而反手把列表往回拽，故这里不做这条带子的主动吸附。
+ * 差别只在无位移条件：列模式会处理「上缘夹在顶栏下缘 [marginPx] 带内」的吸附，这里只判
+ * 「下缘是否被键盘压住」——为对齐 12dp 余量而主动回滚在 lazy 模式里会把**钉在顶栏下缘的
+ * sticky 搜索条**（上缘恰好等于 topInset）当成「上缘贴边」而反手把列表往回拽，故这里不做
+ * 这条带子的主动吸附。到顶/到底的夹取交给滚动容器（`animateScrollBy` 只消费可用范围）。
  */
 internal fun imeScrollDelta(
     fieldTopPx: Int,

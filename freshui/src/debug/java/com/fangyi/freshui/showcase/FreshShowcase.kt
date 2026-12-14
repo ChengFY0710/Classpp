@@ -11,7 +11,7 @@ import androidx.compose.ui.tooling.preview.Preview
  * 同一个组件在浅色 / 深色各渲染一次（[Preview] 的 `uiMode` 由 `darkTheme` 参数驱动），改动前后
  * 截图即可对比。
  *
- * ## 四组
+ * ## 六组
  * - 基础控件：开关、滑杆、方格选择、滚轮、色板、空态、胶囊、加载卡（[BasicControlsGallery]）
  * - 表单：输入框、搜索、地址栏、单选 / 多选、三种设置卡行型、分组卡、标签、分组标题（[FormGallery]）
  * - 浮层：主浮层（含钉顶搜索条接法）、底部选择卡、淡入浮层、确认框（[OverlaySheetGallery]）

@@ -89,7 +89,7 @@ private val CardBlurRadius: Dp = 20.dp
  * 选择时间、选择周数、每节课时间、选择总节数……）。只负责骨架——顶栏 + 内容槽；
  * 具体选择器作为 [content] 塞进来。
  *
- * 结构：全屏遮罩（点按关闭）→ 底部居中的卡片（左右/底部边距统一为私有常量 12dp
+ * 结构：全屏遮罩（点按关闭）→ 底部居中的卡片（左右/底部边距统一为私有常量 10dp
  * [CardEdgeMargin]，底部再让开导航栏；[BottomSelectSheetShape] 四角 36dp 平滑圆角，
  * 与浮层顶部圆角一致）→
  * 顶栏（取消胶囊 + 居中标题 + 确认胶囊，按钮同 OverlaySheet 顶栏的 [SheetPillButton]，

@@ -6,13 +6,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -95,10 +98,10 @@ private val InboxRowVerticalPadding = 2.dp
 /** 紧凑形态左右内距：12dp，给 184dp 左右的窄卡留出标题宽度。 */
 private val InboxCardCompactHorizontalPadding = 12.dp
 
-/** 勾选框热区：36dp（与 NoteCard 同规格，视觉框 20dp 居中）。 */
+/** 勾选框按压反馈视觉盒：36dp（与 NoteCard 同规格，视觉框 20dp 居中）；交互命中区在外层（宽 48dp、铺满行高）。 */
 private val InboxCheckboxHitSize = 36.dp
 
-/** 紧凑形态勾选框热区：28dp（视觉框仍 20dp）；两列窄卡放不下 36dp 热区。 */
+/** 紧凑形态勾选框按压反馈视觉盒：28dp（视觉框仍 20dp）；两列窄卡放不下 36dp 盒。 */
 private val InboxCheckboxCompactHitSize = 28.dp
 
 /** 行标题与属性行的纵向间距（NoteCard 同款）。 */
@@ -338,107 +341,127 @@ private fun ChecklistRow(
     // 行底留白：非末行是 2dp 行呼吸空间；末行只承载卡底留白（14dp），不叠行留白——
     // 卡底节奏与卡顶一致，行距只在行与行之间生效
     val rowBottomPadding = if (bottomInset > 0.dp) bottomInset else InboxRowVerticalPadding
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            // 行高下限含行上留白与行底留白；末行的卡底留白画在内容下方，内容位置与
-            // 其余行一致，只有按压区（含留白）下探到卡片底缘
-            .heightIn(min = rowMinHeight + InboxRowVerticalPadding + rowBottomPadding)
-            // 方角按压高亮：行与行之间不露圆角缺口，外缘圆角由卡片统一裁出
-            .pressClickable(
-                shape = RectangleShape,
-                onClick = { onTodoClick(item) },
-            )
-            .padding(horizontal = horizontalPadding)
-            .padding(top = InboxRowVerticalPadding, bottom = rowBottomPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(InboxTitlePropertySpacing),
+    // 勾选框命中区的横向位移：48dp 盒子贴齐右缘时中心距右缘 24dp，对齐原勾选框中心
+    val checkboxHitShift = 24.dp - horizontalPadding - checkboxHitSize / 2
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                // 行高下限含行上留白与行底留白；末行的卡底留白画在内容下方，内容位置与
+                // 其余行一致，只有按压区（含留白）下探到卡片底缘
+                .heightIn(min = rowMinHeight + InboxRowVerticalPadding + rowBottomPadding)
+                // 方角按压高亮：行与行之间不露圆角缺口，外缘圆角由卡片统一裁出
+                .pressClickable(
+                    shape = RectangleShape,
+                    onClick = { onTodoClick(item) },
+                )
+                .padding(horizontal = horizontalPadding)
+                .padding(top = InboxRowVerticalPadding, bottom = rowBottomPadding),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            InboxRowTitle(
-                text = item.title,
-                completed = item.completed,
-                overdue = item.overdue,
-                baseStyle = titleStyle,
-            )
-            if (item.time != null || item.deadline != null || item.repeat != null ||
-                item.tags.isNotEmpty()
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(InboxTitlePropertySpacing),
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(InboxPropertySpacing),
-                    verticalArrangement = Arrangement.spacedBy(InboxPropertyLineSpacing),
-                    itemVerticalAlignment = Alignment.CenterVertically,
+                InboxRowTitle(
+                    text = item.title,
+                    completed = item.completed,
+                    overdue = item.overdue,
+                    baseStyle = titleStyle,
+                )
+                if (item.time != null || item.deadline != null || item.repeat != null ||
+                    item.tags.isNotEmpty()
                 ) {
-                    if (item.time != null) {
-                        TimeProperty(
-                            icon = FreshIcons.Clock,
-                            text = item.time,
-                            tint = MaterialTheme.freshColors.secondaryText,
-                            textStyle = propertyStyle,
-                        )
-                    }
-                    if (item.deadline != null) {
-                        TimeProperty(
-                            icon = FreshIcons.ClockAlarm,
-                            text = item.deadline,
-                            tint = deadlineColor,
-                            textStyle = propertyStyle,
-                        )
-                    }
-                    if (item.repeat != null) {
-                        TimeProperty(
-                            icon = FreshIcons.ArrowRepeat,
-                            text = item.repeat,
-                            tint = MaterialTheme.colorScheme.primary,
-                            textStyle = propertyStyle,
-                        )
-                    }
-                    // 标签：纯文字、无底无图标，字号与属性行同档（属性行 token 直接复用，
-                    // 只换颜色），颜色随标签色；不裁单行——窄卡放不下由 FlowRow 换到下一行
-                    item.tags.forEach { tag ->
-                        Text(
-                            text = tag,
-                            style = propertyStyle.copy(color = tagColors[tag] ?: fallbackTagColor),
-                        )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(InboxPropertySpacing),
+                        verticalArrangement = Arrangement.spacedBy(InboxPropertyLineSpacing),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (item.time != null) {
+                            TimeProperty(
+                                icon = FreshIcons.Clock,
+                                text = item.time,
+                                tint = MaterialTheme.freshColors.secondaryText,
+                                textStyle = propertyStyle,
+                            )
+                        }
+                        if (item.deadline != null) {
+                            TimeProperty(
+                                icon = FreshIcons.ClockAlarm,
+                                text = item.deadline,
+                                tint = deadlineColor,
+                                textStyle = propertyStyle,
+                            )
+                        }
+                        if (item.repeat != null) {
+                            TimeProperty(
+                                icon = FreshIcons.ArrowRepeat,
+                                text = item.repeat,
+                                tint = MaterialTheme.colorScheme.primary,
+                                textStyle = propertyStyle,
+                            )
+                        }
+                        // 标签：纯文字、无底无图标，字号与属性行同档（属性行 token 直接复用，
+                        // 只换颜色），颜色随标签色；不裁单行——窄卡放不下由 FlowRow 换到下一行
+                        item.tags.forEach { tag ->
+                            Text(
+                                text = tag,
+                                style = propertyStyle.copy(color = tagColors[tag] ?: fallbackTagColor),
+                            )
+                        }
                     }
                 }
             }
-        }
-        // 勾选框：热区 36dp、视觉框 20dp 居中；按压反馈在 clip 之前，提亮范围与热区圆角对齐
-        Row(
-            modifier = Modifier
-                .then(
-                    if (onCheckedChange != null) {
-                        Modifier
-                            .pressFeedback(checkboxPress, InboxCheckboxShape)
-                            .clip(InboxCheckboxShape)
-                            .toggleable(
-                                value = item.completed,
-                                interactionSource = checkboxPress,
-                                indication = null,
-                                onValueChange = { onCheckedChange(item, it) },
-                                role = Role.Checkbox,
-                            )
-                    } else {
-                        Modifier
-                    },
+            // 勾选框视觉：热区尺寸不变（36 / 紧凑 28dp）、视觉框 20dp 居中；按压反馈在
+            // clip 之前，提亮范围与热区圆角对齐。按压源由外层 48dp 命中区的 toggleable 驱动
+            Row(
+                modifier = Modifier
+                    .then(
+                        if (onCheckedChange != null) {
+                            Modifier
+                                .pressFeedback(checkboxPress, InboxCheckboxShape)
+                                .clip(InboxCheckboxShape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .height(checkboxHitSize)
+                    .width(checkboxHitSize),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Checkbox(
+                    checked = item.completed,
+                    onCheckedChange = null, // 事件交给外层命中区的 toggleable，这里固定 null
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = MaterialTheme.colorScheme.primary,
+                        uncheckedColor = MaterialTheme.colorScheme.primary,
+                        checkmarkColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
-                .height(checkboxHitSize)
-                .width(checkboxHitSize),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Checkbox(
-                checked = item.completed,
-                onCheckedChange = null, // 事件交给外层 toggleable，这里固定 null
-                colors = CheckboxDefaults.colors(
-                    checkedColor = MaterialTheme.colorScheme.primary,
-                    uncheckedColor = MaterialTheme.colorScheme.primary,
-                    checkmarkColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            )
+            }
+        }
+        // 勾选框命中区：宽 48dp、高铺满整行（紧凑行不越界、相邻行不重叠），覆盖在整行
+        // 点击之上优先分流；不改行高与勾选框视觉尺寸
+        if (onCheckedChange != null) {
+            Box(
+                modifier = Modifier.matchParentSize(),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = checkboxHitShift)
+                        .width(48.dp)
+                        .fillMaxHeight()
+                        .toggleable(
+                            value = item.completed,
+                            interactionSource = checkboxPress,
+                            indication = null,
+                            onValueChange = { onCheckedChange(item, it) },
+                            role = Role.Checkbox,
+                        ),
+                )
+            }
         }
     }
 }

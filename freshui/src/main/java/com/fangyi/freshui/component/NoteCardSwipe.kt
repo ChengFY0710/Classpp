@@ -155,10 +155,11 @@ class SwipeCoordinator {
  * 内容没有可点击节点覆盖时（最近删除页卡片、详情浮层步骤卡均无 onClick），贴边点按会落进
  * 热区直接执行动作；条件挂载后收起态无热区，贴边点按回归卡片本体。
  *
- * [swipe] 为 null 时原样输出 [content]（不加层、不包 Box），未接入侧滑的使用处零影响。
+ * [swipe] 为 null 时不做侧滑编排，仅用 `Box(modifier)` 承载 [content]（不挂手势与动画层），
+ * 未接入侧滑的使用处零影响。
  */
 @Composable
-fun NoteCardSwipeLayer(
+internal fun NoteCardSwipeLayer(
     swipe: NoteCardSwipe?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,

@@ -2,7 +2,7 @@
 
 > **状态**：当前生效（首批提供方 `:freshui`，消费方 `:app`）
 > **适用范围**：`freshui/src/main/java/com/fangyi/freshui/{component,effect,motion,theme}/**` 下新增或修改的 `public` API，以及宿主对它们的调用点
-> **自动守卫**：`ColorUsageRulesTest` / `FontUsageRulesTest`（令牌）+ `FreshBoundaryTest`（边界 + 库内零 drawable，2026-12-01 随图标集收口落地）+ `FreshIconsTest`（图标集形态）+ `ShowcaseCoverageTest`（预览覆盖，2026-12-01 随批次 5 落地）
+> **自动守卫**：`ColorUsageRulesTest` / `FontUsageRulesTest`（令牌）+ `FreshBoundaryTest`（边界 + 库内零 drawable，2026-12-01 随图标集收口落地）+ `FreshIconsTest`（图标集形态）+ `ShowcaseCoverageTest`（预览覆盖，2026-12-01 随批次 5 落地）+ `DocBaselineTest`（文档基线数字与源码实测同步）
 > **相关**：`docs/AGENTS.md`、`docs/颜色使用规范.md`、`docs/字体使用规范.md`、`docs/间距使用规范.md`
 
 本规范只约束**库对外暴露的形状**。库内部实现（`internal` 函数、私有常量）按模块内习惯写，不受此限。
@@ -17,7 +17,7 @@
 | 2 | 组件默认无状态 | 业务值不写进 `remember { mutableStateOf }`；状态与回调由调用方持有 |
 | 3 | 不接收 `@DrawableRes Int` | 图标走 `ImageVector` 或 `(@Composable () -> Unit)?` 槽位 |
 | 4 | 不接收数据模型 | 不收 `Todo` / `CourseEntry` / `RepeatRule` / `IsoDate`，只收基本类型与已格式化字符串 |
-| 5 | 字号只走 `FreshTextTokens` | 不暴露 `fontSize: TextUnit`（滚轮这类特殊展示档位除外，见 §2） |
+| 5 | 字号只走 `FreshTextTokens` | 不暴露 `fontSize: TextUnit` |
 | 6 | `public` + KDoc；实现细节 `internal` | 跨模块边界后 `internal` 对宿主不可见，编译器会拦 |
 | 7 | 每个 `public` 组件配预览 | 集中在 `freshui/src/debug/.../showcase/`，深浅各一 |
 | 8 | 命名统一 Fresh | 门面叫 `FreshTheme` / `freshColors` / `FreshTextTokens`；不再新增 `Classpp*` 符号（`Fresh` 前缀只留给门面与图标集，业务组件用语义名） |
@@ -43,6 +43,11 @@ fun ExampleCard(
 
 必填参数**不得**排在 `modifier` 之后：那会逼迫调用方写全命名参数，也让「省略 modifier」的
 默认用法失效。`BottomNumberSelectCard` 在 Phase 4 按此条调整过顺序（13 处调用点均为命名传参，零改）。
+
+2026-12-14 公开签名收口：`OverlaySheet`（必填 `rightAction` / `onDismiss` 前移、`modifier` 为第一可选参数）、
+`WebAddressBar`（必填 `desktopMode` / `onDesktopModeChange` 前移）、`CardSection`（`modifier` 为第一可选参数，
+并删除全仓禁止覆盖的 `spacing` / `titleSpacing`）、`BottomTimeSelectCard` / `BottomDateSelectCard` /
+`BottomColorSelectCard`（必填 `onConfirm` 前移）、`SheetPill`（补 `modifier`）均已按本条重排。
 
 ### 1.2 无状态
 
@@ -80,17 +85,24 @@ fun ExampleCard(
 
 ### 1.5 字号
 
-`fontSize: TextUnit` 不进公开签名。唯一例外是滚轮的数字基准字号：
-
-- `NumberWheel.fontSize`、`HorizontalNumberWheel.fontSize`——默认值分别取
-  `FreshTextTokens.timeWheelNumber.fontSize` / `horizontalWheelNumber.fontSize`，属「特殊展示档位」，
-  调用方只在缩放场景传比例派生的值。新增例外要先登记在本节。
+`fontSize: TextUnit` 不进公开签名，公开组件的字号一律走 `FreshTextTokens`。
+（滚轮 `NumberWheel` / `HorizontalNumberWheel` 已收为库内组件，其 `fontSize` 参数不构成公开例外。）
 
 ### 1.6 可见性
 
 - 宿主用到的符号必须 `public`（`internal` 跨模块不可见，编译期即报错）；
 - 只在库内使用的辅助（`SheetScrollHost`、`LazyImeScrollHost`、`ImeScrollTracker`…）保持 `internal`，
   避免把实现细节固化成 API；
+- 公开面收口（2026-12-14）：`theme/Color.kt` 顶层色值 val 全部 `internal`（宿主取色只走
+  `colorScheme` / `freshColors`，学期开始日绿字走 `freshColors.correct`）；零引用且仅供库内
+  使用的符号（形状 / 间距常量、`ProvideStableWindowInsets`、`PopupMenuContent`、`WheelState` /
+  `NumberWheel` / `HorizontalNumberWheel`、`FreshSlider` / `FreshSwitch`、`SheetSearchField`、
+  `NoteCardSwipeLayer`、`HazeGlassSurface` / `glassTopEdgeLight` / `hazeCardStyle`、`CrossPage`、
+  `pressSelectable` / `pressScaleClickable`、`OffsetOverscrollFactory`、`TiltParallaxState` 的
+  采样 / 帧循环 / 暂停方法与若干行为型 `Modifier` 等）统一降为 `internal`；
+  `ColorUsageRulesTest` 的直连色值白名单随之清空；
+- `freshui/build.gradle.kts` 已启用 `explicitApiWarning()`：新增 public 声明必须显式写可见性与
+  返回类型，存量告警清零后再切 strict；
 - 公开即要有 KDoc：说清**契约**（手势、焦点、键盘、动效、采样源），而不只是描述外观。
 
 ### 1.7 预览
@@ -100,11 +112,9 @@ fun ExampleCard(
   `LiquidGlassShowcase`，锁指尖光斑 / 边光指向与形变量级——玻璃本体的磨砂与染纱需真机）；
 - 规则：每个 `public` 组件至少在一页中出现一次，浅色 / 深色各渲染一遍；预览可用
   `remember`、假数据、裸色值（不在守卫扫描面内）；
-- 行为型 API 无视觉，不配预览：`Modifier.clearFocusOnTap`、`Modifier.fieldTapHotZone`、
-  `Modifier.menuOutsideTapDismiss`、`BackHandlerHidesKeyboard`、`groupInAlphabetOrder`、
-  `Modifier.imeFieldTracking`、`Modifier.menuScrollDismiss`、`rememberTailReservePx`、
+- 行为型 API 无视觉，不配预览：`BackHandlerHidesKeyboard`、`Modifier.menuOutsideTapDismiss`、
   `rememberImeVisible`、`rememberPopupActionGate`；
-- `PopupMenuPopup` 是 `Popup` 窗口，静态预览不渲染窗口内容，视觉由 `PopupMenuContent` 代表；
+- `PopupMenuPopup` 是 `Popup` 窗口，静态预览不渲染窗口内容，视觉由库内 `PopupMenuContent` 代表；
 - 以上规则由 `ShowcaseCoverageTest` 守住：`component/` 下每个 public `@Composable` 都必须
   出现在 `src/debug` 的代码里（注释先剥掉，KDoc 里提一句不算），白名单只放上面登记的行为型
   API；反向再查一条——`src/debug` 的 `com.fangyi.freshui.*` import 必须能在 `src/main`
@@ -121,7 +131,7 @@ fun ExampleCard(
 
 ### 1.9 文案
 
-- 组件自有文案随库 `res`（当前 33 键，`freshui/src/main/res/values{,-en}/strings.xml`）；
+- 组件自有文案随库 `res`（当前 45 键，`freshui/src/main/res/values{,-en}/strings.xml`）；
 - **跨层共用文案一律参数化**，库内不得出现这 5 个键：
   `R.string.settings_cancel`、`R.string.settings_confirm`、`R.string.edit_confirm`、
   `R.string.edit_delete`、`R.string.sync_syncing`；
@@ -213,7 +223,6 @@ fun ExampleCard(
 
 | 例外 | 位置 | 理由 |
 |---|---|---|
-| `fontSize: TextUnit` 公开参数 | `NumberWheel` / `HorizontalNumberWheel` | 滚轮数字基准字号随窗口等比缩放，属特殊展示档位 |
 | 预览里的裸色值 / 假数据 | `freshui/src/debug/**` | 不在守卫扫描面内，且不进 release AAR |
 | `Color.darkened(factor)` 的 `factor` 语义 | `freshui/theme/ColorExt.kt` | 传的是「保留的亮度比例」（0.85f = 压暗 15%），不是压暗量；KDoc 已写明 |
 

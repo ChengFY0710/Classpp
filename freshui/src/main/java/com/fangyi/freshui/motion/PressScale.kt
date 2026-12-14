@@ -11,8 +11,10 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -100,12 +102,15 @@ fun Modifier.pressScale(
         PressScaleDriver(scope, holdOutsideBounds)
     }
     val layoutDirection = LocalLayoutDirection.current
+    // 事件收集协程的 key 不含 pressedScale：参数变化不重启收集，读取最新值走
+    // rememberUpdatedState（否则按压放大被首次组合时的闭包冻结）
+    val currentPressedScale by rememberUpdatedState(pressedScale)
     // 逐事件驱动（见 KDoc）：每个事件只做 Job 切换、不挂起——事件流（replay 0 +
     // 16 槽 DROP_OLDEST）不会积压，快速连点时最新事件立即生效
     LaunchedEffect(interactionSource, driver) {
         interactionSource.interactions.collect { interaction ->
             when (interaction) {
-                is PressInteraction.Press -> driver.press(pressedScale)
+                is PressInteraction.Press -> driver.press(currentPressedScale)
                 is PressInteraction.Release -> driver.release()
                 // Cancel 不等于松手（见 KDoc）：指尖滑出边界也会发 Cancel，手指却还在
                 // 屏上；是否真该收由 driver 结合指针探针判定（门控关闭时照旧立即回弹）
@@ -195,7 +200,7 @@ fun Modifier.pressScale(
  * 涟漪由按压反馈体系取代）。禁用态点击不发按压事件，反馈自动消失。
  */
 @Composable
-fun Modifier.pressScaleClickable(
+internal fun Modifier.pressScaleClickable(
     shape: Shape,
     pressedScale: Float = DefaultPressedScale,
     shade: PressShade = PressShade.Brighten,

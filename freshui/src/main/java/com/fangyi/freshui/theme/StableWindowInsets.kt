@@ -73,7 +73,7 @@ val LocalNavigationBarInsets = compositionLocalOf { WindowInsets() }
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProvideStableWindowInsets(content: @Composable () -> Unit) {
+internal fun ProvideStableWindowInsets(content: @Composable () -> Unit) {
     val density = LocalDensity.current
     // 「忽略可见性」的高度：系统栏被目标窗口隐藏时仍给出其占位高度
     val liveTopHeight = with(density) {

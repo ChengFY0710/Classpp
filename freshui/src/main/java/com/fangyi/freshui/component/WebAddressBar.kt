@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -135,19 +137,24 @@ internal fun resolveWebAddressBarAction(
  *
  * 只读 / 状态形态：[statusText] 非空或 [readOnly] 为 true 时锁定编辑（网页冻结、读取 /
  * 识别期间）——不挂整条点击热区、不显示聚焦描边，输入区改为同字阶的只读 Text
- * （[statusText] 优先，否则显示 [value] 或占位），右侧固定为更多按钮但不可点。
+ * （[statusText] 优先，否则显示 [value] 或占位）；右侧在有状态文案或地址非空白时固定显示
+ * 更多图标但禁用（空地址且无状态文案时不占位），禁用态经 clickable(enabled = false) 带
+ * 禁用语义，读屏播报不可用。
  * 状态文案沿用 fieldValue 的 primary 色，与地址文字同视觉；不可点在识别/冻结期间会
  * 重载网页，误触会破坏抓取。
  *
  * 固定入口页（教务课表 / 拾光 / 网页登录）用 [addressEditable] = false：地址文字只读，
- * 但右侧更多按钮保持可点，仍可切换手机 / 电脑版 UA；[readOnly] 才是忙碌期间连 UA
- * 菜单一起锁死的形态。
+ * 但地址非空白时右侧更多按钮保持可点，仍可切换手机 / 电脑版 UA；[readOnly] 才是忙碌
+ * 期间连 UA 菜单一起锁死的形态。
  */
 @Composable
 fun WebAddressBar(
     value: String,
     onValueChange: (String) -> Unit,
     onOpen: () -> Unit,
+    /** 当前 UA 模式（true = 电脑版），由宿主持有 */
+    desktopMode: Boolean,
+    onDesktopModeChange: (desktop: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "",
     /** 已打开页面的地址：null / 空串 = 尚未跳转；与输入值一致时右侧显示更多按钮 */
@@ -162,9 +169,6 @@ fun WebAddressBar(
     addressEditable: Boolean = true,
     /** 输入框焦点变化（宿主持有「地址栏是否编辑中」时用） */
     onFocusChanged: ((Boolean) -> Unit)? = null,
-    /** 当前 UA 模式（true = 电脑版），由宿主持有 */
-    desktopMode: Boolean,
-    onDesktopModeChange: (desktop: Boolean) -> Unit,
     /**
      * 采样状态：底材 / 按钮的玻璃与菜单毛玻璃同源；null = 实心底材 + 不透明白卡菜单
      */
@@ -209,7 +213,7 @@ fun WebAddressBar(
     )
     val strokeColor = MaterialTheme.colorScheme.primary
     val strokeWidth = 2.dp * strokeProgress
-    // 锁定态固定为更多（不可点）；正常态按「聚焦 / 输入内容 vs 已打开地址」判定
+    // 锁定态：有状态文案或地址非空时固定为更多（不可点），否则不占位；正常态按「聚焦 / 输入内容 vs 已打开地址」判定
     val action = if (locked) {
         if (statusText != null || value.isNotBlank()) {
             WebAddressBarAction.More
@@ -359,10 +363,32 @@ fun WebAddressBar(
                     )
                 }
             }
-            when (action) {
-                WebAddressBarAction.None -> Unit
-                WebAddressBarAction.Open -> {
-                    Spacer(Modifier.width(12.dp))
+            if (action != WebAddressBarAction.None) {
+                Spacer(Modifier.width(12.dp))
+                // 占位：右侧动作钮由外层 48dp 命中区绘制，行布局与旧版逐字一致
+                Spacer(Modifier.size(24.dp))
+            }
+        }
+
+        // 右侧动作钮命中区：48dp 覆盖在行尾（不改行内距与行高）。
+        // 图标中心距右缘 16+12=28dp；48dp 盒子贴齐右缘时中心距 24dp，故左移 4dp 对齐。
+        // 放行外：整行热区的 pointerInput 会直接抢走命中区内侧边 12dp 的点击
+        when (action) {
+            WebAddressBarAction.None -> Unit
+            WebAddressBarAction.Open -> {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .offset(x = (-4).dp)
+                        .size(48.dp)
+                        .clickable(
+                            interactionSource = actionInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { openAddress() },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         imageVector = FreshIcons.ArrowCircleRightFilled,
                         contentDescription = openLabel,
@@ -371,35 +397,42 @@ fun WebAddressBar(
                         // 否则回退 pressFeedback 硬节奏缩放提亮（glassPressFeedback 内部二选一）
                         modifier = Modifier
                             .size(24.dp)
-                            .glassPressFeedback(actionInteraction, CircleShape, state = hazeState)
-                            .clickable(
-                                interactionSource = actionInteraction,
-                                indication = null,
-                                onClick = { openAddress() },
-                            ),
+                            .glassPressFeedback(actionInteraction, CircleShape, state = hazeState),
                     )
                 }
-                WebAddressBarAction.More -> {
-                    Spacer(Modifier.width(12.dp))
+            }
+            WebAddressBarAction.More -> {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .offset(x = (-4).dp)
+                        .size(48.dp)
+                        // 锁定态不挂点击：识别期间切 UA 会重载网页，破坏冻结快照与抓取结果；
+                        // 仍保留 enabled = false 的 clickable，让读屏拿到 Button 角色与禁用语义
+                        .clickable(
+                            interactionSource = actionInteraction,
+                            indication = null,
+                            enabled = !locked,
+                            role = Role.Button,
+                            onClick = { menuExpanded = true },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         imageVector = FreshIcons.MoreCircle,
                         contentDescription = moreLabel,
                         tint = MaterialTheme.colorScheme.primary,
-                        // 只读 / 状态态保留 more 图标但不可点：识别期间切 UA 会重载网页，
-                        // 破坏冻结快照与抓取结果
                         modifier = Modifier
                             .size(24.dp)
                             .then(
                                 if (locked) {
                                     Modifier
                                 } else {
-                                    Modifier
-                                        .glassPressFeedback(actionInteraction, CircleShape, state = hazeState)
-                                        .clickable(
-                                            interactionSource = actionInteraction,
-                                            indication = null,
-                                            onClick = { menuExpanded = true },
-                                        )
+                                    Modifier.glassPressFeedback(
+                                        actionInteraction,
+                                        CircleShape,
+                                        state = hazeState,
+                                    )
                                 },
                             ),
                     )

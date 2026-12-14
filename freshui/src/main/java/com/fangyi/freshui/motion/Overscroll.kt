@@ -105,7 +105,13 @@ import kotlin.math.sign
 // 1. 指数饱和阻尼曲线：p 越大增益越小，位移渐近收敛（f(p) = sign(p)·(1 − e^(−|p|·k))）
 // ---------------------------------------------------------------
 
+/**
+ * 指数饱和阻尼曲线：`f(p) = sign(p)·(1 − e^(−|p·fraction|))`。
+ * 输入进度绝对值越大输出越接近 ±1，方向由 [progress] 的符号保留；供宿主把下拉进度
+ * 换算成与过滚动位移同口径的视觉量（绘制期读取，不触发重组）。
+ */
 object ProgressConverter {
+    /** 按 [fraction] 对 [progress] 做指数饱和阻尼，保留 [progress] 的符号 */
     fun convert(progress: Float, fraction: Float): Float {
         return (1f - exp(-abs(progress * fraction))) * progress.sign
     }
@@ -158,6 +164,15 @@ private fun MeasureScope.singleRelativeLayoutWithLayer(
 // 3. 核心 OverscrollEffect
 // ---------------------------------------------------------------
 
+/**
+ * iOS 式橡皮筋过滚动效果：边缘继续拖动或甩动时按阻尼曲线拉出位移，松手按弹簧回弹；
+ * 拖拽结束且处于纵向向下过滚动时回调 [onPullRelease]（宿主可同步调用 [holdAt] 进入
+ * 下拉刷新「同步中」展示位，直到 [releaseHold] 回弹归零）。
+ *
+ * 不直接构造：经 [rememberOffsetOverscrollEffect] 或 [rememberOffsetOverscrollFactory]
+ * 创建，再由 [rubberBandVerticalScroll] / [RubberBandLazyColumn] 等容器接入。
+ * [currentOffset] 可在绘制期读取（零重组）。
+ */
 class OffsetOverscrollEffect(
     private val animationScope: CoroutineScope,
     private val animationSpec: AnimationSpec<Float>,
@@ -567,6 +582,11 @@ private object NoOpShape : Shape {
 // 4. 工厂与 Composable 入口
 // ---------------------------------------------------------------
 
+/**
+ * 创建并记住一份可交给 [ProvideOverscroll] 作用域复用的 [OverscrollFactory]：
+ * 作用域内所有可滚动容器共用同一组 [animationSpec] / [maxFraction] 参数
+ * （默认值即推荐手感；调参说明见 [ProvideOverscroll]）。
+ */
 @Composable
 fun rememberOffsetOverscrollFactory(
     animationSpec: AnimationSpec<Float> = OffsetOverscrollEffect.DefaultAnimationSpec,
@@ -598,7 +618,11 @@ fun rememberOffsetOverscrollEffect(
     }
 }
 
-class OffsetOverscrollFactory(
+/**
+ * [rememberOffsetOverscrollFactory] 返回的工厂：每次 [createOverscrollEffect] 新建一份
+ * 独立的 [OffsetOverscrollEffect]；实例身份稳定（引用相等），供滚动容器判断是否重建效果。
+ */
+internal class OffsetOverscrollFactory(
     private val animationScope: CoroutineScope,
     private val animationSpec: AnimationSpec<Float> = OffsetOverscrollEffect.DefaultAnimationSpec,
     private val maxFraction: Float = OffsetOverscrollEffect.DefaultMaxFraction,

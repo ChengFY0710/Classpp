@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -94,6 +95,7 @@ fun DialogPillButton(
                 interactionSource = pressInteraction,
                 indication = null,
                 enabled = enabled,
+                role = Role.Button,
                 onClick = onClick,
             ),
         verticalAlignment = Alignment.CenterVertically,

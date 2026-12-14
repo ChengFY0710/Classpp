@@ -35,15 +35,34 @@ sealed interface AccentSpec {
     @get:StringRes
     val labelRes: Int
 
+    /** 主色：预设取自档位手调 token；自定义浅色精确采用种子、深色按 Oklch 提亮到相对亮度约 0.40 */
     fun primary(darkTheme: Boolean): Color
+
+    /** 主色上的前景色：浅色默认白字、对比度低于 2.3:1 切黑；深色取色相化深色并保证 AA 4.5:1 */
     fun onPrimary(darkTheme: Boolean): Color
+
+    /** 选中方格用的 primaryContainer 不透明实色（替代半透明底，避免按压反馈透底闪烁） */
     fun containerSolid(darkTheme: Boolean): Color
+
+    /** 弹层压暗遮罩色（alpha 固定：浅色 20%、深色 75%） */
     fun scrim(darkTheme: Boolean): Color
+
+    /** 页面背景：H 取主色，S/L 取中性底 */
     fun background(darkTheme: Boolean): Color
+
+    /** 卡片 / 浮层底色：浅色恒白，深色 H 取主色、S/L 取默认深色 surface */
     fun surface(darkTheme: Boolean): Color
+
+    /** 次级说明文字灰：H 取主色，S/L 取默认灰 */
     fun secondaryText(darkTheme: Boolean): Color
+
+    /** SettingsCard 纯文字说明行标题灰（比次级说明文字更实） */
     fun secondaryGrey(darkTheme: Boolean): Color
+
+    /** 卡面细弱元素（卡片内分隔线、点状轨道、未选轨道、禁用底等） */
     fun onSurfaceCard(darkTheme: Boolean): Color
+
+    /** 分割线 / 网格线 */
     fun outline(darkTheme: Boolean): Color
 
     /** 八档预设：完全复用 [ThemeAccent] 的手调 token 与既有 HSL 派生，默认蓝逐位不变 */

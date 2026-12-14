@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,7 +90,7 @@ private val TimeItemEndPadding = PropertySpacing - TagSpacing
 
 private val FlagIconSize = 25.dp
 
-/** 已删除样式的撤回按钮：图标 24dp，热区与勾选框同规格（36dp，见卡片右侧） */
+/** 已删除样式的撤回按钮：图标 24dp，按压反馈视觉盒与勾选框同规格（36dp，见卡片右侧；交互命中区 48dp 在外层） */
 private val RestoreIconSize = 24.dp
 
 /** 标签胶囊底 **/
@@ -166,8 +168,9 @@ internal fun SourceBadge(label: String) {
 
 /**
  * 左侧倒计时：[days] ≥ 0 显「N天」（今天即 0 天）；< 0 显「逾期N天」（数字取绝对值）。
- * 数字半粗、单位与「逾期」前缀收小，三段同一个 [tint]（与右侧截止时间同色，见
- * [NoteCard.countdownDays]）；混排字号拼进同一个 Text，基线天然对齐（锁 1 行，
+ * 文案取整句占位符模板（中英各一条，语序随语言，不用首尾空格拼接），按占位符拆成
+ * 前缀 / 数字 / 后缀三段：数字半粗、前后缀收小，三段同一个 [tint]（与右侧截止时间同色，
+ * 见 [NoteCard.countdownDays]）；混排字号拼进同一个 Text，基线天然对齐（锁 1 行，
  * 避免单位被挤到下一行）。
  */
 @Composable
@@ -175,11 +178,16 @@ private fun CountdownLabel(
     days: Long,
     tint: Color,
 ) {
-    val dayUnit = stringResource(R.string.note_countdown_day_unit)
-    val overduePrefix = if (days < 0) stringResource(R.string.note_countdown_overdue) else ""
+    val template = stringResource(
+        if (days < 0) R.string.note_countdown_overdue else R.string.note_countdown_days,
+    )
+    val number = abs(days).toString()
+    val prefix = template.substringBefore(CountdownNumberPlaceholder)
+    val suffix = template.substringAfter(CountdownNumberPlaceholder)
+    val unitStyle = SpanStyle(fontSize = FreshTextTokens.countdownUnit.fontSize)
     val text = buildAnnotatedString {
-        if (overduePrefix.isNotEmpty()) {
-            withStyle(SpanStyle(fontSize = FreshTextTokens.countdownUnit.fontSize)) { append(overduePrefix) }
+        if (prefix.isNotEmpty()) {
+            withStyle(unitStyle) { append(prefix) }
         }
         withStyle(
             SpanStyle(
@@ -187,9 +195,11 @@ private fun CountdownLabel(
                 fontWeight = FreshTextTokens.countdownNumber.fontWeight,
             ),
         ) {
-            append(abs(days).toString())
+            append(number)
         }
-        withStyle(SpanStyle(fontSize = FreshTextTokens.countdownUnit.fontSize)) { append(dayUnit) }
+        if (suffix.isNotEmpty()) {
+            withStyle(unitStyle) { append(suffix) }
+        }
     }
     Text(
         text = text,
@@ -197,6 +207,9 @@ private fun CountdownLabel(
         maxLines = 1,
     )
 }
+
+/** 倒计时整句模板里的数字占位符（见 `note_countdown_days` / `note_countdown_overdue`） */
+private const val CountdownNumberPlaceholder = "%1\$s"
 
 /**
  * 倒计时进出场槽位（编排见 [NoteCard] 内的注释块）：[slotProgress] 1→0 时槽位宽度从
@@ -528,184 +541,211 @@ fun NoteCard(
                     },
                 ),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = SheetFieldHeight)
-                    .padding(horizontal = RowCardPaddingHorizontal, vertical = verticalPadding),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // 左区独占块，垂直居中随外层 Row 的 CenterVertically；槽位收拢后内容列
-                // weight(1f) 自动占满让出的宽，右侧旗帜与勾选框布局不受影响。
-                // 打卡模式优先：恒显「XX%」（与完成态无关，系列收口即 100%），倒计时让位；
-                // 否则画倒计时（传值即开启；完成/取消完成走上方编排的动画进出场，不瞬时增删）
-                if (checkInPercent != null) {
-                    CheckInPercentLabel(percent = checkInPercent, tint = deadlineColor)
-                    Spacer(Modifier.width(CountdownEndSpacing))
-                } else if (countdownShown && countdownDays != null) {
-                    CountdownExitSlot(
-                        days = countdownDays,
-                        tint = deadlineColor,
-                        labelProgress = countdownLabelProgress.value,
-                        slotProgress = countdownSlotProgress.value,
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(TitlePropertySpacing),
+            // 右侧勾选框 / 撤回钮的按压源：外层 48dp 命中区与视觉按压反馈共用
+            val checkboxPress = remember { MutableInteractionSource() }
+            val restorePress = remember { MutableInteractionSource() }
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = SheetFieldHeight)
+                        .padding(horizontal = RowCardPaddingHorizontal, vertical = verticalPadding),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = title,
-                        style = titleStyle,
-                        onTextLayout = { titleLayout = it },
-                        modifier = Modifier.drawBehind {
-                            val layout = titleLayout ?: return@drawBehind
-                            if (completedProgress <= 0f) return@drawBehind
-                            // 删除线按进度从行首向行尾揭示（多行标题按行序擦过去），取消完成
-                            // 反向擦除。位置取基线上方 0.3×字号（平台 LineThrough 的常规视觉位），
-                            // 线宽 1dp 与 16sp 字号的系统删除线粗细相当；平头端帽对齐系统样式
-                            val fontPx = titleStyle.fontSize.toPx()
-                            var total = 0f
-                            for (line in 0 until layout.lineCount) {
-                                total += layout.getLineRight(line) - layout.getLineLeft(line)
-                            }
-                            var budget = total * completedProgress
-                            for (line in 0 until layout.lineCount) {
-                                if (budget <= 0f) break
-                                val left = layout.getLineLeft(line)
-                                val drawn = minOf(layout.getLineRight(line) - left, budget)
-                                budget -= drawn
-                                drawLine(
-                                    color = titleColor,
-                                    start = Offset(left, layout.getLineBaseline(line) - fontPx * 0.30f),
-                                    end = Offset(left + drawn, layout.getLineBaseline(line) - fontPx * 0.30f),
-                                    strokeWidth = 1.dp.toPx(),
-                                    cap = StrokeCap.Butt,
-                                )
-                            }
-                        },
-                    )
-                    if (time != null || deadline != null || repeat != null || sourceLabel != null || tags.isNotEmpty()) {
-                        FlowRow(
-                            // 行距取标签间距；时间项各带末位内距，把与后续项（含首个标签）的间距补到 PropertySpacing
-                            horizontalArrangement = Arrangement.spacedBy(TagSpacing),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                            itemVerticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (time != null) {
-                                TimeProperty(
-                                    icon = FreshIcons.Clock,
-                                    text = time,
-                                    tint = MaterialTheme.freshColors.secondaryText,
-                                    modifier = Modifier.padding(end = TimeItemEndPadding),
-                                )
-                            }
-                            if (deadline != null) {
-                                TimeProperty(
-                                    icon = FreshIcons.ClockAlarm,
-                                    text = deadline,
-                                    tint = deadlineColor,
-                                    modifier = Modifier.padding(end = TimeItemEndPadding),
-                                )
-                            }
-                            if (repeat != null) {
-                                TimeProperty(
-                                    icon = FreshIcons.ArrowRepeat,
-                                    text = repeat,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(end = TimeItemEndPadding),
-                                )
-                            }
-                            if (sourceLabel != null) {
-                                SourceBadge(sourceLabel)
-                            }
-                            tags.forEach { tag ->
-                                TagChip(tag, tagColors[tag] ?: fallbackTagColor)
+                    // 左区独占块，垂直居中随外层 Row 的 CenterVertically；槽位收拢后内容列
+                    // weight(1f) 自动占满让出的宽，右侧旗帜与勾选框布局不受影响。
+                    // 打卡模式优先：恒显「XX%」（与完成态无关，系列收口即 100%），倒计时让位；
+                    // 否则画倒计时（传值即开启；完成/取消完成走上方编排的动画进出场，不瞬时增删）
+                    if (checkInPercent != null) {
+                        CheckInPercentLabel(percent = checkInPercent, tint = deadlineColor)
+                        Spacer(Modifier.width(CountdownEndSpacing))
+                    } else if (countdownShown && countdownDays != null) {
+                        CountdownExitSlot(
+                            days = countdownDays,
+                            tint = deadlineColor,
+                            labelProgress = countdownLabelProgress.value,
+                            slotProgress = countdownSlotProgress.value,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(TitlePropertySpacing),
+                    ) {
+                        Text(
+                            text = title,
+                            style = titleStyle,
+                            onTextLayout = { titleLayout = it },
+                            modifier = Modifier.drawBehind {
+                                val layout = titleLayout ?: return@drawBehind
+                                if (completedProgress <= 0f) return@drawBehind
+                                // 删除线按进度从行首向行尾揭示（多行标题按行序擦过去），取消完成
+                                // 反向擦除。位置取基线上方 0.3×字号（平台 LineThrough 的常规视觉位），
+                                // 线宽 1dp 与 16sp 字号的系统删除线粗细相当；平头端帽对齐系统样式
+                                val fontPx = titleStyle.fontSize.toPx()
+                                var total = 0f
+                                for (line in 0 until layout.lineCount) {
+                                    total += layout.getLineRight(line) - layout.getLineLeft(line)
+                                }
+                                var budget = total * completedProgress
+                                for (line in 0 until layout.lineCount) {
+                                    if (budget <= 0f) break
+                                    val left = layout.getLineLeft(line)
+                                    val drawn = minOf(layout.getLineRight(line) - left, budget)
+                                    budget -= drawn
+                                    drawLine(
+                                        color = titleColor,
+                                        start = Offset(left, layout.getLineBaseline(line) - fontPx * 0.30f),
+                                        end = Offset(left + drawn, layout.getLineBaseline(line) - fontPx * 0.30f),
+                                        strokeWidth = 1.dp.toPx(),
+                                        cap = StrokeCap.Butt,
+                                    )
+                                }
+                            },
+                        )
+                        if (time != null || deadline != null || repeat != null || sourceLabel != null || tags.isNotEmpty()) {
+                            FlowRow(
+                                // 行距取标签间距；时间项各带末位内距，把与后续项（含首个标签）的间距补到 PropertySpacing
+                                horizontalArrangement = Arrangement.spacedBy(TagSpacing),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (time != null) {
+                                    TimeProperty(
+                                        icon = FreshIcons.Clock,
+                                        text = time,
+                                        tint = MaterialTheme.freshColors.secondaryText,
+                                        modifier = Modifier.padding(end = TimeItemEndPadding),
+                                    )
+                                }
+                                if (deadline != null) {
+                                    TimeProperty(
+                                        icon = FreshIcons.ClockAlarm,
+                                        text = deadline,
+                                        tint = deadlineColor,
+                                        modifier = Modifier.padding(end = TimeItemEndPadding),
+                                    )
+                                }
+                                if (repeat != null) {
+                                    TimeProperty(
+                                        icon = FreshIcons.ArrowRepeat,
+                                        text = repeat,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(end = TimeItemEndPadding),
+                                    )
+                                }
+                                if (sourceLabel != null) {
+                                    SourceBadge(sourceLabel)
+                                }
+                                tags.forEach { tag ->
+                                    TagChip(tag, tagColors[tag] ?: fallbackTagColor)
+                                }
                             }
                         }
                     }
+                    if (flagColor != null) {
+                        Icon(
+                            imageVector = FreshIcons.Flag,
+                            contentDescription = null,
+                            tint = flagColor,
+                            modifier = Modifier.size(FlagIconSize),
+                        )
+                        Spacer(Modifier.width(16.dp))
+                    }
+                    if (deleted || archived) {
+                        // 已删除/已归档样式：右侧撤回/取消归档按钮由外层 48dp 命中区绘制，
+                        // 这里只占位保留旧布局（24dp 图标、36×36 热区）
+                        Spacer(Modifier.size(36.dp))
+                    } else {
+                        // M3 Checkbox 占位（后续按设计稿自绘）：颜色先取主题 primary——未选 = 蓝描边框，已选，蓝底白勾。
+                        // 按压源由 pressFeedback 与 toggleable 共用（indication 置 null，涟漪由按压反馈取代）；
+                        // 编辑选中形态（selected 非 null）转纯展示——不挂按压反馈与 toggleable，
+                        // 点击穿透给整卡（单击任意位置切换选中），勾选框只保留完成态视觉。
+                        // toggleable 移交给外层 48dp 命中区，视觉仍保持 36dp
+                        Row(
+                            modifier = Modifier
+                                // 按压反馈在 clip 之前：缩放作用于整个触控区，提亮范围与勾选框圆角对齐
+                                .then(
+                                    if (selected == null) {
+                                        Modifier
+                                            .pressFeedback(checkboxPress, RoundedRectangle(6.dp))
+                                            .clip(RoundedRectangle(6.dp))
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .height(36.dp)  //定义checkBox热区高度
+                                .width(36.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Checkbox(
+                                checked = completed,
+                                onCheckedChange = null, // 事件交给外层，这里固定null
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = MaterialTheme.colorScheme.primary,
+                                    uncheckedColor = MaterialTheme.colorScheme.primary,
+                                    checkmarkColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                            )
+                        }
+                    }
                 }
-                if (flagColor != null) {
-                    Icon(
-                        imageVector = FreshIcons.Flag,
-                        contentDescription = null,
-                        tint = flagColor,
-                        modifier = Modifier.size(FlagIconSize),
-                    )
-                    Spacer(Modifier.width(16.dp))
-                }
+                // 右侧按钮命中区：48dp 覆盖在行尾（不改行高与视觉尺寸）。
+                // 按钮中心距右缘 16+18=34dp；48dp 盒子贴齐右缘时中心距 24dp，故左移 10dp 对齐
                 if (deleted || archived) {
-                    // 已删除/已归档样式：右侧换成撤回/取消归档按钮——24dp 图标，热区与勾选框同为
-                    // 36×36；按压反馈同源（pressClickable 的缩放作用于整个触控区、放在 clip 之前，
-                    // 提亮范围与圆角对齐）。回调缺席时按钮只是不响应（预览态）
-                    Row(
+                    val restoreLabel = stringResource(
+                        if (archived) R.string.cd_note_card_unarchive else R.string.cd_note_card_restore,
+                    )
+                    Box(
                         modifier = Modifier
-                            .pressClickable(
-                                shape = RoundedRectangle(6.dp),
+                            .align(Alignment.CenterEnd)
+                            .offset(x = (-10).dp)
+                            .size(48.dp)
+                            .clickable(
+                                interactionSource = restorePress,
+                                indication = null,
                                 role = Role.Button,
                                 onClick = { (if (archived) onUnarchive else onRestore)?.invoke() },
-                            )
-                            .clip(RoundedRectangle(6.dp))
-                            .height(36.dp)
-                            .width(36.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = FreshIcons.ArrowReset,
-                            // 取消归档取 primary 蓝（正向出口），回收站撤回取 error 红（警示）；
-                            // 同一「放回」图形，靠颜色与语境（所在页）区分语义
-                            contentDescription = stringResource(
-                                if (archived) R.string.cd_note_card_unarchive else R.string.cd_note_card_restore,
                             ),
-                            tint = if (archived) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
-                            modifier = Modifier.size(RestoreIconSize),
-                        )
-                    }
-                } else {
-                    // M3 Checkbox 占位（后续按设计稿自绘）：颜色先取主题 primary——未选 = 蓝描边框，已选，蓝底白勾。
-                    // 按压源由 pressFeedback 与 toggleable 共用（indication 置 null，涟漪由按压反馈取代）；
-                    // 编辑选中形态（selected 非 null）转纯展示——不挂按压反馈与 toggleable，
-                    // 点击穿透给整卡（单击任意位置切换选中），勾选框只保留完成态视觉
-                    val checkboxPress = remember { MutableInteractionSource() }
-                    Row(
-                        modifier = Modifier
-                            // 按压反馈在 clip 之前：缩放作用于整个触控区，提亮范围与勾选框圆角对齐
-                            .then(
-                                if (selected == null) {
-                                    Modifier
-                                        .pressFeedback(checkboxPress, RoundedRectangle(6.dp))
-                                        .clip(RoundedRectangle(6.dp))
-                                        .toggleable(
-                                            value = completed,
-                                            interactionSource = checkboxPress,
-                                            indication = null,
-                                            onValueChange = { onCheckedChange?.invoke(it) }, // 安全调用
-                                            role = Role.Checkbox,
-                                        )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .pressFeedback(restorePress, RoundedRectangle(6.dp))
+                                .clip(RoundedRectangle(6.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = FreshIcons.ArrowReset,
+                                // 取消归档取 primary 蓝（正向出口），回收站撤回取 error 红（警示）；
+                                // 同一「放回」图形，靠颜色与语境（所在页）区分语义
+                                contentDescription = restoreLabel,
+                                tint = if (archived) {
+                                    MaterialTheme.colorScheme.primary
                                 } else {
-                                    Modifier
+                                    MaterialTheme.colorScheme.error
                                 },
+                                modifier = Modifier.size(RestoreIconSize),
                             )
-                            .height(36.dp)  //定义checkBox热区高度
-                            .width(36.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Checkbox(
-                            checked = completed,
-                            onCheckedChange = null, // 事件交给外层，这里固定null
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = MaterialTheme.colorScheme.primary,
-                                uncheckedColor = MaterialTheme.colorScheme.primary,
-                                checkmarkColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                        )
+                        }
                     }
+                } else if (selected == null) {
+                    // 勾选框命中区：透明 48dp 覆盖在行尾，toggleable 语义（Checkbox 角色 + 勾选态）
+                    // 与读屏焦点都落在这层；按压反馈仍由内部 36dp 视觉盒监听同一按压源播放
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .offset(x = (-10).dp)
+                            .size(48.dp)
+                            .toggleable(
+                                value = completed,
+                                interactionSource = checkboxPress,
+                                indication = null,
+                                onValueChange = { onCheckedChange?.invoke(it) }, // 安全调用
+                                role = Role.Checkbox,
+                            ),
+                    )
                 }
             }
             // 卡底打卡进度条：只占 6dp、不占内容区内距（整体高度 +6dp）

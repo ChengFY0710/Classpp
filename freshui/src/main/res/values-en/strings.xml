@@ -14,6 +14,7 @@
     <string name="appearance_accent_sdu_red">SDU Red</string>
     <string name="appearance_accent_custom">Custom</string>
     <string name="cd_popup_menu">Menu</string>
+    <string name="cd_search_clear">Clear search</string>
     <!-- 组件内固定文案（同 values） -->
     <string name="ai_add_image">Add image</string>
     <string name="ai_take_photo">Take photo</string>
@@ -41,8 +42,8 @@
     <string name="date_unit_day">Day</string>
     <string name="date_select_clear">Clear</string>
     <string name="color_select_title">Choose Color</string>
-    <string name="note_countdown_overdue">"Overdue "</string>
-    <string name="note_countdown_day_unit">" days"</string>
+    <string name="note_countdown_days">%1$s days</string>
+    <string name="note_countdown_overdue">Overdue %1$s days</string>
     <string name="note_countdown_percent_unit" formatted="false">%</string>
     <string name="cd_note_card_restore">Restore</string>
     <string name="cd_note_card_unarchive">Unarchive</string>

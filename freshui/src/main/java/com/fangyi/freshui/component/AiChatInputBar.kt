@@ -62,7 +62,7 @@ import com.fangyi.freshui.R
 import com.fangyi.freshui.component.fieldTapHotZone
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
-import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.ChatImageShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
@@ -209,6 +209,7 @@ fun AiChatInputBar(
     var menuDismissedAtMillis by remember { mutableLongStateOf(0L) }
     val interactionSource = remember { MutableInteractionSource() }
     val sendInteractionSource = remember { MutableInteractionSource() }
+    val addInteractionSource = remember { MutableInteractionSource() }
     // 液态：发送钮的指尖光斑（按钮只上光斑，不做形变）。与玻璃材质同门控
     val sendLiquid = rememberLiquidGlassState(enabled = hazeState != null && isGlassStyleEnabled())
     // 整行热区的聚焦目标：输入卡内距 / 留白点下去都落到本输入框
@@ -258,6 +259,7 @@ fun AiChatInputBar(
     }
     val takePhotoLabel = stringResource(R.string.ai_take_photo)
     val addImageLabel = stringResource(R.string.ai_add_image)
+    val addAttachmentLabel = stringResource(R.string.cd_ai_add_attachment)
     val removeImageLabel = stringResource(R.string.cd_ai_remove_pending_image)
 
     Row(
@@ -408,34 +410,48 @@ fun AiChatInputBar(
                         },
                     )
                     Spacer(Modifier.width(InnerContentGap))
-                    Box(
-                        modifier = Modifier
-                            .size(ActionIconSize)
-                            .pressClickable(
-                                shape = CircleShape,
-                                enabled = enabled,
-                                role = Role.Button,
-                            ) {
-                                // 见 menuDismissedAtMillis：本次点击若同时触发了「点外部收起」，
-                                // 不要再把它当成一次新的打开
-                                if (
-                                    SystemClock.uptimeMillis() - menuDismissedAtMillis >
-                                    MenuReopenGuardMillis
-                                ) {
-                                    frozenMenuAnchor = anchorBounds.value.toIntRect()
-                                    menuExpanded = true
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
+                    // 占位：+ 号由外层 48dp 命中区绘制，行布局与旧版逐字一致
+                    Spacer(Modifier.size(ActionIconSize))
+                }
+            }
+            // + 号命中区：48dp 覆盖在输入卡右下（不改卡高与内距）。+ 号贴底内距 14dp、
+            // 自身 30dp，中心距卡底 29dp、距卡右缘 31dp；48dp 盒子右下内缩 5dp / 7dp 对齐。
+            // 放输入卡外层：卡面整行热区的 pointerInput 会抢走 30dp 外的点击
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = (-7).dp, y = (-5).dp)
+                    .size(48.dp)
+                    .clickable(
+                        interactionSource = addInteractionSource,
+                        indication = null,
+                        enabled = enabled,
+                        role = Role.Button,
                     ) {
-                        Icon(
-                            imageVector = FreshIcons.Add,
-                            contentDescription = stringResource(R.string.cd_ai_add_attachment),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier
-                                .size(ActionIconSize),
-                        )
-                    }
+                        // 见 menuDismissedAtMillis：本次点击若同时触发了「点外部收起」，
+                        // 不要再把它当成一次新的打开
+                        if (
+                            SystemClock.uptimeMillis() - menuDismissedAtMillis >
+                            MenuReopenGuardMillis
+                        ) {
+                            frozenMenuAnchor = anchorBounds.value.toIntRect()
+                            menuExpanded = true
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(ActionIconSize)
+                        .pressFeedback(addInteractionSource, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = FreshIcons.Add,
+                        contentDescription = addAttachmentLabel,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(ActionIconSize),
+                    )
                 }
             }
             val gapPx = with(LocalDensity.current) { AddMenuGap.roundToPx() }

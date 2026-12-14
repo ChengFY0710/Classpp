@@ -105,7 +105,7 @@ fun BottomTextFieldCard(
         hazeState = hazeState,
         // 输入弹卡挂载后要自己 requestFocus + keyboard.show()：框架不能在打开时收键盘
         dismissImeOnShow = false,
-        // 键盘「完成」与顶栏「确认」同路；确认闸门在框架内已由 confirmEnabled 把住
+        // 键盘「完成」与顶栏「确认」同路：确认闸门在框架内已由 confirmEnabled 把住
         onConfirm = onConfirm,
     ) {
         Box(modifier = Modifier
@@ -116,7 +116,9 @@ fun BottomTextFieldCard(
                 onValueChange = onValueChange,
                 placeholder = placeholder,
                 imeAction = ImeAction.Done,
-                onImeAction = onConfirm,
+                // 与顶栏确认胶囊同一道闸门：校验未过（confirmEnabled = false）或已进入收场
+                // （visible = false）时键盘「完成」不得绕过提交
+                onImeAction = { if (visible && confirmEnabled) onConfirm() },
                 focusRequester = focusRequester,
             )
         }
@@ -130,9 +132,10 @@ fun BottomTextFieldCard(
  * 2. 无 label 行（去掉左侧标签与间距，输入区占满整卡宽）；
  * 3. 占位与已输入文本**左对齐**（原件为右对齐）。
  *
- * 其余全同：四态（占位灰字 / 蓝色值 / 聚焦 2dp 蓝描边 + 光标 / 报错红描边压过聚焦）、
+ * 其余同非报错态：三态（占位灰字 / 蓝色值 / 聚焦 2dp 蓝描边 + 光标）、
  * 描边宽度与透明度同走一条 0→1 进度动画、点了就重新 show 一次键盘、值逻辑单行
  * （换行符滤掉）、超宽视觉换行、`imeFieldTracking` 在无宿主能力时空转。
+ * 输入弹卡不做行内报错，原副本的 isError 死参数已去除。
  */
 @Composable
 private fun BottomCardTextField(
@@ -140,7 +143,6 @@ private fun BottomCardTextField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "",
-    isError: Boolean = false,
     imeAction: ImeAction = ImeAction.Done,
     onImeAction: () -> Unit = {},
     focusRequester: FocusRequester? = null,
@@ -156,14 +158,10 @@ private fun BottomCardTextField(
             if (interaction is PressInteraction.Release) keyboard?.show()
         }
     }
-    val strokeColor = if (isError) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
+    val strokeColor = MaterialTheme.colorScheme.primary
     // 描边进度：宽度与透明度共用同一条 0→1 动画，聚焦"生长+淡入"、失焦"萎缩+淡出"严格同步
     val strokeProgress by animateFloatAsState(
-        targetValue = if (focused || isError) 1f else 0f,
+        targetValue = if (focused) 1f else 0f,
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
         label = "bottomCardFieldStroke",
     )
@@ -205,9 +203,7 @@ private fun BottomCardTextField(
                 color = if (value.isEmpty()) Color.Transparent else valueStyle.color,
                 textAlign = TextAlign.Start,
             ),
-            cursorBrush = SolidColor(
-                if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            ),
+            cursorBrush = SolidColor(strokeColor),
             // 不挂 singleLine：输入区宽度固定（占满卡片内宽），超宽自动换行而非横向滚动
             interactionSource = interactionSource,
             keyboardOptions = KeyboardOptions(imeAction = imeAction),

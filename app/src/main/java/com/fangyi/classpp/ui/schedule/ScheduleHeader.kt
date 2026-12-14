@@ -112,11 +112,10 @@ import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.transitionFreeze
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
-import com.fangyi.freshui.theme.Correct
-import com.fangyi.freshui.theme.Error
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarInsets
+import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.kyant.shapes.RoundedRectangle
@@ -406,7 +405,7 @@ internal fun collapsedPillX(
  * [ScheduleCardStyle.BrightFresh] 下页面底取 surface、展开态顶栏带取 background（与页面底
  * 互换），滚动时兜底色渐回页面底 surface；周数胶囊取 surface（两端同色）。Haze 与玻璃行为不变。
  *
- * [termStartWeekdayIndex]/[termEndWeekdayIndex] 非空时星期行的对应列绿（Correct）/红（Error）：
+ * [termStartWeekdayIndex]/[termEndWeekdayIndex] 非空时星期行的对应列绿（`freshColors.correct`）/红（`colorScheme.error`）：
  * 查看开学/结课所在周时由调用方传入该日期的星期下标（周一起始，与 [weekIndex] 同规则），
  * 与日期带的学期起止日标记上下对齐；起止日恰为「今天」时调用方传 null，
  * 让位给「今天/查看日」的蓝字高亮。
@@ -693,8 +692,8 @@ fun ScheduleHeader(
                         // 同列同色（开始日绿、结束日红）；为今天时调用方已传 null，蓝字保留。
                         // 下标越界（5 天视图里开学/结课在周六日）时列不存在，自然不标
                         color = when {
-                            i == termStartWeekdayIndex -> Correct
-                            i == termEndWeekdayIndex -> Error
+                            i == termStartWeekdayIndex -> MaterialTheme.freshColors.correct
+                            i == termEndWeekdayIndex -> MaterialTheme.colorScheme.error
                             i == weekIndex -> MaterialTheme.colorScheme.primary
                             else -> MaterialTheme.colorScheme.onSurface
                         },

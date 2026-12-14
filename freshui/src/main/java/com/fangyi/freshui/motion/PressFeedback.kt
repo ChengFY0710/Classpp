@@ -203,7 +203,7 @@ fun Modifier.pressClickable(
  * 触发，不要重复处理）。
  */
 @Composable
-fun Modifier.pressSelectable(
+internal fun Modifier.pressSelectable(
     selected: Boolean,
     shape: Shape,
     scale: Float = DefaultPressScale,

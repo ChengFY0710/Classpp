@@ -29,10 +29,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.Motion
-import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.motion.pressSelectable
 
 /** 色球直径（选中环在其外侧，格子统一 46dp 保证行列对齐）。 */
 private val BallSize = 36.dp
@@ -102,7 +105,7 @@ fun ColorSwatchCard(
                         rowIndices.forEach { index ->
                             val selected = index == selectedIndex
                             // 长按菜单按「被长按球」锚定：逐球记录窗口坐标；按压反馈手动配对
-                            // （长按要 combinedClickable，pressClickable 只接单击）
+                            // （长按要 combinedClickable，pressSelectable 只接单击）
                             val supportsLongPress =
                                 onLongSelect != null && (longSelectable?.invoke(index) ?: true)
                             val press = remember { MutableInteractionSource() }
@@ -127,13 +130,19 @@ fun ColorSwatchCard(
                                                 .combinedClickable(
                                                     interactionSource = press,
                                                     indication = null,
+                                                    role = Role.RadioButton,
                                                     onClick = { onSelect(index) },
                                                     onLongClick = {
                                                         onLongSelect(index, bounds.value)
                                                     },
                                                 )
+                                                // 选中语义：长按路径走 combinedClickable，补上 selectable 同款语义
+                                                .semantics { this.selected = selected }
                                         } else {
-                                            Modifier.pressClickable(CircleShape) {
+                                            Modifier.pressSelectable(
+                                                selected = selected,
+                                                shape = CircleShape,
+                                            ) {
                                                 onSelect(index)
                                             }
                                         },

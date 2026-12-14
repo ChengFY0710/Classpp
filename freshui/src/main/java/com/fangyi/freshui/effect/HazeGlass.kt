@@ -153,7 +153,7 @@ fun hazeGlassStyle(
  * 默认玻璃模糊半径（4dp）：顶栏 / 导航胶囊、浮层按钮、搜索框 / 地址栏等按钮级玻璃取这一档。
  * 小尺寸控件不单独降档——同一套材质是「全项目同一玻璃」的前提。
  */
-val HazeGlassBlurRadius: Dp = 4.dp
+internal val HazeGlassBlurRadius: Dp = 4.dp
 
 /**
  * 弹层玻璃卡（[com.fangyi.freshui.component.PopupMenuCard] 与课表周数选择弹窗）的模糊半径：
@@ -163,7 +163,7 @@ val HazeGlassBlurRadius: Dp = 4.dp
 val HazeGlassCardBlurRadius: Dp = 10.dp
 
 /** 玻璃卡（非胶囊）的统一圆角；胶囊 / 圆形组件用 [HazeGlassPillShape]。 */
-val HazeGlassCornerRadius: Dp = 16.dp
+internal val HazeGlassCornerRadius: Dp = 16.dp
 
 /**
  * 胶囊玻璃形状：`percent = 50` 标准胶囊（短边一半作半径，两端正圆；
@@ -290,7 +290,7 @@ private const val HazeGlassSpotMidRatio = 0.35f
  * （迁移前 backdrop 的 Pill 档同值）。显式 tint 自带浓度、不在此覆盖（导航选中 0.70 /
  * 未选 0.55）；玻璃卡不算按钮，走 [hazeGlassStyle] 的 `glassTint` 令牌浓度。
  */
-val HazeGlassButtonTintAlpha: Float = 0.70f
+internal val HazeGlassButtonTintAlpha: Float = 0.70f
 
 /**
  * 可复用的玻璃表层：把玻璃材质与自绘边光一次接好，通常作为卡片的背景层使用——
@@ -330,7 +330,7 @@ val HazeGlassButtonTintAlpha: Float = 0.70f
  * 光斑画在内容之下、边光画在内容之上——顺序反了会把内容一起加色洗白。
  */
 @Composable
-fun HazeGlassSurface(
+internal fun HazeGlassSurface(
     input: HazeInput,
     shape: Shape,
     modifier: Modifier = Modifier,
@@ -459,7 +459,7 @@ fun Modifier.glassSurface(
  * [intensity] 是总浓度系数（1 = 令牌原样，0 = 不画、连路径都不建）。
  */
 @Composable
-fun Modifier.glassTopEdgeLight(
+internal fun Modifier.glassTopEdgeLight(
     shape: Shape,
     color: Color = defaultGlassEdgeLightColor(MaterialTheme.freshColors.glassTint),
     cornerFadeWidth: Dp = SheetTopEdgeLightCornerFadeWidth,

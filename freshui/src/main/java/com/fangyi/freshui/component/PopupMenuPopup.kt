@@ -67,7 +67,7 @@ import kotlinx.coroutines.flow.first
  * 行尾 20dp 上下箭头锚定的菜单，卡顶边贴行顶边的上移量：
  * 图标 20dp + 行上 padding 14dp（原 DropdownMenu offset -34dp，选择行 / 重复行共用）。
  */
-val MenuTopAlignLift = 34.dp
+internal val MenuTopAlignLift = 34.dp
 
 /** 菜单与锚点的默认间距（首选一侧放不下、也无需翻转时的呼吸量） */
 private val MenuDefaultGap = 8.dp
@@ -289,7 +289,7 @@ private data class MenuInsets(val left: Int, val top: Int, val right: Int, val b
  * 如 IME 让位不触发）。
  */
 @Stable
-class MenuScrollSignal {
+internal class MenuScrollSignal {
     private var versionState by mutableLongStateOf(0L)
 
     // 在场菜单（含退场）的持有人集合：同一宿主可能同时挂着内容列菜单与钉底槽菜单
@@ -328,11 +328,11 @@ class MenuScrollSignal {
 }
 
 /** 浮层内容列的滚动信号；[PopupMenuPopup] 的 dismissOnScroll 从这里读取（无信号 = 不接） */
-val LocalMenuScrollSignal = staticCompositionLocalOf<MenuScrollSignal?> { null }
+internal val LocalMenuScrollSignal = staticCompositionLocalOf<MenuScrollSignal?> { null }
 
 /** 把宿主滚动容器接到 [MenuScrollSignal]：只在用户手势滚动、且本帧确有滚动量时上报 */
 @Composable
-fun Modifier.menuScrollDismiss(signal: MenuScrollSignal): Modifier {
+internal fun Modifier.menuScrollDismiss(signal: MenuScrollSignal): Modifier {
     val connection = remember(signal) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {

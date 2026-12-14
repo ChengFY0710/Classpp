@@ -17,7 +17,7 @@ import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 val SheetShape = UnevenRoundedRectangle(topStart = 36.dp, topEnd = 36.dp)
 
 /** 底部弹出选择卡（BottomSelectSheet）：四角 36dp 平滑圆角，与浮层顶部圆角一致 */
-val BottomSelectSheetShape = RoundedRectangle(36.dp)
+internal val BottomSelectSheetShape = RoundedRectangle(36.dp)
 
 /** 浮层内卡片 */
 val SheetCardShape = RoundedRectangle(20.dp)
@@ -47,7 +47,7 @@ val RowShape = RoundedRectangle(12.dp)
 val EditActionShape = RoundedRectangle(10.dp)
 
 /** 选周格子（添加课程面板、周选择浮层的周数方格） */
-val WeekCellShape = RoundedRectangle(12.dp)
+internal val WeekCellShape = RoundedRectangle(12.dp)
 
 /** 日程页选择图片浮层的网格图片 */
 val DayImageCellShape = RoundedRectangle(16.dp)
@@ -59,7 +59,7 @@ val DayCardShape = RoundedRectangle(20.dp)
 val DayCourseAlertTagShape = RoundedRectangle(6.dp)
 
 /** 日程页时间轴任务卡（DayTaskCard）的默认四角：16dp 平滑圆角（比台历卡 DayCardShape 收一档） */
-val DayTaskCardShape = RoundedRectangle(16.dp)
+internal val DayTaskCardShape = RoundedRectangle(16.dp)
 
 /** 日程页时间轴当前时间指示器的时刻矩形（DayTimeline）：8dp 平滑圆角 */
 val DayTimelineNowChipShape = RoundedRectangle(8.dp)
@@ -107,4 +107,4 @@ val ChatImageShape = RoundedRectangle(10.dp)
 val PillShape = Capsule()
 
 /** 主操作大按钮（创建课表等 M3 Button） */
-val ButtonShape = Capsule()
+internal val ButtonShape = Capsule()

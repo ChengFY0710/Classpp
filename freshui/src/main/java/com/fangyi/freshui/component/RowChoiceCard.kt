@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.motion.Motion
-import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.motion.pressSelectable
 import com.fangyi.freshui.theme.RowShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
@@ -127,7 +127,7 @@ fun RowChoiceCard(
                             modifier = Modifier
                                 .weight(1f)
                                 // 按压反馈在 clip 之前：缩放作用于整个选项格，提亮范围与 RowShape 对齐
-                                .pressClickable(RowShape) { onSelect(index) }
+                                .pressSelectable(selected = selected, shape = RowShape) { onSelect(index) }
                                 .clip(RowShape)
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,

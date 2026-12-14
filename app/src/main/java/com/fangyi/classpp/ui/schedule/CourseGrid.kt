@@ -60,9 +60,8 @@ import androidx.compose.ui.unit.lerp
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
-import com.fangyi.freshui.theme.Correct
-import com.fangyi.freshui.theme.Error
 import com.fangyi.freshui.theme.PillShape
+import com.fangyi.freshui.theme.freshColors
 import java.util.Date
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -901,7 +900,7 @@ private fun WeekPage(
  * [highlightIsToday] = 高亮列是今天（查看今周）：该日号垫主题 primaryContainer 胶囊底；
  * 浏览其它周高亮该周周一，只变色不加底。
  *
- * 学期起止日标记（[termStartDate]/[termEndDate] 落在带内时）：绿（Correct）/红（Error）字，
+ * 学期起止日标记（[termStartDate]/[termEndDate] 落在带内时）：绿（`freshColors.correct`）/红（`colorScheme.error`）字，
  * 标出学期的头尾；起止日恰为「今天」时不标记——今天样式（蓝字 + 胶囊底）优先。
  *
  * 翻页途中页右缘的接缝竖线由本带自己补（页级 drawBehind 补的那段会被带的底色盖住），
@@ -1021,8 +1020,8 @@ private fun DateBand(
                     // 学期起止日标记优先于普通高亮（今天样式已在上游让位）：
                     // 开始日绿、结束日红；一日起止的极端学期按开始日（绿）计
                     color = when {
-                        isTermStart -> Correct
-                        isTermEnd -> Error
+                        isTermStart -> MaterialTheme.freshColors.correct
+                        isTermEnd -> MaterialTheme.colorScheme.error
                         highlighted -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.onSurface
                     },

@@ -101,7 +101,7 @@ data class CrossPageSpec(
  * 多页叠放的容器化封装（状态保活、惰性挂载、z 序、卸载竞态防护）见 [CrossPages]。
  */
 @Composable
-fun CrossPage(
+internal fun CrossPage(
     visible: Boolean,
     modifier: Modifier = Modifier,
     spec: CrossPageSpec = CrossPageSpec(),

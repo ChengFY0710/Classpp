@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  FreshUI 库内独占文案（宿主可同名覆盖）。
+  FreshUI 库内独占文案（宿主可同名覆盖），中英各 45 键、一一对应。
 
-  目前只有主题自身的选项文案：ThemeMode（外观三选一）与 AccentSpec（八档预设 +
-  「自定义」主题色）是设计系统能力，随库走，标签也跟着走。业务侧文案一律留在 app。
+  覆盖两类：主题自身的选项文案（ThemeMode 外观三选一、AccentSpec 主题色预设与「自定义」），
+  以及通用组件内的固定文案（AI 输入栏、网页地址栏、标签选择卡、分组标题折叠/展开、待办全选/取消全选、
+  时间与日期选择、颜色选择、待办卡片倒计时与恢复/取消归档等）。业务侧文案一律留在 app。
 -->
 <resources>
     <string name="appearance_theme_system">跟随系统</string>
@@ -19,6 +20,7 @@
     <string name="appearance_accent_sdu_red">山大红</string>
     <string name="appearance_accent_custom">自定义</string>
     <string name="cd_popup_menu">菜单</string>
+    <string name="cd_search_clear">清空搜索</string>
     <!-- 组件内固定文案（AI 输入栏 / 地址栏 / 分组标题 / 时间、日期与颜色选择卡 / 待办卡片） -->
     <string name="ai_add_image">添加图片</string>
     <string name="ai_take_photo">拍照</string>
@@ -46,8 +48,8 @@
     <string name="date_unit_day">日</string>
     <string name="date_select_clear">清除</string>
     <string name="color_select_title">选择颜色</string>
-    <string name="note_countdown_overdue">逾期</string>
-    <string name="note_countdown_day_unit">天</string>
+    <string name="note_countdown_days">%1$s天</string>
+    <string name="note_countdown_overdue">逾期%1$s天</string>
     <string name="note_countdown_percent_unit" formatted="false">%</string>
     <string name="cd_note_card_restore">恢复</string>
     <string name="cd_note_card_unarchive">取消归档</string>

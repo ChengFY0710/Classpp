@@ -7,7 +7,8 @@ import org.junit.Test
 /**
  * 键盘弹起后「把正在编辑的输入框带到键盘上方」的换算（[targetScrollForIme]）。
  *
- * 一条主规则 + 一条上界：
+ * 输入是视口坐标（输入框此刻在屏幕上的位置，已含滚动位移），输出是还需要滚动的距离
+ * （正数 = 内容上移）。一条主规则 + 一条上界：
  * 1. **下缘对齐**（落点）：把输入框下缘停在键盘上缘上方 [gap] 处；
  * 2. **上缘上界**：推得再高也不能让上缘越过「距可见区顶部 [margin]」那条线——高框放不下
  *    整个卡片时由此接管，表现是上缘贴住可见区顶部、下缘钻进键盘。
@@ -49,16 +50,15 @@ class ImeScrollTargetTest {
     /** 键盘上缘（= 可见区下缘） */
     private val keyboardTop = viewport - ime
 
+    /** 需要滚动的位移（px，正数 = 内容上移） */
     private fun target(
         fieldTop: Int,
-        scroll: Int = 0,
         height: Int = fieldHeight,
         gapPx: Int = gap,
         topInsetPx: Int = 0,
     ) = targetScrollForIme(
         fieldTopPx = fieldTop,
         fieldBottomPx = fieldTop + height,
-        scrollPx = scroll,
         viewportPx = viewport,
         imeInsetPx = ime,
         marginPx = margin,
@@ -66,16 +66,16 @@ class ImeScrollTargetTest {
         topInsetPx = topInsetPx,
     )
 
-    /** 滚完之后输入框在视口里的上/下缘位置 */
-    private fun visibleRange(fieldTop: Int, scroll: Int = 0, height: Int = fieldHeight) =
-        (fieldTop - scroll) to (fieldTop + height - scroll)
+    /** 滚完 [delta] 之后输入框在视口里的上/下缘位置（滚动 = 内容上移） */
+    private fun visibleRange(fieldTop: Int, delta: Int = 0, height: Int = fieldHeight) =
+        (fieldTop - delta) to (fieldTop + height - delta)
 
     /** 单行框整个在键盘下方：滚到「下缘贴键盘上方 gap 处」，而不是被顶到最上面 */
     @Test
     fun fieldBelowKeyboardStopsJustAboveKeyboard() {
         val fieldTop = 2000
-        val scroll = target(fieldTop)
-        val (top, bottom) = visibleRange(fieldTop, scroll)
+        val delta = target(fieldTop)
+        val (top, bottom) = visibleRange(fieldTop, delta)
         assertEquals(keyboardTop - gap, bottom)
         assertTrue("上缘不该被顶到可见区顶部", top > margin)
     }
@@ -101,8 +101,21 @@ class ImeScrollTargetTest {
     @Test
     fun fullyVisibleFieldDoesNotMove() {
         assertEquals(0, target(800))
-        // 当前已滚 400、视口里位置没变：仍不动
-        assertEquals(400, target(800 + 400, scroll = 400))
+    }
+
+    /**
+     * 回归：输入是视口坐标（已含滚动位移），不能再扣一次滚动量。
+     * 内容已滚过一段、某框此刻在视口 top=1800、bottom=1980 被键盘压住：
+     * 只需再滚 360 把下缘带到 1620，而不是把 1800 再当内容坐标去减滚动值。
+     */
+    @Test
+    fun scrolledContentIsMeasuredInViewportCoordinates() {
+        val fieldTop = 1800
+        val delta = target(fieldTop)
+        assertEquals(360, delta)
+        val (top, bottom) = visibleRange(fieldTop, delta)
+        assertEquals(keyboardTop - gap, bottom)
+        assertTrue(top >= margin)
     }
 
     /** [gap] 是调落点的旋钮：gap 调大 → 往下让得更多、停在更靠上的位置（滚动量更大） */
@@ -158,8 +171,8 @@ class ImeScrollTargetTest {
     @Test
     fun tallFieldStopsBelowTopBar() {
         val fieldTop = 3500
-        val scroll = target(fieldTop, height = tallHeight, topInsetPx = topBar)
-        val (top, bottom) = visibleRange(fieldTop, scroll, tallHeight)
+        val delta = target(fieldTop, height = tallHeight, topInsetPx = topBar)
+        val (top, bottom) = visibleRange(fieldTop, delta, tallHeight)
         assertEquals(topBar + margin, top)
         assertTrue("高框放不下时下缘允许钻进键盘", bottom > keyboardTop)
     }
@@ -187,8 +200,8 @@ class ImeScrollTargetTest {
     @Test
     fun fittingFieldsAlwaysEndUpAboveKeyboard() {
         listOf(1200, 1600, 2000, 2500).forEach { fieldTop ->
-            val scroll = target(fieldTop)
-            val (top, bottom) = visibleRange(fieldTop, scroll)
+            val delta = target(fieldTop)
+            val (top, bottom) = visibleRange(fieldTop, delta)
             assertTrue("fieldTop=$fieldTop top=$top bottom=$bottom", bottom <= keyboardTop - gap)
             assertTrue("fieldTop=$fieldTop top=$top", top >= 0)
         }
@@ -198,7 +211,7 @@ class ImeScrollTargetTest {
     @Test
     fun targetIsNeverNegative() {
         assertTrue(target(0) >= 0)
-        assertTrue(target(10, scroll = 500) >= 0)
+        assertTrue(target(10) >= 0)
     }
 
     /** 键盘不占高度（IME 未弹起时被调用）：整屏可见，输入框在屏内就不动 */
@@ -209,7 +222,6 @@ class ImeScrollTargetTest {
             targetScrollForIme(
                 fieldTopPx = 2200,
                 fieldBottomPx = 2380,
-                scrollPx = 0,
                 viewportPx = viewport,
                 imeInsetPx = 0,
                 marginPx = margin,

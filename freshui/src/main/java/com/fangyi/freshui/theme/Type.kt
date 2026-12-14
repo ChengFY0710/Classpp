@@ -9,7 +9,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /** Material3 的 15 个文字槽位全部按方案 B 显式定义，避免 M3 组件静默回退 baseline。 */
-val Typography = Typography(
+internal val Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Normal,
@@ -162,4 +162,4 @@ fun freshTextStyles(colorScheme: ColorScheme, colors: FreshColors) = FreshTextSt
  * 分组标题的行高与字距：方案 B 的 20sp 行高 + 中文 0 字距。
  * 通用分组组件 CardSection 与待办分组头使用，改这里同步生效。
  */
-fun TextStyle.settingsRowMetrics() = copy(lineHeight = 20.sp, letterSpacing = 0.sp)
+internal fun TextStyle.settingsRowMetrics() = copy(lineHeight = 20.sp, letterSpacing = 0.sp)

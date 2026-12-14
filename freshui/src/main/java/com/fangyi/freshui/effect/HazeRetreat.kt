@@ -51,17 +51,22 @@ class HazeRetreatState internal constructor(private val scope: CoroutineScope) {
     private var awaitingReflow = false
     // 挂回计时任务：新一轮退让先取消再重排，保证挂回永不与重写同帧
     private var resumeJob: Job? = null
+    // 退让代次：每次 forRewrite / forCommit 自增。挂起的 onReflow / 挂回任务只在代次未变时
+    // 才能清理退让窗口，防止上一轮的在途等待把新一轮退让提前挂回
+    private var generation = 0
 
     /** 同步改写退让：[block] 内的状态写入与 Haze 卸载落同帧重组，两帧后内容稳定再挂回 */
     fun forRewrite(block: () -> Unit) {
+        generation++
         resumeJob?.cancel()
         awaitingReflow = false
         suspended = true
         block()
+        val launchedAt = generation
         resumeJob = scope.launch {
             withFrameNanos { }
             withFrameNanos { }
-            suspended = false
+            if (launchedAt == generation) suspended = false
         }
     }
 
@@ -70,13 +75,15 @@ class HazeRetreatState internal constructor(private val scope: CoroutineScope) {
      * 再延两帧；回流不来由 [HazeCommitFallbackFrames] 兜底。
      */
     fun forCommit(block: () -> Unit) {
+        generation++
         resumeJob?.cancel()
         suspended = true
         awaitingReflow = true
         block()
+        val launchedAt = generation
         resumeJob = scope.launch {
             repeat(HazeCommitFallbackFrames) { withFrameNanos { } }
-            if (awaitingReflow) {
+            if (launchedAt == generation && awaitingReflow) {
                 awaitingReflow = false
                 suspended = false
             }
@@ -86,16 +93,26 @@ class HazeRetreatState internal constructor(private val scope: CoroutineScope) {
     /**
      * 回流落定：重写帧必然仍在退让窗口内，这里只推迟挂回；等待期间再来的回流会重启
      * 调用方 LaunchedEffect、重新计两帧。未处于退让窗口时为空操作。
+     *
+     * 挂起两帧期间若来了新一轮 [forRewrite] / [forCommit]（代次已变），本轮恢复后
+     * 直接放弃清理——退让窗口归新一轮管，不能被上一轮的等待提前挂回。
      */
     suspend fun onReflow() {
         if (!awaitingReflow) return
+        val expectedGeneration = generation
         withFrameNanos { }
         withFrameNanos { }
+        if (expectedGeneration != generation) return
         awaitingReflow = false
         suspended = false
     }
 }
 
+/**
+ * 创建并记住一份 [HazeRetreatState]（以当前组合的协程作用域驱动挂回计时）。
+ * 宿主在会改写采样源结构的操作外经 [HazeRetreatState.forRewrite] / [HazeRetreatState.forCommit]
+ * 退让，并把 `!state.suspended` 接入 `hazeEnabled` 与叠层采样状态下发。
+ */
 @Composable
 fun rememberHazeRetreat(): HazeRetreatState {
     val scope = rememberCoroutineScope()

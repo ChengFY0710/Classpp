@@ -115,6 +115,11 @@ data class FreshColors(
      */
     val negative: Color,
     /**
+     * 学期起止日标记绿字（课程表日期带与星期行的开学日标记），不分深浅系有意：
+     * 浅深都取 #22B14C；结束日红字走 `MaterialTheme.colorScheme.error`。
+     */
+    val correct: Color,
+    /**
      * 开关（FreshSwitch）不可点击时的置灰轨道色：浅 #EEEEEE / 深 #1F1F1F，
      * 不论 checked 与否——与 [negative] 的「弱化」语义分开，专表禁用。
      */
@@ -160,6 +165,7 @@ private val LightFreshColors = FreshColors(
     glassSpecular = GlassSpecular,
     glassAmbient = GlassAmbient,
     negative = Negative,
+    correct = Correct,
     switchDisabled = SwitchDisabled,
     bottomSheetColor = BottomSheetColor,
     urgentOrange = UrgentOrange,
@@ -187,6 +193,7 @@ private val DarkFreshColors = FreshColors(
     glassSpecular = DarkGlassSpecular,
     glassAmbient = DarkGlassAmbient,
     negative = DarkNegative,
+    correct = Correct,
     switchDisabled = DarkSwitchDisabled,
     bottomSheetColor = DarkBottomSheetColor,
     urgentOrange = DarkUrgentOrange,
@@ -267,6 +274,17 @@ fun buildFreshColors(darkTheme: Boolean, accent: AccentSpec): FreshColors =
         primaryContainerSolid = accent.containerSolid(darkTheme),
     )
 
+/**
+ * FreshUI 主题入口：按 [darkTheme] 与 [accent] 装配 Material 3 [ColorScheme]、
+ * [FreshColors] 与角色化文字样式（见 [freshTextStyles]），并在根部统一关闭 M3 涟漪
+ * （按压反馈交给 motion）与提供稳定系统栏让位（见 [ProvideStableWindowInsets]）。
+ *
+ * 支持页面级嵌套：内层覆盖当前主题色 / 深浅，并延续外层已提供的稳定系统栏高度。
+ *
+ * @param darkTheme 最终深浅模式（含设置页手动覆盖后的值，默认跟随系统）
+ * @param accent 主题色（八档预设或自定义种子），默认蓝 [DefaultAccentSpec]
+ * @param content 主题作用域内的内容
+ */
 @Composable
 fun FreshTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,6 +56,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
@@ -208,6 +213,7 @@ fun TagChoosingCard(
     }
 
     val interactionSource = remember { MutableInteractionSource() }
+    val pickColorInteraction = remember { MutableInteractionSource() }
     LaunchedEffect(interactionSource) {
         interactionSource.interactions.collect { interaction ->
             // 已聚焦的字段再点不会拉键盘，键盘一旦被收起就唤不回来（SheetTextField 同款踩坑）
@@ -252,65 +258,84 @@ fun TagChoosingCard(
                 ),
         ) {
             // —— 输入行：间距对齐 SheetTextField（16/14 内距、60dp 行高下限），右侧颜色圆球 ——
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = SheetFieldHeight)
-                    // 整行热区（padding 之前）：60dp 输入行的内距与留白点下去也聚焦。
-                    // 色球的点击被子级先消费，不会落到这里
-                    .fieldTapHotZone(inputFocusRequester, keyboard)
-                    .padding(horizontal = RowCardPaddingHorizontal, vertical = RowCardPaddingVertical),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val valueStyle = MaterialTheme.freshTextStyles.fieldValue
-                BasicTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    textStyle = valueStyle,
-                    // 标签名不需要换行：单行输入，粘贴带入的换行由 singleLine 自动滤掉
-                    singleLine = true,
-                    cursorBrush = SolidColor(primaryColor),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    // Done 只提交不清焦：焦点键盘都留着，方便连续录入，最后一条靠失焦提交
-                    keyboardActions = KeyboardActions(onDone = { submitInput() }),
-                    interactionSource = interactionSource,
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        // 整行热区的聚焦目标
-                        .focusRequester(inputFocusRequester)
-                        // 参与宿主的「键盘弹起把输入框滚到键盘上方」（OverlaySheet 的 ImeScrollTracker）
-                        .imeFieldTracking()
-                        .onFocusChanged { focused = it.isFocused },
-                    decorationBox = { innerTextField ->
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            // 未聚焦且为空时显示占位；聚焦时光标可见、不显占位（SheetTextField 同款）
-                            if (text.isEmpty() && !focused && inputPlaceholder.isNotEmpty()) {
-                                Text(
-                                    text = inputPlaceholder,
-                                    style = MaterialTheme.freshTextStyles.fieldPlaceholder,
-                                )
+                        .fillMaxWidth()
+                        .heightIn(min = SheetFieldHeight)
+                        // 整行热区（padding 之前）：60dp 输入行的内距与留白点下去也聚焦。
+                        // 色球的点击被外层 48dp 命中区先消费，不会落到这里
+                        .fieldTapHotZone(inputFocusRequester, keyboard)
+                        .padding(horizontal = RowCardPaddingHorizontal, vertical = RowCardPaddingVertical),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val valueStyle = MaterialTheme.freshTextStyles.fieldValue
+                    BasicTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        textStyle = valueStyle,
+                        // 标签名不需要换行：单行输入，粘贴带入的换行由 singleLine 自动滤掉
+                        singleLine = true,
+                        cursorBrush = SolidColor(primaryColor),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        // Done 只提交不清焦：焦点键盘都留着，方便连续录入，最后一条靠失焦提交
+                        keyboardActions = KeyboardActions(onDone = { submitInput() }),
+                        interactionSource = interactionSource,
+                        modifier = Modifier
+                            .weight(1f)
+                            // 整行热区的聚焦目标
+                            .focusRequester(inputFocusRequester)
+                            // 参与宿主的「键盘弹起把输入框滚到键盘上方」（OverlaySheet 的 ImeScrollTracker）
+                            .imeFieldTracking()
+                            .onFocusChanged { focused = it.isFocused },
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                // 未聚焦且为空时显示占位；聚焦时光标可见、不显占位（SheetTextField 同款）
+                                if (text.isEmpty() && !focused && inputPlaceholder.isNotEmpty()) {
+                                    Text(
+                                        text = inputPlaceholder,
+                                        style = MaterialTheme.freshTextStyles.fieldPlaceholder,
+                                    )
+                                }
+                                innerTextField()
                             }
-                            innerTextField()
-                        }
-                    },
-                )
-                Spacer(Modifier.width(12.dp))
-                // 新标签的颜色圆球：显示当前颜色草稿（null = 跟随主题 Primary），点按上报宿主
-                // 唤起选色弹卡。按压反馈在 clip 之前（ColorSwatchCard 色球同款）；只收键盘
-                // 不清焦——清焦会触发失焦提交，把输入中的文字抢跑成标签
+                        },
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    // 占位：颜色圆球由外层 48dp 命中区绘制，行布局与旧版逐字一致
+                    Spacer(Modifier.size(24.dp))
+                }
+                // 新标签的颜色圆球命中区：48dp 覆盖在输入行右端（不改行高与内距）。
+                // 圆球中心距右缘 16+12=28dp；48dp 盒子贴齐右缘时中心距 24dp，故左移 4dp 对齐。
+                // 只收键盘不清焦——清焦会触发失焦提交，把输入中的文字抢跑成标签
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
-                        .pressClickable(PillShape) {
+                        .align(Alignment.CenterEnd)
+                        .offset(x = (-4).dp)
+                        .size(48.dp)
+                        .clickable(
+                            interactionSource = pickColorInteraction,
+                            indication = null,
+                            role = Role.Button,
+                        ) {
                             keyboard?.hide()
                             onPickColor()
-                        }
-                        .clip(PillShape)
-                        .background(newTagColorArgb?.let { Color(it) } ?: primaryColor),
-                )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // 新标签的颜色圆球：显示当前颜色草稿（null = 跟随主题 Primary），点按上报宿主
+                    // 唤起选色弹卡。按压反馈在 clip 之前（ColorSwatchCard 色球同款）
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .pressFeedback(pickColorInteraction, PillShape)
+                            .clip(PillShape)
+                            .background(newTagColorArgb?.let { Color(it) } ?: primaryColor),
+                    )
+                }
             }
 
             // —— 用户自定义标签行：横向滑动 + 橡皮筋（不足一行也能拉出；多余随卡片裁切）。
@@ -368,7 +393,7 @@ fun TagChoosingCard(
                         .fillMaxWidth()
                         // 行无自有 clip：矩形提亮原位接上（不可复用卡片级按压源——那个用于
                         // PressInteraction 唤起键盘，pressClickable 内部自建独立源）
-                        .pressClickable(RectangleShape) {
+                        .pressClickable(RectangleShape, role = Role.Button) {
                             focusManager.clearFocus()
                             courseExpanded = !courseExpanded
                         }
@@ -469,9 +494,12 @@ private fun TagCapsule(
                 interactionSource = press,
                 indication = null,
                 enabled = enabled,
+                role = Role.Checkbox,
                 onClick = onClick,
                 onLongClick = { onLongClick?.invoke(bounds.value) },
             )
+            // 选中态语义：读屏播报已选中 / 未选中
+            .semantics { this.selected = selected }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),

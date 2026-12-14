@@ -93,10 +93,11 @@ fun SheetPill(
     text: String,
     containerColor: Color,
     contentColor: Color,
+    modifier: Modifier = Modifier,
 ) {
     Text(
         text = text,
-        modifier = Modifier
+        modifier = modifier
             .clip(PillShape)
             .background(containerColor)
             .padding(InfoPillPadding),

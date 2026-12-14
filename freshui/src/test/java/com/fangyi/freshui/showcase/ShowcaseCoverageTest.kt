@@ -1,5 +1,6 @@
 package com.fangyi.freshui.showcase
 
+import com.fangyi.freshui.stripComments
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -32,12 +33,8 @@ class ShowcaseCoverageTest {
      */
     private val whitelist = mapOf(
         "BackHandlerHidesKeyboard" to "只注册返回键拦截，无视觉",
-        "Modifier.clearFocusOnTap" to "点击清焦 modifier，无视觉（indication = null）",
-        "Modifier.imeFieldTracking" to "键盘让位回报 modifier，无视觉",
-        "rememberTailReservePx" to "键盘尾量计算，无视觉",
         "rememberImeVisible" to "IME 可见态读取，无视觉",
         "Modifier.menuOutsideTapDismiss" to "菜单外点收起 modifier，无视觉",
-        "Modifier.menuScrollDismiss" to "菜单滚动收起 modifier，无视觉",
         "rememberPopupActionGate" to "弹层重写闸 remember，无视觉",
         "PopupMenuPopup" to "锚点 Popup 窗口，静态预览不渲染，视觉由 PopupMenuContent 代表",
     )
@@ -55,7 +52,7 @@ class ShowcaseCoverageTest {
 
     @Test
     fun everyPublicComponentAppearsInShowcase() {
-        val debugText = debugFiles().joinToString("\n") { stripComments(it.readText(Charsets.UTF_8)) }
+        val debugText = debugFiles().joinToString("\n") { it.readText(Charsets.UTF_8).stripComments() }
         val missing = publicComposables
             .filterNot { it.name in whitelist }
             .filterNot { namePattern(it.simpleName).containsMatchIn(debugText) }
@@ -84,7 +81,7 @@ class ShowcaseCoverageTest {
         val declared = declaredNamesInMain()
         val generated = setOf("R", "BuildConfig")
         val unresolved = debugFiles().flatMap { file ->
-            val text = stripComments(file.readText(Charsets.UTF_8))
+            val text = file.readText(Charsets.UTF_8).stripComments()
             importPattern.findAll(text).mapNotNull { match ->
                 val path = match.groupValues[1]
                 if (path.endsWith(".*")) return@mapNotNull null
@@ -112,7 +109,7 @@ class ShowcaseCoverageTest {
             .orEmpty()
             .sortedBy { it.name }
             .flatMap { file ->
-                val text = stripComments(file.readText(Charsets.UTF_8))
+                val text = file.readText(Charsets.UTF_8).stripComments()
                 publicComposablePattern.findAll(text).mapNotNull { match ->
                     val prefix = match.groupValues[1]
                     if ("@Composable" !in prefix) return@mapNotNull null
@@ -129,7 +126,7 @@ class ShowcaseCoverageTest {
         mainRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .forEach { file ->
-                val text = stripComments(file.readText(Charsets.UTF_8))
+                val text = file.readText(Charsets.UTF_8).stripComments()
                 funPattern.findAll(text).forEach { names += it.groupValues[1] }
                 propertyPattern.findAll(text).forEach { names += it.groupValues[1] }
                 typePattern.findAll(text).forEach { names += it.groupValues[1] }
@@ -147,58 +144,6 @@ class ShowcaseCoverageTest {
 
     private fun lineOf(text: String, index: Int): Int =
         text.take(index).count { it == '\n' } + 1
-
-    /**
-     * 去掉行注释与块注释，字符串 / 字符字面量原样保留。
-     * 块注释里的换行按原数量补回，保证违规行号可点开。
-     */
-    private fun stripComments(source: String): String {
-        val out = StringBuilder(source.length)
-        var i = 0
-        while (i < source.length) {
-            val c = source[i]
-            val next = source.getOrNull(i + 1)
-            when {
-                c == '/' && next == '/' -> {
-                    while (i < source.length && source[i] != '\n') i++
-                }
-                c == '/' && next == '*' -> {
-                    i += 2
-                    while (i < source.length && !(source[i] == '*' && source.getOrNull(i + 1) == '/')) {
-                        if (source[i] == '\n') out.append('\n')
-                        i++
-                    }
-                    if (i < source.length) i += 2
-                }
-                source.startsWith("\"\"\"", i) -> {
-                    val end = source.indexOf("\"\"\"", i + 3)
-                        .let { if (it < 0) source.length else it + 3 }
-                    out.append(source, i, end)
-                    i = end
-                }
-                c == '"' || c == '\'' -> {
-                    out.append(c)
-                    i++
-                    while (i < source.length) {
-                        val ch = source[i]
-                        out.append(ch)
-                        i++
-                        if (ch == '\\' && i < source.length) {
-                            out.append(source[i])
-                            i++
-                        } else if (ch == c) {
-                            break
-                        }
-                    }
-                }
-                else -> {
-                    out.append(c)
-                    i++
-                }
-            }
-        }
-        return out.toString()
-    }
 
     /**
      * `:freshui` 源码根：从 `:freshui` 目录跑测试时是 `src/main/java`，

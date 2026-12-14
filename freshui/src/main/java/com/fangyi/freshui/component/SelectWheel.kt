@@ -22,6 +22,12 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.horizontalScrollAxisRange
+import androidx.compose.ui.semantics.scrollBy
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -89,7 +95,7 @@ private val UnitGap: Dp = 10.dp
  * 滚动数学与轴向无关：竖向轮用默认格距 [WheelItemHeight]，横向轮（SelectWheelHorizontal）
  * 传格宽 [itemSize] 即可复用同一套拖拽/惯性/吸附/橡皮筋。
  */
-class WheelState(
+internal class WheelState(
     count: Int,
     initialIndex: Int,
     density: Density,
@@ -273,6 +279,40 @@ class WheelState(
 }
 
 /**
+ * 滚轮无障碍语义：读屏朗读当前值（带单位）并可经 scrollBy 一次调整一格。
+ * 同时声明对应轴的可滚范围——Android 无障碍层只有看到 ScrollAxisRange 才会把
+ * scrollBy 暴露成滑动动作；值描述读 [WheelState.selectedIndex]（底层是快照状态，
+ * 滚动停止或吸附后语义自动失效刷新）。
+ */
+internal fun Modifier.wheelSemantics(
+    state: WheelState,
+    format: (Int) -> String,
+    unit: String?,
+    horizontal: Boolean,
+): Modifier = semantics {
+    stateDescription = unit?.let { "${format(state.selectedIndex)} $it" } ?: format(state.selectedIndex)
+    fun step(delta: Int): Boolean {
+        val target = (state.selectedIndex + delta).coerceIn(0, state.count - 1)
+        if (target == state.selectedIndex) return false
+        state.select(target)
+        return true
+    }
+    scrollBy { x, y ->
+        val delta = if (horizontal) x else y
+        when {
+            delta > 0f -> step(1)
+            delta < 0f -> step(-1)
+            else -> false
+        }
+    }
+    val axisRange = ScrollAxisRange(
+        value = { state.selectedIndex.toFloat() },
+        maxValue = { (state.count - 1).coerceAtLeast(0).toFloat() },
+    )
+    if (horizontal) horizontalScrollAxisRange = axisRange else verticalScrollAxisRange = axisRange
+}
+
+/**
  * 单列数字滚轮：Canvas 自绘（数字按离中心的距离定位、缩放、混色、渐隐），垂直 draggable +
  * 点选（点哪格吸哪格）手势接 [WheelState]。[format] 把索引换成展示文本（年轮加基准年、月/日轮 +1 补零）；
  * [fontSize] 为数字基准字号（邻格按 [AdjacentScale] 比例随它缩放），默认共享规格；
@@ -281,7 +321,7 @@ class WheelState(
  * 单位横向位置稳定不抖），null = 无单位。
  */
 @Composable
-fun NumberWheel(
+internal fun NumberWheel(
     state: WheelState,
     format: (Int) -> String,
     modifier: Modifier = Modifier,
@@ -331,7 +371,8 @@ fun NumberWheel(
                         state.select(state.itemIndexAt(contentPx))
                     },
                 )
-            },
+            }
+            .wheelSemantics(state = state, format = format, unit = unit, horizontal = false),
     ) {
         val item = WheelItemHeight.toPx()
         val half = size.height / 2f

@@ -3,6 +3,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// 公开 API 收口：public 声明必须显式写出可见性与返回类型，避免无意扩大对外面。
+// 存量声明暂以 warning 起步（新增 public API 不应再引入告警），清零后再切 strict。
+kotlin {
+    explicitApiWarning()
+}
+
 android {
     namespace = "com.fangyi.freshui"
     compileSdk {

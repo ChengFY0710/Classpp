@@ -49,11 +49,15 @@ private val ClearPillTopSpacing = 20.dp
 private fun pad2(value: Int): String = value.toString().padStart(2, '0')
 
 /** 某年某月的天数（含闰年 2 月） */
-private fun monthLength(year: Int, month: Int): Int = when (month) {
+internal fun monthLength(year: Int, month: Int): Int = when (month) {
     1, 3, 5, 7, 8, 10, 12 -> 31
     4, 6, 9, 11 -> 30
     else -> if (GregorianCalendar().isLeapYear(year)) 29 else 28
 }
+
+/** [monthLength] 的滚轮索引版：年份轮下标换算回真实年份（[yearRange].first + 下标） */
+internal fun monthLengthAt(yearRange: IntRange, yearIndex: Int, monthIndex: Int): Int =
+    monthLength(yearRange.first + yearIndex, monthIndex + 1)
 
 /** 今天的（年、月、日）：[initialYear] 等默认选中值与 [defaultYearRange] 的公共基准 */
 private fun todayFields(): Triple<Int, Int, Int> {
@@ -93,6 +97,7 @@ fun BottomDateSelectCard(
     onDismiss: () -> Unit,
     cancelLabel: String,
     confirmLabel: String,
+    onConfirm: (year: Int, month: Int, day: Int) -> Unit,
     modifier: Modifier = Modifier,
     title: String = stringResource(R.string.date_select_title),
     initialYear: Int = todayFields().first,
@@ -103,7 +108,6 @@ fun BottomDateSelectCard(
     hazeState: HazeState? = null,
     // 可选「清除」动作：非空时在滚轮下方渲染本组件私有的整宽白胶囊（见 [ClearPillButton]）
     onClear: (() -> Unit)? = null,
-    onConfirm: (year: Int, month: Int, day: Int) -> Unit,
     onDismissed: () -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -129,8 +133,10 @@ fun BottomDateSelectCard(
     }
 
     // 「日」轮格数随年月联动：年/月的选中值跨过新格即增减天数，越界值就地折回
-    val daysInMonth by remember {
-        derivedStateOf { monthLength(yearState.selectedIndex, monthState.selectedIndex + 1) }
+    val daysInMonth by remember(yearRange) {
+        derivedStateOf {
+            monthLengthAt(yearRange, yearState.selectedIndex, monthState.selectedIndex)
+        }
     }
     LaunchedEffect(daysInMonth) { dayState.updateCount(daysInMonth) }
 

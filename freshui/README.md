@@ -2,7 +2,7 @@
 
 > **模块**：`:freshui`（目录 `freshui/`，namespace `com.fangyi.freshui`，Android Library）
 > **消费方**：`:app` 是唯一业务宿主；`:consumer-check` 是公开 API 的传递性编译探针
-> **基线**：2026-12-01 —— `component/` 下 49 个源文件、58 个 public `@Composable` 声明（含 `Modifier` 扩展）、110 个图标、33 组中英文文案、19 个测试类 / 128 个 `@Test`
+> **基线**：2026-12-14 —— `component/` 下 52 个源文件、52 个 public `@Composable` 声明（含 `Modifier` 扩展）、111 个图标、45 组中英文文案、30 个测试类 / 217 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
 > **规范**：[组件库 API 规范](../docs/组件库API规范.md)是公开 API 的唯一约束；颜色 / 字体 / 间距分别见 [颜色使用规范](../docs/颜色使用规范.md)、[字体使用规范](../docs/字体使用规范.md)、[间距使用规范](../docs/间距使用规范.md)
 
 ---
@@ -14,7 +14,7 @@ FreshUI 把 Classpp 的**设计系统 + 通用交互组件**收在一个独立 G
 | 库负责 | 库不负责 |
 |---|---|
 | 主题槽位与 token（颜色、字号、间距、形状、动效） | 业务数据模型（`Todo` / `CourseEntry` / `RepeatRule`） |
-| 通用卡、行、表单、滚轮、浮层、弹卡、菜单 | 业务卡片（`NoteCard` / `DayTaskCard` / `DateSelectionCard` 等约 16 张，留在 `:app/ui/components/`） |
+| 通用卡、行、表单、滚轮、浮层、弹卡、菜单 | 业务卡片（`DayTaskCard` / `DateSelectionCard` / `DayTimeline` 等，留在 `:app/ui/components/`） |
 | 行为型 `Modifier` 扩展与通用手势 / 键盘处理 | 宿主状态（如「今天」时钟）、持久化、网络、学校适配 |
 | 图标集 `FreshIcons`（全仓唯一图标源） | Glance 小组件、通知 / 启动器等框架资源 |
 
@@ -47,11 +47,11 @@ freshui/
 │   ├── effect/                              # Haze 2 磨砂 / 玻璃材质（HazeGlass）与崩溃退让状态机
 │   ├── motion/                              # Motion token + 按压 / 转场 / 弹层 / 视差等原语
 │   ├── icon/FreshIcons.kt                   # 111 个 ImageVector，由生成脚本产出
-│   └── component/                           # 49 个通用组件源文件（见第 4 节）
-├── src/main/res/values{,-en}/strings.xml    # 库自有文案，33 键中英一一对应
+│   └── component/                           # 52 个通用组件源文件（见第 4 节）
+├── src/main/res/values{,-en}/strings.xml    # 库自有文案，45 键中英一一对应
 ├── src/debug/java/com/fangyi/freshui/showcase/
-│   └── FreshShowcase.kt + 4 个 Gallery      # 5 组 × 深浅 = 10 个预览，不进 release AAR
-└── src/test/java/com/fangyi/freshui/        # 19 个测试类：守卫 + 组件 / 动效行为单测
+│   └── FreshShowcase.kt + 5 个 Gallery + ShowcaseScaffold # 6 组 × 深浅 = 12 个 @Preview，不进 release AAR
+└── src/test/java/com/fangyi/freshui/        # 30 个测试类：守卫 + 组件 / 动效行为单测
 ```
 
 ---
@@ -92,8 +92,12 @@ Icon(
     contentDescription = null,
     tint = MaterialTheme.colorScheme.primary,
 )
-FreshSwitch(checked = enabled, onCheckedChange = { enabled = it })
+CardSection(title = "分组标题") {
+    // 卡片内容
+}
 ```
+
+基础控件（`FreshSwitch` / `FreshSlider` / 滚轮等）已收为库内组件，宿主经 `SettingsCard` 等上层组件消费。
 
 AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧看不到；凡跨层共用的按钮文案一律由调用方传参（见第 8 节）。
 
@@ -105,11 +109,11 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 
 | 分组 | 主要 API |
 |---|---|
-| 基础控件 | `FreshSwitch`、`FreshSlider`（默认值吸附 + 震动）、`NumberWheel` / `HorizontalNumberWheel`、`SelectionGrid`、`ColorSwatchCard`、`TimeProperty`、`EmptyState`(+`EmptyStateActionButton`)、`LoadingOverlay` / `LoadingCard`、`SheetPillButton` / `DialogPillButton` |
-| 表单与行卡 | `SheetTextField` / `SheetTextFieldGroup`、`SheetTextArea`、`SheetSearchField`、`PinnedSheetSearchField`、`WebAddressBar`、`SettingsCard`(+`SettingsCardwithIcon` / `SettingsInfoHeaderCard` / `SettingsRowText`)、`SelectCard`、`RowChoiceCard`、`TagChoosingCard`、`GroupCard`、`ChecklistCard` |
-| 浮层与弹卡 | `OverlaySheet`（拖拽关闭 / 半屏 / 钉底槽 / lazy 内容）、`BottomSelectSheet` 及 `BottomSelectCard` / `BottomNumberSelectCard` / `BottomTimeSelectCard` / `BottomDateSelectCard` / `BottomColorSelectCard` / `BottomTextFieldCard`、`FadeOverlayDialog`、`ConfirmDialogCard`、`PopupMenuCard` / `PopupMenuContent` / `PopupMenuPopup` |
-| 容器与展示 | `CardSection` / `CardSectionTitle`、`SheetCard`、`SheetInfoCard` / `SheetInfoBanner` / `SheetInfoPillRow`、`NoteCard`、`NoteCardSectionHeader`、`NoteCardSwipeLayer`、`ActionRowCard`、`AiChatInputBar` |
-| 行为型扩展 | `Modifier.clearFocusOnTap`、`fieldTapHotZone`、`menuOutsideTapDismiss`、`menuScrollDismiss`、`imeFieldTracking`、`BackHandlerHidesKeyboard`、`groupInAlphabetOrder`、`rememberImeVisible`、`rememberPopupActionGate`、`rememberTailReservePx` |
+| 基础控件 | `SelectionGrid`、`ColorSwatchCard`、`TimeProperty`、`EmptyState`(+`EmptyStateActionButton`)、`LoadingOverlay` / `LoadingCard`、`SheetPillButton` / `DialogPillButton` |
+| 表单与行卡 | `SheetTextField` / `SheetTextFieldGroup`、`SheetTextArea`、`PinnedSheetSearchField`、`WebAddressBar`、`SettingsCard`(+`SettingsCardwithIcon` / `SettingsInfoHeaderCard` / `SettingsRowText`)、`SelectCard`、`RowChoiceCard`、`TagChoosingCard`、`GroupCard`、`ChecklistCard` |
+| 浮层与弹卡 | `OverlaySheet`（拖拽关闭 / 半屏 / 钉底槽 / lazy 内容）、`BottomSelectSheet` 及 `BottomSelectCard` / `BottomNumberSelectCard` / `BottomTimeSelectCard` / `BottomDateSelectCard` / `BottomColorSelectCard` / `BottomTextFieldCard`、`FadeOverlayDialog`、`ConfirmDialogCard`、`PopupMenuCard` / `PopupMenuPopup` |
+| 容器与展示 | `CardSection` / `CardSectionTitle`、`SheetCard`、`SheetInfoCard` / `SheetInfoBanner` / `SheetInfoPillRow`、`NoteCard`、`NoteCardSectionHeader`、`ActionRowCard`、`AiChatInputBar` |
+| 行为型扩展 | `Modifier.menuOutsideTapDismiss`、`BackHandlerHidesKeyboard`、`groupInAlphabetOrder`、`rememberImeVisible`、`rememberPopupActionGate` |
 
 组件统一遵循 API 十条：**`modifier` 是第一个可选参数、状态由宿主持有、不收 `@DrawableRes`、不收业务模型、字号走 token、public 带 KDoc、有预览、命名 `Fresh` 前缀只留给门面与图标集、共用文案参数化、动效走 motion token**。例外的登记见 [组件库 API 规范 §2](../docs/组件库API规范.md)。
 
@@ -117,7 +121,7 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 
 - `OverlaySheet` / `BottomSelectSheet` 的 `onDismiss` 只是「请求关闭」：宿主清掉 `visible`，组件播完退场才回调 `onDismissed`，此后才移出组合；
 - `GroupCard.onMove` 要求调用方**同步**重排 `items`，否则落位后会弹回旧顺序；
-- `NumberWheel` / `HorizontalNumberWheel` 的 `fontSize: TextUnit` 是数字随窗口等比缩放的已登记例外，新增例外必须先改规范。
+- 公开面收口：`FreshSwitch` / `FreshSlider`、`NumberWheel` / `HorizontalNumberWheel`、`SheetSearchField`、`PopupMenuContent`、`NoteCardSwipeLayer` 等只服务库内的组件为 `internal`，宿主消费其上层的 `SettingsCard` / `Bottom*SelectCard` / `PinnedSheetSearchField` / `NoteCard` 等；库已启用 `explicitApiWarning()`，新增 public 声明需显式写可见性与返回类型。
 
 ---
 
@@ -154,30 +158,31 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 `effect/` 收拢 Haze 2 的共享接线：
 
 - `hazeSources(state)` 固定 `HazeSourceSelection.Behind`，**禁用 `All`**；
-- `hazeTopBarStyle` / `hazeCardStyle` 构造可复用 `HazeBlurStyle`——2.1 按 identity 比较，必须 `remember`，动态值以 `State` 传入；
+- `hazeTopBarStyle`（以及库内 `hazeCardStyle`）构造可复用 `HazeBlurStyle`——2.1 按 identity 比较，必须 `remember`，动态值以 `State` 传入；
 - `HazeRetreatState.forRewrite` / `forCommit` / `onReflow` 固化「结构重写与 Haze 卸载同帧、稳定后挂回」的时序，缓解 Haze 2 自引用 RenderNode 崩溃；调用方不要按退场把采样源置 null（菜单弹层退场保持活采样）。
 
 ---
 
 ## 8. 文案与本地化
 
-库自有文案 33 键，位于 `values/strings.xml` 与 `values-en/strings.xml`，中英一一对应，随 AAR 发布。跨层共用的 `settings_cancel` / `settings_confirm` / `edit_confirm` / `edit_delete` / `sync_syncing` 等键**不得出现在库内**：确认 / 取消 / 删除文案全部作为必填参数传入。界面中文文案遵守 `docs/AGENTS.md` 的标点规范（禁用全角分号与句号，纯描述卡例外）。
+库自有文案 45 键，位于 `values/strings.xml` 与 `values-en/strings.xml`，中英一一对应，随 AAR 发布。跨层共用的 `settings_cancel` / `settings_confirm` / `edit_confirm` / `edit_delete` / `sync_syncing` 等键**不得出现在库内**：确认 / 取消 / 删除文案全部作为必填参数传入。界面中文文案遵守 `docs/AGENTS.md` 的标点规范（禁用全角分号与句号，纯描述卡例外）。
 
 ---
 
 ## 9. 预览与验证
 
-`src/debug/.../showcase/` 是视觉回归基线：`FreshShowcase` 提供基础控件、表单、浮层、弹卡与菜单、卡片五组预览，每组深浅各一。预览不进 release AAR；`ShowcaseCoverageTest` 保证每个 public `@Composable` 都在预览中出现（行为型 API 有白名单），并反查预览里的库 import 没有野指针。
+`src/debug/.../showcase/` 是视觉回归基线：`FreshShowcase` 提供基础控件、表单、浮层、弹卡与菜单、卡片、液态玻璃六组预览，每组深浅各一（12 个 `@Preview`）。预览不进 release AAR；`ShowcaseCoverageTest` 保证每个 public `@Composable` 都在预览中出现（行为型 API 有白名单），并反查预览里的库 import 没有野指针。
 
-测试侧共 19 个类 / 128 个 `@Test`，其中 5 类守卫覆盖 token 使用与边界：
+测试侧共 30 个类 / 217 个 `@Test`，其中 6 类守卫覆盖 token 使用、边界与文档基线：
 
 | 守卫 | 约束 |
 |---|---|
-| `ColorUsageRulesTest` | 裸色值、直连 `Color.kt`、`isDarkTheme` 手动挑色 |
+| `ColorUsageRulesTest` | 裸色值、直连 `Color.kt`（动态解析顶层 val 名单）、`isDarkTheme` 手动挑色 |
 | `FontUsageRulesTest` | 裸 `N.sp`、内联 `TextStyle`、废弃字号 |
 | `FreshBoundaryTest` | 库不依赖 app / Glance、层序方向、库内零 drawable、17 个共享文案键 |
 | `FreshIconsTest` | 111 个图标成员与 JVM 全量 pathData 解析 |
 | `ShowcaseCoverageTest` | public 组件预览覆盖与反向 import 校验 |
+| `DocBaselineTest` | 文档基线数字与源码实测同步（组件 / 图标 / 文案键 / 预览 / 测试 / token 数） |
 
 提交前跑：
 

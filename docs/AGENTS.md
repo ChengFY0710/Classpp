@@ -14,7 +14,7 @@
 ## CardSection 间距规范
 - 全项目禁止覆盖 `CardSection` 的默认间距：调用点一律不传 `spacing` / `titleSpacing`。
 - 分组纵向节奏只由 `freshui/theme` 的 `CardSectionSpacing` / `CardSectionTitleSpacing` 统一决定
-  （当前卡↔卡与标题↔首卡均为 10dp）；不得为实现局部视觉而在调用点覆盖。
+  （当前卡↔卡 10dp、标题↔首卡 8dp）；不得为实现局部视觉而在调用点覆盖。
 
 ## 浮层层级动效规范
 - `FadeOverlayDialog`（整屏压暗的页内居中对话框）永不触发 `OverlaySheet` 缩小后退：

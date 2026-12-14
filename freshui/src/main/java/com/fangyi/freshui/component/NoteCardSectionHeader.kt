@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import com.fangyi.freshui.icon.FreshIcons
@@ -94,7 +95,7 @@ fun NoteCardSectionHeader(
             Box(
                 modifier = Modifier
                     .height(SectionButtonSize)
-                    .pressClickable(SelectAllButtonShape) { onSelectAllToggle() }
+                    .pressClickable(SelectAllButtonShape, role = Role.Button) { onSelectAllToggle() }
                     .clip(SelectAllButtonShape)
                     .padding(horizontal = SelectAllHorizontalPadding),
                 contentAlignment = Alignment.Center,
@@ -114,7 +115,7 @@ fun NoteCardSectionHeader(
                 modifier = Modifier
                     .size(SectionButtonSize)
                     // 按压反馈在 clip 之前：缩放不被圆形裁掉，提亮范围与 CircleShape 对齐
-                    .pressClickable(CircleShape) { onToggleClick() }
+                    .pressClickable(CircleShape, role = Role.Button) { onToggleClick() }
                     .clip(CircleShape),
                 contentAlignment = Alignment.Center,
             ) {

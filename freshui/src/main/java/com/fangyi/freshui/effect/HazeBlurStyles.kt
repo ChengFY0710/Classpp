@@ -96,7 +96,7 @@ fun hazeTopBarStyle(
  * （含 [PopupGlassCard] 默认参数求值）都会新建实例并让效果失效一次。
  */
 @Composable
-fun hazeCardStyle(
+internal fun hazeCardStyle(
     radius: Dp = 12.dp,
     tintAlpha: Float = 0.6f,
     tint: Color = MaterialTheme.freshColors.hazeTint,

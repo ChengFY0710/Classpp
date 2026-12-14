@@ -16,7 +16,7 @@ val PageHorizontalSpacing: Dp = 12.dp
  * 两个场景共用它作默认值，设置页与各浮层（加课面板、新建待办、课表设置）都取默认，
  * 不再逐处覆盖——改这一个值，全局卡片节奏同步。
  *
- * 「标题↔首卡」已与它解耦，另走 [CardSectionTitleSpacing]（当前同为 10dp，却是两个独立值）。
+ * 「标题↔首卡」已与它解耦，另走 [CardSectionTitleSpacing]（当前卡↔卡 10dp、标题↔首卡 8dp，两个独立值）。
  */
 val CardSectionSpacing: Dp = 10.dp
 
@@ -37,7 +37,7 @@ val CardSectionTitleSpacing: Dp = 8.dp
  * 与相邻分组相隔。
  *
  * 与组内间距的分工：分组的**组内**「卡↔卡」是 [CardSectionSpacing]、「标题↔首卡」是
- * [CardSectionTitleSpacing]（当前均为 10dp），这里是**组与组之间**（以及组与组外的裸元素
+ * [CardSectionTitleSpacing]（当前卡↔卡 10dp、标题↔首卡 8dp），这里是**组与组之间**（以及组与组外的裸元素
  * 之间）的 18dp——组内节奏与组间节奏分开，两个维度各自独立。
  * 与设置页的 [SettingsSectionSpacing] 同值（18dp），全应用组与组之间共用一套节奏。
  * 课程详情卡片单独设置10dp，其余统一使用SheetSectionSpacingBetween变量
@@ -60,7 +60,7 @@ val SettingsSectionSpacing: Dp = 18.dp
  * 刻意大于内容的 [PageHorizontalSpacing]（12dp）：胶囊贴边更收、与卡片左缘不齐平
  * （设计如此）——两处顶栏按钮行共用，改这一个值同步。
  */
-val TopBarRowHorizontalPadding: Dp = 15.dp
+internal val TopBarRowHorizontalPadding: Dp = 15.dp
 
 /**
  * 浮层行卡与设置卡统一行高（行高下限）：单行输入框（SheetTextField）与信息展示框
