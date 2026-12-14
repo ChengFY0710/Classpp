@@ -208,13 +208,22 @@ class OffsetOverscrollEffect(
      * [restOffsetPx]（同步中展示位，原始未阻尼拉距 px，与 [onPullRelease] 的 pullPx
      * 同口径），到位后停在展示位——后续滚动与甩动全部被吞（内容停在展示位，
      * 不随手势移动），直到 [releaseHold] 回弹归零。
+     *
+     * [animate] 为 false 时直接落到 [restOffsetPx]、不播收敛弹簧：供切页后新页实例
+     * 续接既有定格位（同 [OverscrollPullProgress.holdAll] 的登记续接），新页首帧
+     * 即在展示位，不会先露出一帧原位内容再补滑。
      */
-    fun holdAt(restOffsetPx: Float) {
+    fun holdAt(restOffsetPx: Float, animate: Boolean = true) {
         held = true
         springJob?.cancel()
+        springJob = null
         if (axis == Axis.None) axis = Axis.Vertical
         val from = offset.toFloat()
         if (from == restOffsetPx) return
+        if (!animate) {
+            offset = offset.copyWith(restOffsetPx)
+            return
+        }
         springJob = animationScope.launch {
             AnimationState(from, 0f)
                 .animateTo(restOffsetPx, animationSpec) {
@@ -485,6 +494,10 @@ class OffsetOverscrollEffect(
  * 绘制期读 [maxPullY] 的读者只订阅「读取那一刻登记在册的实例」，所以**注册/注销本身必须
  * 可被观测**（见下方登记表字段），否则切页换实例后读者仍盯着旧实例，拉距变化收不到。
  * 主线程专用（登记走 DisposableEffect、读取走绘制阶段），不加锁。
+ *
+ * 定格续接：[holdAll] 记下展示位后，当前及此后新登记的实例都会落进同一展示位——
+ * 同步进行中切分组/切视图会卸载旧页实例，新页实例注册即续接定格位，下拉空档与
+ * 「同步中」指示不会因旧实例注销而塌回原位；[releaseHoldAll] 统一退出并回弹。
  */
 class OverscrollPullProgress {
 
@@ -496,12 +509,40 @@ class OverscrollPullProgress {
     // 即让绘制期读者失效、重新读取当册实例
     private val effects = mutableStateListOf<OffsetOverscrollEffect>()
 
+    // 保持态定格位（原始未阻尼拉距 px，null = 未定格）：非 null 期间新登记的实例
+    // 注册时直接落到该位（见 register），实现跨页定格续接
+    private var heldRestPx: Float? = null
+
     fun register(effect: OffsetOverscrollEffect) {
-        if (effects.none { it === effect }) effects += effect
+        if (effects.none { it === effect }) {
+            effects += effect
+            // 定格期间新挂载的页面实例（切页后新页）立即续接展示位，不播补滑
+            heldRestPx?.let { effect.holdAt(it, animate = false) }
+        }
     }
 
     fun unregister(effect: OffsetOverscrollEffect) {
         effects.removeAll { it === effect }
+    }
+
+    /**
+     * 把所有当前登记实例定格在 [restOffsetPx]（下拉刷新的「同步中」展示位），并记下
+     * 定格位供之后新登记的实例续接。已在展示位的实例不重播动画；本就不在原位的实例
+     * 按弹簧收敛过去（默认 [OffsetOverscrollEffect.holdAt] 语义）。
+     */
+    fun holdAll(restOffsetPx: Float) {
+        heldRestPx = restOffsetPx
+        effects.forEach { it.holdAt(restOffsetPx) }
+    }
+
+    /**
+     * 退出定格：清掉定格位并让所有登记实例回弹归零，返回各实例的回弹动画（供调用方
+     * [kotlinx.coroutines.Job.join] 等收尾，如「同步中」指示在回弹全程保持退场）。
+     * 未处于定格态时返回空表。
+     */
+    fun releaseHoldAll(): List<Job> {
+        heldRestPx = null
+        return effects.mapNotNull { it.releaseHold() }
     }
 
     /** 当前最大原始拉距（px，未阻尼；向下拉为正）。无活跃实例时为 0 */

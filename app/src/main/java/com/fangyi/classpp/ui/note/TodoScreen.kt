@@ -548,14 +548,14 @@ fun TodoScreen(
     val pullSyncNotConnectedMessage = stringResource(R.string.sync_pull_not_connected)
     val pullSyncFailedMessage = stringResource(R.string.sync_pull_failed)
     val pullSyncingText = stringResource(R.string.sync_pull_syncing)
-    // 同步进行中标记：进行中忽略再次下拉触发；定格的橡皮筋实例（releaseHold 兜底用）
+    // 同步进行中标记：进行中忽略再次下拉触发
     var pullSyncing by remember { mutableStateOf(false) }
-    var pullHeldEffect by remember { mutableStateOf<OffsetOverscrollEffect?>(null) }
     // 回弹中标记：同步完成后 releaseHold 的回弹动画期间置真——拉距尚未归零，若不拦住，
     // 「松手后同步」提示会按透明度公式再次浮现（回弹全程提示/胶囊都应保持退场）
     var pullReleasing by remember { mutableStateOf(false) }
     // 下拉进度登记表：各分组页的橡皮筋实例在此登记（同一时刻只有活跃实例有拉距），
-    // 「松手后同步」提示在绘制期经它读当前拉距
+    // 「松手后同步」提示在绘制期经它读当前拉距；同步期间的定格也经它统一下发——
+    // 切换分组/视图时旧页实例注销、新页实例注册即续接同一展示位，「同步中」胶囊不换位
     val pullProgress = remember { OverscrollPullProgress() }
     // 内容层高度（px）：把原始拉距换算成视觉位移用（与橡皮筋阻尼曲线同口径）
     var pullContainerHeightPx by remember { mutableIntStateOf(0) }
@@ -581,12 +581,12 @@ fun TodoScreen(
     // 松手回调：拉距达到阈值即定格在展示位并触发一次静默同步（引擎单飞互斥），
     // 结果 toast 反馈（有更新报条数、无更新「已最新」、未连接/失败给对应提示），
     // 完成后回弹收起。门控条件在回调内复读一遍，与组合期接线条件同口径
-    val onPullRelease: (OffsetOverscrollEffect, Float) -> Unit = { effect, pullPx ->
+    val onPullRelease: (OffsetOverscrollEffect, Float) -> Unit = { _, pullPx ->
         val connected = pullSession?.sync?.state?.value?.uid?.isNotEmpty() == true
         if (!pullSyncing && pullSyncEnabled && connected && pullPx >= pullTriggerPx) {
             pullSyncing = true
-            pullHeldEffect = effect
-            effect.holdAt(pullRestPx)
+            // 经登记表统一定格（含同步中切页后新挂载实例的续接，见 OverscrollPullProgress）
+            pullProgress.holdAll(pullRestPx)
             scope.launch {
                 val outcome = try {
                     dailySync?.runOnPull(context) ?: DailySyncRunner.Outcome.Skipped
@@ -609,18 +609,17 @@ fun TodoScreen(
                     },
                 )
                 // 回弹全程保持提示/胶囊退场（拉距未归零前按透明度公式会复现提示），
-                // join 到回弹播完再复位——此刻拉距已归零，状态复位后不会复发
+                // join 到全部实例回弹播完再复位——此刻拉距已归零，状态复位后不会复发
                 pullReleasing = true
-                effect.releaseHold()?.join()
+                pullProgress.releaseHoldAll().forEach { it.join() }
                 pullReleasing = false
-                pullHeldEffect = null
                 pullSyncing = false
             }
         }
     }
     // 页面卸载兜底：定格中的橡皮筋回弹收起（同步协程随 scope 取消，引擎单飞保证一致性）
     DisposableEffect(Unit) {
-        onDispose { pullHeldEffect?.releaseHold() }
+        onDispose { pullProgress.releaseHoldAll() }
     }
     // 分组写回统一入口：新建（浮层追加）、确认（置顶/重排草稿）、删除（滤除）、重命名
     // （立即生效）共用——整表连 renames 交仓库 setGroups 落盘：被删组的待办由仓库级联回

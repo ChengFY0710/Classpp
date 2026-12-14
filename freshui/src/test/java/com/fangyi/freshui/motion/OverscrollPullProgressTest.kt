@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +14,13 @@ class OverscrollPullProgressTest {
 
     private fun effect() = OffsetOverscrollEffect(
         animationScope = CoroutineScope(Dispatchers.Unconfined),
+        animationSpec = OffsetOverscrollEffect.DefaultAnimationSpec,
+        maxFraction = OffsetOverscrollEffect.DefaultMaxFraction,
+    )
+
+    // 已取消动画作用域的实例：定格落位同步生效，回弹 spring 不启动（测试环境无帧时钟）
+    private fun heldEffect() = OffsetOverscrollEffect(
+        animationScope = CoroutineScope(Dispatchers.Unconfined + Job().apply { cancel() }),
         animationSpec = OffsetOverscrollEffect.DefaultAnimationSpec,
         maxFraction = OffsetOverscrollEffect.DefaultMaxFraction,
     )
@@ -56,6 +64,37 @@ class OverscrollPullProgressTest {
         assertEquals(80f, progress.maxPullY(), 0.001f)
 
         progress.unregister(effect)
+        assertEquals(0f, progress.maxPullY(), 0.001f)
+    }
+
+    @Test
+    fun instanceRegisteredDuringHoldSnapsToRestPosition() {
+        // 同步中切分组：旧页实例注销、新页实例注册即续接展示位，
+        // 指示定位读取的 maxPullY 不因换实例塌回 0（胶囊不会错位）
+        val progress = OverscrollPullProgress()
+        progress.holdAll(96f)
+        val oldPage = heldEffect()
+        val newPage = heldEffect()
+        progress.register(oldPage)
+        progress.register(newPage)
+        assertEquals(96f, progress.maxPullY(), 0.001f)
+
+        progress.unregister(oldPage)
+        assertEquals(96f, progress.maxPullY(), 0.001f)
+    }
+
+    @Test
+    fun releaseHoldAllClearsRestForLaterRegistrations() {
+        val progress = OverscrollPullProgress()
+        progress.holdAll(96f)
+        val held = heldEffect()
+        progress.register(held)
+        assertEquals(1, progress.releaseHoldAll().size)
+
+        // 退出定格后新登记的实例不再续接展示位
+        progress.unregister(held)
+        val fresh = heldEffect()
+        progress.register(fresh)
         assertEquals(0f, progress.maxPullY(), 0.001f)
     }
 
