@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -326,31 +327,34 @@ fun AiChatInputBar(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         pendingImages.forEach { image ->
-                            Box(modifier = Modifier.size(64.dp)) {
-                                AsyncImage(
-                                    model = image,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .clip(ChatImageShape),
-                                )
-                                Surface(
-                                    onClick = { onRemoveImage(image) },
-                                    shape = CircleShape,
-                                    color = Color.Black.copy(alpha = 0.55f),
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .offset(x = 4.dp, y = (-4).dp)
-                                        .size(20.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = FreshIcons.Dismiss,
-                                            contentDescription = removeImageLabel,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(12.dp),
-                                        )
+                            // 按文件设 key：删除中间一张时其余缩略图的 AsyncImage 状态不串位
+                            key(image) {
+                                Box(modifier = Modifier.size(64.dp)) {
+                                    AsyncImage(
+                                        model = image,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .clip(ChatImageShape),
+                                    )
+                                    Surface(
+                                        onClick = { onRemoveImage(image) },
+                                        shape = CircleShape,
+                                        color = Color.Black.copy(alpha = 0.55f),
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 4.dp, y = (-4).dp)
+                                            .size(20.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = FreshIcons.Dismiss,
+                                                contentDescription = removeImageLabel,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(12.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }

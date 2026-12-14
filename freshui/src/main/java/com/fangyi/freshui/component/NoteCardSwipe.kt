@@ -2,15 +2,11 @@ package com.fangyi.freshui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,11 +22,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -39,6 +38,7 @@ import com.fangyi.freshui.icon.FreshIcons
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.motion.Motion
@@ -200,6 +200,18 @@ internal fun NoteCardSwipeLayer(
     // 容器宽度：删除飞出的目标位移（整卡完全滑出屏幕）
     var layerWidthPx by remember { mutableIntStateOf(0) }
     val isOpen by remember(swipe.key) { derivedStateOf { abs(offset.value) > 0.5f } }
+    // 当前有露出宽度的动作侧（±1，0 = 都没有）：只在越过间距阈值时翻转，
+    // 拖拽逐帧位移不进组合，动作卡自身在布局 / 绘制阶段读 offset
+    val revealedSide by remember(swipe.key, gapPx) {
+        derivedStateOf {
+            val value = offset.value
+            when {
+                value > gapPx -> 1
+                value < -gapPx -> -1
+                else -> 0
+            }
+        }
+    }
 
     // 收起：弹簧归位并让出互斥标记（他卡展开/系统返回引发的联动收起走 LaunchedEffect 分支）
     suspend fun collapse() {
@@ -339,39 +351,47 @@ internal fun NoteCardSwipeLayer(
         // 动作卡仅在呼出后可点按（点按先补播变长变色到触发阈值再执行，同拖满色视觉），
         // 收起态宽度为 0 时不挂点按——避免最小触控目标扩展出的贴边幽灵热区（见 SwipeActionButton 注释）
         Box(Modifier.matchParentSize()) {
-            val value = offset.value
             // 填充侧记：执行会话（拖拽满色）用会话符号，点按执行动画用 tapFillSign；
             // 其余（呼出会话、静止收起）恒 0——surface 底 + 彩色图标
-            val fillSign = if (sessionFromOpen) sessionSign else tapFillSign
-            swipe.delete?.let { action ->
-                SwipeActionButton(
-                    action = action,
-                    revealedPx = value.coerceIn(0f, maxPx) - gapPx,
-                    fillProgress = if (fillSign > 0f) {
-                        ((value.coerceIn(0f, maxPx) - openPx) / fillSpanPx).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    },
-                    surfaceColor = MaterialTheme.colorScheme.surface,
-                    iconRevealPx = iconRevealPx,
-                    onClick = { scope.launch { execute(action, 1f, fromTap = true) } },
-                    modifier = Modifier.align(Alignment.CenterStart),
-                )
-            }
-            swipe.pin?.let { action ->
-                SwipeActionButton(
-                    action = action,
-                    revealedPx = (-value).coerceIn(0f, maxPx) - gapPx,
-                    fillProgress = if (fillSign < 0f) {
-                        (((-value).coerceIn(0f, maxPx) - openPx) / fillSpanPx).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    },
-                    surfaceColor = MaterialTheme.colorScheme.surface,
-                    iconRevealPx = iconRevealPx,
-                    onClick = { scope.launch { execute(action, -1f, fromTap = true) } },
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                )
+            val fillSign = { if (sessionFromOpen) sessionSign else tapFillSign }
+            if (revealedSide > 0) {
+                swipe.delete?.let { action ->
+                    SwipeActionButton(
+                        action = action,
+                        revealedPx = { offset.value.coerceIn(0f, maxPx) - gapPx },
+                        fillProgress = {
+                            if (fillSign() > 0f) {
+                                ((offset.value.coerceIn(0f, maxPx) - openPx) / fillSpanPx)
+                                    .coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                        },
+                        surfaceColor = MaterialTheme.colorScheme.surface,
+                        iconRevealPx = iconRevealPx,
+                        onClick = { scope.launch { execute(action, 1f, fromTap = true) } },
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    )
+                }
+            } else if (revealedSide < 0) {
+                swipe.pin?.let { action ->
+                    SwipeActionButton(
+                        action = action,
+                        revealedPx = { (-offset.value).coerceIn(0f, maxPx) - gapPx },
+                        fillProgress = {
+                            if (fillSign() < 0f) {
+                                (((-offset.value).coerceIn(0f, maxPx) - openPx) / fillSpanPx)
+                                    .coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                        },
+                        surfaceColor = MaterialTheme.colorScheme.surface,
+                        iconRevealPx = iconRevealPx,
+                        onClick = { scope.launch { execute(action, -1f, fromTap = true) } },
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
             }
         }
     }
@@ -403,53 +423,60 @@ internal fun NoteCardSwipeLayer(
 @Composable
 private fun SwipeActionButton(
     action: SwipeAction,
-    revealedPx: Float,
-    fillProgress: Float,
+    revealedPx: () -> Float,
+    fillProgress: () -> Float,
     surfaceColor: Color,
     iconRevealPx: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val density = LocalDensity.current
     // 按压源：pressFeedback（观察按压）与 clickable（indication 置 null）共用，
     // 拖拽抢走手势时 clickable 发 Cancel、反馈立即回弹不闪
     val press = remember { MutableInteractionSource() }
-    val backgroundColor = lerp(surfaceColor, action.activeColor, fillProgress)
-    // 填充到位的图标色由调用方按容器色配 on 色（onError/onPrimary，同 Overlay 顶栏胶囊）
-    val iconTint = lerp(action.tint, action.onActiveColor, fillProgress)
-    val iconAlpha = (revealedPx / iconRevealPx).coerceIn(0f, 1f)
+    val iconPainter = rememberVectorPainter(action.icon)
     Box(
         modifier = modifier
-            .width(with(density) { revealedPx.coerceAtLeast(0f).toDp() })
-            .fillMaxHeight()
+            // 宽随呼出量在布局期结算：拖拽逐帧变宽只重布局，不重组动作层
+            .layout { measurable, constraints ->
+                val widthPx = revealedPx().coerceAtLeast(0f).roundToInt()
+                val heightPx = constraints.maxHeight
+                val placeable = measurable.measure(Constraints.fixed(widthPx, heightPx))
+                layout(widthPx, heightPx) { placeable.place(0, 0) }
+            }
             // 按压反馈挂 clip 之前（同 NoteCard 主体卡）：缩放作用于整卡不被圆角裁掉，
-            // 提亮范围与 NoteCardShape 对齐；可点才挂
-            .then(if (revealedPx > 0f) Modifier.pressFeedback(press, NoteCardShape) else Modifier)
+            // 提亮范围与 NoteCardShape 对齐
+            .pressFeedback(press, NoteCardShape)
             .clip(NoteCardShape)
-            .background(backgroundColor)
-            .then(
-                if (revealedPx > 0f) {
-                    Modifier
-                        .clickable(
-                            interactionSource = press,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onClick,
-                        )
-                        .semantics { contentDescription = action.contentDescription }
-                } else {
-                    Modifier
-                },
-            ),
+            // 填充色在绘制期按当前进度插值（surface → 动作色），拖拽不进组合
+            .drawBehind {
+                drawRect(lerp(surfaceColor, action.activeColor, fillProgress()))
+            }
+            .clickable(
+                interactionSource = press,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = action.contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = action.icon,
-            contentDescription = null,
-            tint = iconTint,
+        // 图标色与显隐同样在绘制期结算：填充到位换 on 色（onError/onPrimary，同顶栏胶囊），
+        // 宽度不足淡入避免窄缝里生硬裁切
+        Box(
             modifier = Modifier
                 .size(SwipeActionIconSize)
-                .graphicsLayer(alpha = iconAlpha),
+                .drawBehind {
+                    val tint = lerp(action.tint, action.onActiveColor, fillProgress())
+                    val alpha = (revealedPx() / iconRevealPx).coerceIn(0f, 1f)
+                    val drawSize = size
+                    with(iconPainter) {
+                        draw(
+                            size = drawSize,
+                            alpha = alpha,
+                            colorFilter = ColorFilter.tint(tint),
+                        )
+                    }
+                },
         )
     }
 }

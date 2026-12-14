@@ -246,9 +246,10 @@ fun GroupCard(
 
     // 拖拽期间编辑态被关掉 / 条目集合变了：会话作废（浮层回弹、布局恢复，不回调 onMove）。
     // 自己的落位提交也会改 items，但那时会话已清空，这里自然是空转
-    LaunchedEffect(editing, items.map { it.id }) {
+    val itemIds = remember(items) { items.map { it.id } }
+    LaunchedEffect(editing, itemIds) {
         val session = dragState.session ?: return@LaunchedEffect
-        if (!editing || session.ids != latestItems.value.map { it.id }) dragState.cancel()
+        if (!editing || session.ids != itemIds) dragState.cancel()
     }
 
     Box(

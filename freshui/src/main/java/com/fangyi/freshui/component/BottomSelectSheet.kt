@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,7 +60,6 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 import com.fangyi.freshui.component.SheetPillButton
 import com.fangyi.freshui.component.TopBarPillHeight
-import com.fangyi.freshui.component.rememberTailReservePx
 
 /** 卡片距屏幕左右/底缘的边距：私有值，不随全局页边距走（卡片悬浮感与内容节奏解耦） */
 private val CardEdgeMargin: Dp = 10.dp
@@ -175,9 +175,8 @@ fun BottomSelectSheet(
     // ——— 进出场共用一条进度：0 = 完全显示，1 = 完全滑出屏幕下方 ———
     // 滑动位移与遮罩透明度都从它派生
     val hiddenFraction = remember { Animatable(1f) }
-    // 滑动全程 = 卡片自身高度 + 底部让位（导航栏 inset + 底部边距）；layout 先于 draw
-    // 测出，首帧不会闪现在最终位置
-    var travelPx by remember { mutableStateOf(0f) }
+    // 卡片自身内容高（不含底部让位），layout 先于 draw 测出，首帧不会闪现在最终位置
+    var cardHeightPx by remember { mutableIntStateOf(0) }
     // 收场已启动：出场期间面板仍在组合里，确认/取消/遮罩的二次点击一律不放行
     var exiting by remember { mutableStateOf(false) }
     var closeRequested by remember { mutableStateOf(false) }
@@ -194,15 +193,17 @@ fun BottomSelectSheet(
     // 键盘让位：键盘弹起时整卡抬到键盘上方（只补 ime 超出导航栏的差值，不与
     // LocalNavigationBarInsets 的底部让位双计；弹起当帧就位、收起后与 IME 动画同量级缓回，
     // 复用 OverlaySheet 尾部余量的同一机制）。滚轮卡族键盘恒收起 → 让位量恒 0，渲染与动画不变。
-    // 让位量必须同时计入 bottomClearancePx：出场滑出量程 = 卡高 + 底部让位，
-    // 不含键盘高度的话带键盘收场会滑不到底、卡在半途
+    // 让位量必须同时计入出场滑出量程：出场滑出量程 = 卡高 + 底部让位，
+    // 不含键盘高度的话带键盘收场会滑不到底、卡在半途。
+    // imeInsets 对象只在组合期取一次，逐帧变化的底部高度由 state 经布局 / 绘制读取
+    val imeInsets = WindowInsets.ime
     val navBottomPx = with(density) { LocalNavigationBarHeight.current.roundToPx() }
-    val imeLiftPx = rememberTailReservePx(
-        target = (WindowInsets.ime.getBottom(density) - navBottomPx).coerceAtLeast(0),
+    val imeLift = rememberTailReserveState(
+        target = { (imeInsets.getBottom(density) - navBottomPx).coerceAtLeast(0) },
         imeVisible = rememberImeVisible(),
     )
-    val bottomClearancePx =
-        navBottomPx + with(density) { CardEdgeMargin.toPx() } + imeLiftPx
+    // 不含键盘让位的底部让位基数（导航栏 + 卡片底边距，与旧 travel 口径一致取浮点 px）
+    val bottomClearanceBasePx = navBottomPx + with(density) { CardEdgeMargin.toPx() }
 
     // 收场动画本体：从当前进度滑到全隐，播完才回调 onDismissed
     suspend fun runExit() {
@@ -256,18 +257,22 @@ fun BottomSelectSheet(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(LocalNavigationBarInsets.current)
-                // 键盘让位（见 imeLiftPx 声明处）：键盘在场时把卡片整体抬到键盘上方，
-                // 键盘收起后缓回——输入类弹卡因此不会被键盘遮住
-                .padding(bottom = with(density) { imeLiftPx.toDp() })
+                // 键盘让位（见 imeLift 声明处）：键盘在场时把卡片整体抬到键盘上方，
+                // 键盘收起后缓回——输入类弹卡因此不会被键盘遮住。
+                // 布局期读 TailReserveState，IME 逐帧变化不触发整卡重组
+                .tailReserveBottomPadding(imeLift)
                 .padding(
                     start = CardEdgeMargin,
                     end = CardEdgeMargin,
                     bottom = CardEdgeMargin,
                 )
-                .onSizeChanged { travelPx = it.height + bottomClearancePx }
+                .onSizeChanged { cardHeightPx = it.height }
                 // 滑动位移只打在卡片这层：遮罩留在原地；hiddenFraction 冲过 0
-                // （回弹段）即卡片越过终位再落回
-                .graphicsLayer { translationY = hiddenFraction.value * travelPx }
+                // （回弹段）即卡片越过终位再落回。滑出量程含键盘让位（绘制期读，免重组）
+                .graphicsLayer {
+                    val travel = cardHeightPx + bottomClearanceBasePx + imeLift.px
+                    translationY = hiddenFraction.value * travel
+                }
                 .clickable(
                     interactionSource = cardInteraction,
                     indication = null,

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -60,14 +61,21 @@ internal const val SlotSpringVisibilityThreshold = 0.0005f
  * 设置卡单行的运行期条目：稳定身份（[label] 匹配）、当前内容、显隐目标与槽位高度比例。
  * 条目的组合状态（标签交叉模糊、弹出菜单、按压源等）随 [id] 跨列表改写保留。
  */
+@Stable
 internal class SettingsCardRowEntry<T : Any>(
     val id: Long,
     label: String,
     initialItem: T,
     initialVisible: Boolean,
 ) {
-    /** 当前内容：稳定行原地更新；退场行冻结在最后一次的值，谢幕期间不含糊 */
+    /** 展示快照：稳定行仅在内容真变化时原地更新；退场行冻结在最后一次的值，谢幕期间不含糊 */
     var item by mutableStateOf(initialItem)
+
+    /** 最新条目（普通字段，不进快照）：仅回调实例变化时展示快照不更新，回调经 [latest] 取最新 */
+    var latestItem: T = initialItem
+
+    /** 稳定取最新条目的入口：行内容在点击 / 变更回调里经它调用最新 lambda */
+    val latest: () -> T = { latestItem }
 
     /** 行数变化时配对稳定行用的身份键（行数不变的原位改写会同步刷新） */
     var label: String = label
@@ -111,12 +119,21 @@ internal class SettingsCardRowsState<T : Any>(private val labelOf: (T) -> String
         items.forEach { rows += SettingsCardRowEntry(nextId++, labelOf(it), it, initialVisible = true) }
     }
 
-    fun reconcile(items: List<T>) {
+    /**
+     * 对账：[contentEquals] 判定两版条目的展示内容是否相同（比较展示字段、忽略回调实例）——
+     * 相同则保留旧展示快照不写状态，只静默刷新 [SettingsCardRowEntry.latestItem] 供回调读取；
+     * 不同才更新 [SettingsCardRowEntry.item] 触发该行重组。默认全量比较。
+     */
+    fun reconcile(
+        items: List<T>,
+        contentEquals: (T, T) -> Boolean = { old, new -> old == new },
+    ) {
         if (items.size == rows.size) {
             items.forEachIndexed { index, item ->
                 val entry = rows[index]
                 entry.label = labelOf(item)
-                if (entry.item != item) entry.item = item
+                entry.latestItem = item
+                if (!contentEquals(entry.item, item)) entry.item = item
                 // 极短窗口内的退场/入场残留：行数已复原，直接让行回到在场态
                 if (!entry.visible) entry.visible = true
                 if (entry.enterPending) entry.enterPending = false
@@ -162,7 +179,8 @@ internal class SettingsCardRowsState<T : Any>(private val labelOf: (T) -> String
         items.forEachIndexed { index, item ->
             val keptEntry = kept[index]
             if (keptEntry != null) {
-                if (keptEntry.item != item) keptEntry.item = item
+                keptEntry.latestItem = item
+                if (!contentEquals(keptEntry.item, item)) keptEntry.item = item
                 if (!keptEntry.visible) keptEntry.visible = true
                 keptEntry.enterPending = false
                 emit(keptEntry, render)
@@ -203,6 +221,8 @@ internal class SettingsCardRowsState<T : Any>(private val labelOf: (T) -> String
 internal fun <T : Any> SettingsCardRows(
     items: List<T>,
     labelOf: (T) -> String,
+    // 展示内容相等判定：忽略回调实例身份，避免每帧新 lambda 把兄弟行一并写回重组
+    contentEquals: (T, T) -> Boolean = { old, new -> old == new },
     modifier: Modifier = Modifier,
     // 行与行之间的额外间距：默认 0 = 无缝堆叠（各行点区相接），> 0 = 行间留白
     rowSpacing: Dp = 0.dp,
@@ -210,10 +230,15 @@ internal fun <T : Any> SettingsCardRows(
     rowMinHeight: Dp = SheetFieldHeight,
     // 卡内内容的上下内距：首行之前与末行之后各留一份
     contentVerticalPadding: Dp = 0.dp,
-    rowContent: @Composable (item: T) -> Unit,
+    rowContent: @Composable (item: T, latest: () -> T) -> Unit,
 ) {
     val state = remember { SettingsCardRowsState(labelOf).apply { seed(items) } }
-    LaunchedEffect(items) { state.reconcile(items) }
+    // 对账放 SideEffect，不把含 lambda 的 items 当 effect key（否则每次重组重启 effect，
+    // 并把所有行写回一遍）。items / 比较器走 rememberUpdatedState 取最新；reconcile 内部
+    // 只在展示内容或结构真变化时写展示状态，只换回调实例的兄弟行保持原快照不重组
+    val latestItems by rememberUpdatedState(items)
+    val latestContentEquals by rememberUpdatedState(contentEquals)
+    SideEffect { state.reconcile(latestItems, latestContentEquals) }
     val rows = state.rows
     Layout(
         content = {
@@ -223,7 +248,7 @@ internal fun <T : Any> SettingsCardRows(
                         entry = entry,
                         onExited = { state.prune(entry) },
                     ) {
-                        rowContent(entry.item)
+                        rowContent(entry.item, entry.latest)
                     }
                 }
             }

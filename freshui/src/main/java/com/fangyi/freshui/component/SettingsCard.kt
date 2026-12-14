@@ -165,6 +165,44 @@ sealed interface SettingsCardItem {
 }
 
 /**
+ * 展示内容比较：逐型比较展示字段，忽略点击 / 变更回调实例（回调经行内容的 latest 读取，
+ * 始终保持最新）。用于 [SettingsCardRows] 判定是否需要写回展示快照——拖动某一行滑块时
+ * 兄弟行即使重建了带新 lambda 的条目实例，也不会被写回状态触发重组。
+ * 回调的有无属于结构（是否挂点击 / 长按），参与比较。
+ */
+private fun SettingsCardItem.sameContentAs(other: SettingsCardItem): Boolean = when {
+    this === other -> true
+    this is SettingsCardItem.Nav && other is SettingsCardItem.Nav ->
+        label == other.label && description == other.description && value == other.value
+    this is SettingsCardItem.Toggle && other is SettingsCardItem.Toggle ->
+        label == other.label && description == other.description &&
+            checked == other.checked && enabled == other.enabled
+    this is SettingsCardItem.Select && other is SettingsCardItem.Select ->
+        label == other.label && description == other.description && value == other.value &&
+            items == other.items && selectedId == other.selectedId
+    this is SettingsCardItem.Custom && other is SettingsCardItem.Custom ->
+        label == other.label && description == other.description &&
+            leading == other.leading && trailing == other.trailing && footer == other.footer &&
+            (onClick == null) == (other.onClick == null)
+    this is SettingsCardItem.Slider && other is SettingsCardItem.Slider ->
+        label == other.label && description == other.description && value == other.value &&
+            valueText == other.valueText && defaultValue == other.defaultValue &&
+            valueRange == other.valueRange && snapThreshold == other.snapThreshold
+    this is SettingsCardItem.SliderGroup && other is SettingsCardItem.SliderGroup ->
+        label == other.label && description == other.description &&
+            lines.size == other.lines.size &&
+            lines.indices.all { index -> lines[index].sameContentAs(other.lines[index]) }
+    else -> false
+}
+
+private fun SettingsCardItem.SliderGroup.Line.sameContentAs(
+    other: SettingsCardItem.SliderGroup.Line,
+): Boolean =
+    value == other.value && valueText == other.valueText &&
+        defaultValue == other.defaultValue && valueRange == other.valueRange &&
+        snapThreshold == other.snapThreshold
+
+/**
  * 设置卡片：白底（surface）+ [SettingsCardShape] 连续曲率圆角，内含一至多行 [SettingsCardItem]。
  * [rowSpacing] = 0（默认）时行与行无缝堆叠，整行按压反馈（放大 + 提亮）铺满行宽、溢出被
  * 卡片圆角裁剪（对齐设计稿「点击反馈」）；需要行间留白时传正值（间隙不可点，四周边距不受影响）。
@@ -211,16 +249,17 @@ fun SettingsCard(
     SettingsCardRows(
         items = items,
         labelOf = { it.label },
+        contentEquals = { old, new -> old.sameContentAs(new) },
         modifier = modifier,
         rowSpacing = rowSpacing,
         rowMinHeight = rowMinHeight,
         contentVerticalPadding = contentVerticalPadding,
-    ) { item ->
+    ) { item, latest ->
         when (item) {
-            is SettingsCardItem.Custom -> CustomRow(item, rowMinHeight)
-            is SettingsCardItem.Slider -> SliderRow(item)
-            is SettingsCardItem.SliderGroup -> SliderGroupRow(item)
-            else -> SettingsCardRow(item, hazeState)
+            is SettingsCardItem.Custom -> CustomRow(item, rowMinHeight, latest)
+            is SettingsCardItem.Slider -> SliderRow(item, latest)
+            is SettingsCardItem.SliderGroup -> SliderGroupRow(item, latest)
+            else -> SettingsCardRow(item, hazeState, latest)
         }
     }
 }
@@ -229,9 +268,14 @@ fun SettingsCard(
  * 单行渲染：padding 在按压反馈/点区内侧，放大提亮（或开关整行点区）铺满整行宽。
  * 行高随内容，不再自行兜底 60dp——下限由 [SettingsCard] 判在整卡上。
  * [hazeState] 只有选择行用得到（转给菜单弹层做磨砂），其余行型不消费。
+ * 点击 / 变更回调经 [latest] 读最新条目（展示字段仍用当前快照 [item]）。
  */
 @Composable
-private fun SettingsCardRow(item: SettingsCardItem, hazeState: HazeState?) {
+private fun SettingsCardRow(
+    item: SettingsCardItem,
+    hazeState: HazeState?,
+    latest: () -> SettingsCardItem,
+) {
     // 菜单开合只有选择行用得到，其余行型状态恒为 false 不产生行为
     var menuExpanded by remember { mutableStateOf(false) }
     // 菜单收起时刻：非 focusable 弹层的 ACTION_OUTSIDE 与落回行上的点击是同一个手势，
@@ -251,8 +295,9 @@ private fun SettingsCardRow(item: SettingsCardItem, hazeState: HazeState?) {
         is SettingsCardItem.Nav -> Modifier.pressClickable(
             RectangleShape,
             shade = rowShade,
-            onClick = item.onClick,
-        )
+        ) {
+            ((latest() as? SettingsCardItem.Nav)?.onClick ?: item.onClick)()
+        }
         is SettingsCardItem.Toggle -> if (item.enabled) Modifier
             // 按压反馈在点区之前：整行放大 + 明暗，行无自有 clip（溢出由卡片圆角壳兜住）
             .pressFeedback(togglePress, RectangleShape, shade = rowShade)
@@ -261,7 +306,11 @@ private fun SettingsCardRow(item: SettingsCardItem, hazeState: HazeState?) {
                 interactionSource = togglePress,
                 indication = null,
                 role = Role.Switch,
-                onValueChange = item.onCheckedChange,
+                onValueChange = { checked ->
+                    val callback = (latest() as? SettingsCardItem.Toggle)?.onCheckedChange
+                        ?: item.onCheckedChange
+                    callback(checked)
+                },
             )
         else Modifier
         is SettingsCardItem.Select -> Modifier.pressClickable(RectangleShape, shade = rowShade) {
@@ -330,6 +379,9 @@ private fun SettingsCardRow(item: SettingsCardItem, hazeState: HazeState?) {
                     menuDismissedAtMillis = SystemClock.uptimeMillis()
                     menuExpanded = false
                 },
+                onPick = { id ->
+                    ((latest() as? SettingsCardItem.Select)?.onPick ?: item.onPick)(id)
+                },
                 hazeState = hazeState,
             )
             // 自定义行由 CustomRow 渲染，走不到这里
@@ -342,12 +394,21 @@ private fun SettingsCardRow(item: SettingsCardItem, hazeState: HazeState?) {
 
 /** 自定义行渲染：可选前导槽、文字块与尾部槽同行居中（槽位为 null 时不渲染），[SettingsCardItem.Custom.footer] 画在行下、占满行宽；行高下限随 [minHeight] */
 @Composable
-private fun CustomRow(item: SettingsCardItem.Custom, minHeight: Dp) {
+private fun CustomRow(
+    item: SettingsCardItem.Custom,
+    minHeight: Dp,
+    latest: () -> SettingsCardItem,
+) {
     // 与标准行同款按压反馈；浅色白底行加色白提亮无感，改用微微压暗（同 SettingsCardRow）
     val rowShade = if (MaterialTheme.isDarkTheme) PressShade.Brighten else PressShade.Darken
-    val clickModifier = item.onClick?.let { onClick ->
-        Modifier.pressClickable(RectangleShape, shade = rowShade, onClick = onClick)
-    } ?: Modifier
+    val clickModifier = if (item.onClick != null) {
+        Modifier.pressClickable(RectangleShape, shade = rowShade) {
+            val callback = (latest() as? SettingsCardItem.Custom)?.onClick ?: item.onClick
+            callback()
+        }
+    } else {
+        Modifier
+    }
     // 纯展示行（无尾部控件、无点击）：弱化标题并让文字撑满整行；
     // 有前导槽不影响这个判定（作者头像行另有尾部箭头，仍按正常行渲染）
     val pureTextRow = item.trailing == null && item.onClick == null
@@ -386,7 +447,7 @@ private val CustomRowLeadingGap = 14.dp
 
 /** 滑块行渲染：label + 右上当前值同行，下方整宽滑条；内距同普通行（16/14），label↔滑条 14 复用行纵向内距节奏 */
 @Composable
-private fun SliderRow(item: SettingsCardItem.Slider) {
+private fun SliderRow(item: SettingsCardItem.Slider, latest: () -> SettingsCardItem) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -402,7 +463,11 @@ private fun SliderRow(item: SettingsCardItem.Slider) {
         Spacer(modifier = Modifier.height(14.dp))
         FreshSlider(
             value = item.value,
-            onValueChange = item.onValueChange,
+            onValueChange = { value ->
+                val callback = (latest() as? SettingsCardItem.Slider)?.onValueChange
+                    ?: item.onValueChange
+                callback(value)
+            },
             valueRange = item.valueRange,
             defaultValue = item.defaultValue,
             snapThreshold = item.snapThreshold,
@@ -417,7 +482,7 @@ private fun SliderRow(item: SettingsCardItem.Slider) {
  * 行距 14 复用行纵向内距节奏。
  */
 @Composable
-private fun SliderGroupRow(item: SettingsCardItem.SliderGroup) {
+private fun SliderGroupRow(item: SettingsCardItem.SliderGroup, latest: () -> SettingsCardItem) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -437,7 +502,11 @@ private fun SliderGroupRow(item: SettingsCardItem.SliderGroup) {
                 Spacer(modifier = Modifier.width(6.dp))
                 FreshSlider(
                     value = line.value,
-                    onValueChange = line.onValueChange,
+                    onValueChange = { value ->
+                        val callback = (latest() as? SettingsCardItem.SliderGroup)
+                            ?.lines?.getOrNull(index)?.onValueChange ?: line.onValueChange
+                        callback(value)
+                    },
                     valueRange = line.valueRange,
                     defaultValue = line.defaultValue,
                     snapThreshold = line.snapThreshold,
@@ -534,6 +603,7 @@ private fun SelectMenu(
     item: SettingsCardItem.Select,
     expanded: Boolean,
     onDismiss: () -> Unit,
+    onPick: (Int) -> Unit,
     hazeState: HazeState?,
 ) {
     val density = LocalDensity.current
@@ -558,7 +628,7 @@ private fun SelectMenu(
                             checked = id == item.selectedId,
                             onClick = {
                                 onDismiss()
-                                if (id != item.selectedId) rewriteGate.defer { item.onPick(id) }
+                                if (id != item.selectedId) rewriteGate.defer { onPick(id) }
                             },
                         )
                     },

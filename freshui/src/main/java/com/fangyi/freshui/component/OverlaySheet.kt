@@ -11,7 +11,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.fangyi.freshui.icon.FreshIcons
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.fangyi.freshui.component.clearFocusOnTap
@@ -409,10 +410,12 @@ fun OverlaySheet(
     val menuScrollSignal = remember { MenuScrollSignal() }
     // 滚动列的 ScrollState 交给宿主（对话浮层自动滚底等）；一次性回调，重组不重发。
     // lazy 内容模式没有 ScrollState，不回调（调用方改传 lazyState 自行持有列表状态）。
-    // key 用布尔而不是 lambda 实例：lazyContent 每次重组都是新 lambda，不能反复触发回调
+    // key 用布尔而不是 lambda 实例：lazyContent 每次重组都是新 lambda，不能反复触发回调；
+    // 回调本体走 rememberUpdatedState，收到最新实例但不作为 key
     val isLazyMode = lazyContent != null
-    LaunchedEffect(onScrollStateReady, isLazyMode) {
-        if (!isLazyMode) onScrollStateReady?.invoke(scrollState)
+    val currentOnScrollStateReady by rememberUpdatedState(onScrollStateReady)
+    LaunchedEffect(isLazyMode) {
+        if (!isLazyMode) currentOnScrollStateReady?.invoke(scrollState)
     }
     val density = LocalDensity.current
     // 距屏幕顶端 = 全 app 统一的稳定状态栏高度（见 ui.theme 的 ProvideStableWindowInsets：
@@ -421,9 +424,11 @@ fun OverlaySheet(
     val resolvedTopInset = if (topInset != Dp.Unspecified) topInset else LocalStatusBarHeight.current
     // 内容让位键盘：尾部余量取 IME **超出导航栏**的高度（导航区由下面的底部留白承担，
     // 不双计）。让位挂在滚动内容末尾而非容器上——容器的位置与高度因此不随键盘变化。
-    // 键盘收起时余量按 TailReserveMillis 缩回（rememberTailReservePx）：它只降低滚动上限，
-    // 停在底部的滚动值随之回落；「滚回弹起前的位置」是 ImeScrollTracker 另一条同拍动画
-    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    // 键盘收起时余量按 TailReserveMillis 缩回（rememberTailReserveState）：它只降低滚动上限，
+    // 停在底部的滚动值随之回落；「滚回弹起前的位置」是 ImeScrollTracker 另一条同拍动画。
+    // imeInsets 对象只在组合期取一次，逐帧变化的底部高度由 rememberTailReserveState 在
+    // snapshotFlow 里读取——IME 动画期间不触发本组件重组
+    val imeInsets = WindowInsets.ime
     // 键盘终值高度（动画期间不变）：只给「把输入框滚到键盘上方」的自动滚动当换算输入
     val imeTargetBottomPx = rememberImeTargetInsetPx()
     val navBottomPx = with(density) { LocalNavigationBarHeight.current.roundToPx() }
@@ -432,8 +437,8 @@ fun OverlaySheet(
         SheetImeBehavior.IgnoreIme -> false
     }
     // 键盘超出导航栏的高度：内容尾部要额外撑出来的余量（滚动范围不够时靠下的输入框滚不上来）
-    val tailReservePx = rememberTailReservePx(
-        target = (imeBottomPx - navBottomPx).coerceAtLeast(0),
+    val tailReserve = rememberTailReserveState(
+        target = { (imeInsets.getBottom(density) - navBottomPx).coerceAtLeast(0) },
         imeVisible = imeVisible,
         // 菜单弹层在场（含退场）期间暂缓回落：回落尾段让内容从「可滚」翻成「不可滚」，
         // rubberBandVerticalScroll 随之切换修饰符分支；菜单毛玻璃正活采样本内容列，
@@ -447,9 +452,9 @@ fun OverlaySheet(
     val bottomInsetDp = with(density) { navBottomPx.toDp() }
     // 滚动视口尺寸与位置：键盘让位与「输入框滚到键盘上方」的换算依据（滚动列被
     // fillMaxSize 撑满卡片，量它与量视口等价）。位置取滚动列自身在根坐标系里的 y——
-    // 滚动列自己的放置位置不随其内容滚动而变，是内容坐标系的稳定原点
-    var viewportHeightPx by remember { mutableIntStateOf(0) }
-    var viewportTopInRootPx by remember { mutableIntStateOf(0) }
+    // 滚动列自己的放置位置不随其内容滚动而变，是内容坐标系的稳定原点。
+    // 收进 State 对象：只在布局阶段写，宿主只在副作用 / 布局回调里读，不进组合
+    val viewport = remember { SheetViewportState() }
 
     // 点空白处收起（无涟漪）
     val scrimInteraction = remember { MutableInteractionSource() }
@@ -759,227 +764,227 @@ fun OverlaySheet(
                 // 且被 SheetShape 圆角裁剪收敛在卡内，边缘处看不出破绽。顶栏下拉关闭走的是
                 // draggable 手势、不属于本作用域的滚动容器，与 overscroll 互不干扰
                 ProvideOverscroll {
-                    BoxWithConstraints {
-                        // 滚动视口 = 这张卡片（滚动列被 fillMaxSize 撑满它）；键盘让位与
-                        // 「输入框滚到键盘上方」的换算都以它为准，量不了就没有依据
-                        viewportHeightPx = constraints.maxHeight
-                        Box {
-                            // 卡片背景层：铺满整张卡片（含顶栏盖住的区域），本层不裁剪；
-                            // 顶栏最后组合仍盖在其上，内容列的 12dp 页边距不作用于本层。
-                            // 同时下发卡片采样状态：背景层里的光场等装饰可挂同一 hazeSource，
-                            // 与滚动内容一起被玻璃 / 磨砂采到（AiChatOverlay 的思考光场）
-                            backgroundContent?.let { background ->
-                                CompositionLocalProvider(
-                                    LocalOverlayContentHazeState provides glassButtonHazeState,
-                                ) {
-                                    Box(modifier = Modifier.fillMaxSize()) {
-                                        background()
-                                    }
+                    Box {
+                        // 卡片背景层：铺满整张卡片（含顶栏盖住的区域），本层不裁剪；
+                        // 顶栏最后组合仍盖在其上，内容列的 12dp 页边距不作用于本层。
+                        // 同时下发卡片采样状态：背景层里的光场等装饰可挂同一 hazeSource，
+                        // 与滚动内容一起被玻璃 / 磨砂采到（AiChatOverlay 的思考光场）
+                        backgroundContent?.let { background ->
+                            CompositionLocalProvider(
+                                LocalOverlayContentHazeState provides glassButtonHazeState,
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    background()
                                 }
                             }
-                            // 采样源 / 视口量取 / 菜单滚动信号在两种滚动容器上完全同款：
-                            // 挂的是同一个节点身份（Haze 源不随列表实现变化），只有滚动实现不同。
-                            // hazeSource 喂顶栏磨砂（开关开启时）、上层弹窗背景模糊、钉底槽
-                            // 弹出菜单磨砂，以及顶栏两颗玻璃按钮——全 app 玻璃同一套采样输入。
-                            // hazeEnabled = false 的浮层整条链零 Haze 节点。
-                            // 视口位置是内容坐标系的稳定原点，两种容器都不随内容滚动而变。
-                            // 菜单滚动信号挂在滚动节点外侧：用户滚动内容列 → 打开中的弹层菜单收起（B5）
-                            val scrollSourceModifier = Modifier
-                                .fillMaxSize()
-                                .then(
-                                    if (hazeEnabled) {
-                                        Modifier.hazeSource(sheetHazeState)
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .onGloballyPositioned {
-                                    viewportTopInRootPx = it.positionInRoot().y.toInt()
-                                }
-                                .menuScrollDismiss(menuScrollSignal)
+                        }
+                        // 采样源 / 视口量取 / 菜单滚动信号在两种滚动容器上完全同款：
+                        // 挂的是同一个节点身份（Haze 源不随列表实现变化），只有滚动实现不同。
+                        // hazeSource 喂顶栏磨砂（开关开启时）、上层弹窗背景模糊、钉底槽
+                        // 弹出菜单磨砂，以及顶栏两颗玻璃按钮——全 app 玻璃同一套采样输入。
+                        // hazeEnabled = false 的浮层整条链零 Haze 节点。
+                        // 视口尺寸与位置在布局阶段量取（滚动列被 fillMaxSize 撑满卡片，
+                        // 量它与量视口等价），收进 SheetViewportState 供键盘让位换算读取。
+                        // 菜单滚动信号挂在滚动节点外侧：用户滚动内容列 → 打开中的弹层菜单收起（B5）
+                        val scrollSourceModifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (hazeEnabled) {
+                                    Modifier.hazeSource(sheetHazeState)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .onGloballyPositioned { coordinates ->
+                                viewport.topInRootPx = coordinates.positionInRoot().y.toInt()
+                                viewport.heightPx = coordinates.size.height
+                            }
+                            .menuScrollDismiss(menuScrollSignal)
 
-                            if (lazyContent != null) {
-                                // lazy 内容模式：整张卡片内只有这一个 LazyColumn 滚动容器
-                                //（不再叠任何 verticalScroll）。顶部留白/尾部余量折算成
-                                // contentPadding，滚动范围与列模式逐像素一致
-                                val lazyListState = lazyState ?: rememberLazyListState()
-                                LazyImeScrollHost(
-                                    enabled = imeBehavior == SheetImeBehavior.ContentScroll,
-                                    state = lazyListState,
-                                    viewportHeightPx = viewportHeightPx,
-                                    viewportTopInRootPx = viewportTopInRootPx,
-                                    // 终值而不是逐帧值：自动滚动的 effect 才不会每帧重启
-                                    imeTargetInsetPx = imeTargetBottomPx,
-                                    imeVisible = imeVisible,
-                                    // 列表顶部被顶栏盖住的高度：可见区从顶栏下缘开始
-                                    topInsetPx = with(density) { TopBarHeight.roundToPx() },
+                        if (lazyContent != null) {
+                            // lazy 内容模式：整张卡片内只有这一个 LazyColumn 滚动容器
+                            //（不再叠任何 verticalScroll）。顶部留白/尾部余量折算成
+                            // contentPadding，滚动范围与列模式逐像素一致
+                            val lazyListState = lazyState ?: rememberLazyListState()
+                            // 键盘余量在 LazyColumn 测量期经 calculateBottomPadding 读取：
+                            // 内距实例保持不变，逐帧余量变化只触发列表重测量、不重组浮层
+                            val contentPadding = remember(bottomInsetDp, density, tailReserve) {
+                                object : PaddingValues {
+                                    override fun calculateLeftPadding(
+                                        layoutDirection: LayoutDirection,
+                                    ): Dp = PageHorizontalSpacing
+
+                                    override fun calculateRightPadding(
+                                        layoutDirection: LayoutDirection,
+                                    ): Dp = PageHorizontalSpacing
+
+                                    override fun calculateTopPadding(): Dp = TopBarHeight
+
+                                    override fun calculateBottomPadding(): Dp =
+                                        bottomInsetDp + SheetBottomSlack +
+                                            with(density) { tailReserve.px.toDp() }
+                                }
+                            }
+                            LazyImeScrollHost(
+                                enabled = imeBehavior == SheetImeBehavior.ContentScroll,
+                                state = lazyListState,
+                                viewport = viewport,
+                                // 终值而不是逐帧值：自动滚动的 effect 才不会每帧重启
+                                imeTargetInsetPx = imeTargetBottomPx,
+                                imeVisible = imeVisible,
+                                // 列表顶部被顶栏盖住的高度：可见区从顶栏下缘开始
+                                topInsetPx = with(density) { TopBarHeight.roundToPx() },
+                            ) {
+                                CompositionLocalProvider(
+                                    LocalMenuScrollSignal provides menuScrollSignal,
                                 ) {
-                                    CompositionLocalProvider(
-                                        LocalMenuScrollSignal provides menuScrollSignal,
-                                    ) {
-                                        RubberBandLazyColumn(
-                                            modifier = scrollSourceModifier
-                                                // 点空白（卡片间隙/留白/尾部余量）取消聚焦收起键盘
-                                                .clearFocusOnTap(),
-                                            state = lazyListState,
-                                            // 内距实例记忆化：inset 与键盘余量不变时保持同一
-                                            // 实例，浮层重组不把整列内容判成留白变化而重排
-                                            contentPadding = remember(
-                                                bottomInsetDp,
-                                                tailReservePx,
-                                                density,
-                                            ) {
-                                                PaddingValues(
-                                                    start = PageHorizontalSpacing,
-                                                    end = PageHorizontalSpacing,
-                                                    top = TopBarHeight,
-                                                    bottom = bottomInsetDp + SheetBottomSlack +
-                                                        with(density) { tailReservePx.toDp() },
-                                                )
-                                            },
-                                            content = lazyContent,
-                                        )
-                                        // 内容覆盖槽：滚动容器之后、顶栏之前（同 Box 内），
-                                        // 且在 LazyImeScrollHost 的追踪作用域内——外置输入条
-                                        // 的 imeFieldTracking 由此接回键盘让位与收起回滚
-                                        //（钉顶条的位移随列表滚动变化，tracker 对它同样成立）
-                                        contentOverlay?.let { overlay ->
-                                            CompositionLocalProvider(
-                                                LocalOverlayContentHazeState provides glassButtonHazeState,
-                                            ) {
-                                                overlay()
-                                            }
+                                    RubberBandLazyColumn(
+                                        modifier = scrollSourceModifier
+                                            // 点空白（卡片间隙/留白/尾部余量）取消聚焦收起键盘
+                                            .clearFocusOnTap(),
+                                        state = lazyListState,
+                                        contentPadding = contentPadding,
+                                        content = lazyContent,
+                                    )
+                                    // 内容覆盖槽：滚动容器之后、顶栏之前（同 Box 内），
+                                    // 且在 LazyImeScrollHost 的追踪作用域内——外置输入条
+                                    // 的 imeFieldTracking 由此接回键盘让位与收起回滚
+                                    //（钉顶条的位移随列表滚动变化，tracker 对它同样成立）
+                                    contentOverlay?.let { overlay ->
+                                        CompositionLocalProvider(
+                                            LocalOverlayContentHazeState provides glassButtonHazeState,
+                                        ) {
+                                            overlay()
                                         }
                                     }
                                 }
-                            } else {
-                                Column(
-                                    modifier = scrollSourceModifier
-                                        // 橡皮筋增强版 verticalScroll：内容不足一屏（如课程详情等
-                                        // 短浮层）时也能拉出橡皮筋（ui.motion 的 rubberBandVerticalScroll）
-                                        .rubberBandVerticalScroll(scrollState)
-                                        // 点空白（卡片间隙/留白/尾部余量）取消聚焦收起键盘：
-                                        // SheetTextField / SheetTextArea 一族的通用宿主行为
-                                        .clearFocusOnTap()
-                                        // 横向边距 = 设置页同款页边距（PageHorizontalSpacing），卡片宽度与设置页一致
-                                        .padding(horizontal = PageHorizontalSpacing),
-                                ) {
-                                    // 为叠在上方的顶栏留位；滚动后内容进入顶栏区域，被遮罩淡出或磨砂模糊
-                                    Spacer(Modifier.height(TopBarHeight))
-                                    // 键盘弹起时把正在编辑的输入框滚到键盘上方、收起后把内容滚回原位。
-                                    // 不理会键盘的浮层（IgnoreIme）不接线：字段照旧只渲染
-                                    // 同时下发菜单滚动信号：内容里的弹层菜单在用户滚动时收起（B5）
-                                    CompositionLocalProvider(
-                                        LocalMenuScrollSignal provides menuScrollSignal,
-                                    ) {
-                                        SheetScrollHost(
-                                            enabled = imeBehavior == SheetImeBehavior.ContentScroll,
-                                            scrollState = scrollState,
-                                            viewportHeightPx = viewportHeightPx,
-                                            viewportTopInRootPx = viewportTopInRootPx,
-                                            // 终值而不是逐帧值：自动滚动的 effect 才不会每帧重启
-                                            imeTargetInsetPx = imeTargetBottomPx,
-                                            imeVisible = imeVisible,
-                                            // 滚动列顶部被顶栏盖住的高度：可见区从顶栏下缘开始，
-                                            // 高输入框的上缘对齐必须让开这一截（P3-1）
-                                            topInsetPx = with(density) { TopBarHeight.roundToPx() },
-                                            // 滚动列本体的接收者：这里正处在 Column 的接收者作用域里
-                                            scope = this,
-                                            content = content,
-                                        )
-                                    }
-                                    // 尾部余量 = 导航栏 + 可调滚动余量；键盘让位不在这里
-                                    Spacer(Modifier.height(bottomInsetDp + SheetBottomSlack))
-                                    // 键盘弹起时额外撑出的那一截（收起键盘按 TailReserveMillis
-                                    // 缩回）：在本浮层内容列内这是**唯一**一处键盘让位（AI 钉底槽
-                                    // 用 imePadding，BottomSelectSheet 自己算整卡抬升）。
-                                    // 缩回只减小滚动上限：停在底部的列表随之回落；其他滚动位置
-                                    // 由 ImeScrollTracker 的「滚回原位」同拍动画负责，不是不动
-                                    TailReserveSpacer(tailReservePx)
-                                }
                             }
-                            OverlaySheetTopBar(
-                                title = title,
-                                confirmLabel = confirmLabel,
-                                confirmEnabled = confirmEnabled,
-                                confirmIcon = confirmIcon,
-                                confirmIconSize = confirmIconSize,
-                                confirmContainerColor = confirmContainerColor,
-                                confirmContentColor = confirmContentColor,
-                                onConfirm = { if (!closeRequested && confirmEnabled) onConfirm() },
-                                rightAction = guardedRightAction,
-                                confirmAtEnd = confirmAtEnd,
-                                // hazeEnabled = false：本浮层无采样内容，顶栏退回渐变遮罩
-                                hazeState = if (hazeEnabled) sheetHazeState else null,
-                                buttonHazeState = glassButtonHazeState,
-                                dragModifier = topBarDragModifier,
-                                // 顶栏空白/标题也属于「卡片留白」：点击清焦收键盘
-                                //（与内容列的 clearFocusOnTap 一致；拖拽越过触摸阈值时
-                                // 点击检测自动取消，不影响下拉关闭）
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .clearFocusOnTap(),
-                            )
-                            // 钉底内容槽（可选）：渐变兜底让滚动内容从其下淡出，导航栏留白由 inset 吃掉。
-                            // bottomScrim = false 时容器退化为纯钉底定位：渐变/导航栏留白/12-24 内距
-                            // 整体由槽内容自理——钉底规格要随进出场动画整体移动时（编辑态底栏），
-                            // 调用方把这三样包进自己的动画层里，渐变才不会在动画之外常驻或断层
-                            bottomContent?.let { slot ->
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        // 钉底槽空白点击清焦只跟「容器自绘规格」走（bottomScrim）：
-                                        // bottomScrim = false 时槽的整块外部规格（含 AI 光场 headroom
-                                        // 这类透明留白）由调用方自持，这里不能再整块挂 clickable——
-                                        // 槽在 z 序上盖住滚动列，Compose 命中测试对重叠兄弟默认只把
-                                        // 事件派给最上层命中节点（不共享），从槽矩形内起手的手势到不了
-                                        // 消息列的 verticalScroll，表现为「上下滑动有时失效」。
-                                        // 空白点击清焦由背后内容列内置的 clearFocusOnTap 兜住。
-                                        .then(
-                                            if (bottomScrim) {
-                                                Modifier
-                                                    .clearFocusOnTap()
-                                                    .background(
-                                                        Brush.verticalGradient(
-                                                            listOf(
-                                                                MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                                                                MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
-                                                            ),
-                                                        ),
-                                                    )
-                                                    .windowInsetsPadding(LocalNavigationBarInsets.current)
-                                                    .padding(top = 12.dp, bottom = 24.dp)
-                                            } else {
-                                                Modifier
-                                            },
-                                        ),
+                        } else {
+                            Column(
+                                modifier = scrollSourceModifier
+                                    // 橡皮筋增强版 verticalScroll：内容不足一屏（如课程详情等
+                                    // 短浮层）时也能拉出橡皮筋（ui.motion 的 rubberBandVerticalScroll）
+                                    .rubberBandVerticalScroll(scrollState)
+                                    // 点空白（卡片间隙/留白/尾部余量）取消聚焦收起键盘：
+                                    // SheetTextField / SheetTextArea 一族的通用宿主行为
+                                    .clearFocusOnTap()
+                                    // 横向边距 = 设置页同款页边距（PageHorizontalSpacing），卡片宽度与设置页一致
+                                    .padding(horizontal = PageHorizontalSpacing),
+                            ) {
+                                // 为叠在上方的顶栏留位；滚动后内容进入顶栏区域，被遮罩淡出或磨砂模糊
+                                Spacer(Modifier.height(TopBarHeight))
+                                // 键盘弹起时把正在编辑的输入框滚到键盘上方、收起后把内容滚回原位。
+                                // 不理会键盘的浮层（IgnoreIme）不接线：字段照旧只渲染
+                                // 同时下发菜单滚动信号：内容里的弹层菜单在用户滚动时收起（B5）
+                                CompositionLocalProvider(
+                                    LocalMenuScrollSignal provides menuScrollSignal,
                                 ) {
-                                    // 钉底槽与顶栏共用同一采样源：槽内玻璃按钮（输入栏 / 发送球 /
-                                    // 地址栏）与槽内弹出菜单都读这一个状态，玻璃 / 磨砂各自门控
-                                    CompositionLocalProvider(
-                                        // 无 Haze 的浮层不给钉底槽下发状态：槽内玻璃与弹出菜单退化为实底
-                                        LocalOverlayBottomHazeState provides
-                                            if (hazeEnabled) sheetHazeState else null,
-                                        // 钉底槽里的弹层菜单（AI 附件菜单）同样接滚动即收起（B5）
-                                        LocalMenuScrollSignal provides menuScrollSignal,
-                                    ) {
-                                        slot()
-                                    }
+                                    SheetScrollHost(
+                                        enabled = imeBehavior == SheetImeBehavior.ContentScroll,
+                                        scrollState = scrollState,
+                                        viewport = viewport,
+                                        // 终值而不是逐帧值：自动滚动的 effect 才不会每帧重启
+                                        imeTargetInsetPx = imeTargetBottomPx,
+                                        imeVisible = imeVisible,
+                                        // 滚动列顶部被顶栏盖住的高度：可见区从顶栏下缘开始，
+                                        // 高输入框的上缘对齐必须让开这一截（P3-1）
+                                        topInsetPx = with(density) { TopBarHeight.roundToPx() },
+                                        // 滚动列本体的接收者：这里正处在 Column 的接收者作用域里
+                                        scope = this,
+                                        content = content,
+                                    )
                                 }
+                                // 尾部余量 = 导航栏 + 可调滚动余量；键盘让位不在这里
+                                Spacer(Modifier.height(bottomInsetDp + SheetBottomSlack))
+                                // 键盘弹起时额外撑出的那一截（收起键盘按 TailReserveMillis
+                                // 缩回）：在本浮层内容列内这是**唯一**一处键盘让位（AI 钉底槽
+                                // 用 imePadding，BottomSelectSheet 自己算整卡抬升）。
+                                // 缩回只减小滚动上限：停在底部的列表随之回落；其他滚动位置
+                                // 由 ImeScrollTracker 的「滚回原位」同拍动画负责，不是不动
+                                TailReserveSpacer(tailReserve)
                             }
-                            // 顶缘光束：把玻璃边光的观感搬到卡片顶边（见 effect 的
-                            // glassTopEdgeLight）——加色、光色由玻璃染纱向白混合、窄亮线 + 宽软晕，
-                            // 中心最亮、整条顶边都有光，两端沿 36dp 圆角的弧线散尽，读作「一束光
-                            // 打在浮层顶边上」。必须是本层最后一张卡片子层：顶栏顶段是不透明底色
-                            // （渐变遮罩 / 磨砂兜底），画在顶栏之下会被整段盖掉。空内容、
-                            // 无指针输入，不参与命中测试，压在顶栏胶囊之外的那一截也不挡点击。
+                        }
+                        OverlaySheetTopBar(
+                            title = title,
+                            confirmLabel = confirmLabel,
+                            confirmEnabled = confirmEnabled,
+                            confirmIcon = confirmIcon,
+                            confirmIconSize = confirmIconSize,
+                            confirmContainerColor = confirmContainerColor,
+                            confirmContentColor = confirmContentColor,
+                            onConfirm = { if (!closeRequested && confirmEnabled) onConfirm() },
+                            rightAction = guardedRightAction,
+                            confirmAtEnd = confirmAtEnd,
+                            // hazeEnabled = false：本浮层无采样内容，顶栏退回渐变遮罩
+                            hazeState = if (hazeEnabled) sheetHazeState else null,
+                            buttonHazeState = glassButtonHazeState,
+                            dragModifier = topBarDragModifier,
+                            // 顶栏空白/标题也属于「卡片留白」：点击清焦收键盘
+                            //（与内容列的 clearFocusOnTap 一致；拖拽越过触摸阈值时
+                            // 点击检测自动取消，不影响下拉关闭）
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .clearFocusOnTap(),
+                        )
+                        // 钉底内容槽（可选）：渐变兜底让滚动内容从其下淡出，导航栏留白由 inset 吃掉。
+                        // bottomScrim = false 时容器退化为纯钉底定位：渐变/导航栏留白/12-24 内距
+                        // 整体由槽内容自理——钉底规格要随进出场动画整体移动时（编辑态底栏），
+                        // 调用方把这三样包进自己的动画层里，渐变才不会在动画之外常驻或断层
+                        bottomContent?.let { slot ->
                             Box(
                                 modifier = Modifier
-                                    .matchParentSize()
-                                    .glassTopEdgeLight(shape = SheetShape),
-                            )
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    // 钉底槽空白点击清焦只跟「容器自绘规格」走（bottomScrim）：
+                                    // bottomScrim = false 时槽的整块外部规格（含 AI 光场 headroom
+                                    // 这类透明留白）由调用方自持，这里不能再整块挂 clickable——
+                                    // 槽在 z 序上盖住滚动列，Compose 命中测试对重叠兄弟默认只把
+                                    // 事件派给最上层命中节点（不共享），从槽矩形内起手的手势到不了
+                                    // 消息列的 verticalScroll，表现为「上下滑动有时失效」。
+                                    // 空白点击清焦由背后内容列内置的 clearFocusOnTap 兜住。
+                                    .then(
+                                        if (bottomScrim) {
+                                            Modifier
+                                                .clearFocusOnTap()
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        listOf(
+                                                            MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                                                            MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
+                                                        ),
+                                                    ),
+                                                )
+                                                .windowInsetsPadding(LocalNavigationBarInsets.current)
+                                                .padding(top = 12.dp, bottom = 24.dp)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                            ) {
+                                // 钉底槽与顶栏共用同一采样源：槽内玻璃按钮（输入栏 / 发送球 /
+                                // 地址栏）与槽内弹出菜单都读这一个状态，玻璃 / 磨砂各自门控
+                                CompositionLocalProvider(
+                                    // 无 Haze 的浮层不给钉底槽下发状态：槽内玻璃与弹出菜单退化为实底
+                                    LocalOverlayBottomHazeState provides
+                                        if (hazeEnabled) sheetHazeState else null,
+                                    // 钉底槽里的弹层菜单（AI 附件菜单）同样接滚动即收起（B5）
+                                    LocalMenuScrollSignal provides menuScrollSignal,
+                                ) {
+                                    slot()
+                                }
+                            }
                         }
+                        // 顶缘光束：把玻璃边光的观感搬到卡片顶边（见 effect 的
+                        // glassTopEdgeLight）——加色、光色由玻璃染纱向白混合、窄亮线 + 宽软晕，
+                        // 中心最亮、整条顶边都有光，两端沿 36dp 圆角的弧线散尽，读作「一束光
+                        // 打在浮层顶边上」。必须是本层最后一张卡片子层：顶栏顶段是不透明底色
+                        // （渐变遮罩 / 磨砂兜底），画在顶栏之下会被整段盖掉。空内容、
+                        // 无指针输入，不参与命中测试，压在顶栏胶囊之外的那一截也不挡点击。
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .glassTopEdgeLight(shape = SheetShape),
+                        )
                     }
                 }
             }

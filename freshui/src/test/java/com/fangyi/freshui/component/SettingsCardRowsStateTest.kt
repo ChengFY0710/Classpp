@@ -49,6 +49,42 @@ class SettingsCardRowsStateTest {
     }
 
     @Test
+    fun contentEqualsKeepsDisplaySnapshotButRefreshesLatestItem() {
+        val first = Item("A", payload = 1)
+        val state = stateOf(first)
+        val entry = state.rows[0]
+
+        // 展示内容等价：不写展示快照（不触发该行重组），但 latestItem 刷新供回调读取
+        val second = Item("A", payload = 1)
+        state.reconcile(listOf(second)) { _, _ -> true }
+        assertSame(first, entry.item)
+        assertSame(second, entry.latestItem)
+        assertSame(second, entry.latest())
+
+        // 展示内容变化：写回展示快照
+        val third = Item("A", payload = 2)
+        state.reconcile(listOf(third)) { old, new -> old.payload == new.payload }
+        assertSame(third, entry.item)
+        assertSame(third, entry.latestItem)
+    }
+
+    @Test
+    fun sizeChangeRefreshesLatestItemForKeptRowsOnly() {
+        val first = Item("A", payload = 1)
+        val state = stateOf(first)
+        val entry = state.rows[0]
+
+        val updated = Item("A", payload = 2)
+        val added = Item("B", payload = 3)
+        state.reconcile(listOf(updated, added)) { _, _ -> true }
+
+        assertSame(first, entry.item)
+        assertSame(updated, entry.latestItem)
+        assertEquals(3, state.rows[1].latestItem.payload)
+        assertSame(added, state.rows[1].item)
+    }
+
+    @Test
     fun appendedRowEntersPendingAtTail() {
         val state = stateOf(Item("A"), Item("B"))
         val keptA = state.rows[0]

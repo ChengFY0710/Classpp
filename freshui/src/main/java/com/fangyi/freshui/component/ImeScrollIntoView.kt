@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -23,12 +22,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.component.rememberImeVisible
@@ -172,13 +174,31 @@ private const val TailReserveMillis = 300
 /** 键盘弹起时把输入框带到让位位置的时长：与系统 IME 动画同量级，曲线与回落同族 */
 private const val ImeScrollMillis = TailReserveMillis
 
+/** 键盘让位尾部余量（px）的状态容器：只在布局 / 绘制阶段读取，IME 逐帧变化不触发整层重组。 */
+@Stable
+internal class TailReserveState {
+    var px by mutableIntStateOf(0)
+}
+
 /**
- * 内容尾部余量（px）：键盘弹起当帧就位成 [target]（滚动范围不够时靠下的输入框根本滚不到
+ * 滚动视口尺寸与位置：滚动列在布局阶段写入，消费方（[SheetScrollHost] / [LazyImeScrollHost]）
+ * 只在副作用 / 布局回调里读取——避免布局期写 State 后又在组合期读取导致整层重组。
+ */
+@Stable
+internal class SheetViewportState {
+    var heightPx by mutableIntStateOf(0)
+    var topInRootPx by mutableIntStateOf(0)
+}
+
+/**
+ * 内容尾部余量（px）：键盘弹起当帧就位成目标值（滚动范围不够时靠下的输入框根本滚不到
  * 键盘上方，光靠滚动定位拉不动）；键盘收起后按 [TailReserveMillis] 缩回 0。
  *
  * 弹起与收起拆成两个 effect：
- * - 弹起支的 key 带 [target]（键盘高度会晚一两拍才到终值，visible 期间逐帧跟到）；
- * - 收起支的 key **只有** [imeVisible]（+ [holdCollapse]）。键盘收起动画期间 [target]
+ * - 弹起支 key 只有 [imeVisible]，[target] 放在 `snapshotFlow` 里读——键盘高度会晚一两拍
+ *   才到终值、动画期间逐帧变化，读进组合会让整层每帧重组；收进协程里写 [TailReserveState]，
+ *   只有布局 / 绘制消费方按状态失效；
+ * - 收起支的 key 只有 [imeVisible]（+ [holdCollapse]）。键盘收起动画期间 [target]
  *   逐帧变小，若把它也当 key，回落动画会被每帧重启（每次都从当前值重新起一条回落曲线），
  *   键盘早已消失、卡片/余量却还在半空慢慢落——这就是「降落拖尾」的根因。
  *
@@ -191,36 +211,68 @@ private const val ImeScrollMillis = TailReserveMillis
  * 效果节点已不在场，结构改写安全。
  */
 @Composable
-internal fun rememberTailReservePx(
-    target: Int,
+internal fun rememberTailReserveState(
+    target: () -> Int,
     imeVisible: Boolean,
     holdCollapse: Boolean = false,
-): Int {
-    var reserve by remember { mutableIntStateOf(0) }
+): TailReserveState {
+    val state = remember { TailReserveState() }
+    // 回调走最新值：target 闭包可随组合更新，effect 不因它重启
+    val currentTarget by rememberUpdatedState(target)
     // 弹起：余量跟住键盘高度（逐帧到终值；直接赋值，不播动画）
-    LaunchedEffect(imeVisible, target) {
-        if (imeVisible) reserve = target
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) {
+            snapshotFlow { currentTarget() }.collect { value ->
+                if (state.px != value) state.px = value
+            }
+        }
     }
     // 收起：只由 imeVisible / holdCollapse 翻转触发一次，与 ImeScrollTracker 的
     // 「滚回原位」同拍；菜单在场期间挂起，卸载后再回落（见 [holdCollapse]）
     LaunchedEffect(imeVisible, holdCollapse) {
         if (!imeVisible && !holdCollapse) {
             animate(
-                initialValue = reserve.toFloat(),
+                initialValue = state.px.toFloat(),
                 targetValue = 0f,
                 animationSpec = tween(TailReserveMillis, easing = Motion.Standard),
-            ) { value, _ -> reserve = value.toInt() }
+            ) { value, _ -> state.px = value.toInt() }
         }
     }
-    return reserve
+    return state
 }
 
-/** 滚动内容末尾的余量空白：把 [rememberTailReservePx] 的过渡值画出来 */
+/** 滚动内容末尾的余量空白：把 [rememberTailReserveState] 的过渡值画出来（布局期读状态，不重组） */
 @Composable
-internal fun TailReserveSpacer(reservePx: Int) {
-    val density = LocalDensity.current
-    Spacer(Modifier.height(with(density) { reservePx.toDp() }))
+internal fun TailReserveSpacer(reserve: TailReserveState) {
+    Spacer(
+        Modifier.layout { measurable, constraints ->
+            val heightPx = reserve.px.coerceAtLeast(0)
+            val placeable = measurable.measure(Constraints.fixed(0, heightPx))
+            layout(0, heightPx) { placeable.place(0, 0) }
+        },
+    )
 }
+
+/**
+ * 把尾部余量作为布局期底部内距（BottomSelectSheet 整卡键盘让位用）：
+ * 只在测量阶段读 [TailReserveState]，IME 逐帧变化只触发重布局、不触发重组。
+ */
+internal fun Modifier.tailReserveBottomPadding(reserve: TailReserveState): Modifier =
+    layout { measurable, constraints ->
+        val bottom = reserve.px.coerceAtLeast(0)
+        val minHeight = (constraints.minHeight - bottom).coerceAtLeast(0)
+        val maxHeight = if (constraints.maxHeight == Constraints.Infinity) {
+            Constraints.Infinity
+        } else {
+            (constraints.maxHeight - bottom).coerceAtLeast(minHeight)
+        }
+        val placeable = measurable.measure(
+            constraints.copy(minHeight = minHeight, maxHeight = maxHeight),
+        )
+        val width = placeable.width.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = (placeable.height + bottom).coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(width, height) { placeable.place(0, 0) }
+    }
 
 /**
  * 把滚动列的内容（[content]）交给键盘让位能力渲染：参与时套上 [ImeScrollTracker]，
@@ -233,8 +285,7 @@ internal fun TailReserveSpacer(reservePx: Int) {
 internal fun SheetScrollHost(
     enabled: Boolean,
     scrollState: ScrollState,
-    viewportHeightPx: Int,
-    viewportTopInRootPx: Int,
+    viewport: SheetViewportState,
     imeTargetInsetPx: Int,
     imeVisible: Boolean,
     topInsetPx: Int = 0,
@@ -244,8 +295,7 @@ internal fun SheetScrollHost(
     if (enabled) {
         ImeScrollTracker(
             scrollState = scrollState,
-            viewportHeightPx = viewportHeightPx,
-            viewportTopInRootPx = viewportTopInRootPx,
+            viewport = viewport,
             imeTargetInsetPx = imeTargetInsetPx,
             imeVisible = imeVisible,
             topInsetPx = topInsetPx,
@@ -272,8 +322,7 @@ internal fun SheetScrollHost(
  * `enabled = false` 时原样渲染、不下发任何组合本地（`imeFieldTracking` 自动空转）。
  *
  * @param state lazy 列表状态（与 LazyColumn 使用的是同一个实例）
- * @param viewportHeightPx 滚动视口高度（卡片高度，与列模式同源）
- * @param viewportTopInRootPx 滚动容器在根坐标系里的 y（内容坐标系的稳定原点）
+ * @param viewport 滚动视口尺寸与位置（卡片内滚动列的布局期量取，读取不进组合）
  * @param imeTargetInsetPx 键盘终值高度（`imeAnimationTarget`，动画期间不变）
  * @param imeVisible 键盘是否可见
  * @param topInsetPx 视口顶端被顶栏盖住的高度（px）
@@ -282,8 +331,7 @@ internal fun SheetScrollHost(
 internal fun LazyImeScrollHost(
     enabled: Boolean,
     state: LazyListState,
-    viewportHeightPx: Int,
-    viewportTopInRootPx: Int,
+    viewport: SheetViewportState,
     imeTargetInsetPx: Int,
     imeVisible: Boolean,
     topInsetPx: Int = 0,
@@ -303,7 +351,6 @@ internal fun LazyImeScrollHost(
     var imeSessionTracked by remember { mutableStateOf(false) }
     // 菜单类弹层在输入中打开时可以登记「这次收起不回滚」（见 [ImeRestoreGate]）
     val restoreGate = remember { ImeRestoreGate() }
-    val viewportTopInRootPxState = rememberUpdatedState(viewportTopInRootPx)
     val imeVisibleState = rememberUpdatedState(imeVisible)
 
     val reporting = remember {
@@ -311,7 +358,7 @@ internal fun LazyImeScrollHost(
             reportBounds = { coords ->
                 if (coords.isAttached) {
                     if (imeVisibleState.value && !imeSessionTracked) imeSessionTracked = true
-                    val top = coords.positionInRoot().y - viewportTopInRootPxState.value
+                    val top = coords.positionInRoot().y - viewport.topInRootPx
                     val next = FocusedField(
                         topPx = top.toInt(),
                         bottomPx = (top + coords.size.height).toInt(),
@@ -332,7 +379,7 @@ internal fun LazyImeScrollHost(
     }
 
     // 键盘收起：撤销本次会话里 IME 造成的位移。
-    // 时长/曲线与尾部余量回落（rememberTailReservePx）一致：余量缩小就是滚动上限收紧，
+    // 时长/曲线与尾部余量回落（rememberTailReserveState）一致：余量缩小就是滚动上限收紧，
     // 同拍时每一帧的目标都在上限内，画面连续
     LaunchedEffect(imeVisible) {
         if (!imeVisible) {
@@ -357,7 +404,7 @@ internal fun LazyImeScrollHost(
         val delta = imeScrollDelta(
             fieldTopPx = focused.topPx,
             fieldBottomPx = focused.bottomPx,
-            viewportPx = viewportHeightPx,
+            viewportPx = viewport.heightPx,
             imeInsetPx = imeTargetInsetPx,
             marginPx = with(density) { ImeFieldTopMargin.roundToPx() },
             gapPx = with(density) { ImeFieldGapAboveKeyboard.roundToPx() },
@@ -384,7 +431,7 @@ internal fun LazyImeScrollHost(
  * 键盘弹起/收起时把正在编辑的输入框滚到键盘上方、把内容滚回原位。
  *
  * 挂在与滚动视口同尺寸的位置（滚动列被 `fillMaxSize` 撑满浮层卡片，量它等价于量视口），
- * 且必须在 `BoxWithConstraints` 之内——视口高度是这整套换算的全部依据。
+ * 视口尺寸与位置由 OverlaySheet 收进 [SheetViewportState] 下传——是这整套换算的全部依据。
  *
  * 三件事：
  * 1. **输入框滚到键盘上方**：键盘弹起、或弹着键盘换到另一个输入框时，把正在编辑的输入框
@@ -393,11 +440,10 @@ internal fun LazyImeScrollHost(
  * 2. **内容滚回原位**：弹起前记下滚动位置，键盘收起时用**与尾部余量回落同一时长、同一曲线**
  *    的动画滚回去（见下方注释：两者必须同拍，否则滚动值会被逐帧收缩的滚动上限钳着走）；
  * 3. **坐标系**：字段报的是 `positionInRoot`，布局阶段已把滚动量落在子节点的放置位置上，
- *    故减去滚动列自身在根里的位置（[viewportTopInRootPx]，滚动列自己的放置位置不随其内容
+ *    故减去滚动列自身在根里的位置（[SheetViewportState.topInRootPx]，滚动列自己的放置位置不随其内容
  *    滚动而变）即得「输入框离视口顶端的距离」。
  *
- * @param viewportHeightPx 滚动视口高度（px）
- * @param viewportTopInRootPx 滚动列上缘在根坐标系里的 y（px）
+ * @param viewport 滚动视口尺寸与位置（卡片内滚动列的布局期量取，读取不进组合）
  * @param imeTargetInsetPx 键盘的**终值**高度（px，取 `imeAnimationTarget`）：滚动定位时用
  *   它算可见区下缘。不能传逐帧变化的 `ime`——那会让自动滚动的 effect 每帧重启
  * @param topInsetPx 滚动列顶部被顶栏盖住的高度（px，OverlaySheet 传 `TopBarHeight`）：
@@ -406,8 +452,7 @@ internal fun LazyImeScrollHost(
 @Composable
 internal fun ImeScrollTracker(
     scrollState: ScrollState,
-    viewportHeightPx: Int,
-    viewportTopInRootPx: Int,
+    viewport: SheetViewportState,
     imeTargetInsetPx: Int,
     imeVisible: Boolean,
     topInsetPx: Int = 0,
@@ -427,9 +472,7 @@ internal fun ImeScrollTracker(
     var imeSessionTracked by remember { mutableStateOf(false) }
     // 菜单类弹层在输入中打开时可以登记「这次收起不回滚」（见 [ImeRestoreGate]）
     val restoreGate = remember { ImeRestoreGate() }
-    // 滚动列上缘在根坐标系里的 y：被位置回报经由闭包读取，故包成 State（换值要能读到新值）
-    val viewportTopInRootPxState = rememberUpdatedState(viewportTopInRootPx)
-    // 焦点/位置回报回调里判断「此刻键盘是否在场」，同样要读最新值
+    // 焦点/位置回报回调里判断「此刻键盘是否在场」，要读最新值
     val imeVisibleState = rememberUpdatedState(imeVisible)
 
     val reporting = remember {
@@ -438,7 +481,7 @@ internal fun ImeScrollTracker(
                 if (coords.isAttached) {
                     // 键盘在场时回报过位置 = 本次会话确实在内容列里编辑，收起才需要滚回原位
                     if (imeVisibleState.value && !imeSessionTracked) imeSessionTracked = true
-                    val top = coords.positionInRoot().y - viewportTopInRootPxState.value
+                    val top = coords.positionInRoot().y - viewport.topInRootPx
                     val next = FocusedField(
                         topPx = top.toInt(),
                         bottomPx = (top + coords.size.height).toInt(),
@@ -460,7 +503,7 @@ internal fun ImeScrollTracker(
     }
 
     // 键盘收起：内容滚回弹起前的位置。
-    // 时长与曲线必须与尾部余量的回落（OverlaySheet 的 rememberTailReservePx）一致：
+    // 时长与曲线必须与尾部余量的回落（OverlaySheet 的 rememberTailReserveState）一致：
     // 余量缩小就是滚动上限往下压，同步钳制当前滚动值；同拍时动画目标每一帧都在上限内，
     // 画面连续。不同拍就会被钳着走，看起来一顿一顿。
     LaunchedEffect(imeVisible) {
@@ -497,7 +540,7 @@ internal fun ImeScrollTracker(
         val delta = targetScrollForIme(
             fieldTopPx = focused.topPx,
             fieldBottomPx = focused.bottomPx,
-            viewportPx = viewportHeightPx,
+            viewportPx = viewport.heightPx,
             imeInsetPx = imeTargetInsetPx,
             marginPx = with(density) { ImeFieldTopMargin.roundToPx() },
             gapPx = with(density) { ImeFieldGapAboveKeyboard.roundToPx() },

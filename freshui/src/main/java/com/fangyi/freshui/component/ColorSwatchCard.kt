@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -92,6 +95,29 @@ fun ColorSwatchCard(
             // 末行靠左排也用它，末行与整行的球距一致
             val rowGap = if (perRow > 1) (maxWidth - CellSize * perRow) / (perRow - 1).toFloat() else 0.dp
             val totalCount = colors.size + if (extraSwatch != null) 1 else 0
+            // 逐球状态上提到行循环之外并按 index 设 key：每行球数随宽度变化时色球会在
+            // 不同行之间挪位，状态若挂在行内会随父级变化丢失；上提后按压源 / 长按锚点 /
+            // 选中环动画跨重排保留，不因换列闪断或串位
+            val pressSources = remember(totalCount) {
+                arrayOfNulls<MutableInteractionSource>(totalCount)
+            }
+            val boundsList = remember(totalCount) {
+                arrayOfNulls<MutableState<Rect>>(totalCount)
+            }
+            val ringAlphas = remember(totalCount) {
+                arrayOfNulls<State<Float>>(totalCount)
+            }
+            for (index in 0 until totalCount) {
+                key(index) {
+                    pressSources[index] = remember { MutableInteractionSource() }
+                    boundsList[index] = remember { mutableStateOf(Rect.Zero) }
+                    ringAlphas[index] = animateFloatAsState(
+                        targetValue = if (index == selectedIndex) 1f else 0f,
+                        animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
+                        label = "colorSwatchRing",
+                    )
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
                 (0 until totalCount).chunked(perRow).forEach { rowIndices ->
                     Row(
@@ -103,77 +129,75 @@ fun ColorSwatchCard(
                         },
                     ) {
                         rowIndices.forEach { index ->
-                            val selected = index == selectedIndex
-                            // 长按菜单按「被长按球」锚定：逐球记录窗口坐标；按压反馈手动配对
-                            // （长按要 combinedClickable，pressSelectable 只接单击）
-                            val supportsLongPress =
-                                onLongSelect != null && (longSelectable?.invoke(index) ?: true)
-                            val press = remember { MutableInteractionSource() }
-                            val bounds = remember { mutableStateOf(Rect.Zero) }
-                            // 选中环透明度：选中渐现、取消渐隐（环始终在场，宽 2.5dp 恒定、只动 alpha）
-                            val ringAlpha by animateFloatAsState(
-                                targetValue = if (selected) 1f else 0f,
-                                animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
-                                label = "colorSwatchRing",
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(CellSize)
-                                    // 按压反馈在 clip 之前：缩放不被圆形裁掉，提亮范围与 CircleShape 对齐
-                                    .then(
-                                        if (supportsLongPress && onLongSelect != null) {
-                                            Modifier
-                                                .onGloballyPositioned {
-                                                    bounds.value = it.boundsInWindow()
+                            key(index) {
+                                val selected = index == selectedIndex
+                                // 长按菜单按「被长按球」锚定：逐球记录窗口坐标；按压反馈手动配对
+                                // （长按要 combinedClickable，pressSelectable 只接单击）
+                                val supportsLongPress =
+                                    onLongSelect != null && (longSelectable?.invoke(index) ?: true)
+                                val press = pressSources[index]!!
+                                val bounds = boundsList[index]!!
+                                // 选中环透明度：选中渐现、取消渐隐（环始终在场，宽 2.5dp 恒定、只动 alpha）
+                                val ringAlpha by ringAlphas[index]!!
+                                Box(
+                                    modifier = Modifier
+                                        .size(CellSize)
+                                        // 按压反馈在 clip 之前：缩放不被圆形裁掉，提亮范围与 CircleShape 对齐
+                                        .then(
+                                            if (supportsLongPress && onLongSelect != null) {
+                                                Modifier
+                                                    .onGloballyPositioned {
+                                                        bounds.value = it.boundsInWindow()
+                                                    }
+                                                    .pressFeedback(press, CircleShape)
+                                                    .combinedClickable(
+                                                        interactionSource = press,
+                                                        indication = null,
+                                                        role = Role.RadioButton,
+                                                        onClick = { onSelect(index) },
+                                                        onLongClick = {
+                                                            onLongSelect(index, bounds.value)
+                                                        },
+                                                    )
+                                                    // 选中语义：长按路径走 combinedClickable，补上 selectable 同款语义
+                                                    .semantics { this.selected = selected }
+                                            } else {
+                                                Modifier.pressSelectable(
+                                                    selected = selected,
+                                                    shape = CircleShape,
+                                                ) {
+                                                    onSelect(index)
                                                 }
-                                                .pressFeedback(press, CircleShape)
-                                                .combinedClickable(
-                                                    interactionSource = press,
-                                                    indication = null,
-                                                    role = Role.RadioButton,
-                                                    onClick = { onSelect(index) },
-                                                    onLongClick = {
-                                                        onLongSelect(index, bounds.value)
-                                                    },
-                                                )
-                                                // 选中语义：长按路径走 combinedClickable，补上 selectable 同款语义
-                                                .semantics { this.selected = selected }
-                                        } else {
-                                            Modifier.pressSelectable(
-                                                selected = selected,
-                                                shape = CircleShape,
-                                            ) {
-                                                onSelect(index)
-                                            }
-                                        },
-                                    )
-                                    .clip(CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                // 色球恒 36dp 居中：选中/未选中同一布局，切换时零位移；
-                                // 末位自定义入口同尺寸，内容由宿主填充
-                                Box(
-                                    modifier = Modifier
-                                        .size(BallSize)
-                                        .clip(CircleShape),
-                                ) {
-                                    if (index < colors.size) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(colors[index]),
+                                            },
                                         )
-                                    } else {
-                                        extraSwatch?.invoke()
+                                        .clip(CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    // 色球恒 36dp 居中：选中/未选中同一布局，切换时零位移；
+                                    // 末位自定义入口同尺寸，内容由宿主填充
+                                    Box(
+                                        modifier = Modifier
+                                            .size(BallSize)
+                                            .clip(CircleShape),
+                                    ) {
+                                        if (index < colors.size) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(colors[index]),
+                                            )
+                                        } else {
+                                            extraSwatch?.invoke()
+                                        }
                                     }
+                                    // 外圈主题色环：46dp 描边内缩绘制，环内缘与球缘之间留 RingGap 白缝
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer { alpha = ringAlpha }
+                                            .border(RingWidth, MaterialTheme.colorScheme.primary, CircleShape),
+                                    )
                                 }
-                                // 外圈主题色环：46dp 描边内缩绘制，环内缘与球缘之间留 RingGap 白缝
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer { alpha = ringAlpha }
-                                        .border(RingWidth, MaterialTheme.colorScheme.primary, CircleShape),
-                                )
                             }
                         }
                     }

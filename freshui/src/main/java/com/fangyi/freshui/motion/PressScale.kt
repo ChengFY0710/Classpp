@@ -17,16 +17,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -101,7 +95,6 @@ fun Modifier.pressScale(
     val driver = remember(scope, holdOutsideBounds) {
         PressScaleDriver(scope, holdOutsideBounds)
     }
-    val layoutDirection = LocalLayoutDirection.current
     // 事件收集协程的 key 不含 pressedScale：参数变化不重启收集，读取最新值走
     // rememberUpdatedState（否则按压放大被首次组合时的闭包冻结）
     val currentPressedScale by rememberUpdatedState(pressedScale)
@@ -170,28 +163,9 @@ fun Modifier.pressScale(
         // 明暗层画在内容之上、只落在组件轮廓内，轮廓之外（投影所在区域）不沾边：
         // Brighten = 加色白把底色和图文一起抬亮（深色/彩色底）；
         // Darken = 低透明度黑 SrcOver（视觉上即乘法压暗），白底浅色模式下的替代。
-        // 画在 graphicsLayer 内侧，随缩放一起变换，始终贴合变形后的轮廓
-        .drawWithContent {
-            drawContent()
-            val p = driver.brighten.value
-            if (p > BrightnessThreshold) {
-                val outline = shape.createOutline(size, layoutDirection, this@drawWithContent)
-                val path = Path().apply { addOutline(outline) }
-                when (shade) {
-                    PressShade.Brighten -> drawPath(
-                        path = path,
-                        color = Color.White,
-                        alpha = BrightnessLift * p,
-                        blendMode = BlendMode.Plus,
-                    )
-                    PressShade.Darken -> drawPath(
-                        path = path,
-                        color = Color.Black,
-                        alpha = DarkenShade * p,
-                    )
-                }
-            }
-        }
+        // 画在 graphicsLayer 内侧，随缩放一起变换，始终贴合变形后的轮廓；
+        // 轮廓 Path 由 pressHighlight 的 drawWithCache 缓存
+        .pressHighlight(shape, shade) { driver.brighten.value }
 }
 
 /**
@@ -355,12 +329,3 @@ private const val DefaultPressedScale = 1.15f
  *  0.65 约 7%），刚度管快慢；规格源自官方 DampedDragAnimation 按压段（0.6/0.7） */
 private val ScaleXSpec = spring(0.5f, 250f, 0.001f)
 private val ScaleYSpec = spring(0.65f, 250f, 0.001f)
-
-/** 提亮幅度（加色白的峰值透明度）：同 pressFeedback（白底组件无法更亮，反馈由缩放承担） */
-private const val BrightnessLift = 0.15f
-
-/** 低于该进度不再绘制提亮：弹簧收尾是渐近的，防止停在极小值上每帧空画 */
-private const val BrightnessThreshold = 0.004f
-
-/** 压暗幅度（黑罩峰值透明度）：同 pressFeedback，微微压暗、白底明显降一档 */
-private const val DarkenShade = 0.06f

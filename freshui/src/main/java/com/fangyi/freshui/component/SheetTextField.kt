@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -194,7 +195,12 @@ fun SheetTextFieldGroup(
         // 单行时把 60dp 下限多出的高度上下均摊，内容位置与旧单卡居中逐像素一致；多行无余量时不生效
         verticalArrangement = Arrangement.Center,
     ) {
-        fields.forEach { item -> SheetTextFieldRow(item) }
+        fields.forEach { item ->
+            // 按 label 设 key：多行表单增删字段时，各行的焦点 / 按压源状态随字段走、不串位
+            key(item.label) {
+                SheetTextFieldRow(item)
+            }
+        }
     }
 }
 

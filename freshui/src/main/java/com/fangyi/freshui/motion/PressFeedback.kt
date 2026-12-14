@@ -11,14 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -108,7 +107,6 @@ fun Modifier.pressFeedback(
             }
         }
     }
-    val layoutDirection = LocalLayoutDirection.current
     return this
         // 只做缩放变换：变换本身不触发合成层，子树投影不受影响
         .graphicsLayer {
@@ -119,27 +117,40 @@ fun Modifier.pressFeedback(
         // 明暗层画在内容之上、且只落在组件轮廓内，轮廓之外（投影所在区域）不沾边：
         // Brighten = 加色白把底色和图文一起抬亮（深色/彩色底）；
         // Darken = 低透明度黑 SrcOver（视觉上即乘法压暗），白底浅色模式下提亮无感的替代
-        .drawWithContent {
-            drawContent()
-            val p = progress.value
-            if (p > BrightnessThreshold) {
-                val outline = shape.createOutline(size, layoutDirection, this@drawWithContent)
-                val path = Path().apply { addOutline(outline) }
-                when (shade) {
-                    PressShade.Brighten -> drawPath(
-                        path = path,
-                        color = Color.White,
-                        alpha = BrightnessLift * p,
-                        blendMode = BlendMode.Plus,
-                    )
-                    PressShade.Darken -> drawPath(
-                        path = path,
-                        color = Color.Black,
-                        alpha = DarkenShade * p,
-                    )
-                }
+        .pressHighlight(shape, shade) { progress.value }
+}
+
+/**
+ * 按压明暗层（pressFeedback 与 pressScale 共用）：沿 [shape] 轮廓叠一层加色白提亮或
+ * 低透明度黑压暗。`drawWithCache` 按当前尺寸 / 布局方向 / 形状缓存轮廓 Path，
+ * 按压动画每帧只改透明度、不重建 Path；[progress] 只在绘制阶段读取，不进组合。
+ */
+internal fun Modifier.pressHighlight(
+    shape: Shape,
+    shade: PressShade,
+    progress: () -> Float,
+): Modifier = drawWithCache {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val path = Path().apply { addOutline(outline) }
+    onDrawWithContent {
+        drawContent()
+        val p = progress()
+        if (p > BrightnessThreshold) {
+            when (shade) {
+                PressShade.Brighten -> drawPath(
+                    path = path,
+                    color = Color.White,
+                    alpha = BrightnessLift * p,
+                    blendMode = BlendMode.Plus,
+                )
+                PressShade.Darken -> drawPath(
+                    path = path,
+                    color = Color.Black,
+                    alpha = DarkenShade * p,
+                )
             }
         }
+    }
 }
 
 /** 默认按压放大倍率：中小控件够用；大卡片可传更小值、小图标钮可传更大值。 */

@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -355,18 +356,20 @@ fun TagChoosingCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     collapsingTags.forEach { tag ->
-                        TagCapsule(
-                            item = tag,
-                            selected = tag.name in selectedNames,
-                            onClick = { toggleSelection(tag.name) },
-                            // 长按记录待删标签与其窗口坐标并翻开可见（锚点保留到退场播完再清）
-                            onLongClick = { anchor ->
-                                deleteTarget = DeleteTarget(tag.name, anchor)
-                                deleteVisible = true
-                            },
-                            // 折叠播放中的是删除前快照：胶囊不可交互，避免给已删标签恢复选中
-                            enabled = userTags.isNotEmpty(),
-                        )
+                        key(tag.name) {
+                            TagCapsule(
+                                item = tag,
+                                selected = tag.name in selectedNames,
+                                onClick = { toggleSelection(tag.name) },
+                                // 长按记录待删标签与其窗口坐标并翻开可见（锚点保留到退场播完再清）
+                                onLongClick = { anchor ->
+                                    deleteTarget = DeleteTarget(tag.name, anchor)
+                                    deleteVisible = true
+                                },
+                                // 折叠播放中的是删除前快照：胶囊不可交互，避免给已删标签恢复选中
+                                enabled = userTags.isNotEmpty(),
+                            )
+                        }
                     }
                 }
             }
@@ -429,11 +432,13 @@ fun TagChoosingCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         courseTags.forEach { tag ->
-                            TagCapsule(
-                                item = tag,
-                                selected = tag.name in selectedNames,
-                                onClick = { toggleSelection(tag.name) },
-                            )
+                            key(tag.name) {
+                                TagCapsule(
+                                    item = tag,
+                                    selected = tag.name in selectedNames,
+                                    onClick = { toggleSelection(tag.name) },
+                                )
+                            }
                         }
                     }
                 }

@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -112,26 +113,30 @@ fun SelectCard(
         Layout(
             content = {
                 options.forEachIndexed { index, label ->
-                    SelectCardRow(
-                        label = label,
-                        selected = index in selectedIndices,
-                        role = if (multiSelect) Role.Checkbox else Role.RadioButton,
-                        onClick = {
-                            val next = when {
-                                // 多选：点击项在集合中切换；单选：已选项不变，未选项替换旧选
-                                multiSelect ->
-                                    if (index in selectedIndices) selectedIndices - index
-                                    else selectedIndices + index
-                                index in selectedIndices -> selectedIndices
-                                else -> setOf(index)
-                            }
-                            if (next != selectedIndices) onSelectionChange(next)
-                        },
-                        // 未启用长按菜单时传 null：行保持 pressSelectable 路径
-                        onLongPress = longPressMenuItems?.let {
-                            { anchor -> showLongPressMenu(index, anchor) }
-                        },
-                    )
+                    // 按 index 设 key：选中/动画状态与 selectedIndices 的下标身份一致，
+                    // 列表增删时按压源与动画不会错配到别的选项上
+                    key(index) {
+                        SelectCardRow(
+                            label = label,
+                            selected = index in selectedIndices,
+                            role = if (multiSelect) Role.Checkbox else Role.RadioButton,
+                            onClick = {
+                                val next = when {
+                                    // 多选：点击项在集合中切换；单选：已选项不变，未选项替换旧选
+                                    multiSelect ->
+                                        if (index in selectedIndices) selectedIndices - index
+                                        else selectedIndices + index
+                                    index in selectedIndices -> selectedIndices
+                                    else -> setOf(index)
+                                }
+                                if (next != selectedIndices) onSelectionChange(next)
+                            },
+                            // 未启用长按菜单时传 null：行保持 pressSelectable 路径
+                            onLongPress = longPressMenuItems?.let {
+                                { anchor -> showLongPressMenu(index, anchor) }
+                            },
+                        )
+                    }
                 }
             },
             modifier = modifier

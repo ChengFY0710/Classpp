@@ -98,12 +98,18 @@ fun SettingsCardwithIcon(
     SettingsCardRows(
         items = items,
         labelOf = { it.label },
+        contentEquals = { old, new ->
+            old.icon == new.icon && old.label == new.label &&
+                old.description == new.description && old.value == new.value &&
+                old.trailingIcon == new.trailingIcon &&
+                (old.onLongClick == null) == (new.onLongClick == null)
+        },
         modifier = modifier,
         rowSpacing = rowSpacing,
         rowMinHeight = rowMinHeight,
         contentVerticalPadding = contentVerticalPadding,
-    ) { item ->
-        SettingsCardwithIconRow(item)
+    ) { item, latest ->
+        SettingsCardwithIconRow(item, latest)
     }
 }
 
@@ -114,10 +120,14 @@ fun SettingsCardwithIcon(
  * 未传 [SettingsCardwithIconItem.onLongClick] 时走单一点击的 [pressClickable]（既有行为不变）；
  * 传入时改用 [pressFeedback] + [combinedClickable] 手动配对，并在 [onGloballyPositioned] 里
  * 记录行窗口坐标，作为长按上下文菜单的锚点（同 DayImageGrid 的图片长按菜单）。
+ * 点击 / 长按回调经 [latest] 读最新条目（展示字段仍用当前快照 [item]）。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SettingsCardwithIconRow(item: SettingsCardwithIconItem) {
+private fun SettingsCardwithIconRow(
+    item: SettingsCardwithIconItem,
+    latest: () -> SettingsCardwithIconItem,
+) {
     // 浅色模式下白底行加色白提亮无感（白色无法更亮），改用微微压暗表达按压；深色模式仍提亮
     val rowShade = if (MaterialTheme.isDarkTheme) PressShade.Brighten else PressShade.Darken
     val longClick = item.onLongClick
@@ -130,11 +140,17 @@ private fun SettingsCardwithIconRow(item: SettingsCardwithIconItem) {
             .combinedClickable(
                 interactionSource = press,
                 indication = null,
-                onClick = item.onClick,
-                onLongClick = { longClick(bounds.value) },
+                onClick = { latest().onClick() },
+                onLongClick = {
+                    val callback: ((Rect) -> Unit)? =
+                        latest().onLongClick ?: item.onLongClick
+                    callback?.invoke(bounds.value)
+                },
             )
     } else {
-        Modifier.pressClickable(RectangleShape, shade = rowShade, onClick = item.onClick)
+        Modifier.pressClickable(RectangleShape, shade = rowShade) {
+            latest().onClick()
+        }
     }
     Row(
         modifier = Modifier
