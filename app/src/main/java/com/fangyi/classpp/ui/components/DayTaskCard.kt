@@ -108,9 +108,9 @@ internal sealed interface DayTask {
         val onClick: (() -> Unit)? = null,
     ) : DayTask
 
-    /** 待办：标题下展示截止时间与重复规则（样式复用 NoteCard 的属性行）；左侧时间与标签
-     *  矩形取截止时间色（无截止回落 Primary）。[onToggle] 接完成勾选；[onClick] 接待办
-     *  详情浮层的唤起（整卡点击，null = 不可点，勾选框不受影响） */
+    /** 待办：标题下展示截止时间与重复规则（样式复用 NoteCard 的属性行），有备注时在属性行
+     *  下显示备注行；左侧时间与标签矩形取截止时间色（无截止回落 Primary）。[onToggle]
+     *  接完成勾选；[onClick] 接待办详情浮层的唤起（整卡点击，null = 不可点，勾选框不受影响） */
     data class Todo(
         val id: String,
         val name: String,
@@ -118,6 +118,7 @@ internal sealed interface DayTask {
         val deadlineText: String?,
         val deadlineColor: Color,
         val repeatText: String? = null,
+        val note: String? = null,
         val onToggle: ((Boolean) -> Unit)?,
         override val startMinute: Int,
         override val endMinute: Int,
@@ -172,7 +173,7 @@ internal val DayTask.measureKey: DayTaskMeasureKey
             name = name,
             teacher = null,
             location = null,
-            note = null,
+            note = note,
             deadlineText = deadlineText,
             repeatText = repeatText,
             completed = completed,
@@ -208,7 +209,7 @@ internal val DayTask.narrowThreshold: Dp
  *
  * - [title]：课程/待办标题；
  * - [info]：竖排卡的地点行；窄卡指「教师 地点」合并行（教师单独一行时恒 1 行）；
- * - [note]：课程备注（含「备注：」前缀），无备注为 0。
+ * - [note]：课程/待办备注（含「备注：」前缀），无备注为 0。
  *
  * 默认值即短卡基线（标题 1 行、地点 1 行、备注最多 [DayTaskNoteBaseLines] 行）；
  * 行数写入 [DayTaskPlacement.lines]，实测与渲染共用同一份计划，避免「行数 → 内容高
@@ -615,8 +616,8 @@ private fun List<DayTaskPush>.extraAt(minute: Int): Dp =
  * 卡片内容的**短卡基线**最小高度：镜像 [NarrowTaskContent]/[VerticalTaskContent]/
  * [CompactTaskContent] 的排版常量（标题 1 行、备注不超过 [DayTaskNoteBaseLines] 行），
  * 既是无实测上下文（单测/预览）时的高度兜底，也是 [solveDayTaskTextLines] 行数预算的
- * 稳定下界。窄卡（[narrow]）按实际卡宽 [width] 估算课程备注行数；竖排备注存在时按两行
- * 保守估算。sp 按 [fontScale] 换算成 dp。渲染路径用 [DayTaskCardContent] 实测内容高度
+ * 稳定下界。窄卡（[narrow]）按实际卡宽 [width] 估算课程/待办备注行数；竖排备注存在时
+ * 按两行保守估算。sp 按 [fontScale] 换算成 dp。渲染路径用 [DayTaskCardContent] 实测内容高度
  * （[contentHeights]），高卡扩展出的行数由实测高度反映，本函数不随之变化。
  */
 private fun dayTaskContentMinHeight(
@@ -630,8 +631,8 @@ private fun dayTaskContentMinHeight(
     val timeLine = (FreshTextTokens.metaTextSmall.lineHeight.value * fontScale).dp
     val tagLine = (FreshTextTokens.compactTagText.lineHeight.value * fontScale).dp
     if (narrow) {
-        // 窄卡：顶行时间 + 标题 + 内容，元素间距统一 TaskLineSpacing。课程备注按卡宽
-        // 估算换行行数，避免渲染撑高后压住下卡
+        // 窄卡：顶行时间 + 标题 + 内容，元素间距统一 TaskLineSpacing。备注（课程/待办）
+        // 按卡宽估算换行行数，避免渲染撑高后压住下卡
         val infoLine = (FreshTextTokens.metaText.lineHeight.value * fontScale).dp
         return when (task) {
             is DayTask.Course -> {
@@ -652,12 +653,16 @@ private fun dayTaskContentMinHeight(
                     TaskPropertyIconSize,
                     (FreshTextTokens.metaText.lineHeight.value * fontScale).dp,
                 )
+                val noteLines = task.note?.let { note ->
+                    estimateNarrowNoteLines("备注：$note", width, fontScale)
+                } ?: 0
                 var height = TaskContentPaddingVertical * 2 +
                     timeLine + TaskLineSpacing + titleLine
                 if (rows > 0) {
                     height += TaskLineSpacing + rowHeight * rows +
                         TaskPropertyRowGap * (rows - 1)
                 }
+                if (noteLines > 0) height += TaskLineSpacing + infoLine * noteLines
                 height
             }
         }
@@ -689,27 +694,28 @@ private fun dayTaskContentMinHeight(
                 noteSecondLine
         }
         is DayTask.Todo -> {
-            // 属性行（截止 + 重复）在窄列里最多两项、可能折成两行；两项都缺席时整行不渲染
+            // 属性行（截止 + 重复）在窄列里最多两项、可能折成两行；两项都缺席时整行不渲染。
+            // 备注存在时按两行基线预留高度（同竖排课程备注的保守估算）
             val rows = listOfNotNull(task.deadlineText, task.repeatText).size
-            val rowHeight = maxOf(
-                TaskPropertyIconSize,
-                (FreshTextTokens.metaText.lineHeight.value * fontScale).dp,
-            )
-            TaskContentPaddingVertical * 2 +
-                titleLine +
-                if (rows > 0) {
-                    TaskTitlePropertySpacing +
-                        rowHeight * rows +
-                        TaskPropertyRowGap * (rows - 1)
-                } else {
-                    0.dp
-                }
+            val metaLine = (FreshTextTokens.metaText.lineHeight.value * fontScale).dp
+            val rowHeight = maxOf(TaskPropertyIconSize, metaLine)
+            val noteLines = if (task.note != null) DayTaskNoteBaseLines else 0
+            var height = TaskContentPaddingVertical * 2 + titleLine
+            if (rows > 0) {
+                height += TaskTitlePropertySpacing +
+                    rowHeight * rows +
+                    TaskPropertyRowGap * (rows - 1)
+            }
+            if (noteLines > 0) {
+                height += TaskTitlePropertySpacing + metaLine * noteLines
+            }
+            height
         }
     }
     return maxOf(timeColumn, right, TaskTodoCheckboxSize)
 }
 
-/** 窄卡课程备注的估算行数：内容宽（卡宽 − 左右内距）按 14sp 中文字宽折算，至少 1 行、
+/** 窄卡备注（课程/待办）的估算行数：内容宽（卡宽 − 左右内距）按 14sp 中文字宽折算，至少 1 行、
  *  最多 [DayTaskNoteBaseLines] 行（短卡基线的保守估算）。无排版上下文时的兜底
  *  （单测/预览）；渲染侧由 [DayTaskCardContent] 实测整体内容高度 */
 private fun estimateNarrowNoteLines(text: String, width: Dp, fontScale: Float): Int {
@@ -794,7 +800,10 @@ private fun solveDayTaskTextLines(
     } else {
         estimateTextLineCount(infoText, FreshTextTokens.metaText, textWidth, fontScale)
     }
-    val noteText = (task as? DayTask.Course)?.note?.let { "备注：$it" }.orEmpty()
+    val noteText = when (task) {
+        is DayTask.Course -> task.note
+        is DayTask.Todo -> task.note
+    }?.let { "备注：$it" }.orEmpty()
     val noteWanted = if (noteText.isEmpty()) {
         0
     } else {
@@ -823,20 +832,23 @@ private fun solveDayTaskTextLines(
             budget - fixed
         }
         is DayTask.Todo -> {
-            // 待办只有标题可折行；截止/重复属性行固定单行（FlowRow 换行按最坏情况
+            // 待办标题与备注参与行数分配；截止/重复属性行固定单行（FlowRow 换行按最坏情况
             // 每项一行计入，实际更矮时不影响 maxLines 上限）
             val rows = listOfNotNull(task.deadlineText, task.repeatText).size
             val rowHeight = maxOf(TaskPropertyIconSize, metaLine)
             val props = if (rows > 0) {
-                (if (narrow) TaskLineSpacing else TaskTitlePropertySpacing) +
-                    rowHeight * rows + TaskPropertyRowGap * (rows - 1)
+                rowHeight * rows + TaskPropertyRowGap * (rows - 1)
             } else {
                 0.dp
             }
-            val elements = if (narrow) 2 + (if (rows > 0) 1 else 0) else 0
+            val elements = (if (narrow) 2 else 1) +
+                (if (rows > 0) 1 else 0) +
+                (if (note > 0) 1 else 0)
+            val spacing = if (narrow) TaskLineSpacing else TaskTitlePropertySpacing
             budget - TaskContentPaddingVertical * 2 -
-                (if (narrow) timeLine + TaskLineSpacing * (elements - 1) else 0.dp) -
-                titleLine * title - props
+                (if (narrow) timeLine else 0.dp) -
+                spacing * (elements - 1) -
+                titleLine * title - props - metaLine * note
         }
     }
 
@@ -956,7 +968,7 @@ internal fun DayTaskCardContent(
 
 /**
  * 窄卡布局（分列后卡宽 < [DayTask.narrowThreshold]）：起止时间单行置顶，其次标题，
- * 内容列紧随（课程：教师/地点一行 + 备注；待办：截止/重复属性行，不画勾选框）。
+ * 内容列紧随（课程：教师/地点一行 + 备注；待办：截止/重复属性行 + 备注，不画勾选框）。
  * 无左侧时间列与「上课/待办」标签；内容整体垂直居中，卡片高度仍按比例/内容最小高度撑开。
  * 标题/合并信息/备注的 maxLines 取 [DayTaskTextLines]，卡高足够时显示多行。
  */
@@ -1011,8 +1023,8 @@ private fun ColumnScope.NarrowCourseContent(task: DayTask.Course, lines: DayTask
     }
 }
 
-/** 窄卡待办内容：标题 + 截止/重复属性行；勾选框不参与渲染，完成态仍灰划线。
- *  标题行数随卡高扩展，属性行固定单行省略 */
+/** 窄卡待办内容：标题 + 截止/重复属性行 + 备注（若有）；勾选框不参与渲染，完成态仍灰划线。
+ *  标题与备注行数随卡高扩展，属性行固定单行省略 */
 @Composable
 private fun ColumnScope.NarrowTodoContent(task: DayTask.Todo, lines: DayTaskTextLines) {
     Text(
@@ -1055,6 +1067,13 @@ private fun ColumnScope.NarrowTodoContent(task: DayTask.Todo, lines: DayTaskText
                 )
             }
         }
+    }
+    task.note?.let {
+        TaskInfoText(
+            text = "备注：$it",
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = lines.note,
+        )
     }
 }
 
@@ -1150,8 +1169,8 @@ private fun VerticalCourseContent(
     }
 }
 
-/** 待办内容（NoteCard 样式：fieldLabel 标题 + 截止/重复属性行；标签、紧急旗暂不接入）。
- *  标题随卡高折行，属性行固定单行省略 */
+/** 待办内容（NoteCard 样式：fieldLabel 标题 + 截止/重复属性行 + 备注；标签、紧急旗暂不接入）。
+ *  标题与备注随卡高折行，属性行固定单行省略 */
 @Composable
 private fun VerticalTodoContent(
     task: DayTask.Todo,
@@ -1205,6 +1224,13 @@ private fun VerticalTodoContent(
                     )
                 }
             }
+        }
+        task.note?.let {
+            TaskInfoText(
+                text = "备注：$it",
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = lines.note,
+            )
         }
     }
 }
@@ -1335,8 +1361,8 @@ private fun TaskTagText(text: String, color: Color) {
     )
 }
 
-/** 课程信息行（教师/地点/备注）：14sp，颜色由调用方给；[maxLines] 缺省单行省略（教师
- *  固定不撑高），地点/备注由 [DayTaskTextLines] 给出随卡高扩展的行数 */
+/** 课程信息行（教师/地点/备注）与待办备注行：14sp，颜色由调用方给；[maxLines] 缺省单行省略
+ *  （教师固定不撑高），地点/备注由 [DayTaskTextLines] 给出随卡高扩展的行数 */
 @Composable
 private fun TaskInfoText(text: String, color: Color, maxLines: Int = 1) {
     Text(
@@ -1503,7 +1529,7 @@ private fun DayTaskCardPreview() {
                         startMinute = 10 * 60 + 10,
                         endMinute = 11 * 60 + 50,
                     ),
-                    // 90 分钟：竖排形态，标题下为截止 + 重复属性行；当天截止 → 左侧与标签取红
+                    // 90 分钟：竖排形态，标题下为截止 + 重复属性行与备注；当天截止 → 左侧与标签取红
                     DayTask.Todo(
                         id = "todo-2",
                         name = "待办标题待办标题待办标题",
@@ -1511,6 +1537,7 @@ private fun DayTaskCardPreview() {
                         deadlineText = "今天 8:00",
                         deadlineColor = deadlineRed,
                         repeatText = "每天",
+                        note = "这是待办备注内容，这是待办备注内容",
                         onToggle = null,
                         startMinute = 11 * 60 + 50,
                         endMinute = 13 * 60 + 20,
@@ -1568,6 +1595,7 @@ private fun DayTaskCardNarrowPreview() {
                         completed = false,
                         deadlineText = "明天 8:00",
                         deadlineColor = MaterialTheme.freshColors.urgentOrange,
+                        note = "备注内容",
                         onToggle = null,
                         startMinute = 13 * 60,
                         endMinute = 14 * 60,
@@ -1575,7 +1603,7 @@ private fun DayTaskCardNarrowPreview() {
                     offsetX = 16.dp,
                     offsetY = 16.dp,
                     width = 160.dp,
-                    height = 84.dp,
+                    height = 108.dp,
                     topStartContact = false,
                     topEndContact = false,
                     bottomStartContact = false,
@@ -1596,7 +1624,7 @@ private fun DayTaskCardNarrowPreview() {
                         endMinute = 14 * 60,
                     ),
                     offsetX = 16.dp,
-                    offsetY = 116.dp,
+                    offsetY = 140.dp,
                     width = 90.dp,
                     height = 160.dp,
                     topStartContact = false,

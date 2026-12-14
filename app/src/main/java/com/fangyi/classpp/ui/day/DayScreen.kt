@@ -2786,7 +2786,7 @@ private fun todayCourses(schedule: Schedule, today: IsoDate): List<TodayCourse> 
  * 已完成分期也上轴（卡片内置灰划线呈现）——合并/打卡口径勾选完成后滚动卡会前移到下一
  * 期，时间轴靠该口径把当天这一张补回、原地保留完成态；AllDay/无时刻的待办在比例时间轴
  * 上无处安放、不上轴；截止文案取绝对日期（如「10/27 6:00」），重复规则取档位名
- * （如「每天」）。
+ * （如「每天」），备注取 todo.note（空白不传）。
  */
 @Composable
 private fun dayTasks(
@@ -2838,6 +2838,7 @@ private fun dayTasks(
                 },
                 deadlineColor = todo.deadlineColor(),
                 repeatText = todo.repeatCardText(),
+                note = todo.note.takeIf { it.isNotBlank() },
                 onToggle = { checked -> onToggleTodo(todo, checked) },
                 onClick = { onTodoClick(todo) },
                 startMinute = startMinute,

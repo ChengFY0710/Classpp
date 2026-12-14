@@ -521,6 +521,75 @@ class DayTaskPlacementTest {
     }
 
     @Test
+    fun narrowTodoLongNoteIsCappedAtTwoLines() {
+        // 窄卡待办与课程同口径：备注上限两行，长备注不再撑高时间轴
+        fun narrowHeight(note: String): Dp = listOf(
+            DayTask.Todo(
+                id = "t",
+                name = "待办",
+                completed = false,
+                deadlineText = null,
+                deadlineColor = Color.Black,
+                note = note,
+                onToggle = null,
+                startMinute = 480,
+                endMinute = 540,
+            ),
+        ).solveDayTaskLayout(regionWidth = 90.dp, hourSpacing = hourSpacing)
+            .placements.single().height
+
+        val twoLines = narrowHeight("备注备注")
+        val manyLines = narrowHeight("备注".repeat(30))
+        assertEquals(twoLines.value, manyLines.value, 1e-3f)
+    }
+
+    @Test
+    fun verticalTodoNoteReservesTwoLines() {
+        // 竖排待办同样为备注预留两行基线高度（与竖排课程一致）
+        fun verticalHeight(note: String?): Dp = listOf(
+            DayTask.Todo(
+                id = "t",
+                name = "待办",
+                completed = false,
+                deadlineText = "今天 8:00",
+                deadlineColor = Color.Black,
+                repeatText = "每天",
+                note = note,
+                onToggle = null,
+                startMinute = 480,
+                endMinute = 570,
+            ),
+        ).solveDayTaskLayout(regionWidth = regionWidth, hourSpacing = hourSpacing)
+            .placements.single().height
+
+        val metaLine = FreshTextTokens.metaText.lineHeight.value.dp
+        val diff = verticalHeight("这是一条足够长的备注，用来触发第二行").value -
+            verticalHeight(null).value
+        assertTrue(diff > metaLine.value * 1.5f)
+        assertTrue(diff < metaLine.value * 2.5f)
+    }
+
+    @Test
+    fun tallTodoExpandsNoteBeyondBaseline() {
+        // 4 小时待办（比例高度 200dp）：标题行数不足时剩余预算扩给备注，突破两行基线
+        val placement = listOf(
+            DayTask.Todo(
+                id = "t",
+                name = "待办",
+                completed = false,
+                deadlineText = null,
+                deadlineColor = Color.Black,
+                note = "这是一条很长的备注".repeat(8),
+                onToggle = null,
+                startMinute = 480,
+                endMinute = 720,
+            ),
+        ).solveDayTaskPlacements(regionWidth, hourSpacing).single()
+        assertTrue(placement.lines.note > 2)
+        assertEquals(200f, placement.height.value, 1e-3f)
+    }
+
+    @Test
     fun tallCourseExpandsNoteBeyondBaseline() {
         // 4 小时课程（比例高度 200dp）：行数预算充足，备注突破短卡的两行基线；
         // 扩展后的内容仍装得下，卡高保持比例高度
@@ -774,6 +843,7 @@ class DayTaskPlacementTest {
         // 影响排版的字段必须区分
         assertNotEquals(todo.measureKey, todo.copy(name = "改名").measureKey)
         assertNotEquals(todo.measureKey, todo.copy(repeatText = null).measureKey)
+        assertNotEquals(todo.measureKey, todo.copy(note = "备注").measureKey)
         assertNotEquals(todo.measureKey, todo.copy(completed = true).measureKey)
     }
 
