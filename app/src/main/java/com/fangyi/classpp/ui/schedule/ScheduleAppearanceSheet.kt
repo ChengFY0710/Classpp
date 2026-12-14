@@ -33,7 +33,7 @@ import dev.chrisbanes.haze.rememberHazeState
 @Composable
 internal fun ScheduleAppearanceSheet(
     daysPerWeek: Int,
-    slots: List<TimeSlot>,
+    referenceDurationMinutes: Int,
     cardHeights: State<CardHeightScales>,
     onCardHeightsChange: (CardHeightScales) -> Unit,
     cardCornerRadius: State<Float>,
@@ -83,7 +83,7 @@ internal fun ScheduleAppearanceSheet(
         // 与个性化子页「课表」分组同一组件；浮层顶栏已有标题，不再显示分组标题
         ScheduleSection(
             daysPerWeek = daysPerWeek,
-            slots = slots,
+            referenceDurationMinutes = referenceDurationMinutes,
             title = null,
             cardHeights = cardHeights,
             onCardHeightsChange = onCardHeightsChange,

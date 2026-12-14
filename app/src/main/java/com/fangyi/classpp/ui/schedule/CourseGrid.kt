@@ -64,7 +64,7 @@ import com.fangyi.freshui.theme.Correct
 import com.fangyi.freshui.theme.Error
 import com.fangyi.freshui.theme.PillShape
 import java.util.Date
-import kotlin.math.floor
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** 日期带高度（滚动渐隐的参考高度，模糊进度也以此为刻度） */
@@ -136,27 +136,43 @@ internal fun minCardRowHeight(
 }
 
 /**
- * 当前课表下「卡片高度触发最低高度」的倍率：最短一节按比例恰好降到 [minCardRowHeight] 时的倍率，
- * 向下取到 0.01。最低高度随「显示教师」开关变（61/44dp），因此下限也随开关重算；
- * 再低只会让最短节进入行高下限、更长节继续缩短，破坏卡片高度与时间的比例，故作为滑条下限。
- * 结果钳在 [CardHeightPreferences.Range] 内（极短节封顶 1.5）。
+ * 卡片高度倍率的可调/渲染区间（见 [cardHeightBounds]）。
+ * 滑条与网格共用同一份区间：滑条把存储值钳入区间显示，网格按同一函数钳入后计算行高，
+ * 自动钳制不写回偏好（换回宽区间课表时恢复原用户值）。
  */
-internal fun cardHeightMinScale(
-    shortestDurationMinutes: Int,
+internal data class CardHeightBounds(val minScale: Float, val maxScale: Float) {
+    fun clamp(scale: Float): Float = scale.coerceIn(minScale, maxScale)
+}
+
+/**
+ * 计算当前课表的倍率区间：
+ * - 下限 = 参考节（[referenceDurationMinutes]）恰好降到 [minCardRowHeight] 的倍率，
+ *   向上取到 0.01。倍率再低时参考行也开始被行高下限钳住，滑条对全部卡片进入死区，
+ *   故作为下限；更短的节允许更早触底并由行高下限单行钳制，不再反向抬高全局下限。
+ * - 上限 = 常规上限 [CardHeightPreferences.NominalMaxScale]；参考节极短导致下限超过
+ *   常规上限时，自适应抬到「下限 + 可调带宽」，保证滑条区间不塌缩；整体钳在存储范围内。
+ */
+internal fun cardHeightBounds(
+    referenceDurationMinutes: Int,
     daysPerWeek: Int,
     fontScale: Float,
     showTeacher: Boolean,
     showGridLines: Boolean = true,
-): Float {
-    val duration = shortestDurationMinutes.coerceAtLeast(1)
+): CardHeightBounds {
+    val duration = referenceDurationMinutes.coerceAtLeast(1)
     val minRowDp = minCardRowHeight(showTeacher, fontScale, showGridLines).value
     val baseRowDp = gridRowHeight(daysPerWeek).value * duration / BaseSlotMinutes
-    // 加极小量再向下取整：避免整除时浮点误差少进一档
-    val stepped = floor(minRowDp / baseRowDp * 100f + 1e-3f) / 100f
-    return stepped.coerceIn(
-        CardHeightPreferences.Range.start,
-        CardHeightPreferences.Range.endInclusive,
+    // 向上取整到 0.01：保证参考行在下限处 >= 行高下限；减极小量避免整除时浮点误差多进一档
+    val steppedMin = ceil(minRowDp / baseRowDp * 100f - 1e-3f) / 100f
+    val minScale = steppedMin.coerceIn(
+        CardHeightPreferences.StorageRange.start,
+        CardHeightPreferences.StorageRange.endInclusive,
     )
+    val maxScale = maxOf(
+        CardHeightPreferences.NominalMaxScale,
+        minScale + CardHeightPreferences.AdaptiveUpperHeadroom,
+    ).coerceIn(minScale, CardHeightPreferences.StorageRange.endInclusive)
+    return CardHeightBounds(minScale = minScale, maxScale = maxScale)
 }
 
 /**
@@ -274,6 +290,9 @@ class WeekPageCapture(val layer: GraphicsLayer) {
 fun CourseGrid(
     pagerState: PagerState,
     timeSlots: List<TimeSlot>,
+    // 卡片高度下限的参考节时长（有课节次里的最长节；无课回退全部节次最长值）：
+    // 由 ScheduleScreen 按当前课表 / 编辑草稿算好传入，换周不跳动
+    referenceDurationMinutes: Int = timeSlots.longestDurationMinutes(),
     contentForPage: (Int) -> WeekPageContent,
     // 根容器（包住旧周快照与移动网格）的修饰符：Haze 采样源挂在这里。
     // 采样源必须是这个坐标固定的容器——跨多周跳转的位移发生在其子层，源节点窗口坐标
@@ -366,17 +385,24 @@ fun CourseGrid(
     val minRowHeight = remember(showTeacherOnCard, showGridLinesOnGrid, fontScale) {
         minCardRowHeight(showTeacherOnCard, fontScale, showGridLinesOnGrid)
     }
-    // 滑条下限同源：最短节触发当前最低高度（随教师/网格线开关）的倍率；只影响渲染，不写回偏好
-    val minScale = remember(timeSlots, days, fontScale, showTeacherOnCard, showGridLinesOnGrid) {
-        cardHeightMinScale(
-            shortestDurationMinutes = timeSlots.shortestDurationMinutes(),
+    // 倍率区间：下限由参考节（有课节次最长节）推导，短节在行高下限处单独钳制；
+    // 常规上限 2.0，极短课表自适应上抬保证区间不塌缩。滑条与本网格共用同一 bounds
+    val bounds = remember(
+        referenceDurationMinutes,
+        days,
+        fontScale,
+        showTeacherOnCard,
+        showGridLinesOnGrid,
+    ) {
+        cardHeightBounds(
+            referenceDurationMinutes = referenceDurationMinutes,
             daysPerWeek = days,
             fontScale = fontScale,
             showTeacher = showTeacherOnCard,
             showGridLines = showGridLinesOnGrid,
         )
     }
-    val scale = maxOf(if (days > 5) scales.seven else scales.five, minScale)
+    val scale = bounds.clamp(if (days > 5) scales.seven else scales.five)
     val rowHeights = remember(timeSlots, days, scale, minRowHeight) {
         timeSlots.map { slot ->
             slotRowHeight(slot.durationMinutes(), days, scale, minRowHeight)

@@ -85,6 +85,7 @@ import com.fangyi.classpp.data.model.ScheduleFile
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoGroup
 import com.fangyi.classpp.data.model.overlappingCourses
+import com.fangyi.classpp.data.model.occupiedSlotIds
 import com.fangyi.classpp.data.sync.SchoolRegistry
 import com.fangyi.classpp.data.withMatchedCourseTag
 import com.fangyi.classpp.data.sortedFor
@@ -483,6 +484,22 @@ fun ScheduleScreen(
         remember(schedule) { schedule.slots.toUiSlots() }
     } else {
         emptyList()
+    }
+
+    // 卡片高度倍率区间的参考节：当前显示课程（编辑态取草稿）与调课目标占用的最长节次，
+    // 无课回退全部节次最长值；与滑条下限、网格倍率同源，不随换周跳动
+    val cardHeightReferenceMinutes = remember(
+        schedule,
+        timeSlots,
+        editSession?.courses,
+        editSession?.adjustments,
+    ) {
+        timeSlots.referenceDurationMinutes(
+            occupiedSlotIds(
+                courses = editSession?.courses ?: schedule?.courses.orEmpty(),
+                adjustments = editSession?.adjustments ?: schedule?.adjustments.orEmpty(),
+            ),
+        )
     }
 
     val density = LocalDensity.current
@@ -1155,6 +1172,7 @@ fun ScheduleScreen(
                 CourseGrid(
                     pagerState = pagerState,
                     timeSlots = timeSlots,
+                    referenceDurationMinutes = cardHeightReferenceMinutes,
                     contentForPage = displayedContentForPage,
                     state = listState,
                     contentPadding = gridContentPadding,
@@ -1871,8 +1889,8 @@ fun ScheduleScreen(
                 ScheduleOverlayTheme(overlayDarkTheme) {
                     ScheduleAppearanceSheet(
                         daysPerWeek = schedule.daysPerWeek,
-                        // 与网格同源的节次表（滑条可调下限按最短一节推导）
-                        slots = timeSlots,
+                        // 与网格同源的参考节时长（下限按有课节次最长节推导）
+                        referenceDurationMinutes = cardHeightReferenceMinutes,
                         // 滑条与网格读同一份实时状态：拖到哪，课表就实时呈现到哪
                         cardHeights = cardHeights,
                         onCardHeightsChange = onCardHeightsChange,

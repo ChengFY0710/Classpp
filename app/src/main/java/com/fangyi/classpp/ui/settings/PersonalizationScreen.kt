@@ -48,6 +48,7 @@ import com.fangyi.classpp.AppToasts
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ScheduleRepository
 import com.fangyi.classpp.data.model.Schedule
+import com.fangyi.classpp.data.model.occupiedSlotIds
 import com.fangyi.freshui.component.BottomColorSelectCard
 import com.fangyi.freshui.component.BottomSelectCard
 import com.fangyi.freshui.component.BottomSelectSheet
@@ -77,9 +78,8 @@ import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.ScheduleColorMode
-import com.fangyi.classpp.ui.schedule.TimeSlot
-import com.fangyi.classpp.ui.schedule.cardHeightMinScale
-import com.fangyi.classpp.ui.schedule.shortestDurationMinutes
+import com.fangyi.classpp.ui.schedule.cardHeightBounds
+import com.fangyi.classpp.ui.schedule.referenceDurationMinutes
 import com.fangyi.classpp.ui.schedule.toUiSlots
 import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.DefaultAccentSpec
@@ -191,8 +191,16 @@ fun PersonalizationScreen(
         repository?.activeSchedule ?: MutableStateFlow<Schedule?>(null)
     }.collectAsState()
     val daysPerWeek = schedule?.daysPerWeek ?: 5
-    // 滑条下限按当前课表最短一节推导（见 ScheduleSection）；无课表按默认作息
+    // 滑条倍率区间按当前课表「有课节次最长节」推导（见 ScheduleSection）；无课表按默认作息
     val slots = remember(schedule) { schedule?.slots?.toUiSlots() ?: DefaultTimeSlots }
+    val cardHeightReferenceMinutes = remember(schedule, slots) {
+        slots.referenceDurationMinutes(
+            occupiedSlotIds(
+                courses = schedule?.courses.orEmpty(),
+                adjustments = schedule?.adjustments.orEmpty(),
+            ),
+        )
+    }
     // 采样源提到 Scaffold 之外：主题色弹卡挂在页面末尾，也要用它对页面做卡片磨砂
     val hazeState = rememberHazeState()
     val darkTheme = MaterialTheme.isDarkTheme
@@ -328,7 +336,7 @@ fun PersonalizationScreen(
                 )
                 ScheduleSection(
                     daysPerWeek = daysPerWeek,
-                    slots = slots,
+                    referenceDurationMinutes = cardHeightReferenceMinutes,
                     title = stringResource(R.string.section_schedule),
                     cardHeights = cardHeights,
                     onCardHeightsChange = onCardHeightsChange,
@@ -723,11 +731,13 @@ private fun GeneralSection(
  * （[com.fangyi.classpp.ui.schedule.ScheduleAppearanceSheet]）的共用内容：浮层内
  * [title] 传 null（浮层顶栏已有标题，不再重复分组标题），个性化页传「课表」。
  * 高度滑条调节**用户倍率**
- * （可存储范围 [CardHeightPreferences.Range]，0.1–1.5，默认 1.0 = 基准行高）：网格行高
- * 随每节课实际时长伸缩（见 [com.fangyi.classpp.ui.schedule.slotRowHeight]），倍率整体缩放。
- * 可调下限由当前课表最短一节、「显示教师」与「显示网格线」开关共同决定（[cardHeightMinScale]）：它是让卡片高度
- * 刚好触发当前最低高度的倍率，再低只会让短节被行高下限钳住、更长节继续缩小而破坏时间比例。
- * 显示值与网格渲染都不低于该下限；自动抬高不写库，课表变长/短节移除后自动回落。
+ * （存储范围 [CardHeightPreferences.StorageRange]，常规上限 [CardHeightPreferences.NominalMaxScale]
+ * = 2.0，默认 1.0 = 基准行高）：网格行高随每节课实际时长伸缩（见
+ * [com.fangyi.classpp.ui.schedule.slotRowHeight]），倍率整体缩放。
+ * 可调区间由 [cardHeightBounds] 按当前课表实算：下限 = 参考节（有课节次里的最长节）刚好
+ * 触及最低高度的倍率（向上取整到 0.01），短节到达行高下限后单行钳制、不再抬高全局下限；
+ * 极短课表的下限超过常规上限时自适应上抬上限，保证滑条区间不塌缩。
+ * 显示值与网格渲染共用同一份区间钳制；自动钳制不写库，课表结构恢复后自动还原。
  * 值等于 100% 时右上显示「默认」，否则显示百分比。5 天 / 7 天模式各存一份倍率
  * （[daysPerWeek] 决定当前编辑哪份），切换模式互不覆盖。圆角滑条（[cardCornerRadius] /
  * [onCardCornerRadiusChange]）为全局单值 0–16dp、默认 6dp，以 1dp 为步进，右上显示
@@ -751,7 +761,7 @@ private fun GeneralSection(
 @Composable
 internal fun ScheduleSection(
     daysPerWeek: Int,
-    slots: List<TimeSlot>,
+    referenceDurationMinutes: Int,
     title: String?,
     cardHeights: State<CardHeightScales>,
     onCardHeightsChange: (CardHeightScales) -> Unit,
@@ -776,21 +786,29 @@ internal fun ScheduleSection(
     val showTeacherOnCard = showTeacher.value
     val showGridLinesOnGrid = showGridLines.value
     val cardStyleOnCard = scheduleCardStyle.value
-    // 当前课表下卡片触发最低高度所需的倍率 = 滑条可调下限；最低高度随教师/网格线开关变
+    // 倍率区间：参考节（有课最长节）决定下限、常规上限 2.0 / 极短课表自适应上抬，
+    // 与网格共用同一份 bounds（见 cardHeightBounds）
     val fontScale = LocalDensity.current.fontScale
-    val minScale = remember(slots, daysPerWeek, fontScale, showTeacherOnCard, showGridLinesOnGrid) {
-        cardHeightMinScale(
-            shortestDurationMinutes = slots.shortestDurationMinutes(),
+    val bounds = remember(
+        referenceDurationMinutes,
+        daysPerWeek,
+        fontScale,
+        showTeacherOnCard,
+        showGridLinesOnGrid,
+    ) {
+        cardHeightBounds(
+            referenceDurationMinutes = referenceDurationMinutes,
             daysPerWeek = daysPerWeek,
             fontScale = fontScale,
             showTeacher = showTeacherOnCard,
             showGridLines = showGridLinesOnGrid,
         )
     }
-    val valueRange = minScale..CardHeightPreferences.Range.endInclusive
-    // 存的是用户倍率；低于下限时显示按 max(用户倍率, 下限)，但不改写存储
-    val scale = (if (sevenDay) cardHeights.value.seven else cardHeights.value.five)
-        .coerceIn(valueRange)
+    val valueRange = bounds.minScale..bounds.maxScale
+    // 存的是用户倍率；落在区间外时显示按 bounds 钳制，但不改写存储
+    val scale = bounds.clamp(
+        if (sevenDay) cardHeights.value.seven else cardHeights.value.five,
+    )
     val percent = (scale * 100).roundToInt()
     CardSection(title = title) {
         SettingsCard(
@@ -801,12 +819,9 @@ internal fun ScheduleSection(
                     value = scale,
                     onValueChange = { value ->
                         // 四舍五入到 0.01（百分比的最小步进），避免浮点长尾进偏好；
-                        // 吸附等路径回吐的下限以下值一并钳回可调下限
+                        // 吸附等路径回吐的区间外值一并钳回可调区间
                         val rounded = (value * 100).roundToInt() / 100f
-                        val stored = rounded.coerceIn(
-                            minScale,
-                            CardHeightPreferences.Range.endInclusive,
-                        )
+                        val stored = bounds.clamp(rounded)
                         // 事件回调里读 .value 不订阅组合，无重组开销
                         val current = cardHeights.value
                         onCardHeightsChange(
@@ -820,7 +835,7 @@ internal fun ScheduleSection(
                         stringResource(R.string.card_height_value, percent)
                     },
                     // 下限高于 100% 时默认标记/吸附点跟着抬到下限，避免吸附出不可选的值
-                    defaultValue = maxOf(CardHeightPreferences.DefaultScale, minScale),
+                    defaultValue = maxOf(CardHeightPreferences.DefaultScale, bounds.minScale),
                     valueRange = valueRange,
                 ),
                 // 课程卡片圆角：0–16dp（默认 6dp，与接入滑条前的固定圆角一致），

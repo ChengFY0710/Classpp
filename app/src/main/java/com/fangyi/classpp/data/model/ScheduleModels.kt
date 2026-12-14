@@ -187,6 +187,24 @@ fun CourseAdjustment.changesAppearance(course: CourseEntry): Boolean =
         (location != null && location != course.location)
 
 /**
+ * 课程与单次调课占用的节次编号集合（1-based，与 `Schedule.slots` 位置对应）。
+ * 调课按目标节段计入；不按周次/学期过滤——卡片高度参考节只在课表结构变化时变，
+ * 不随换周跳动。
+ */
+fun occupiedSlotIds(
+    courses: List<CourseEntry>,
+    adjustments: List<CourseAdjustment> = emptyList(),
+): Set<Int> = buildSet {
+    for (course in courses) {
+        for (slot in course.startSlot..course.endSlot) add(slot)
+    }
+    for (adjustment in adjustments) {
+        val end = adjustment.toStartSlot + adjustment.toSpan - 1
+        for (slot in adjustment.toStartSlot..end) add(slot)
+    }
+}
+
+/**
  * 一份课表 = 学期 + 作息 + 课程 + 单次调课 + 显示开关（每份课表各带一套设置）。
  * 合法性由 ScheduleValidator 全量校验；此模型只承载数据。
  */

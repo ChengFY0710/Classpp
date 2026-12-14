@@ -70,12 +70,27 @@ fun TimeSlot.durationMinutes(): Int {
 }
 
 /**
- * 课表中最短一节的时长（分钟）：滑条可调下限按它计算（见 [cardHeightMinScale]）。
- * 空表回退 [DEFAULT_SLOT_DURATION_MINUTES]；按全部节次取最短（含没有课的节），
- * 结果与课程数据解耦、不随增删课或换周跳动。
+ * 课表中最长一节的时长（分钟）：空表回退 [DEFAULT_SLOT_DURATION_MINUTES]。
  */
-internal fun List<TimeSlot>.shortestDurationMinutes(): Int =
-    minOfOrNull { it.durationMinutes() } ?: DEFAULT_SLOT_DURATION_MINUTES
+internal fun List<TimeSlot>.longestDurationMinutes(): Int =
+    maxOfOrNull { it.durationMinutes() } ?: DEFAULT_SLOT_DURATION_MINUTES
+
+/**
+ * 卡片高度倍率的参考节时长（分钟），供 [cardHeightBounds] 推导滑条下限与自适应上限。
+ *
+ * 取**有课节次里的最长节**（占用节由 `occupiedSlotIds` 给出，含跨节覆盖与调课目标节）；
+ * 无课（空集合或无匹配节次）回退全部节次的最长值。用最长节而非最短节：倍率低于最长节的
+ * 触底阈值时所有卡片都顶着行高下限、滑条对全部卡片都是死区；短节允许更早触底并由行高
+ * 下限单行钳制，不再反向抬高全局倍率。结果与周次无关，换周不跳动。
+ */
+internal fun List<TimeSlot>.referenceDurationMinutes(occupiedSlotIds: Set<Int>): Int {
+    val occupied = filter { it.id in occupiedSlotIds }
+    return if (occupied.isEmpty()) {
+        longestDurationMinutes()
+    } else {
+        occupied.maxOf { it.durationMinutes() }
+    }
+}
 
 /**
  * 课程卡片配色；映射到 Color 收在 CourseCard.kt，模型只依赖 Compose 的 @Immutable

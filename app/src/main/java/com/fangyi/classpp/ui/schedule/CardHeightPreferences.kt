@@ -9,9 +9,9 @@ import kotlin.math.roundToInt
  * 网格行高随每节课实际时长伸缩（见 [slotRowHeight]）：行高 = 基准行高（100 分钟节，
  * 5 天 [GridRowHeight] / 7 天加 [SevenDayRowExtraHeight]）×（该节时长 ÷ 100）× 倍率，
  * 1.0 倍即基准，默认渲染与固定行高时代逐像素一致。
- * 存的是**用户倍率**；实际渲染倍率不低于「最短节触发卡片最低高度」的下限
- * （见 [cardHeightMinScale]，随显示教师开关），抬高结果不回写偏好，
- * 短节移除/课表变长后自动回落。
+ * 存的是**用户倍率**；实际滑条/渲染区间由 [cardHeightBounds] 按当前课表实算
+ * （参考节下限 + 常规上限 / 极短课表自适应上抬），落在区间外的值只在显示与渲染时钳制、
+ * 不回写偏好，课表结构恢复后自动还原。
  */
 data class CardHeightScales(
     val five: Float = CardHeightPreferences.DefaultScale,
@@ -39,12 +39,20 @@ object CardHeightPreferences {
     const val DefaultScale = 1f
 
     /**
-     * 可存储范围（倍率）：load/save 钳制与个性化页写库共用（下限 0.1 覆盖 200 分钟节的
-     * 最低触发倍率）。滑条的可调下限另由当前课表最短节与「显示教师」开关动态计算
-     * （见 [cardHeightMinScale]），落在本范围内；网格渲染也按不低于该下限的倍率绘制，
-     * 但不写回偏好。
+     * 常规滑条上限（倍率）：2.0 保证旧版 7 天最高 300dp（300/160 = 1.88 倍）迁移不截断。
+     * 参考节极短导致下限超过它时，[cardHeightBounds] 会按「下限 + 自适应带宽」上抬上限。
      */
-    val Range = 0.1f..1.5f
+    const val NominalMaxScale = 2f
+
+    /** 极短课表自适应上限相对下限预留的可调带宽（倍率）：保证滑条区间不塌缩 */
+    internal const val AdaptiveUpperHeadroom = 0.5f
+
+    /**
+     * 存储钳制范围（倍率）：load/save 防脏数据共用。下限 0.1 覆盖 200 分钟节的最低触发倍率；
+     * 上限 10 覆盖最短 10 分钟节 + 大字号时自适应上抬后的倍率。滑条可调区间通常更窄，
+     * 由 [cardHeightBounds] 按当前课表现算。
+     */
+    val StorageRange = 0.1f..10f
 
     /** 读取两个模式的倍率；新键优先，无新键时从旧 dp 值迁移，均无回退默认值 */
     fun load(context: Context): CardHeightScales {
@@ -66,7 +74,11 @@ object CardHeightPreferences {
             .apply()
     }
 
-    /** 单模式读取：新倍率键 → 旧 dp 键 ÷ 基准行高（保留两位小数）→ 默认值；结果钳回 [Range] */
+    /** 旧版绝对 dp 行高 → 倍率（保留两位小数），迁移换算的纯函数便于 JVM 单测 */
+    internal fun legacyHeightToScale(heightDp: Int, baseDp: Float): Float =
+        if (baseDp <= 0f) DefaultScale else (heightDp / baseDp * 100f).roundToInt() / 100f
+
+    /** 单模式读取：新倍率键 → 旧 dp 键 ÷ 基准行高（保留两位小数）→ 默认值；结果钳回 [StorageRange] */
     private fun loadScale(
         prefs: android.content.SharedPreferences,
         key: String,
@@ -76,9 +88,9 @@ object CardHeightPreferences {
         val raw = when {
             prefs.contains(key) -> prefs.getFloat(key, DefaultScale)
             prefs.contains(legacyKey) ->
-                (prefs.getInt(legacyKey, baseDp.toInt()) / baseDp * 100f).roundToInt() / 100f
+                legacyHeightToScale(prefs.getInt(legacyKey, baseDp.toInt()), baseDp)
             else -> DefaultScale
         }
-        return raw.coerceIn(Range.start, Range.endInclusive)
+        return raw.coerceIn(StorageRange.start, StorageRange.endInclusive)
     }
 }
