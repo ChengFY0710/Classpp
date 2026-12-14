@@ -16,7 +16,8 @@ import dev.chrisbanes.haze.rememberHazeState
 
 /**
  * 「课表外观」浮层（课表页顶栏「更多」菜单打开）：个性化子页「课表」分组整体迁入——
- * 课程卡片高度 / 圆角滑条、「显示教师」「显示网格线」开关、课表样式选择行与课表背景图
+ * 课程卡片高度 / 圆角滑条、「显示教师」「显示课程备注」「显示网格线」开关、
+ * 课表样式选择行与课表背景图
  * （背景模式 / 换图 / 颜色模式 / 模糊 / 亮度）。个性化子页保留同一份设置（两处共用
  * [ScheduleSection]，接线与文案零分叉）；改动即改即生效，无确认/取消语义。
  *
@@ -40,6 +41,8 @@ internal fun ScheduleAppearanceSheet(
     onCardCornerRadiusChange: (Float) -> Unit,
     showTeacher: State<Boolean>,
     onShowTeacherChange: (Boolean) -> Unit,
+    showCourseNote: State<Boolean>,
+    onShowCourseNoteChange: (Boolean) -> Unit,
     showGridLines: State<Boolean>,
     onShowGridLinesChange: (Boolean) -> Unit,
     scheduleCardStyle: State<ScheduleCardStyle>,
@@ -91,6 +94,8 @@ internal fun ScheduleAppearanceSheet(
             onCardCornerRadiusChange = onCardCornerRadiusChange,
             showTeacher = showTeacher,
             onShowTeacherChange = onShowTeacherChange,
+            showCourseNote = showCourseNote,
+            onShowCourseNoteChange = onShowCourseNoteChange,
             showGridLines = showGridLines,
             onShowGridLinesChange = onShowGridLinesChange,
             scheduleCardStyle = scheduleCardStyle,

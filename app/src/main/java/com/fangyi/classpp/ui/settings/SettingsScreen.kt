@@ -258,6 +258,9 @@ fun SettingsScreen(
     // 课程卡片「显示教师」开关（同 cardHeights 的透传纪律）
     showTeacher: State<Boolean> = mutableStateOf(true),
     onShowTeacherChange: (Boolean) -> Unit = {},
+    // 课程卡片「显示课程备注」开关（同 cardHeights 的透传纪律；兜底值与偏好默认一致为开启）
+    showCourseNote: State<Boolean> = mutableStateOf(true),
+    onShowCourseNoteChange: (Boolean) -> Unit = {},
     // 网格线显示开关（同 cardHeights 的透传纪律）
     showGridLines: State<Boolean> = mutableStateOf(true),
     onShowGridLinesChange: (Boolean) -> Unit = {},
@@ -651,6 +654,8 @@ fun SettingsScreen(
                                                 onCardCornerRadiusChange = onCardCornerRadiusChange,
                                                 showTeacher = showTeacher,
                                                 onShowTeacherChange = onShowTeacherChange,
+                                                showCourseNote = showCourseNote,
+                                                onShowCourseNoteChange = onShowCourseNoteChange,
                                                 showGridLines = showGridLines,
                                                 onShowGridLinesChange = onShowGridLinesChange,
                                                 scheduleCardStyle = scheduleCardStyle,

@@ -173,7 +173,8 @@ private val CardLineGap = 1.dp
  * 上下内边距 3dp × 2 + 1dp 间距/安全余量 + 教师行存在时的 1dp 教师↔地点间距，
  * 加上各可见文本行的 lineHeight × fontScale。
  * 默认字号下：完整 88dp（显示教师）/ 71dp（关闭教师），去掉结束时间 72/55，
- * 只剩课程名/教师/地点 56/39。
+ * 只剩课程名/教师/地点 56/39。可选课程备注不参与此高度（只在剩余预算里显示，
+ * 不影响起止时间收起阈值、最小行高与卡片高度区间）。
  */
 internal fun cardContentHeightDp(
     fontScale: Float,
@@ -265,14 +266,17 @@ private val CourseColor.barColorDark: Color
 internal fun CourseColor.barColor(dark: Boolean): Color =
     if (dark) barColorDark else barColorLight
 
-/** 卡内文本行数分配结果：[name] 课程名、[location] 地点（教师恒 1 行，不参与分配） */
-internal data class CardLines(val name: Int, val location: Int)
+/** 卡内文本行数分配结果：[name] 课程名、[location] 地点、[note] 课程备注（可选，最低优先级；教师恒 1 行） */
+internal data class CardLines(val name: Int, val location: Int, val note: Int = 0)
 
 /** 单张卡在当前高度下的内容方案：起止时间可见性 + 课程名/地点行数 */
 private data class CardPlan(val visibility: CardRowVisibility, val lines: CardLines)
 
 /** 单字段最多显示行数：超长课名/地点在跨节大卡里也不至于铺满整卡 */
 private const val MaxFieldLines = 8
+
+/** 课程备注最多显示行数：可选最低优先级内容，超出省略号截断 */
+internal const val MaxCourseNoteLines = 2
 
 /** 偏好序（好→差）：增长段地点 3→6 → 课名 3→6 → 地点 6→8 → 课名 6→8（封顶 8/8）→ 默认段 (3,3) → 降级段课程名先降（保底 1/1） */
 private val CardLineTiers = listOf(
@@ -305,6 +309,11 @@ private val CardLineTiers = listOf(
  * 连保底档都装不下也返回 (1,1)，溢出交给 maxLines + 省略号。
  * 默认行高（5 天 150 / 7 天 160dp，预算约 94/104）下，实测 3/3 的课分别落在 (2,3) / (3,3)，
  * 与旧版结果一致；课名实测只占 1 行时，预算可还给地点显示更多实际行。
+ *
+ * 课程备注是**可选最低优先级内容**：不参与上面的课程名/地点档位分配（不挤占二者），
+ * 只在 core 档位用完后按剩余预算分配，封顶 [MaxCourseNoteLines]（实测自然行数同时封顶），
+ * 每条备注前多一段 [noteGapPx] 间距；连一行备注都放不下时 note = 0（隐藏）。
+ * [wantedNote] <= 0 或 [noteLinePx] <= 0（关闭开关/无备注）时行为与旧版完全一致。
  */
 internal fun allocateCardLines(
     budgetPx: Float,
@@ -312,33 +321,52 @@ internal fun allocateCardLines(
     locationLinePx: Float,
     wantedName: Int,
     wantedLocation: Int,
+    wantedNote: Int = 0,
+    noteLinePx: Float = 0f,
+    noteGapPx: Float = 0f,
 ): CardLines {
     val nameCap = wantedName.coerceIn(1, MaxFieldLines)
     val locationCap = wantedLocation.coerceIn(1, MaxFieldLines)
+    var core = CardLines(1, 1)
     for (tier in CardLineTiers) {
         val name = minOf(tier.name, nameCap)
         val location = minOf(tier.location, locationCap)
         if (name * nameLinePx + location * locationLinePx <= budgetPx) {
-            return CardLines(name, location)
+            core = CardLines(name, location)
+            break
         }
     }
-    return CardLines(1, 1)
+    val noteCap = wantedNote.coerceIn(0, MaxCourseNoteLines)
+    if (noteCap == 0 || noteLinePx <= 0f) return core
+    val coreUsed = core.name * nameLinePx + core.location * locationLinePx
+    val availableForNote = budgetPx - coreUsed - noteGapPx
+    if (availableForNote <= 0f) return core
+    // 加极小量吸收 px 取整/浮点误差：恰好放下整行时不因 15.9999 少算一行
+    val fitLines = (availableForNote / noteLinePx + 1e-4f).toInt().coerceAtLeast(0)
+    val note = minOf(noteCap, fitLines)
+    return if (note > 0) core.copy(note = note) else core
 }
 
 /**
- * 文本在 [widthPx] 宽度下的自然行数（不被 maxLines 截断）。
+ * 文本在 [widthPx] 宽度下的自然行数（[maxLines] 可限制上限，供备注只需判断 1/2 行时收窄）。
  * 用 [rememberTextMeasurer] 实测而非按字符数估算——换行结果与 Text 的真实排版同源；
- * 结果按 文本/样式/宽度/字号缩放 记忆，只在输入变化时重测，其余重组零开销。
- * 测量器随卡片私有、只缓存本卡两段文本，避免整屏卡片挤同一个 LRU。
+ * 结果按 文本/样式/宽度/字号缩放/行数上限 记忆，只在输入变化时重测，其余重组零开销。
+ * 测量器随卡片私有、只缓存本卡文本，避免整屏卡片挤同一个 LRU。
  */
 @Composable
-private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, widthPx: Float): Int {
+private fun rememberNaturalLineCount(
+    text: AnnotatedString,
+    style: TextStyle,
+    widthPx: Float,
+    maxLines: Int = Int.MAX_VALUE,
+): Int {
     val measurer = rememberTextMeasurer(cacheSize = 4)
     val fontScale = LocalDensity.current.fontScale
-    return remember(text, style, widthPx, fontScale, measurer) {
+    return remember(text, style, widthPx, fontScale, measurer, maxLines) {
         measurer.measure(
             text = text,
             style = style,
+            maxLines = maxLines,
             constraints = Constraints(maxWidth = widthPx.toInt().coerceAtLeast(1)),
         ).lineCount
     }
@@ -354,18 +382,22 @@ private fun rememberNaturalLineCount(text: AnnotatedString, style: TextStyle, wi
  * 浅色板原色（鲜亮），教师/地点同色 [CardFrostFreshMetaAlpha] 透明度（弱一档），浅色页
  * 维持反板压暗配方；卡底预混底色仍随页面深浅。整卡置灰（本周不上）的规则两种样式一致。
  *
- * 自上而下：开始时间（竖条同色）→ 课程名 → 教师 → @楼名 房间，底部对齐结束时间。
+ * 自上而下：开始时间（竖条同色）→ 课程名 → 教师 → @楼名 房间 → 课程备注，底部对齐结束时间。
  * 卡高不足时按「结束时间 → 开始时间」的顺序收起（阈值见 [cardContentHeightDp]）：
  * 显示教师时完整内容 88dp、去掉结束时间 72dp、只剩课程名/教师/地点 56dp；
  * 关闭教师时 71/55/39dp。最终只留三行各 1 行，网格行高由 [minCardRowHeight] 钳住，
- * 卡片不会再缩到内容被裁切。
+ * 卡片不会再缩到内容被裁切。课程备注**不参与**上述内容高度、收起阈值与最小行高——
+ * 它是可选最低优先级内容，仅在课程名/地点分配后剩余的行预算里显示（最多 2 行，放不下即隐藏），
+ * 因此不会改变卡片高度区间与滑条下限。
  * 课程名/地点的行数上限 = min(实测自然行数, 预算放得下的档位)（[allocateCardLines]）：
  * 先按 [rememberNaturalLineCount] 在卡宽下实测文本行数封顶，再在偏好序上 first-fit——
  * 内容短不为空行预留空间，内容长才用省略号截断；教师/起止时间恒 1 行——设置页调小行高
- * 文本变密、调大变疏。
+ * 文本变密、调大变疏。备注同样按实测自然行数封顶（[MaxCourseNoteLines]），到达上限或预算
+ * 不足时以省略号截断；颜色取主题 Primary，本周不上的置灰卡随整卡规则取 negative。
  *
  * [showTeacher] = 个性化页「显示教师」开关：关闭时教师行不渲染，视为教师留空——
  * 地点行上移、行高预算同步少扣一行；收起阈值与最终下限也按无教师（71/55/39dp）计算。
+ * [showCourseNote] = 个性化页「显示课程备注」开关：关闭或备注为空时不渲染备注、不占预算。
  *
  * 竖条分两段表示交替课程：本周上的那门占上 3/4，非本周的交替课占下 1/4
  * （见 [Course.alternateBar]）；组内非本周的课再多也只占这 1/4、只用一个颜色。
@@ -398,6 +430,7 @@ fun CourseCard(
     slot: TimeSlot,
     modifier: Modifier = Modifier,
     showTeacher: Boolean = true,
+    showCourseNote: Boolean = true,
     style: ScheduleCardStyle = ScheduleCardStyle.SimplePremium,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -458,6 +491,8 @@ fun CourseCard(
         MaterialTheme.colorScheme.surface
     }
     val primaryColor = MaterialTheme.colorScheme.primary
+    // 课程备注固定用 Primary 突出；本周不上的置灰卡随整卡规则取 negative
+    val noteColor = if (course.active) primaryColor else inactiveColor
     // 磨砂卡（背景图在场）：卡底沿用原卡色但只留 CardFrostAlpha，磨砂位图从半透明卡底
     // 下透出来；无背景图时卡底仍是原来的不透明实色。纱色：明快清新取当前板课程色
     // （置灰卡随 barColor 变灰纱），简约高级沿用主题白/黑纱
@@ -559,6 +594,11 @@ fun CourseCard(
         ) {
             // 「显示教师」关闭或教师留空都不渲染教师行：地点上移、预算少扣一行
             val hasTeacher = showTeacher && course.teacher.isNotBlank()
+            // 课程备注可选：开关开启且有内容才参与剩余预算；不参与起止时间收起阈值与最小行高
+            val hasNote = showCourseNote && course.note.isNotBlank()
+            // 备注字体规格与教师/地点完全一致（11sp Medium、行高 16sp、字距 0，同款 token），
+            // 测量自然行数与渲染共用这一份 style
+            val noteStyle = FreshTextTokens.courseCardLocation
             val plan = if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
                 CardPlan(CardRowVisibility(true, true), CardLines(3, 3))
             } else {
@@ -599,6 +639,18 @@ fun CourseCard(
                             locationStyle,
                             textWidthPx,
                         ),
+                        wantedNote = if (hasNote) {
+                            rememberNaturalLineCount(
+                                AnnotatedString(course.note),
+                                noteStyle,
+                                textWidthPx,
+                                maxLines = MaxCourseNoteLines,
+                            )
+                        } else {
+                            0
+                        },
+                        noteLinePx = spPx(noteStyle.lineHeight.value),
+                        noteGapPx = with(localDensity) { CardLineGap.toPx() },
                     ),
                 )
             }
@@ -664,6 +716,18 @@ fun CourseCard(
                             maxLines = plan.lines.location,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        // 课程备注：可选最低优先级内容，只在剩余行预算里显示（Primary 色，最多两行）
+                        if (plan.lines.note > 0) {
+                            Spacer(modifier = Modifier.size(CardLineGap))
+                            Text(
+                                text = course.note,
+                                style = noteStyle,
+                                color = noteColor,
+                                maxLines = plan.lines.note,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Start,
+                            )
+                        }
                     }
                 }
                 if (plan.visibility.showEndTime) {

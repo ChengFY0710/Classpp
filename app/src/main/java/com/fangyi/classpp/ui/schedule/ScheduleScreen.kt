@@ -194,6 +194,8 @@ fun ScheduleScreen(
     cardHeights: State<CardHeightScales> = mutableStateOf(CardHeightScales()),
     // 课程卡片「显示教师」开关（MainActivity 持有、个性化页写入）：State 实例透传纪律同上
     showTeacher: State<Boolean> = mutableStateOf(true),
+    // 课程卡片「显示课程备注」开关（MainActivity 持有、个性化页写入）：State 实例透传纪律同上
+    showCourseNote: State<Boolean> = mutableStateOf(true),
     // 网格线显示开关（MainActivity 持有、个性化页写入）：State 实例透传纪律同上
     showGridLines: State<Boolean> = mutableStateOf(true),
     // 课表样式（MainActivity 持有、个性化页写入）：State 实例透传纪律同上。
@@ -212,6 +214,7 @@ fun ScheduleScreen(
     onCardHeightsChange: (CardHeightScales) -> Unit = {},
     onCardCornerRadiusChange: (Float) -> Unit = {},
     onShowTeacherChange: (Boolean) -> Unit = {},
+    onShowCourseNoteChange: (Boolean) -> Unit = {},
     onShowGridLinesChange: (Boolean) -> Unit = {},
     onScheduleCardStyleChange: (ScheduleCardStyle) -> Unit = {},
     onScheduleBackgroundChange: (ScheduleBackgroundSettings) -> Unit = {},
@@ -1187,6 +1190,7 @@ fun ScheduleScreen(
                     // State 实例透传，值在 CourseGrid 内读取（拖动时本屏 skip 的关键）
                     cardHeights = cardHeights,
                     showTeacher = showTeacher,
+                    showCourseNote = showCourseNote,
                     showGridLines = showGridLines,
                     cardStyle = cardStyle,
                     cardCornerRadius = cardCornerRadius,
@@ -1898,6 +1902,8 @@ fun ScheduleScreen(
                         onCardCornerRadiusChange = onCardCornerRadiusChange,
                         showTeacher = showTeacher,
                         onShowTeacherChange = onShowTeacherChange,
+                        showCourseNote = showCourseNote,
+                        onShowCourseNoteChange = onShowCourseNoteChange,
                         showGridLines = showGridLines,
                         onShowGridLinesChange = onShowGridLinesChange,
                         scheduleCardStyle = cardStyle,

@@ -156,6 +156,12 @@ class ScheduleWeekCardsTest {
     }
 
     @Test
+    fun noteIsPreservedThroughWeekResolution() {
+        val noted = course("noted").copy(note = "第三章作业周三截止")
+        assertEquals(noted, listOf(noted).resolveWeekCards().single())
+    }
+
+    @Test
     fun unrelatedCellsStayVisibleAroundSpanningCard() {
         // 跨节卡盖住的只是它的续格；不相交的另一格课照常显示，也吃不到色条
         val spanning = course("span", slot = 1, color = CourseColor.Green, active = true, span = 2)

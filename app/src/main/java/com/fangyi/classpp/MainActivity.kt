@@ -91,6 +91,7 @@ import com.fangyi.classpp.ui.note.TodoScreen
 import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
 import com.fangyi.classpp.ui.schedule.CourseCardCornerPreferences
+import com.fangyi.classpp.ui.schedule.CourseNoteDisplayPreferences
 import com.fangyi.classpp.ui.schedule.DayImageSnapshot
 import com.fangyi.classpp.ui.schedule.GridLinePreferences
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
@@ -327,6 +328,8 @@ class MainActivity : ComponentActivity() {
         val savedCardCornerRadius = CourseCardCornerPreferences.load(this)
         // 课程卡片「显示教师」开关：同为 SharedPreferences 真源，冷启动读一次
         val savedShowTeacher = TeacherDisplayPreferences.load(this)
+        // 课程卡片「显示课程备注」开关：同为 SharedPreferences 真源，冷启动读一次
+        val savedShowCourseNote = CourseNoteDisplayPreferences.load(this)
         // 课表网格线显示开关：同为 SharedPreferences 真源，冷启动读一次
         val savedShowGridLines = GridLinePreferences.load(this)
         // 课表样式（简约高级 / 明快清新）：同为 SharedPreferences 真源，冷启动读一次
@@ -421,6 +424,8 @@ class MainActivity : ComponentActivity() {
             // 「显示教师」开关状态：prefs 真源、重建时重读；布尔翻转无连续变化，
             // 落盘在回调里即时完成（同 themeMode），无需去抖
             val showTeacherState = remember { mutableStateOf(savedShowTeacher) }
+            // 课程备注显示开关状态：同 showTeacher（prefs 真源、回调即时落盘）
+            val showCourseNoteState = remember { mutableStateOf(savedShowCourseNote) }
             // 网格线显示开关状态：同 showTeacher（prefs 真源、回调即时落盘）
             val showGridLinesState = remember { mutableStateOf(savedShowGridLines) }
             // 课表样式状态：同 showTeacher（prefs 真源、回调即时落盘）；
@@ -717,6 +722,12 @@ class MainActivity : ComponentActivity() {
                         { show: Boolean ->
                             showTeacherState.value = show
                             TeacherDisplayPreferences.save(this@MainActivity, show)
+                        }
+                    }
+                    val onSettingsShowCourseNoteChange = remember {
+                        { show: Boolean ->
+                            showCourseNoteState.value = show
+                            CourseNoteDisplayPreferences.save(this@MainActivity, show)
                         }
                     }
                     val onSettingsShowGridLinesChange = remember {
@@ -1189,6 +1200,8 @@ class MainActivity : ComponentActivity() {
                                                         cardHeights = cardHeightsState,
                                                         // 课程卡片教师行显隐（个性化页开关写入）
                                                         showTeacher = showTeacherState,
+                                                        // 课程卡片备注显隐（个性化页开关写入）
+                                                        showCourseNote = showCourseNoteState,
                                                         // 网格线显隐（个性化页开关写入）
                                                         showGridLines = showGridLinesState,
                                                         // 课表样式（个性化页选择行写入）：顶栏与课程卡配色
@@ -1203,6 +1216,7 @@ class MainActivity : ComponentActivity() {
                                                         onCardCornerRadiusChange =
                                                             onSettingsCardCornerRadiusChange,
                                                         onShowTeacherChange = onSettingsShowTeacherChange,
+                                                        onShowCourseNoteChange = onSettingsShowCourseNoteChange,
                                                         onShowGridLinesChange = onSettingsShowGridLinesChange,
                                                         onScheduleCardStyleChange =
                                                             onSettingsScheduleCardStyleChange,
@@ -1372,6 +1386,9 @@ class MainActivity : ComponentActivity() {
                                 showTeacher = showTeacherState,
                                 // 只改内存即时生效 + 即时落盘（布尔翻转无连续变化，无需去抖）
                                 onShowTeacherChange = onSettingsShowTeacherChange,
+                                showCourseNote = showCourseNoteState,
+                                // 只改内存即时生效 + 即时落盘（同 showTeacher）
+                                onShowCourseNoteChange = onSettingsShowCourseNoteChange,
                                 showGridLines = showGridLinesState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
                                 onShowGridLinesChange = onSettingsShowGridLinesChange,

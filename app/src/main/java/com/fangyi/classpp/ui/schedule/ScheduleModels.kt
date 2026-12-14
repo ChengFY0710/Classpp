@@ -43,6 +43,8 @@ data class Course(
     val adjustedFromSlot: Int? = null,
     /** 调课卡的原跨度 */
     val adjustedFromSpan: Int? = null,
+    /** 课程备注（课程详情浮层可编辑）；空串 = 无备注。卡片上为可选最低优先级内容，见 CourseCard */
+    val note: String = "",
 ) {
     /** 调课卡的原末节；普通卡返回 null */
     val adjustedFromEndSlot: Int?
@@ -186,7 +188,7 @@ fun Date.dayOfMonth(): Int =
 val MockCourses: List<Course> = listOf(
     // 第 1 节 8:00-9:40（周三微积分跨到第 2 节，对应设计稿）
     Course("体育舞蹈-拉丁舞", "XX老师", "@爱秋体育馆", 2, 1, CourseColor.Pink),
-    Course("微积分 I-2", "XX老师", "@学武楼 C201", 3, 1, CourseColor.Green, span = 2),
+    Course("微积分 I-2", "XX老师", "@学武楼 C201", 3, 1, CourseColor.Green, span = 2, note = "第三章习题周三截止"),
     Course("微积分 I-2", "XX老师", "@学武楼 C201", 5, 1, CourseColor.Green),
     // 第 2 节 10:10-11:50
     Course("微积分 I-2", "XX老师", "@学武楼 C201", 1, 2, CourseColor.Green),

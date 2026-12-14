@@ -335,6 +335,9 @@ fun CourseGrid(
     // 课程卡片「显示教师」开关（个性化页开关，State 实例传递纪律同上）：
     // 值在下方读取一次为布尔，经 WeekPage/GridRow 传给各课程卡片
     showTeacher: State<Boolean> = mutableStateOf(true),
+    // 课程卡片「显示课程备注」开关（个性化页开关，State 实例传递纪律同上）：
+    // 值在下方读取一次，经 WeekPage/GridRow 传给各课程卡片；备注只吃剩余行预算，不影响行高
+    showCourseNote: State<Boolean> = mutableStateOf(true),
     // 网格线显示开关（个性化页开关，State 实例传递纪律同上）：值在下方读取一次，
     // 经 WeekPage/GridRow 控制各网格线绘制
     showGridLines: State<Boolean> = mutableStateOf(true),
@@ -371,6 +374,8 @@ fun CourseGrid(
     val scales = cardHeights.value
     // 教师行显隐：同 scales 一样在本组件读取一次，向下传纯布尔
     val showTeacherOnCard = showTeacher.value
+    // 课程备注显隐：同 showTeacher 读取一次，向下传纯布尔
+    val showCourseNoteOnCard = showCourseNote.value
     // 网格线显隐：同 showTeacher 在本组件读取一次，向下传纯布尔
     val showGridLinesOnGrid = showGridLines.value
     // 课表样式：同 showTeacher 在本组件读取一次，向下传纯枚举
@@ -462,6 +467,7 @@ fun CourseGrid(
                 days = days,
                 rowHeights = rowHeights,
                 showTeacher = showTeacherOnCard,
+                showCourseNote = showCourseNoteOnCard,
                 showGridLines = showGridLinesOnGrid,
                 cardStyle = cardStyleOnCard,
                 cardCornerRadius = cornerRadius,
@@ -515,6 +521,7 @@ fun CourseGrid(
                         days = days,
                         rowHeights = rowHeights,
                         showTeacher = showTeacherOnCard,
+                        showCourseNote = showCourseNoteOnCard,
                         showGridLines = showGridLinesOnGrid,
                         cardStyle = cardStyleOnCard,
                         cardCornerRadius = cornerRadius,
@@ -590,6 +597,7 @@ private fun WeekExitLayer(
     days: Int,
     rowHeights: List<Dp>,
     showTeacher: Boolean,
+    showCourseNote: Boolean,
     showGridLines: Boolean,
     cardStyle: ScheduleCardStyle,
     cardCornerRadius: Dp,
@@ -660,6 +668,7 @@ private fun WeekExitLayer(
                     days = days,
                     rowHeights = rowHeights,
                     showTeacher = showTeacher,
+                    showCourseNote = showCourseNote,
                     showGridLines = showGridLines,
                     cardStyle = cardStyle,
                     cardCornerRadius = cardCornerRadius,
@@ -713,6 +722,7 @@ private fun WeekPage(
     // 主行循环与跨节卡叠加层按下标取同一行的值，两层才能逐行对齐
     rowHeights: List<Dp>,
     showTeacher: Boolean,
+    showCourseNote: Boolean,
     showGridLines: Boolean,
     cardStyle: ScheduleCardStyle,
     // 课程卡与添加卡的圆角（个性化页滑条，[CourseGrid] 读取后下传）
@@ -787,6 +797,7 @@ private fun WeekPage(
                     days = days,
                     rowHeight = rowHeights[index],
                     showTeacher = showTeacher,
+                    showCourseNote = showCourseNote,
                     showGridLines = showGridLines,
                     cardCornerRadius = cardCornerRadius,
                     backgroundImageVisible = backgroundImageVisible,
@@ -838,6 +849,7 @@ private fun WeekPage(
                                     course = course,
                                     slot = slot,
                                     showTeacher = showTeacher,
+                                    showCourseNote = showCourseNote,
                                     style = cardStyle,
                                     endTime = timeSlots[lastIdx].endTime,
                                     cornerRadius = cardCornerRadius,
@@ -1038,6 +1050,7 @@ private fun GridRow(
     days: Int,
     rowHeight: Dp,
     showTeacher: Boolean,
+    showCourseNote: Boolean,
     showGridLines: Boolean,
     // 课程卡与添加卡的圆角（个性化页滑条，WeekPage 下传）
     cardCornerRadius: Dp,
@@ -1127,6 +1140,7 @@ private fun GridRow(
                         course = course,
                         slot = slot,
                         showTeacher = showTeacher,
+                        showCourseNote = showCourseNote,
                         style = cardStyle,
                         cornerRadius = cardCornerRadius,
                         // 背景图在场：单节卡磨砂（与跨节卡、日期带下的卡同一处理）

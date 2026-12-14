@@ -38,6 +38,7 @@ internal fun CourseEntry.toUiCourse(
     name = name,
     teacher = teacher,
     location = location,
+    note = note,
     dayOfWeek = dayOfWeek,
     slotId = slotId,
     color = CourseColor.valueOf(color.name),

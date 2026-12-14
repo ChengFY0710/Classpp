@@ -29,6 +29,24 @@ class CourseCardLinesTest {
         location: Int = 6,
     ) = allocateCardLines(budget, nameLinePx = 16f, locationLinePx = 16f, name, location)
 
+    private fun allocateWithNote(
+        budget: Float,
+        name: Int = 6,
+        location: Int = 6,
+        note: Int = 2,
+        noteLinePx: Float = 16f,
+        noteGapPx: Float = 1f,
+    ) = allocateCardLines(
+        budgetPx = budget,
+        nameLinePx = 16f,
+        locationLinePx = 16f,
+        wantedName = name,
+        wantedLocation = location,
+        wantedNote = note,
+        noteLinePx = noteLinePx,
+        noteGapPx = noteGapPx,
+    )
+
     @Test
     fun excessBudgetCapsAtEightLines() {
         // 超额预算封顶 8/8；实际行数超过 8 也封顶在 8/8（(8,8)=240）
@@ -120,5 +138,33 @@ class CourseCardLinesTest {
         assertEquals(CardLines(1, 1), allocate(0f))
         assertEquals(CardLines(1, 1), allocate(-100f))
         assertEquals(CardLines(1, 1), allocateProduction(0f, name = 1, location = 1))
+    }
+
+    @Test
+    fun noteUsesOnlyLeftoverBudgetAfterCore() {
+        // core (1,1)=32；预算 80 剩 80−32−1(gap)=47 → 放得下 2 行备注，natural 5 也封顶 2
+        assertEquals(CardLines(1, 1, 2), allocateWithNote(80f, name = 1, location = 1, note = 5))
+        assertEquals(CardLines(1, 1, 1), allocateWithNote(80f, name = 1, location = 1, note = 1))
+        // 恰好放下 1 行备注 + gap：32+1+16=49；差 1 像素则整条备注隐藏
+        assertEquals(CardLines(1, 1, 1), allocateWithNote(49f, name = 1, location = 1, note = 2))
+        assertEquals(CardLines(1, 1), allocateWithNote(48f, name = 1, location = 1, note = 2))
+        // 备注关闭/无内容（wantedNote=0）或行高为 0 时行为与旧版一致
+        assertEquals(CardLines(1, 1), allocateWithNote(1000f, name = 1, location = 1, note = 0))
+        assertEquals(
+            CardLines(1, 1),
+            allocateWithNote(1000f, name = 1, location = 1, note = 5, noteLinePx = 0f),
+        )
+    }
+
+    @Test
+    fun noteDoesNotStealCoreLines() {
+        // wanted 3/6、预算 107：(3,3)=96 装得下，(3,4)=112 超 → core 落 (3,3)，
+        // 剩余 10 不够备注（需 17）→ 备注隐藏，不会降核心行数去换备注
+        assertEquals(CardLines(3, 3), allocateWithNote(107f, name = 3, location = 6, note = 2))
+        // 预算 130：core (3,5)=128 → 剩余 1，备注隐藏（不会停在 (3,4) 把预算让给备注）
+        assertEquals(CardLines(3, 5), allocateWithNote(130f, name = 3, location = 6, note = 2))
+        // 预算 160：core 已达自然上限 (3,6)=144，剩余 15 不够备注；161 剩 16 → 1 行备注
+        assertEquals(CardLines(3, 6), allocateWithNote(160f, name = 3, location = 6, note = 2))
+        assertEquals(CardLines(3, 6, 1), allocateWithNote(161f, name = 3, location = 6, note = 2))
     }
 }

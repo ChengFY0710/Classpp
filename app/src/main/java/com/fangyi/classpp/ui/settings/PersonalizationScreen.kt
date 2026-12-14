@@ -116,7 +116,9 @@ import kotlin.math.roundToInt
  * 5 天 / 7 天模式各存一份，由 [repository] 激活课表的天数决定当前编辑哪份）
  * 与课程卡片圆角滑条（[cardCornerRadius] / [onCardCornerRadiusChange]，0–16dp、
  * 默认 6dp，走 shapes 库连续曲率圆滑圆角，见 [ScheduleSection]）
- * 及「显示教师」开关（[showTeacher] / [onShowTeacherChange]，控制课程卡片上教师行的显隐）；
+ * 及「显示教师」开关（[showTeacher] / [onShowTeacherChange]，控制课程卡片上教师行的显隐）
+ * 与「显示课程备注」开关（[showCourseNote] / [onShowCourseNoteChange]，默认开启，
+ * 备注作为最低优先级内容只在卡片有剩余空间时显示，描述中注明局限）；
  * 背景图在场时另有「课表颜色模式」选择行（[scheduleColorMode] /
  * [onScheduleColorModeChange]，跟随壁纸/浅色/深色，见 [ScheduleSection]）。
  * 「待办」分组为收集箱「瀑布流视图」开关（[todoMasonry] / [onTodoMasonryChange]）：
@@ -151,6 +153,9 @@ fun PersonalizationScreen(
     // 课程卡片「显示教师」开关（State 实例透传纪律同上）
     showTeacher: State<Boolean> = mutableStateOf(true),
     onShowTeacherChange: (Boolean) -> Unit = {},
+    // 课程卡片「显示课程备注」开关（State 实例透传纪律同上；兜底值与偏好默认一致为开启）
+    showCourseNote: State<Boolean> = mutableStateOf(true),
+    onShowCourseNoteChange: (Boolean) -> Unit = {},
     // 网格线显示开关（State 实例透传纪律同上）
     showGridLines: State<Boolean> = mutableStateOf(true),
     onShowGridLinesChange: (Boolean) -> Unit = {},
@@ -285,6 +290,7 @@ fun PersonalizationScreen(
                             cardHeights.value,
                             cardCornerRadius.value,
                             showTeacher.value,
+                            showCourseNote.value,
                             showGridLines.value,
                             scheduleCardStyle.value,
                             glassStyle.value,
@@ -344,6 +350,8 @@ fun PersonalizationScreen(
                     onCardCornerRadiusChange = onCardCornerRadiusChange,
                     showTeacher = showTeacher,
                     onShowTeacherChange = onShowTeacherChange,
+                    showCourseNote = showCourseNote,
+                    onShowCourseNoteChange = onShowCourseNoteChange,
                     showGridLines = showGridLines,
                     onShowGridLinesChange = onShowGridLinesChange,
                     scheduleCardStyle = scheduleCardStyle,
@@ -744,7 +752,10 @@ private fun GeneralSection(
  * 「6dp」形式的当前值；课程卡与编辑态添加卡共用同一圆角（shapes 库连续曲率）。
  * 开关控制课程卡片上教师行的显隐
  * （[TeacherDisplayPreferences]），关闭后地点行上移、行高预算自动归还课程名/地点，
- * 最低高度（60→44dp）与滑条下限同步降低。网格线开关（[com.fangyi.classpp.ui.schedule.GridLinePreferences]）
+ * 最低高度（60→44dp）与滑条下限同步降低。「显示课程备注」开关（[CourseNoteDisplayPreferences]）
+ * 默认开启，备注取主题 Primary、最多显示两行且只在课程名/地点分配完后的剩余行预算里显示
+ * （放不下自动隐藏，不参与最小行高与卡片高度区间），局限性写在开关描述中。
+ * 网格线开关（[com.fangyi.classpp.ui.schedule.GridLinePreferences]）
  * 控制课表页列分隔、行分隔、日期带分隔线与翻页接缝线的显隐，默认开启。
  * 样式选择行（[ScheduleCardStyle]）两选一：「简约高级」为原白卡样式，「明快清新」为页面底转
  * surface、顶栏带转 background 的课程色浅底样式；菜单选中即交回并落盘
@@ -769,6 +780,8 @@ internal fun ScheduleSection(
     onCardCornerRadiusChange: (Float) -> Unit,
     showTeacher: State<Boolean>,
     onShowTeacherChange: (Boolean) -> Unit,
+    showCourseNote: State<Boolean>,
+    onShowCourseNoteChange: (Boolean) -> Unit,
     showGridLines: State<Boolean>,
     onShowGridLinesChange: (Boolean) -> Unit,
     scheduleCardStyle: State<ScheduleCardStyle>,
@@ -784,6 +797,7 @@ internal fun ScheduleSection(
     // 与课表页网格 / 外观浮层同读一份实时状态：滑到哪都即时呈现、即时落盘
     val cornerRadiusDp = cardCornerRadius.value
     val showTeacherOnCard = showTeacher.value
+    val showCourseNoteOnCard = showCourseNote.value
     val showGridLinesOnGrid = showGridLines.value
     val cardStyleOnCard = scheduleCardStyle.value
     // 倍率区间：参考节（有课最长节）决定下限、常规上限 2.0 / 极短课表自适应上抬，
@@ -862,8 +876,8 @@ internal fun ScheduleSection(
                 ),
             ),
         )
-        // 独立一张卡片：两枚显示开关收在同一卡（同「玻璃材质」双开关卡），与滑条分开
-        //（组内卡间距 10dp，见 CardSection）
+        // 独立一张卡片：三枚显示开关收在同一卡（同「玻璃材质」双开关卡），与滑条分开
+        //（组内卡间距 10dp，见 CardSection）；备注开关的描述注明「空间不足隐藏、最多两行」局限
         SettingsCard(
             items = listOf(
                 SettingsCardItem.Toggle(
@@ -875,6 +889,12 @@ internal fun ScheduleSection(
                     label = stringResource(R.string.show_grid_lines),
                     checked = showGridLinesOnGrid,
                     onCheckedChange = onShowGridLinesChange,
+                ),
+                SettingsCardItem.Toggle(
+                    label = stringResource(R.string.show_course_note),
+                    description = stringResource(R.string.show_course_note_desc),
+                    checked = showCourseNoteOnCard,
+                    onCheckedChange = onShowCourseNoteChange,
                 ),
             ),
         )

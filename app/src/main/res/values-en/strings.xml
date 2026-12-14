@@ -517,6 +517,8 @@
     <string name="card_corner_desc">Larger values look rounder</string>
     <string name="card_corner_value">%1$d dp</string>
     <string name="show_teacher">Show teacher</string>
+    <string name="show_course_note">Show course notes</string>
+    <string name="show_course_note_desc">Hidden when space runs out, up to two lines</string>
     <string name="show_grid_lines">Show grid lines</string>
     <string name="schedule_card_style">Timetable style</string>
     <string name="schedule_card_style_desc">Colors for course cards and the top bar</string>

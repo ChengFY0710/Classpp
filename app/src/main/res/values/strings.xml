@@ -640,6 +640,8 @@
     <string name="card_corner_desc">越大越圆润</string>
     <string name="card_corner_value">%1$ddp</string>
     <string name="show_teacher">显示教师</string>
+    <string name="show_course_note">显示课程备注</string>
+    <string name="show_course_note_desc">卡片空间不足时隐藏，最多显示两行</string>
     <string name="show_grid_lines">显示网格线</string>
     <string name="schedule_card_style">课表样式</string>
     <string name="schedule_card_style_desc">课程卡片与顶栏的配色</string>
