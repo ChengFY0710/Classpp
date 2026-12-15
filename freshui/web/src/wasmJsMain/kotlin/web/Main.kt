@@ -35,19 +35,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeViewport
 import com.fangyi.freshui.theme.AccentSpec
-import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalGlassStyle
+import com.fangyi.freshui.theme.PageHorizontalSpacing
+import com.fangyi.freshui.theme.SettingsSectionSpacing
 import com.fangyi.freshui.theme.ThemeAccent
-import com.fangyi.freshui.theme.freshColors
 import kotlinx.browser.document
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+/** 画廊内容列最大宽度：贴近 App 手机页宽（402dp 设计稿 + 页边距），桌面端两侧留白居中。 */
+private val GalleryContentMaxWidth = 430.dp
+
+/** 宽屏断点：侧栏（284dp）+ 手机宽内容列（430dp）能完整容纳的最小窗口宽度。 */
+private val WideLayoutBreakpoint = 800.dp
 
 /**
  * 浏览器入口：把 Compose 画布挂到 body，首帧画完后撤掉 index.html 的加载占位。
@@ -105,8 +110,8 @@ fun GalleryApp() {
 }
 
 /**
- * 页面骨架：宽屏（≥ 1000dp）左侧固定侧栏 + 右侧滚动内容，窄屏顶栏 + 单列滚动。
- * 两种形态共用同一套滚动状态、分组坐标表与当前分组判定。
+ * 页面骨架：宽屏（≥ 800dp）左侧固定侧栏 + 右侧居中的手机宽内容列，窄屏顶栏 + 单列滚动。
+ * 侧栏与页面同底色，两种形态共用同一套滚动状态、分组坐标表与当前分组判定。
  */
 @Composable
 private fun GalleryScaffold(
@@ -121,7 +126,7 @@ private fun GalleryScaffold(
     val offsets = remember { mutableStateMapOf<String, Int>() }
     val density = LocalDensity.current
     val probeOffsetPx = with(density) { 140.dp.roundToPx() }
-    val scrollPadPx = with(density) { 16.dp.roundToPx() }
+    val scrollPadPx = with(density) { PageHorizontalSpacing.roundToPx() }
 
     val activeId by remember(categories) {
         derivedStateOf {
@@ -151,7 +156,7 @@ private fun GalleryScaffold(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        if (maxWidth >= 1000.dp) {
+        if (maxWidth >= WideLayoutBreakpoint) {
             Row(modifier = Modifier.fillMaxSize()) {
                 GallerySidebar(
                     categories = categories,
@@ -168,12 +173,6 @@ private fun GalleryScaffold(
                 )
                 Box(
                     modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(MaterialTheme.freshColors.onSurfaceCard),
-                )
-                Box(
-                    modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .verticalScroll(scrollState),
@@ -187,11 +186,10 @@ private fun GalleryScaffold(
                             offsets = offsets,
                             offsetBasePx = { 0 },
                             modifier = Modifier
-                                .widthIn(max = 800.dp)
+                                .widthIn(max = GalleryContentMaxWidth)
                                 .fillMaxWidth()
-                                .padding(horizontal = 36.dp),
-                            topSpacer = 32.dp,
-                            bottomSpacer = 48.dp,
+                                .padding(horizontal = PageHorizontalSpacing),
+                            compact = false,
                         )
                     }
                 }
@@ -201,6 +199,7 @@ private fun GalleryScaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 MobileHeader(
                     categories = categories,
@@ -211,6 +210,9 @@ private fun GalleryScaffold(
                     onAccentChange = onAccentChange,
                     onSelectCategory = scrollToCategory,
                     onScrollTop = scrollToTop,
+                    modifier = Modifier
+                        .widthIn(max = GalleryContentMaxWidth)
+                        .fillMaxWidth(),
                 )
                 var contentTopInScroll by remember { mutableIntStateOf(0) }
                 GalleryContent(
@@ -218,15 +220,14 @@ private fun GalleryScaffold(
                     offsets = offsets,
                     offsetBasePx = { contentTopInScroll },
                     modifier = Modifier
+                        .widthIn(max = GalleryContentMaxWidth)
                         .fillMaxWidth()
                         .onGloballyPositioned { coordinates ->
                             if (coordinates.isAttached) {
                                 contentTopInScroll = coordinates.positionInParent().y.roundToInt()
                             }
                         }
-                        .padding(horizontal = 16.dp),
-                    topSpacer = 18.dp,
-                    bottomSpacer = 36.dp,
+                        .padding(horizontal = PageHorizontalSpacing),
                     compact = true,
                 )
             }
@@ -235,24 +236,33 @@ private fun GalleryScaffold(
 }
 
 /**
- * 滚动内容本体：主视觉 + 六个分组（组头 + 复用 `freshui/src/debug` 的陈列内容）+ 页脚。
- * 每个分组外层记录自己在滚动内容里的纵坐标（[offsets]），供导航点击滚动定位与当前分组高亮。
+ * 滚动内容本体：品牌标题（窄屏省略，顶栏已有品牌）+ 六个分组（组头 + 复用 `freshui/src/debug`
+ * 的陈列内容）+ 页脚。每个分组外层记录自己在滚动内容里的纵坐标（[offsets]），供导航点击
+ * 滚动定位与当前分组高亮；分组内节奏走 `SettingsSectionSpacing`（18dp，同 App 组间）。
  */
 @Composable
 private fun GalleryContent(
     categories: List<GalleryCategory>,
     offsets: MutableMap<String, Int>,
     offsetBasePx: () -> Int,
-    topSpacer: Dp,
-    bottomSpacer: Dp,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
     Column(modifier = modifier) {
-        Spacer(Modifier.height(topSpacer))
-        GalleryHero(compact = compact)
+        if (!compact) {
+            Spacer(Modifier.height(SettingsSectionSpacing))
+            GalleryHero()
+        }
         categories.forEach { category ->
-            Spacer(Modifier.height(if (compact) 34.dp else 44.dp))
+            Spacer(
+                Modifier.height(
+                    if (compact && category === categories.first()) {
+                        SettingsSectionSpacing
+                    } else {
+                        GalleryCategorySpacing
+                    },
+                ),
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -262,16 +272,14 @@ private fun GalleryContent(
                                 coordinates.positionInParent().y.roundToInt() + offsetBasePx()
                         }
                     },
+                verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
             ) {
                 CategoryHeader(category)
-                Spacer(Modifier.height(16.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(CardSectionSpacing)) {
-                    category.content()
-                }
+                category.content()
             }
         }
-        Spacer(Modifier.height(if (compact) 32.dp else 44.dp))
+        Spacer(Modifier.height(GalleryCategorySpacing))
         GalleryFooter()
-        Spacer(Modifier.height(bottomSpacer))
+        Spacer(Modifier.height(GalleryCategorySpacing))
     }
 }

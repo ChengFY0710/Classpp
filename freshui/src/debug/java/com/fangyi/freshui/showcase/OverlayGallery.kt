@@ -1,8 +1,6 @@
 package com.fangyi.freshui.showcase
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -18,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.BottomColorSelectCard
 import com.fangyi.freshui.component.BottomDateSelectCard
 import com.fangyi.freshui.component.BottomNumberSelectCard
@@ -37,11 +34,10 @@ import com.fangyi.freshui.component.PopupMenuContent
 import com.fangyi.freshui.component.PopupMenuItem
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.component.SheetCard
-import com.fangyi.freshui.component.SheetInfoCard
-import com.fangyi.freshui.component.SheetInfoEntry
 import com.fangyi.freshui.component.SheetPillButton
 import com.fangyi.freshui.component.SheetSearchFieldDefaultHeight
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 
@@ -53,7 +49,7 @@ import com.fangyi.freshui.theme.freshTextStyles
  */
 @Composable
 internal fun OverlaySheetGallery() {
-    ShowcaseSection("OverlaySheet 主浮层（含 PinnedSheetSearchField）") {
+    ShowcaseSection("OverlaySheet 主浮层") {
         val listState = rememberLazyListState()
         val anchorRootY = remember { mutableFloatStateOf(0f) }
         var searchHeight by remember { mutableStateOf(SheetSearchFieldDefaultHeight) }
@@ -117,14 +113,13 @@ internal fun OverlaySheetGallery() {
                 },
             ) {}
         }
-        ShowcaseNote("lazyContent 模式 + contentOverlay 槽 + imeBehavior = ContentScroll 是搜索条的完整接法。")
     }
 
     ShowcaseSection("BottomSelectSheet 底部选择卡") {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp),
+                .height(152.dp),
         ) {
             BottomSelectSheet(
                 title = "选择课程颜色",
@@ -135,7 +130,7 @@ internal fun OverlaySheetGallery() {
             ) {
                 BottomSelectCard {
                     Text(
-                        text = "自定义内容放这里（BottomSelectCard 负责卡内行样式）",
+                        text = "周一 第 3-4 节",
                         style = MaterialTheme.freshTextStyles.fieldValue,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -148,7 +143,7 @@ internal fun OverlaySheetGallery() {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(300.dp),
+                .height(200.dp),
         ) {
             FadeOverlayDialog(
                 visible = true,
@@ -157,7 +152,7 @@ internal fun OverlaySheetGallery() {
             ) {
                 ConfirmDialogCard(
                     title = "删除这门课程？",
-                    message = "删除后课表与待办里的关联记录一并移除。",
+                    message = "删除后课表与待办里的关联记录一并移除",
                     buttons = {
                         DialogPillButton(
                             label = "取消",
@@ -203,20 +198,16 @@ internal fun OverlayMenuGallery() {
     )
 
     ShowcaseSection("PopupMenuCard / PopupMenuContent 菜单卡") {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // 菜单内容自带 verticalScroll，陈列页外层也是纵向滚动容器：给一个有限的最大高度，
-            // 避免滚动列在无界高度约束下被测量（Android Studio 预览与网页画廊同理）
-            PopupMenuCard(
-                sections = menuSections,
-                modifier = Modifier.fillMaxWidth(),
-                maxHeight = 320.dp,
-            )
-            PopupMenuContent(
-                sections = menuSections,
-                modifier = Modifier.fillMaxWidth(),
-                maxHeight = 320.dp,
-            )
-        }
+        // 菜单内容自带 verticalScroll，陈列页外层也是纵向滚动容器：给一个有限的最大高度，
+        // 避免滚动列在无界高度约束下被测量（Android Studio 预览与网页画廊同理）
+        PopupMenuCard(
+            sections = menuSections,
+            maxHeight = 320.dp,
+        )
+        PopupMenuContent(
+            sections = menuSections,
+            maxHeight = 320.dp,
+        )
     }
 
     ShowcaseSection("BottomTextFieldCard 底部输入卡") {
@@ -224,7 +215,7 @@ internal fun OverlayMenuGallery() {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp),
+                .height(200.dp),
         ) {
             BottomTextFieldCard(
                 visible = true,
@@ -243,7 +234,7 @@ internal fun OverlayMenuGallery() {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp),
+                .height(252.dp),
         ) {
             BottomNumberSelectCard(
                 visible = true,
@@ -263,7 +254,7 @@ internal fun OverlayMenuGallery() {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp),
+                .height(300.dp),
         ) {
             BottomTimeSelectCard(
                 visible = true,
@@ -279,7 +270,7 @@ internal fun OverlayMenuGallery() {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(460.dp),
+                .height(314.dp),
         ) {
             BottomDateSelectCard(
                 visible = true,
@@ -298,7 +289,7 @@ internal fun OverlayMenuGallery() {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp),
+                .height(202.dp),
         ) {
             BottomColorSelectCard(
                 visible = true,
@@ -320,17 +311,9 @@ internal fun OverlayMenuGallery() {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp),
+                .height(152.dp),
         ) {
             LoadingOverlay(visible = true, message = "正在同步…")
         }
-    }
-
-    ShowcaseSection("SheetInfoCard 在浮层内的形态") {
-        SheetInfoCard(
-            entries = listOf(
-                SheetInfoEntry(label = "浮层内信息卡", value = "与设置卡同宽同圆角"),
-            ),
-        )
     }
 }

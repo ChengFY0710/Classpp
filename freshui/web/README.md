@@ -2,7 +2,7 @@
 
 > **模块**：`:freshui:web`（目录 `freshui/web/`，`:freshui` 的子工程，Kotlin Multiplatform `wasmJs` 目标；独立构建，不进 Android AAR）
 > **产物**：静态站点（`index.html` + `freshuiGallery.js` + Skiko / 应用 wasm），用 Compose Multiplatform 渲染到浏览器 canvas
-> **内容**：FreshUI 组件库的展示画廊 —— 页首主视觉、六个分组的完整陈列、深浅主题与八档主题色实时切换、中英文切换
+> **内容**：FreshUI 组件库的展示画廊 —— 品牌标题、六个分组的完整陈列、深浅主题与八档主题色实时切换、中英文切换
 
 ---
 
@@ -100,15 +100,26 @@ python freshui/web/tools/fetch_fallback_fonts.py
 
 | 文件 | 内容 |
 |---|---|
-| `Main.kt` | `main()` 入口（`ComposeViewport`）、`GalleryApp`（首帧前取回 MiSans 字体字节、深浅主题 + 主题色状态 → `FreshTheme`、首帧后撤加载占位）、`GalleryScaffold`（宽屏侧栏 / 窄屏顶栏两套骨架、滚动定位与当前分组高亮）、`GalleryContent` |
+| `Main.kt` | `main()` 入口（`ComposeViewport`）、`GalleryApp`（首帧前取回 MiSans 字体字节、深浅主题 + 主题色状态 → `FreshTheme`、首帧后撤加载占位）、`GalleryScaffold`（宽屏 ≥ 800dp 左侧 284dp 侧栏 + 右侧居中的 430dp 手机宽内容列；窄屏顶栏 + 单列滚动；滚动定位与当前分组高亮）、`GalleryContent` |
 | `GalleryFont.kt` | `GalleryFont.preload()` 取同源 `fonts/misans/` 三个字重的字节，`loadFontFamily()` 装配成 MiSans `FontFamily` 供 `WebFonts.kt` 的 `FreshSans` 使用 |
-| `GalleryData.kt` | 六个分组的元信息与 `content`（直接调用各 Gallery 函数），`tr(zh, en)` 文案辅助 |
-| `GalleryChrome.kt` | `BrandMark`、`GallerySidebar`、`MobileHeader`、`AccentSwatches`、`LanguageToggle` |
-| `GalleryContent.kt` | `GalleryHero`（主视觉 + 四项统计）、`CategoryHeader`、`GalleryFooter` |
+| `GalleryData.kt` | 六个分组的标题、图标与 `content`（直接调用各 Gallery 函数），`tr(zh, en)` 文案辅助 |
+| `GalleryChrome.kt` | `BrandMark`、`GallerySidebar`（分组导航 + 用 `SettingsCard` / `ColorSwatchCard` / `RowChoiceCard` 承载深色模式 / 主题色 / 语言）、`MobileHeader`、`AccentSwatches`、`LanguageToggle` |
+| `GalleryContent.kt` | `GalleryHero`（品牌标题）、`CategoryHeader`、`GalleryFooter` |
+
+排版口径：
+
+- **极简陈列**：不堆统计数字、长简介、分组摘要与小节说明，只保留品牌标题、分组标题与小节标题；
+  组件直接摆在页面背景上（与 App 设置页 / 浮层一致），共享陈列骨架 `ShowcaseScaffold` 直接复用
+  `CardSection` 的分组节奏，不再套统一展示卡；
+- **宽度**：内容列上限 430dp（贴近 App 402dp 手机设计稿），宽屏两侧留白居中；弹卡 / 菜单 / 待办卡 /
+  底栏等组件按手机宽度呈现；
+- **间距**：横向页边距走 `PageHorizontalSpacing`（12dp），组间走 `SettingsSectionSpacing`（18dp），
+  分组间 32dp 区块间距，卡片内 / 卡间节奏由 `CardSection` 与各组件自带规格决定。
 
 交互说明：
 
-- **主题 / 主题色**：`FreshTheme(darkTheme, accent)` 驱动全部组件；八档色球取 `ThemeAccent.entries`，是唯一直接读 `primary` 的「主题色选择器」场景；
+- **主题 / 主题色**：`FreshTheme(darkTheme, accent)` 驱动全部组件；侧栏色板直接使用库内
+  `ColorSwatchCard`，八档预设取 `ThemeAccent.entries`（唯一直接读 `primary` 的「主题色选择器」场景）；
 - **语言**：`WebResources.language` 是 Compose 状态，切换后页面自有文案与库内 `stringResource` 文案一起重组；
 - **导航**：各分组在滚动内容中的纵坐标由 `onGloballyPositioned` 记录，点击侧栏 / 胶囊时 `animateScrollTo` 定位；`activeId` 随滚动位置变化高亮当前分组；
 - **首屏归位**：陈列里的 `BottomTextFieldCard` 首次组合会主动请求焦点，可能把外层滚动容器带离顶部，`GalleryScaffold` 在首轮聚焦落定后执行一次 `scrollTo(0)`；

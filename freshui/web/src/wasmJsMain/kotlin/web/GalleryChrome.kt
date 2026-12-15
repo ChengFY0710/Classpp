@@ -26,17 +26,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.fangyi.freshui.component.CardSectionTitle
+import com.fangyi.freshui.component.ColorSwatchCard
 import com.fangyi.freshui.component.FreshSwitch
+import com.fangyi.freshui.component.RowChoiceCard
+import com.fangyi.freshui.component.SettingsCard
+import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.AccentSpec
+import com.fangyi.freshui.theme.CardSectionSpacing
+import com.fangyi.freshui.theme.CardSectionTitleSpacing
 import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowShape
+import com.fangyi.freshui.theme.SettingsSectionSpacing
 import com.fangyi.freshui.theme.ThemeAccent
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
@@ -61,7 +69,7 @@ internal fun BrandMark(size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** 桌面端侧栏：品牌（点击回顶）、分组导航、深色模式 / 主题色 / 语言控件。 */
+/** 桌面端侧栏：品牌（点击回顶）、分组导航；外观 / 主题色 / 语言直接用库内组件承载。 */
 @Composable
 internal fun GallerySidebar(
     categories: List<GalleryCategory>,
@@ -74,11 +82,14 @@ internal fun GallerySidebar(
     onScrollTop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val accentPresets = ThemeAccent.entries
+    val selectedAccentIndex = accentPresets.indexOfFirst { preset ->
+        (accent as? AccentSpec.Preset)?.accent == preset
+    }
     Column(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surface)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            .padding(horizontal = PageHorizontalSpacing, vertical = SettingsSectionSpacing),
     ) {
         Row(
             modifier = Modifier
@@ -102,13 +113,9 @@ internal fun GallerySidebar(
                 )
             }
         }
-        Spacer(Modifier.height(28.dp))
-        Text(
-            text = tr("分组", "Sections"),
-            style = MaterialTheme.freshTextStyles.sectionTitle,
-            color = MaterialTheme.freshColors.secondaryText,
-        )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(24.dp))
+        CardSectionTitle(tr("分组", "Sections"))
+        Spacer(Modifier.height(CardSectionTitleSpacing))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             categories.forEach { category ->
                 SidebarNavItem(
@@ -118,68 +125,38 @@ internal fun GallerySidebar(
                 )
             }
         }
-        Spacer(Modifier.height(26.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.freshColors.onSurfaceCard),
+        Spacer(Modifier.height(SettingsSectionSpacing))
+        CardSectionTitle(tr("外观", "Appearance"))
+        Spacer(Modifier.height(CardSectionTitleSpacing))
+        SettingsCard(
+            items = listOf(
+                SettingsCardItem.Toggle(
+                    label = tr("深色模式", "Dark mode"),
+                    checked = darkTheme,
+                    onCheckedChange = onDarkThemeChange,
+                ),
+            ),
         )
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = tr("外观", "Appearance"),
-            style = MaterialTheme.freshTextStyles.sectionTitle,
-            color = MaterialTheme.freshColors.secondaryText,
+        Spacer(Modifier.height(CardSectionSpacing))
+        CardSectionTitle(tr("主题色", "Accent"))
+        Spacer(Modifier.height(CardSectionTitleSpacing))
+        ColorSwatchCard(
+            colors = accentPresets.map { it.primary(darkTheme) },
+            selectedIndex = selectedAccentIndex,
+            onSelect = { index -> onAccentChange(AccentSpec.Preset(accentPresets[index])) },
         )
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = tr("深色模式", "Dark mode"),
-                style = MaterialTheme.freshTextStyles.fieldLabel,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            FreshSwitch(checked = darkTheme, onCheckedChange = onDarkThemeChange)
-        }
-        Spacer(Modifier.height(20.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = tr("主题色", "Accent"),
-                style = MaterialTheme.freshTextStyles.sectionTitle,
-                color = MaterialTheme.freshColors.secondaryText,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(accent.labelRes),
-                style = FreshTextTokens.metaTextSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        AccentSwatches(accent = accent, darkTheme = darkTheme, onAccentChange = onAccentChange)
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = tr("语言", "Language"),
-            style = MaterialTheme.freshTextStyles.sectionTitle,
-            color = MaterialTheme.freshColors.secondaryText,
-        )
-        Spacer(Modifier.height(10.dp))
-        LanguageToggle()
-        Spacer(Modifier.height(28.dp))
-        Text(
-            text = "Compose Multiplatform",
-            style = FreshTextTokens.metaTextSmall,
-            color = MaterialTheme.freshColors.secondaryText,
-        )
-        Text(
-            text = "Kotlin / Wasm",
-            style = FreshTextTokens.metaTextSmall,
-            color = MaterialTheme.freshColors.secondaryText,
+        Spacer(Modifier.height(SettingsSectionSpacing))
+        CardSectionTitle(tr("语言", "Language"))
+        Spacer(Modifier.height(CardSectionTitleSpacing))
+        RowChoiceCard(
+            options = listOf("中文", "EN"),
+            selectedIndex = if (WebResources.language == "en") 1 else 0,
+            onSelect = { index -> WebResources.setLanguage(if (index == 0) "zh" else "en") },
         )
     }
 }
 
-/** 侧栏分组项：选中态用主题色浅底 + 主色图文，序号走等宽数字。 */
+/** 侧栏分组项：选中态用主题色浅底 + 主色图文。 */
 @Composable
 private fun SidebarNavItem(
     category: GalleryCategory,
@@ -217,11 +194,6 @@ private fun SidebarNavItem(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            text = category.number,
-            style = FreshTextTokens.metaTextSmall,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.freshColors.secondaryText,
-        )
     }
 }
 
@@ -241,8 +213,7 @@ internal fun MobileHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = PageHorizontalSpacing, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -309,7 +280,7 @@ private fun MobileNavChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val background = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val background = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
     val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     val chipModifier = Modifier
         .clip(PillShape)
@@ -323,19 +294,12 @@ private fun MobileNavChip(
         )
         .pressClickable(shape = PillShape, scale = 1.04f, onClick = onClick)
         .padding(horizontal = 12.dp, vertical = 7.dp)
-    Row(modifier = chipModifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = category.number,
-            style = FreshTextTokens.metaTextSmall,
-            color = contentColor,
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = tr(category.titleZh, category.titleEn),
-            style = FreshTextTokens.secondaryTextLarge,
-            color = contentColor,
-        )
-    }
+    Text(
+        text = tr(category.titleZh, category.titleEn),
+        style = FreshTextTokens.secondaryTextLarge,
+        color = contentColor,
+        modifier = chipModifier,
+    )
 }
 
 /**
@@ -390,7 +354,7 @@ internal fun AccentSwatches(
     }
 }
 
-/** 中英切换：两枚胶囊，选中态主色实底，未选中白底描边。 */
+/** 中英切换：两枚胶囊，选中态主色实底，未选中描边透明底。 */
 @Composable
 internal fun LanguageToggle(modifier: Modifier = Modifier) {
     val language = WebResources.language
@@ -414,7 +378,7 @@ private fun LanguagePill(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val background = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val background = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
     val contentColor =
         if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.freshColors.secondaryText
     Box(

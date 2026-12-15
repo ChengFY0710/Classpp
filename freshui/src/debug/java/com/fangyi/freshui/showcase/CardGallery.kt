@@ -1,12 +1,13 @@
 package com.fangyi.freshui.showcase
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.AiChatInputBar
 import com.fangyi.freshui.component.BottomNavBar
 import com.fangyi.freshui.component.ChecklistCard
@@ -32,9 +32,11 @@ import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
+import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.motion.RevealExpandable
+import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
@@ -44,118 +46,99 @@ import com.fangyi.freshui.theme.freshTextStyles
  * 底部导航，以及动效原语的演示：BlurReveal（模糊浮现 / 消失）、BlurText（文字交叉模糊）
  * 与 RevealExpandable（先让位、再模糊浮现的两段式展开）。
  *
+ * 组件直接摆在页面背景上（与 App 的待办 / 日程页一致），不再套统一展示卡。
  * [NoteCardSwipeLayer] 只在有 [com.fangyi.freshui.component.NoteCardSwipe] 时暴露左滑动作；
  * 静态预览传 null，展示的就是无手势的纯卡壳。
  */
 @Composable
 internal fun CardGallery() {
     ShowcaseSection("SheetInfoCard 信息卡") {
-        ShowcaseCard {
-            ShowcaseField {
-                SheetInfoCard(
-                    entries = listOf(
-                        SheetInfoEntry(label = "课程", value = "高等数学"),
-                        SheetInfoEntry(label = "时间", value = "周一 3-4 节"),
-                        SheetInfoEntry(
-                            label = "地点",
-                            value = "A301",
-                            valueColor = MaterialTheme.freshColors.secondaryText,
-                        ),
-                    ),
-                )
-            }
-        }
+        SheetInfoCard(
+            entries = listOf(
+                SheetInfoEntry(label = "课程", value = "高等数学"),
+                SheetInfoEntry(label = "时间", value = "周一 3-4 节"),
+                SheetInfoEntry(
+                    label = "地点",
+                    value = "A301",
+                    valueColor = MaterialTheme.freshColors.secondaryText,
+                ),
+            ),
+        )
     }
 
     ShowcaseSection("SheetInfoBanner 校验横幅") {
-        ShowcaseCard {
-            ShowcaseField {
-                SheetInfoBanner(text = "同一时间已有课程，请调整节次")
-                SheetInfoBanner(text = "校验通过：时间未冲突", isError = false)
-            }
-        }
+        SheetInfoBanner(text = "同一时间已有课程，请调整节次")
+        SheetInfoBanner(text = "校验通过：时间未冲突", isError = false)
     }
 
     ShowcaseSection("ChecklistCard 待办清单卡") {
         var checked by remember { mutableStateOf(setOf("hw")) }
-        ShowcaseCard {
-            ShowcaseField {
-                ChecklistCard(
-                    title = "收集箱",
-                    items = listOf(
-                        ChecklistItem(
-                            id = "hw",
-                            title = "交实验报告",
-                            time = "今天 22:00",
-                            tags = listOf("重点"),
-                            completed = "hw" in checked,
-                            repeat = "每周",
-                        ),
-                        ChecklistItem(
-                            id = "read",
-                            title = "预习第 5 章",
-                            time = "明天 08:00",
-                            deadline = "已逾期 1 天",
-                            deadlineColor = MaterialTheme.colorScheme.error,
-                            overdue = true,
-                            completed = "read" in checked,
-                        ),
-                    ),
-                    onTodoClick = {},
-                    icon = FreshIcons.Pin,
-                    headerColor = MaterialTheme.colorScheme.primary,
-                    onItemCheckedChange = { item, isChecked ->
-                        checked = if (isChecked) checked + item.id else checked - item.id
-                    },
-                )
-            }
-        }
+        ChecklistCard(
+            title = "收集箱",
+            items = listOf(
+                ChecklistItem(
+                    id = "hw",
+                    title = "交实验报告",
+                    time = "今天 22:00",
+                    tags = listOf("重点"),
+                    completed = "hw" in checked,
+                    repeat = "每周",
+                ),
+                ChecklistItem(
+                    id = "read",
+                    title = "预习第 5 章",
+                    time = "明天 08:00",
+                    deadline = "已逾期 1 天",
+                    deadlineColor = MaterialTheme.colorScheme.error,
+                    overdue = true,
+                    completed = "read" in checked,
+                ),
+            ),
+            onTodoClick = {},
+            icon = FreshIcons.Pin,
+            headerColor = MaterialTheme.colorScheme.primary,
+            onItemCheckedChange = { item, isChecked ->
+                checked = if (isChecked) checked + item.id else checked - item.id
+            },
+        )
     }
 
-    ShowcaseSection("ChecklistCard 紧凑形态（收集箱瀑布流）") {
-        ShowcaseCard {
-            ShowcaseField {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    ChecklistCard(
-                        title = "今天",
-                        items = listOf(
-                            ChecklistItem(id = "a", title = "交实验报告", time = "22:00"),
-                            ChecklistItem(id = "b", title = "预习第 5 章", completed = true),
-                        ),
-                        onTodoClick = {},
-                        modifier = Modifier.weight(1f),
-                        compact = true,
-                    )
-                    ChecklistCard(
-                        title = "明天",
-                        items = listOf(
-                            ChecklistItem(id = "c", title = "小组讨论", time = "10:00", tags = listOf("重点")),
-                        ),
-                        onTodoClick = {},
-                        modifier = Modifier.weight(1f),
-                        compact = true,
-                    )
-                }
-            }
+    ShowcaseSection("ChecklistCard 紧凑形态") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(CardSectionSpacing),
+            verticalAlignment = Alignment.Top,
+        ) {
+            ChecklistCard(
+                title = "今天",
+                items = listOf(
+                    ChecklistItem(id = "a", title = "交实验报告", time = "22:00"),
+                    ChecklistItem(id = "b", title = "预习第 5 章", completed = true),
+                ),
+                onTodoClick = {},
+                modifier = Modifier.weight(1f),
+                compact = true,
+            )
+            ChecklistCard(
+                title = "明天",
+                items = listOf(
+                    ChecklistItem(id = "c", title = "小组讨论", time = "10:00", tags = listOf("重点")),
+                ),
+                onTodoClick = {},
+                modifier = Modifier.weight(1f),
+                compact = true,
+            )
         }
     }
 
     ShowcaseSection("NoteCardSwipeLayer 可滑卡壳") {
-        ShowcaseCard {
-            ShowcaseField {
-                NoteCardSwipeLayer(swipe = null) {
-                    SheetCard {
-                        Text(
-                            text = "滑动手势由调用方创建 NoteCardSwipe 后接入，此处是无手势形态",
-                            style = MaterialTheme.freshTextStyles.fieldValue,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
+        NoteCardSwipeLayer(swipe = null) {
+            SheetCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "交实验报告",
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
     }
@@ -163,7 +146,7 @@ internal fun CardGallery() {
     ShowcaseSection("NoteCard 待办卡片") {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(CardSectionSpacing),
         ) {
             // 基础与换行标题
             NoteCard(title = "户口乔迁材料报送", time = "12:30", onCheckedChange = {})
@@ -291,7 +274,7 @@ internal fun CardGallery() {
     ShowcaseSection("NoteCard 倒计时形态") {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(CardSectionSpacing),
         ) {
             NoteCard(
                 title = "户口乔迁材料报送",
@@ -344,171 +327,141 @@ internal fun CardGallery() {
     ShowcaseSection("AiChatInputBar AI 输入条") {
         var text by remember { mutableStateOf("") }
         var sendingText by remember { mutableStateOf("") }
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AiChatInputBar(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = "点击输入和 AI 对话",
-            )
-            AiChatInputBar(
-                value = sendingText,
-                onValueChange = { sendingText = it },
-                placeholder = "点击输入和 AI 对话",
-                sendingPlaceholder = "AI 正在回答",
-                sending = true,
-            )
-        }
+        AiChatInputBar(
+            value = text,
+            onValueChange = { text = it },
+            placeholder = "点击输入和 AI 对话",
+        )
+        AiChatInputBar(
+            value = sendingText,
+            onValueChange = { sendingText = it },
+            placeholder = "点击输入和 AI 对话",
+            sendingPlaceholder = "AI 正在回答",
+            sending = true,
+        )
     }
 
     ShowcaseSection("SheetCard 通用行卡") {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SheetCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "左槽：图标或标题",
-                        style = MaterialTheme.freshTextStyles.fieldLabel,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "右槽",
-                        style = FreshTextTokens.settingsDescription,
-                        color = MaterialTheme.freshColors.secondaryText,
-                    )
-                }
-            }
-            SheetCard(onClick = {}) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "可点击形态（onClick 非空）",
-                        style = MaterialTheme.freshTextStyles.fieldLabel,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
+        SheetCard(modifier = Modifier.fillMaxWidth()) {
+            Icon(
+                imageVector = FreshIcons.Note,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = "高等数学",
+                style = MaterialTheme.freshTextStyles.fieldLabel,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "12:30",
+                style = FreshTextTokens.settingsDescription,
+                color = MaterialTheme.freshColors.secondaryText,
+            )
+        }
+        SheetCard(modifier = Modifier.fillMaxWidth(), onClick = {}) {
+            Icon(
+                imageVector = FreshIcons.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = "添加一门课程",
+                style = MaterialTheme.freshTextStyles.fieldLabel,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 
     ShowcaseSection("BlurReveal 模糊浮现 / 消失") {
-        ShowcaseCard {
-            ShowcaseField {
-                var shown by remember { mutableStateOf(true) }
-                BlurReveal(visible = shown) {
-                    SheetCard(onClick = { shown = false }) {
-                        Text(
-                            text = "点我消失：淡出变糊后移除节点，再点下方卡片重新浮现",
-                            style = MaterialTheme.freshTextStyles.fieldLabel,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-                BlurReveal(visible = !shown) {
-                    SheetCard(onClick = { shown = true }) {
-                        Text(
-                            text = "点我浮现：从模糊中上浮聚焦",
-                            style = MaterialTheme.freshTextStyles.fieldLabel,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
+        var shown by remember { mutableStateOf(true) }
+        BlurReveal(visible = shown) {
+            SheetCard(modifier = Modifier.fillMaxWidth(), onClick = { shown = false }) {
+                Text(
+                    text = "点我消失",
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        BlurReveal(visible = !shown) {
+            SheetCard(modifier = Modifier.fillMaxWidth(), onClick = { shown = true }) {
+                Text(
+                    text = "点我浮现",
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
     }
 
     ShowcaseSection("RevealExpandable 让位后模糊浮现") {
-        ShowcaseCard {
-            ShowcaseField {
-                var shown by remember { mutableStateOf(false) }
-                SheetCard(onClick = { shown = !shown }) {
-                    Text(
-                        text = if (shown) "点我收起：卡先谢幕，槽位再收拢" else "点我展开：邻卡先让位，卡再浮现",
-                        style = MaterialTheme.freshTextStyles.fieldLabel,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                RevealExpandable(expanded = shown) {
-                    SheetCard(onClick = {}) {
-                        Text(
-                            text = "让位到约 97% 后，内容才开始模糊浮现",
-                            style = MaterialTheme.freshTextStyles.fieldLabel,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-                SheetCard(onClick = {}) {
-                    Text(
-                        text = "邻居卡：让位 / 收拢时逐帧移动",
-                        style = MaterialTheme.freshTextStyles.fieldLabel,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+        var shown by remember { mutableStateOf(false) }
+        SheetCard(modifier = Modifier.fillMaxWidth(), onClick = { shown = !shown }) {
+            Text(
+                text = if (shown) "点我收起" else "点我展开",
+                style = MaterialTheme.freshTextStyles.fieldLabel,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        RevealExpandable(expanded = shown) {
+            SheetCard(modifier = Modifier.fillMaxWidth(), onClick = {}) {
+                Text(
+                    text = "内容卡",
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
+        }
+        SheetCard(modifier = Modifier.fillMaxWidth(), onClick = {}) {
+            Text(
+                text = "邻居卡",
+                style = MaterialTheme.freshTextStyles.fieldLabel,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 
     ShowcaseSection("BlurText 文字交叉模糊") {
-        ShowcaseCard {
-            ShowcaseField {
-                var index by remember { mutableIntStateOf(0) }
-                val words = listOf("高等数学", "大学物理", "线性代数与解析几何")
-                SheetCard(onClick = { index = (index + 1) % words.size }) {
-                    BlurText(
-                        text = words[index],
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    ) { value, textModifier ->
-                        Text(
-                            text = value,
-                            modifier = textModifier,
-                            style = MaterialTheme.freshTextStyles.fieldLabel,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
+        var index by remember { mutableIntStateOf(0) }
+        val words = listOf("高等数学", "大学物理", "线性代数与解析几何")
+        SheetCard(modifier = Modifier.fillMaxWidth(), onClick = { index = (index + 1) % words.size }) {
+            BlurText(
+                text = words[index],
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            ) { value, textModifier ->
+                Text(
+                    text = value,
+                    modifier = textModifier,
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }
 
     ShowcaseSection("BottomNavBar 底部导航") {
         var selectedTab by remember { mutableIntStateOf(1) }
-        ShowcaseCard {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-                    .background(MaterialTheme.colorScheme.background),
-            ) {
-                BottomNavBar(
-                    tabs = listOf(
-                        NavTabItem(icon = FreshIcons.Day, label = "日程"),
-                        NavTabItem(icon = FreshIcons.Calendar, label = "课表"),
-                        NavTabItem(
-                            icon = FreshIcons.Notes,
-                            label = "待办",
-                            selectedIcon = FreshIcons.NoteAdd,
-                            selectedLabel = "新建",
-                        ),
-                    ),
-                    selectedIndex = selectedTab,
-                    onTabSelected = { selectedTab = it },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
-        }
-        ShowcaseNote("胶囊数量与内容由 tabs 提供，点击 / 长按回调把下标抛回宿主，选中项可换装图标与文案。")
+        BottomNavBar(
+            tabs = listOf(
+                NavTabItem(icon = FreshIcons.Day, label = "日程"),
+                NavTabItem(icon = FreshIcons.Calendar, label = "课表"),
+                NavTabItem(
+                    icon = FreshIcons.Notes,
+                    label = "待办",
+                    selectedIcon = FreshIcons.NoteAdd,
+                    selectedLabel = "新建",
+                ),
+            ),
+            selectedIndex = selectedTab,
+            onTabSelected = { selectedTab = it },
+        )
     }
 }

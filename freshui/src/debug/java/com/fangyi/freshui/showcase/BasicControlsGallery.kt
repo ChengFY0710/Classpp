@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,11 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.CardSectionTitle
-import com.fangyi.freshui.component.FreshSlider
-import com.fangyi.freshui.component.FreshSwitch
 import com.fangyi.freshui.component.ColorSwatchCard
 import com.fangyi.freshui.component.DialogPillButton
 import com.fangyi.freshui.component.EmptyState
@@ -34,18 +31,26 @@ import com.fangyi.freshui.component.HorizontalNumberWheel
 import com.fangyi.freshui.component.LoadingCard
 import com.fangyi.freshui.component.NumberWheel
 import com.fangyi.freshui.component.SelectionGrid
+import com.fangyi.freshui.component.SettingsCard
+import com.fangyi.freshui.component.SettingsCardItem
+import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetInfoPillRow
 import com.fangyi.freshui.component.SheetPill
 import com.fangyi.freshui.component.SheetPillButton
 import com.fangyi.freshui.component.SheetPillRow
 import com.fangyi.freshui.component.TimeProperty
 import com.fangyi.freshui.component.WheelState
-import com.fangyi.freshui.theme.CardSectionSpacing
+import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.theme.CardSectionTitleSpacing
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
+import kotlin.math.roundToInt
 
 /**
  * 基础控件陈列：开关、滑杆、滚动选择、色板、空态、胶囊、滚轮、信息气味条。
+ *
+ * 开关与滑杆按 App 真实用法放进 [SettingsCard] 的 Toggle / Slider 行展示，
+ * 其余自带卡壳的组件直接摆在页面背景上，不再套统一展示卡。
  *
  * 行为型 API（[com.fangyi.freshui.component.clearFocusOnTap]、[com.fangyi.freshui.component.fieldTapHotZone]、
  * [com.fangyi.freshui.component.menuOutsideTapDismiss]、[com.fangyi.freshui.component.BackHandlerHidesKeyboard]、
@@ -53,59 +58,71 @@ import com.fangyi.freshui.theme.freshTextStyles
  */
 @Composable
 internal fun BasicControlsGallery() {
-    ShowcaseSection("FreshSwitch 开关") {
-        ShowcaseCard {
-            ShowcaseRow("已开启", trailing = {
-                FreshSwitch(checked = true, onCheckedChange = {})
-            })
-            ShowcaseRow("已关闭", trailing = {
-                FreshSwitch(checked = false, onCheckedChange = {})
-            })
-            ShowcaseRow("不可用（on）", description = "onCheckedChange = null", trailing = {
-                FreshSwitch(checked = true, onCheckedChange = null, enabled = false)
-            })
-            ShowcaseRow("不可用（off）", trailing = {
-                FreshSwitch(checked = false, onCheckedChange = null, enabled = false)
-            })
-        }
+    ShowcaseSection("开关") {
+        var on by remember { mutableStateOf(true) }
+        var off by remember { mutableStateOf(false) }
+        SettingsCard(
+            items = listOf(
+                SettingsCardItem.Toggle(
+                    label = "已开启",
+                    checked = on,
+                    onCheckedChange = { on = it },
+                ),
+                SettingsCardItem.Toggle(
+                    label = "已关闭",
+                    checked = off,
+                    onCheckedChange = { off = it },
+                ),
+                SettingsCardItem.Toggle(
+                    label = "不可用（on）",
+                    checked = true,
+                    onCheckedChange = {},
+                    enabled = false,
+                ),
+                SettingsCardItem.Toggle(
+                    label = "不可用（off）",
+                    checked = false,
+                    onCheckedChange = {},
+                    enabled = false,
+                ),
+            ),
+        )
     }
 
-    ShowcaseSection("FreshSlider 滑杆") {
+    ShowcaseSection("滑杆") {
         var value by remember { mutableFloatStateOf(0.35f) }
         var second by remember { mutableFloatStateOf(0.8f) }
-        ShowcaseCard {
-            ShowcaseField("默认值 50%（灰色标记球未越过）") {
-                FreshSlider(
+        SettingsCard(
+            items = listOf(
+                SettingsCardItem.Slider(
+                    label = "未越过默认值",
                     value = value,
                     onValueChange = { value = it },
+                    valueText = "${(value * 100).roundToInt()}%",
                     defaultValue = 0.5f,
-                )
-            }
-            ShowcaseField("默认值 50%（已越过，标记反白）") {
-                FreshSlider(
+                ),
+                SettingsCardItem.Slider(
+                    label = "已越过默认值",
                     value = second,
                     onValueChange = { second = it },
+                    valueText = "${(second * 100).roundToInt()}%",
                     defaultValue = 0.5f,
-                )
-            }
-        }
+                ),
+            ),
+        )
     }
 
     ShowcaseSection("SelectionGrid 选择方格") {
         var selected by remember { mutableStateOf(setOf(2, 3)) }
-        ShowcaseCard {
-            ShowcaseField("星期多选（3 与 6 置灰不可选）") {
-                SelectionGrid(
-                    values = (1..7).toList(),
-                    labels = listOf("一", "二", "三", "四", "五", "六", "日"),
-                    selected = selected,
-                    onToggle = { value ->
-                        selected = if (value in selected) selected - value else selected + value
-                    },
-                    blocked = setOf(3, 6),
-                )
-            }
-        }
+        SelectionGrid(
+            values = (1..7).toList(),
+            labels = listOf("一", "二", "三", "四", "五", "六", "日"),
+            selected = selected,
+            onToggle = { value ->
+                selected = if (value in selected) selected - value else selected + value
+            },
+            blocked = setOf(3, 6),
+        )
     }
 
     ShowcaseSection("ColorSwatchCard 色板") {
@@ -116,15 +133,11 @@ internal fun BasicControlsGallery() {
             MaterialTheme.freshColors.urgentGreen,
             MaterialTheme.freshColors.urgentYellow,
         )
-        ShowcaseCard {
-            ShowcaseField("四色单选") {
-                ColorSwatchCard(
-                    colors = swatches,
-                    selectedIndex = index,
-                    onSelect = { index = it },
-                )
-            }
-        }
+        ColorSwatchCard(
+            colors = swatches,
+            selectedIndex = index,
+            onSelect = { index = it },
+        )
     }
 
     ShowcaseSection("NumberWheel / HorizontalNumberWheel 滚轮") {
@@ -139,8 +152,11 @@ internal fun BasicControlsGallery() {
         val weekState = remember(density) {
             WheelState(count = 30, initialIndex = 12, density = density, scope = scope)
         }
-        ShowcaseCard {
-            ShowcaseField("竖向滚轮（时 / 分）") {
+        SheetCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -160,8 +176,6 @@ internal fun BasicControlsGallery() {
                         unit = "分",
                     )
                 }
-            }
-            ShowcaseField("横向滚轮（周数）") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -179,52 +193,42 @@ internal fun BasicControlsGallery() {
     }
 
     ShowcaseSection("EmptyState 空态") {
-        ShowcaseCard {
-            EmptyState(
-                icon = FreshIcons.Search,
-                title = "没有找到相关内容",
-                description = "换个关键词，或先添加一条记录",
-                action = {
-                    EmptyStateActionButton(
-                        label = "新建",
-                        onClick = {},
-                    )
-                },
+        EmptyState(
+            icon = FreshIcons.Search,
+            title = "没有找到相关内容",
+            description = "换个关键词，或先添加一条记录",
+            action = {
+                EmptyStateActionButton(
+                    label = "新建",
+                    onClick = {},
+                )
+            },
+        )
+    }
+
+    ShowcaseSection("LoadingCard 加载卡") {
+        LoadingCard(message = "正在同步…")
+    }
+
+    ShowcaseSection("SheetInfoPillRow / SheetPillRow 信息胶囊行") {
+        SheetInfoPillRow(values = listOf("周一", "第 3-4 节", "教学楼 A301"))
+        SheetPillRow {
+            SheetPill(
+                text = "必修",
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.primary,
+            )
+            SheetPill(
+                text = "3 学分",
+                containerColor = MaterialTheme.freshColors.secondaryGrey,
+                contentColor = MaterialTheme.colorScheme.surface,
             )
         }
     }
 
-    ShowcaseSection("LoadingCard 加载卡") {
-        ShowcaseCard {
-            LoadingCard(message = "正在同步…")
-        }
-    }
-
-    ShowcaseSection("SheetInfoPillRow / SheetPillRow 信息胶囊行") {
-        ShowcaseCard {
-            ShowcaseField("纯文本胶囊（自动均分宽度）") {
-                SheetInfoPillRow(values = listOf("周一", "第 3-4 节", "教学楼 A301"))
-            }
-            ShowcaseField("自定义胶囊（颜色由调用方给）") {
-                SheetPillRow {
-                    SheetPill(
-                        text = "必修",
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                    )
-                    SheetPill(
-                        text = "3 学分",
-                        containerColor = MaterialTheme.freshColors.secondaryGrey,
-                        contentColor = MaterialTheme.colorScheme.surface,
-                    )
-                }
-            }
-        }
-    }
-
     ShowcaseSection("TimeProperty 图标文本行") {
-        ShowcaseCard {
-            ShowcaseField {
+        SheetCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TimeProperty(
                     icon = FreshIcons.Clock,
                     text = "08:40 - 10:15",
@@ -237,7 +241,7 @@ internal fun BasicControlsGallery() {
                 )
                 TimeProperty(
                     icon = null,
-                    text = "无图标时只剩文本（null 是合法入参）",
+                    text = "无图标时只剩文本",
                     tint = MaterialTheme.freshColors.secondaryText,
                 )
             }
@@ -245,67 +249,72 @@ internal fun BasicControlsGallery() {
     }
 
     ShowcaseSection("DialogPillButton / SheetPillButton 胶囊按钮") {
-        ShowcaseCard {
-            ShowcaseField {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    DialogPillButton(
-                        label = "取消",
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = {},
-                    )
-                    DialogPillButton(
-                        label = "删除",
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                        onClick = {},
-                    )
-                    DialogPillButton(
-                        label = "不可用",
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.freshColors.negative,
-                        onClick = {},
-                        enabled = false,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    SheetPillButton(
-                        label = "取消",
-                        icon = FreshIcons.Dismiss,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = {},
-                    )
-                    SheetPillButton(
-                        label = "确认",
-                        icon = FreshIcons.Checkmark,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        onClick = {},
-                        iconAtEnd = false,
-                    )
-                }
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            DialogPillButton(
+                label = "取消",
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                onClick = {},
+            )
+            DialogPillButton(
+                label = "删除",
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+                onClick = {},
+            )
+            DialogPillButton(
+                label = "不可用",
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.freshColors.negative,
+                onClick = {},
+                enabled = false,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SheetPillButton(
+                label = "取消",
+                icon = FreshIcons.Dismiss,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                onClick = {},
+            )
+            SheetPillButton(
+                label = "确认",
+                icon = FreshIcons.Checkmark,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                onClick = {},
+                iconAtEnd = false,
+            )
         }
     }
 
     ShowcaseSection("CardSection 卡片分组") {
-        CardSection(title = "分组标题由 CardSection 统一给间距") {
-            ShowcaseCard { ShowcaseRow("第一张卡", trailing = { Text("v1", style = MaterialTheme.freshTextStyles.fieldValue) }) }
-            ShowcaseCard { ShowcaseRow("第二张卡", trailing = { Text("v2", style = MaterialTheme.freshTextStyles.fieldValue) }) }
+        CardSection(title = "分组标题") {
+            ShowcaseSheetText("第 1 张卡")
+            ShowcaseSheetText("第 2 张卡")
         }
-        Column(
-            modifier = Modifier.padding(top = CardSectionSpacing),
-            verticalArrangement = Arrangement.spacedBy(CardSectionSpacing),
-        ) {
-            CardSectionTitle("sectionTitle 单独使用")
-            ShowcaseCard { ShowcaseRow("无分组包裹的卡", trailing = {}) }
+        Column {
+            CardSectionTitle("单独标题")
+            Spacer(Modifier.height(CardSectionTitleSpacing))
+            ShowcaseSheetText("单张卡")
         }
+    }
+}
+
+@Composable
+private fun ShowcaseSheetText(text: String) {
+    SheetCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = text,
+            style = MaterialTheme.freshTextStyles.fieldLabel,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }

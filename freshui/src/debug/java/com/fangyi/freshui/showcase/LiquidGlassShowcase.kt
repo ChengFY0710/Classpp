@@ -41,55 +41,39 @@ import com.fangyi.freshui.theme.freshTextStyles
 @Composable
 internal fun LiquidGlassShowcase() {
     ShowcaseSection(title = "指尖光斑与边光指向") {
-        ShowcaseCard {
-            ShowcaseField(label = "lightOrigin / spotStrength（无材质，只叠自绘高光层）") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HighlightSample(label = "无指尖", spot = null)
-                    HighlightSample(label = "指尖左下", spot = Offset(20f, 150f))
-                    HighlightSample(label = "指尖右上", spot = Offset(260f, 24f))
-                }
-            }
-            ShowcaseNote(
-                "边光的近端从固定左上改为指向指尖，光斑以指尖为中心向外衰减——" +
-                    "两颗光一起读作「手电照在磨砂玻璃上」。",
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HighlightSample(label = "无指尖", spot = null)
+            HighlightSample(label = "指尖左下", spot = Offset(20f, 150f))
+            HighlightSample(label = "指尖右上", spot = Offset(260f, 24f))
         }
     }
     ShowcaseSection(title = "形变量级") {
-        ShowcaseCard {
-            ShowcaseField(label = "按压鼓起 + 各向异性拉伸 + tanh 阻尼位移（拖拽量 = 短边比例）") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DeformSample(label = "静止", pressProgress = 0f)
-                    DeformSample(label = "按住（+0.8%）", pressProgress = 1f)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DeformSample(
-                        label = "横拖半短边",
-                        pressProgress = 1f,
-                        dragFraction = Offset(0.5f, 0f),
-                    )
-                    DeformSample(
-                        label = "纵拖满短边",
-                        pressProgress = 1f,
-                        dragFraction = Offset(0f, 1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DeformSample(
-                        label = "斜拖满短边",
-                        pressProgress = 1f,
-                        dragFraction = Offset(1f, 1f),
-                    )
-                    DeformSample(
-                        label = "拖十倍短边（钳位）",
-                        pressProgress = 1f,
-                        dragFraction = Offset(10f, 0f),
-                    )
-                }
-            }
-            ShowcaseNote(
-                "量级刻意极小：拖动只在短边的 3%～10% 内收敛，放大不超过 3%——" +
-                    "读作被指尖黏住拉走一点，卡片不会真的离开锚点。",
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DeformSample(label = "静止", pressProgress = 0f)
+            DeformSample(label = "按住（+0.8%）", pressProgress = 1f)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DeformSample(
+                label = "横拖半短边",
+                pressProgress = 1f,
+                dragFraction = Offset(0.5f, 0f),
+            )
+            DeformSample(
+                label = "纵拖满短边",
+                pressProgress = 1f,
+                dragFraction = Offset(0f, 1f),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DeformSample(
+                label = "斜拖满短边",
+                pressProgress = 1f,
+                dragFraction = Offset(1f, 1f),
+            )
+            DeformSample(
+                label = "拖十倍短边（钳位）",
+                pressProgress = 1f,
+                dragFraction = Offset(10f, 0f),
             )
         }
     }
