@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fangyi.freshui.theme.FreshSans
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowShape
@@ -81,6 +82,7 @@ internal fun GalleryHero(compact: Boolean, modifier: Modifier = Modifier) {
             Text(
                 text = tr("FreshUI 展示画廊", "The FreshUI Showcase Gallery"),
                 style = TextStyle(
+                    fontFamily = FreshSans,
                     fontSize = if (compact) 26.sp else 32.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = if (compact) 32.sp else 38.sp,
@@ -217,6 +219,13 @@ internal fun GalleryFooter(modifier: Modifier = Modifier) {
                 "Every component on this page is rendered live from the same :freshui sources",
             ),
             style = FreshTextTokens.secondaryTextSmall,
+            color = MaterialTheme.freshColors.secondaryText,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = tr("界面字体：MiSans（小米）", "Interface font: MiSans (Xiaomi)"),
+            style = FreshTextTokens.metaTextSmall,
             color = MaterialTheme.freshColors.secondaryText,
             textAlign = TextAlign.Center,
         )

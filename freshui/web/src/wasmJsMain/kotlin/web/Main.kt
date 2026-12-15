@@ -52,14 +52,14 @@ import kotlin.math.roundToInt
 /**
  * 浏览器入口：把 Compose 画布挂到 body，首帧画完后撤掉 index.html 的加载占位。
  *
- * 中文回退字体（Noto Sans SC 分片）随站点资源自托管在 `resources/fonts/`，
- * `fontFallbackUrl` 指到同源相对路径，不依赖 fonts.gstatic.com（生成脚本见
- * `tools/fetch_fallback_fonts.py`）。
+ * 默认字体 MiSans（Regular / Medium / Semibold 子集）随站点资源自托管在 `resources/fonts/misans/`，
+ * 中文缺字仍走同源 Noto Sans SC 回退分片（`fontFallbackUrl = "fonts/"`，生成脚本见
+ * `tools/fetch_fallback_fonts.py` 与 `tools/gen_misans_fonts.py`）。
  */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     // 画布挂到独立的 #freshui-app（ComposeViewport 会清空自己的挂载点，不能挂在 body 上，
-    // 否则 index.html 的加载占位会被一并清掉，首帧与回退字体到达前露出空白画布）
+    // 否则 index.html 的加载占位会被一并清掉，首帧与字体到达前露出空白画布）
     val container = document.getElementById("freshui-app") ?: document.body!!
     ComposeViewport(
         viewportContainer = container,
@@ -68,23 +68,29 @@ fun main() {
         },
     ) {
         GalleryApp()
-        LaunchedEffect(Unit) {
-            // 等首帧（含首屏滚动归位）与自托管回退字体落定后再撤加载占位
-            repeat(3) { withFrameNanos { } }
-            delay(250)
-            document.getElementById("freshui-loading")?.remove()
-        }
     }
 }
 
 /**
- * 展示画廊根组件：持有深浅主题与主题色两个页面级状态，交给 [FreshTheme] 驱动全部 FreshUI 组件。
+ * 展示画廊根组件：先在首帧前取回 MiSans 字体字节（FreshUI 的 FreshSans 显式指向它），
+ * 再持有深浅主题与主题色两个页面级状态，交给 [FreshTheme] 驱动全部 FreshUI 组件。
  * 语言状态在 [WebResources] 里（中英切换会让页面与库内 `stringResource` 文案一起重组）。
  */
 @Composable
 fun GalleryApp() {
     var darkTheme by remember { mutableStateOf(false) }
     var accent by remember { mutableStateOf<AccentSpec>(AccentSpec.Preset(ThemeAccent.Blue)) }
+    var fontsReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        // 首帧绘制文字前必须取回 MiSans 子集：FreshSans 的 LoadedFont 在首次解析时同步读取
+        runCatching { GalleryFont.preload() }
+        fontsReady = true
+        // 等首帧（含首屏滚动归位）落定后再撤加载占位
+        repeat(3) { withFrameNanos { } }
+        delay(250)
+        document.getElementById("freshui-loading")?.remove()
+    }
+    if (!fontsReady) return
     FreshTheme(darkTheme = darkTheme, accent = accent) {
         // 画廊示例的浮层走不透明卡面回退（与未开启「更高级的玻璃材质」开关的宿主一致）
         CompositionLocalProvider(LocalGlassStyle provides false) {

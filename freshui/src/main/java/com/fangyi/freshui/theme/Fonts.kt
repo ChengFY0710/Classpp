@@ -13,3 +13,10 @@ import com.fangyi.freshui.R
 val SerifDisplay = FontFamily(
     Font(R.font.source_han_serif_heavy_subset, FontWeight.Black),
 )
+
+/**
+ * 默认无衬线字族：Android 走系统默认字体；展示画廊（`:freshui:web`）用同名 Web 源
+ * （`freshui/web/.../compat/com/fangyi/freshui/theme/WebFonts.kt`）替换为 MiSans。
+ * 文字 token 与 `Typography` 显式引用它，保证 Web 端英文 / 数字也不会落到 Skia 内置默认字体。
+ */
+internal val FreshSans: FontFamily = FontFamily.Default

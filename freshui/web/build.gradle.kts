@@ -37,6 +37,9 @@ kotlin {
             // TiltParallax 是纯 Android 重力传感器视差（无其他 freshui 文件引用、也不在陈列里）：
             // 源码里直接用 JVM 专属的 @Volatile，wasm 侧不参与编译。
             kotlin.exclude("**/motion/TiltParallax.kt")
+            // theme/Fonts.kt 的 Android 版无法在 Web 提供非系统字族；由
+            // compat/com/fangyi/freshui/theme/WebFonts.kt 同名替代（FreshSans = MiSans）。
+            kotlin.exclude("**/theme/Fonts.kt")
             dependencies {
                 implementation(compose.runtime)
                 implementation(compose.foundation)

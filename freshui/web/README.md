@@ -12,7 +12,7 @@
 
 | 来源 | 作用 |
 |---|---|
-| `freshui/src/main/java` | 组件、主题、动效、图标全部原样参与 wasm 编译（唯一例外：`motion/TiltParallax.kt` 为纯 Android 重力传感器视差且用 JVM `@Volatile`，wasm 侧排除） |
+| `freshui/src/main/java` | 组件、主题、动效、图标全部原样参与 wasm 编译（两处例外：`motion/TiltParallax.kt` 为纯 Android 重力传感器视差且用 JVM `@Volatile`，`theme/Fonts.kt` 由 `compat/.../theme/WebFonts.kt` 同名替换，wasm 侧排除） |
 | `freshui/src/debug/java` | 六组陈列（`BasicControlsGallery` / `FormGallery` / `OverlaySheetGallery` / `OverlayMenuGallery` / `CardGallery` / `LiquidGlassShowcase`）原样复用，Android Studio 预览与网页画廊共用同一份陈列源码 |
 | `freshui/web/src/wasmJsMain/kotlin/web/` | 画廊页面自身：壳、侧栏 / 顶栏导航、主题与主题色切换、中英切换（只消费 FreshUI 公开组件与 token） |
 | `freshui/web/src/wasmJsMain/kotlin/compat/` | Android 专属 API 的最小 Web 兼容层（见第 3 节） |
@@ -50,6 +50,7 @@ python -m http.server 8765 --bind 127.0.0.1 \
 | `com/fangyi/freshui/R.kt`（生成） | `R.string.*`（45 键）、`R.font.*` | 数字资源 id，对应 `WebResources` 文案表与字体字节 |
 | `androidx/compose/ui/res/WebStringResource.kt` | `stringResource(id)` | 读 `WebResources` 的 zh / en 文案表，随语言状态重组 |
 | `androidx/compose/ui/text/font/WebFont.kt` | `Font(resId, weight)` | 用 `LoadedFont` 加载打包进来的思源宋体 Heavy 子集（base64 生成） |
+| `com/fangyi/freshui/theme/WebFonts.kt` | 库内 `theme/Fonts.kt` 的字族声明 | `SerifDisplay` 同思源宋体子集；`FreshSans` 换成 MiSans 字族（字节由 `GalleryFont` 首帧前取回） |
 | `androidx/compose/ui/tooling/preview/Preview.kt` | `@Preview`（tooling 注解） | 同名注解占位，让 `FreshShowcase.kt` 等原样编译 |
 | `androidx/activity/compose/WebBackHandler.kt` | `BackHandler`、`LocalOnBackPressedDispatcherOwner` | 浏览器无系统返回键：空实现，默认值 null |
 | `android/os/WebOs.kt` | `Build.VERSION.SDK_INT`、`SystemClock.uptimeMillis()` | `SDK_INT = 34`（走模糊 / 玻璃能力分支），单调时钟毫秒 |
@@ -67,7 +68,7 @@ python -m http.server 8765 --bind 127.0.0.1 \
 
 ---
 
-## 4. 资源、文案与回退字体
+## 4. 资源、文案与字体
 
 `freshui/src/main/res` 的文案或展示字体改动后，重跑生成脚本并提交 `generated/` 的更新：
 
@@ -78,7 +79,16 @@ python freshui/web/tools/gen_web_resources.py
 - 读取 `values/strings.xml` 与 `values-en/strings.xml`（校验两边键一致）→ `WebResources` 的 zh / en 映射与 `R.string.*` 常量；
 - 读取 `font/source_han_serif_heavy_subset.otf` → `WebFontData.serifSubsetBase64`。
 
-**中文回退字体**：Compose Web 默认按 `ComposeViewportConfiguration.fontFallbackUrl`（默认 `https://fonts.gstatic.com/s/`）在线下载 Noto 回退字体分片，受限网络下中文会显示为方框、且首屏要等远端分片。本页把 `fontFallbackUrl` 改为同源相对路径 `fonts/`，Noto Sans SC（OFL 1.1）的 97 个可用 woff2 分片（约 2.4 MB，许可见 `resources/fonts/LICENSE-NotoSansSC.txt`）随站点静态资源一起打包在 `freshui/web/src/wasmJsMain/resources/fonts/notosanssc/v40/`，中文与用户输入都从本站加载。需要重新拉取时运行：
+**默认字体 MiSans**：Compose Web 用 Skia 画布自绘文字，读不到浏览器本地安装的 MiSans，而且 Skia 自带 Roboto 作为默认字体——只靠字体回退表会让中文走回退、英文与数字仍留在 Roboto。因此 FreshUI 的文字 token（`FreshTextTokens`）与 `Typography` 15 个槽位都显式引用内部字族 `FreshSans`：Android 端它是 `FontFamily.Default`（行为不变），Web 端由被排除的库文件 `theme/Fonts.kt` 的替代实现 `compat/com/fangyi/freshui/theme/WebFonts.kt` 指向 MiSans 字族（展示衬线 `SerifDisplay` 与等宽代码字族保持原样）。画廊把 MiSans 官方字体按展示用字子集化（Regular / Medium / Semibold，每个字重约 170 KB）后自托管在 `freshui/web/src/wasmJsMain/resources/fonts/misans/`（原始字体不入库，许可与说明见 `resources/fonts/LICENSE-MiSans.txt`）；`GalleryFont.preload()` 在首帧前取回三个字重的字节，`index.html` 的 `@font-face` 让加载占位也使用同一套子集，页脚按许可要求标注「界面字体：MiSans（小米）」。子集只覆盖画廊现有文案，改动画廊文案（新增汉字）后需要重跑子集脚本，缺字会回退 Noto Sans SC：
+
+```bash
+# 参数为小米官方 MiSans 字体目录（含 MiSans-Regular.ttf / MiSans-Medium.ttf / MiSans-Semibold.ttf）
+python freshui/web/tools/gen_misans_fonts.py <MiSans 字体目录>
+```
+
+脚本自动扫描 `strings.xml`、Kotlin 字符串字面量与 `index.html` 收集用字，再拼上 ASCII / 常用标点等基础字符集，产物直接覆盖 `resources/fonts/misans/`。
+
+**中文回退字体**：Compose Web 默认按 `ComposeViewportConfiguration.fontFallbackUrl`（默认 `https://fonts.gstatic.com/s/`）在线下载 Noto 回退字体分片，受限网络下中文会显示为方框、且首屏要等远端分片。本页把 `fontFallbackUrl` 改为同源相对路径 `fonts/`，Noto Sans SC（OFL 1.1）的 97 个可用 woff2 分片（约 2.4 MB，许可见 `resources/fonts/LICENSE-NotoSansSC.txt`）随站点静态资源一起打包在 `freshui/web/src/wasmJsMain/resources/fonts/notosanssc/v40/`，MiSans 子集缺字与用户输入都从本站加载。需要重新拉取时运行：
 
 ```bash
 python freshui/web/tools/fetch_fallback_fonts.py
@@ -90,7 +100,8 @@ python freshui/web/tools/fetch_fallback_fonts.py
 
 | 文件 | 内容 |
 |---|---|
-| `Main.kt` | `main()` 入口（`ComposeViewport`）、`GalleryApp`（深浅主题 + 主题色状态 → `FreshTheme`）、`GalleryScaffold`（宽屏侧栏 / 窄屏顶栏两套骨架、滚动定位与当前分组高亮）、`GalleryContent` |
+| `Main.kt` | `main()` 入口（`ComposeViewport`）、`GalleryApp`（首帧前取回 MiSans 字体字节、深浅主题 + 主题色状态 → `FreshTheme`、首帧后撤加载占位）、`GalleryScaffold`（宽屏侧栏 / 窄屏顶栏两套骨架、滚动定位与当前分组高亮）、`GalleryContent` |
+| `GalleryFont.kt` | `GalleryFont.preload()` 取同源 `fonts/misans/` 三个字重的字节，`loadFontFamily()` 装配成 MiSans `FontFamily` 供 `WebFonts.kt` 的 `FreshSans` 使用 |
 | `GalleryData.kt` | 六个分组的元信息与 `content`（直接调用各 Gallery 函数），`tr(zh, en)` 文案辅助 |
 | `GalleryChrome.kt` | `BrandMark`、`GallerySidebar`、`MobileHeader`、`AccentSwatches`、`LanguageToggle` |
 | `GalleryContent.kt` | `GalleryHero`（主视觉 + 四项统计）、`CategoryHeader`、`GalleryFooter` |

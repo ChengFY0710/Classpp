@@ -8,6 +8,28 @@
   <title>FreshUI · 组件展示画廊</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23006FEF'/%3E%3Cpath d='M23 46V18h20v7H31v5h10v7H31v9z' fill='%23fff'/%3E%3C/svg%3E">
   <style>
+    /* 加载占位与 Compose 画布共用同一套 MiSans 子集（画布侧由 GalleryFont 加载同名文件） */
+    @font-face {
+      font-family: "MiSans";
+      src: url("fonts/misans/MiSans-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "MiSans";
+      src: url("fonts/misans/MiSans-Medium.ttf") format("truetype");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "MiSans";
+      src: url("fonts/misans/MiSans-Semibold.ttf") format("truetype");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
     html, body {
       margin: 0;
       padding: 0;
@@ -17,7 +39,7 @@
       background: #F2F4F6;
     }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-family: "MiSans", "MiSans VF", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
     /* Compose 画布挂载点：独立容器，ComposeViewport 只会清空本容器，不影响加载占位 */
