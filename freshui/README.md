@@ -2,7 +2,7 @@
 
 > **模块**：`:freshui`（目录 `freshui/`，namespace `com.fangyi.freshui`，Android Library）
 > **消费方**：`:app` 是唯一业务宿主；`:consumer-check` 是公开 API 的传递性编译探针
-> **基线**：2026-12-14 —— `component/` 下 52 个源文件、52 个 public `@Composable` 声明（含 `Modifier` 扩展）、111 个图标、45 组中英文文案、30 个测试类 / 219 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
+> **基线**：2026-12-14 —— `component/` 下 53 个源文件、53 个 public `@Composable` 声明（含 `Modifier` 扩展）、111 个图标、45 组中英文文案、30 个测试类 / 219 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
 > **规范**：[组件库 API 规范](../docs/组件库API规范.md)是公开 API 的唯一约束；颜色 / 字体 / 间距分别见 [颜色使用规范](../docs/颜色使用规范.md)、[字体使用规范](../docs/字体使用规范.md)、[间距使用规范](../docs/间距使用规范.md)
 
 ---
@@ -47,7 +47,7 @@ freshui/
 │   ├── effect/                              # Haze 2 磨砂 / 玻璃材质（HazeGlass）与崩溃退让状态机
 │   ├── motion/                              # Motion token + 按压 / 转场 / 弹层 / 视差等原语
 │   ├── icon/FreshIcons.kt                   # 111 个 ImageVector，由生成脚本产出
-│   └── component/                           # 52 个通用组件源文件（见第 4 节）
+│   └── component/                           # 53 个通用组件源文件（见第 4 节）
 ├── src/main/res/values{,-en}/strings.xml    # 库自有文案，45 键中英一一对应
 ├── src/debug/java/com/fangyi/freshui/showcase/
 │   └── FreshShowcase.kt + 5 个 Gallery + ShowcaseScaffold # 6 组 × 深浅 = 12 个 @Preview，不进 release AAR
@@ -112,7 +112,7 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 | 基础控件 | `SelectionGrid`、`ColorSwatchCard`、`TimeProperty`、`EmptyState`(+`EmptyStateActionButton`)、`LoadingOverlay` / `LoadingCard`、`SheetPillButton` / `DialogPillButton` |
 | 表单与行卡 | `SheetTextField` / `SheetTextFieldGroup`、`SheetTextArea`、`PinnedSheetSearchField`、`WebAddressBar`、`SettingsCard`(+`SettingsCardwithIcon` / `SettingsInfoHeaderCard` / `SettingsRowText`)、`SelectCard`、`RowChoiceCard`、`TagChoosingCard`、`GroupCard`、`ChecklistCard` |
 | 浮层与弹卡 | `OverlaySheet`（拖拽关闭 / 半屏 / 钉底槽 / lazy 内容）、`BottomSelectSheet` 及 `BottomSelectCard` / `BottomNumberSelectCard` / `BottomTimeSelectCard` / `BottomDateSelectCard` / `BottomColorSelectCard` / `BottomTextFieldCard`、`FadeOverlayDialog`、`ConfirmDialogCard`、`PopupMenuCard` / `PopupMenuPopup` |
-| 容器与展示 | `CardSection` / `CardSectionTitle`、`SheetCard`、`SheetInfoCard` / `SheetInfoBanner` / `SheetInfoPillRow`、`NoteCard`、`NoteCardSectionHeader`、`ActionRowCard`、`AiChatInputBar` |
+| 容器与展示 | `CardSection` / `CardSectionTitle`、`SheetCard`、`SheetInfoCard` / `SheetInfoBanner` / `SheetInfoPillRow`、`NoteCard`、`NoteCardSectionHeader`、`ActionRowCard`、`AiChatInputBar`、`BottomNavBar`(+`NavTabItem`) |
 | 行为型扩展 | `Modifier.menuOutsideTapDismiss`、`BackHandlerHidesKeyboard`、`groupInAlphabetOrder`、`rememberImeVisible`、`rememberPopupActionGate` |
 
 组件统一遵循 API 十条：**`modifier` 是第一个可选参数、状态由宿主持有、不收 `@DrawableRes`、不收业务模型、字号走 token、public 带 KDoc、有预览、命名 `Fresh` 前缀只留给门面与图标集、共用文案参数化、动效走 motion token**。例外的登记见 [组件库 API 规范 §2](../docs/组件库API规范.md)。

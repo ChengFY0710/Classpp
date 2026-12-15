@@ -1,7 +1,7 @@
 package com.fangyi.classpp.ui.day
 
 import androidx.compose.ui.unit.dp
-import com.fangyi.classpp.ui.navigation.NavReserve
+import com.fangyi.freshui.component.NavReserve
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 
 // ---------------------------------------------------------------

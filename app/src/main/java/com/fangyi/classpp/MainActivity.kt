@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.core.content.IntentCompat
@@ -80,11 +81,12 @@ import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PageOverlayTransition
 import com.fangyi.freshui.motion.rememberPageOverlayTransitionState
 import com.fangyi.classpp.ui.navigation.AppTab
-import com.fangyi.classpp.ui.navigation.BottomNavBar
-import com.fangyi.classpp.ui.navigation.NavBarTransitionHeadroom
 import com.fangyi.classpp.ui.navigation.TabPager
 import com.fangyi.classpp.ui.navigation.TabPagerState
+import com.fangyi.classpp.ui.navigation.rememberNavTabItems
 import com.fangyi.classpp.ui.navigation.rememberTabPagerState
+import com.fangyi.freshui.component.BottomNavBar
+import com.fangyi.freshui.component.NavBarTransitionHeadroom
 import com.fangyi.classpp.ui.note.LocalTodoSourceBadges
 import com.fangyi.classpp.ui.note.TodoInboxPreferences
 import com.fangyi.classpp.ui.note.TodoScreen
@@ -1288,9 +1290,16 @@ class MainActivity : ComponentActivity() {
                                     globalDark = darkTheme,
                                     accent = themeAccent,
                                 ) {
+                                    val navTabItems = rememberNavTabItems()
+                                    val navLongPressLabel = if (navAiLongPressEnabled) {
+                                        stringResource(R.string.cd_nav_ai_long_press)
+                                    } else {
+                                        null
+                                    }
                                     BottomNavBar(
+                                        tabs = navTabItems,
+                                        selectedIndex = pagerState.selectedTab.ordinal,
                                         modifier = Modifier.padding(top = NavBarTransitionHeadroom),
-                                        selectedTab = pagerState.selectedTab,
                                         // 关闭时必须传 null：状态非空即玻璃（材质层再判开关），
                                         // 采样状态对象本身常驻（源挂载与否由 useGlass 门控），
                                         // 非空会让胶囊误走玻璃分支
@@ -1298,7 +1307,8 @@ class MainActivity : ComponentActivity() {
                                         // 退场动画期间仍在组合中，挡掉点击：编辑中途或浮层打开时不许切 tab。
                                         // 设置页是模态覆盖层：打开与转场期间导航不切页（否则设置会盖着
                                         // 背后新 tab，状态不一致）。待办页已选中时胶囊即「新建」入口
-                                        onTabSelected = { tab ->
+                                        onTabSelected = { index ->
+                                            val tab = AppTab.entries[index]
                                             if (!editing && !navBarHiddenByOverlay && !aiChatMounted &&
                                                 !showSettings && !settingsOverlayState.isTransforming
                                             ) {
@@ -1322,6 +1332,7 @@ class MainActivity : ComponentActivity() {
                                         } else {
                                             null
                                         },
+                                        longPressLabel = navLongPressLabel,
                                     )
                                 }
                             }

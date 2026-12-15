@@ -1,6 +1,8 @@
 package com.fangyi.freshui.showcase
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,8 +22,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.AiChatInputBar
+import com.fangyi.freshui.component.BottomNavBar
 import com.fangyi.freshui.component.ChecklistCard
 import com.fangyi.freshui.component.ChecklistItem
+import com.fangyi.freshui.component.NavTabItem
 import com.fangyi.freshui.component.NoteCard
 import com.fangyi.freshui.component.NoteCardSwipeLayer
 import com.fangyi.freshui.component.SheetCard
@@ -36,9 +40,9 @@ import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 
 /**
- * 卡片陈列：信息卡、校验横幅、待办清单卡、可滑卡壳、待办卡片、AI 输入条、通用行卡，
- * 以及动效原语的演示：BlurReveal（模糊浮现 / 消失）、BlurText（文字交叉模糊）与
- * RevealExpandable（先让位、再模糊浮现的两段式展开）。
+ * 卡片陈列：信息卡、校验横幅、待办清单卡、可滑卡壳、待办卡片、AI 输入条、通用行卡、
+ * 底部导航，以及动效原语的演示：BlurReveal（模糊浮现 / 消失）、BlurText（文字交叉模糊）
+ * 与 RevealExpandable（先让位、再模糊浮现的两段式展开）。
  *
  * [NoteCardSwipeLayer] 只在有 [com.fangyi.freshui.component.NoteCardSwipe] 时暴露左滑动作；
  * 静态预览传 null，展示的就是无手势的纯卡壳。
@@ -477,5 +481,34 @@ internal fun CardGallery() {
                 }
             }
         }
+    }
+
+    ShowcaseSection("BottomNavBar 底部导航") {
+        var selectedTab by remember { mutableIntStateOf(1) }
+        ShowcaseCard {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                BottomNavBar(
+                    tabs = listOf(
+                        NavTabItem(icon = FreshIcons.Day, label = "日程"),
+                        NavTabItem(icon = FreshIcons.Calendar, label = "课表"),
+                        NavTabItem(
+                            icon = FreshIcons.Notes,
+                            label = "待办",
+                            selectedIcon = FreshIcons.NoteAdd,
+                            selectedLabel = "新建",
+                        ),
+                    ),
+                    selectedIndex = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        }
+        ShowcaseNote("胶囊数量与内容由 tabs 提供，点击 / 长按回调把下标抛回宿主，选中项可换装图标与文案。")
     }
 }

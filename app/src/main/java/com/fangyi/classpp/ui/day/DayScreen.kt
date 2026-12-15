@@ -161,7 +161,7 @@ import com.fangyi.freshui.motion.rememberTiltParallaxState
 import com.fangyi.freshui.motion.sharePointerInputWithSiblings
 import com.fangyi.freshui.motion.tiltParallax
 import com.fangyi.freshui.motion.transitionFreeze
-import com.fangyi.classpp.ui.navigation.NavReserve
+import com.fangyi.freshui.component.NavReserve
 import com.fangyi.classpp.ui.note.CalendarPickerHost
 import com.fangyi.classpp.ui.note.NewTodoSheet
 import com.fangyi.classpp.ui.note.TodoDetailSheet
