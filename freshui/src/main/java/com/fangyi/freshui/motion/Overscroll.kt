@@ -91,6 +91,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastRoundToInt
+// 显式导入（JVM 下 java.lang.* 默认导入；显式写出便于非 JVM 目标按同一份源码编译）
+import java.lang.System
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

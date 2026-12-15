@@ -17,6 +17,12 @@ activityCompose = "1.13.0"
 # 2.4.21 为当前最新稳定（2.5 仍 Beta1）；官方兼容窗 Gradle ≤9.7.0、AGP ≤9.3.1，
 # 本项目 AGP 9.4.1 超一个小版本（官方允许）；实测构建/测试通过、产物 metadata 2.4.0。
 kotlin = "2.4.21"
+# Compose Multiplatform：:freshui-web 展示网页的 wasmJs 运行时（:app / :freshui 仍走
+# AndroidX Compose BOM）。1.13.0 为当前稳定版，由 Kotlin 2.4 系编译，与本项目 Kotlin 2.4.21 对齐
+composeMultiplatform = "1.13.0"
+# 跨平台 lifecycle：:freshui-web 编译 freshui 源码时 TiltParallax 等用到的
+# androidx.lifecycle.compose.LocalLifecycleOwner / Lifecycle 由 JetBrains 多平台版提供，版本与 androidx 侧对齐
+jetbrainsLifecycle = "2.11.0"
 # BOM 2026.12.00（2026-12-02 发布）统一 compose 1.13.1 / material3 1.5.0。
 # 四个模块的 compileSdk 配 minorApiLevel = 2（37.2）：compose 1.13.1 要求 37.1，
 # 多出的一档是升级 BOM 时一并抬齐的既有配置，保持不动
@@ -99,6 +105,7 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-compose-animation = { group = "androidx.compose.animation", name = "animation" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
+jetbrains-lifecycle-runtime-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "jetbrainsLifecycle" }
 androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
 androidx-glance-preview = { group = "androidx.glance", name = "glance-preview", version.ref = "glance" }
 androidx-glance-appwidget-preview = { group = "androidx.glance", name = "glance-appwidget-preview", version.ref = "glance" }
@@ -119,6 +126,7 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineProfile" }
 

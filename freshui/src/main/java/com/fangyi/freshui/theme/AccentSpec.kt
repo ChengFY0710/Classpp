@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.fangyi.freshui.R
+// 显式导入（JVM 下 java.lang.* 默认导入；显式写出便于非 JVM 目标按同一份源码编译）
+import java.lang.Math
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.pow

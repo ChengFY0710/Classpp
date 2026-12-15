@@ -2,6 +2,7 @@
 
 > **模块**：`:freshui`（目录 `freshui/`，namespace `com.fangyi.freshui`，Android Library）
 > **消费方**：`:app` 是唯一业务宿主；`:consumer-check` 是公开 API 的传递性编译探针
+> **展示画廊**：子模块 `:freshui:web`（目录 `web/`，Compose Multiplatform / Wasm，独立构建、不进 Android AAR），见 [web/README.md](web/README.md)
 > **基线**：2026-12-14 —— `component/` 下 53 个源文件、53 个 public `@Composable` 声明（含 `Modifier` 扩展）、111 个图标、45 组中英文文案、30 个测试类 / 219 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
 > **规范**：[组件库 API 规范](../docs/组件库API规范.md)是公开 API 的唯一约束；颜色 / 字体 / 间距分别见 [颜色使用规范](../docs/颜色使用规范.md)、[字体使用规范](../docs/字体使用规范.md)、[间距使用规范](../docs/间距使用规范.md)
 
@@ -51,7 +52,8 @@ freshui/
 ├── src/main/res/values{,-en}/strings.xml    # 库自有文案，45 键中英一一对应
 ├── src/debug/java/com/fangyi/freshui/showcase/
 │   └── FreshShowcase.kt + 5 个 Gallery + ShowcaseScaffold # 6 组 × 深浅 = 12 个 @Preview，不进 release AAR
-└── src/test/java/com/fangyi/freshui/        # 30 个测试类：守卫 + 组件 / 动效行为单测
+├── src/test/java/com/fangyi/freshui/        # 30 个测试类：守卫 + 组件 / 动效行为单测
+└── web/                                     # :freshui:web 子模块：FreshUI 展示画廊网页（Kotlin/Wasm，见 web/README.md）
 ```
 
 ---

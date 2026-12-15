@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="FreshUI 组件库展示画廊，由 Compose Multiplatform 实时渲染">
+  <title>FreshUI · 组件展示画廊</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23006FEF'/%3E%3Cpath d='M23 46V18h20v7H31v5h10v7H31v9z' fill='%23fff'/%3E%3C/svg%3E">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #F2F4F6;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Compose 画布挂载点：独立容器，ComposeViewport 只会清空本容器，不影响加载占位 */
+    #freshui-app {
+      position: fixed;
+      inset: 0;
+    }
+    canvas {
+      display: block;
+      outline: none;
+    }
+    #freshui-loading {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #F2F4F6;
+      color: #000000;
+    }
+    #freshui-loading .mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: #006FEF;
+      box-shadow: 0 10px 24px rgba(0, 111, 239, 0.28);
+    }
+    #freshui-loading .title {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    #freshui-loading .hint {
+      font-size: 13px;
+      color: #8A8F98;
+    }
+    #freshui-loading .bar {
+      width: 120px;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(0, 111, 239, 0.16);
+      overflow: hidden;
+    }
+    #freshui-loading .bar::after {
+      content: "";
+      display: block;
+      width: 40%;
+      height: 100%;
+      border-radius: 2px;
+      background: #006FEF;
+      animation: freshui-loading-slide 1.1s ease-in-out infinite;
+    }
+    @keyframes freshui-loading-slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(250%); }
+    }
+  </style>
+</head>
+<body>
+  <div id="freshui-app"></div>
+  <div id="freshui-loading" role="status" aria-live="polite">
+    <div class="mark"></div>
+    <div class="title">FreshUI</div>
+    <div class="bar"></div>
+    <div class="hint">正在加载组件展示画廊…</div>
+  </div>
+  <script type="application/javascript" src="freshuiGallery.js"></script>
+  <script>
+    // 安全网：WebGL2 不可用或脚本未能启动时，Compose 不会挂出 canvas，
+    // 20 秒后撤掉占位让 Compose 的降级提示可见，避免占位永远盖住页面
+    setTimeout(function () {
+      var app = document.getElementById("freshui-app");
+      var loading = document.getElementById("freshui-loading");
+      if (loading && app && !app.querySelector("canvas")) loading.remove();
+    }, 20000);
+  </script>
+</body>
+</html>

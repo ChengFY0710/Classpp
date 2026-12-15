@@ -204,13 +204,17 @@ internal fun OverlayMenuGallery() {
 
     ShowcaseSection("PopupMenuCard / PopupMenuContent 菜单卡") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 菜单内容自带 verticalScroll，陈列页外层也是纵向滚动容器：给一个有限的最大高度，
+            // 避免滚动列在无界高度约束下被测量（Android Studio 预览与网页画廊同理）
             PopupMenuCard(
                 sections = menuSections,
                 modifier = Modifier.fillMaxWidth(),
+                maxHeight = 320.dp,
             )
             PopupMenuContent(
                 sections = menuSections,
                 modifier = Modifier.fillMaxWidth(),
+                maxHeight = 320.dp,
             )
         }
     }

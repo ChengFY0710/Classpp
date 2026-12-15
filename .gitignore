@@ -11,6 +11,7 @@
 .DS_Store
 /build
 /freshui/build
+/freshui/web/build
 /consumer-check/build
 /captures
 .externalNativeBuild

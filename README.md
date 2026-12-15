@@ -130,6 +130,7 @@ docs/                        # 技术栈、学校适配与视觉规范
 
 - [技术栈与架构决策](docs/技术栈.md)
 - [学校适配指南](docs/学校适配指南.md)
+- [FreshUI 展示画廊网页](freshui/web/README.md)（子模块 `:freshui:web`，Compose Multiplatform / Wasm）
 - [颜色使用规范](docs/颜色使用规范.md) · [间距使用规范](docs/间距使用规范.md) · [字体使用规范](docs/字体使用规范.md)
 - [贡献与开发约定](docs/AGENTS.md)
 

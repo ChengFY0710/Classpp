@@ -8,6 +8,8 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
+// 显式导入（JVM 下 java.lang.* 默认导入；显式写出便于非 JVM 目标按同一份源码编译）
+import java.lang.System
 
 /**
  * 与下层兄弟共享命中：本 Layout 命中指针后，不再截断 z 序更低兄弟子树的命中检索。
