@@ -158,12 +158,14 @@ internal fun OverlaySheetGallery() {
                             label = "取消",
                             containerColor = MaterialTheme.colorScheme.surface,
                             contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
                             onClick = {},
                         )
                         DialogPillButton(
                             label = "删除",
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError,
+                            modifier = Modifier.weight(1f),
                             onClick = {},
                         )
                     },

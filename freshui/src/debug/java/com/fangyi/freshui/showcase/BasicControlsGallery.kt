@@ -257,20 +257,34 @@ internal fun BasicControlsGallery() {
                 label = "取消",
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
                 onClick = {},
             )
             DialogPillButton(
                 label = "删除",
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
+                modifier = Modifier.weight(1f),
+                onClick = {},
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            DialogPillButton(
+                label = "取消",
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
                 onClick = {},
             )
             DialogPillButton(
-                label = "不可用",
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.freshColors.negative,
+                label = "确认",
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.weight(1f),
                 onClick = {},
-                enabled = false,
             )
         }
         Row(
@@ -279,14 +293,14 @@ internal fun BasicControlsGallery() {
         ) {
             SheetPillButton(
                 label = "取消",
-                icon = FreshIcons.Dismiss,
+                icon = FreshIcons.DismissCircle,
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 onClick = {},
             )
             SheetPillButton(
                 label = "确认",
-                icon = FreshIcons.Checkmark,
+                icon = FreshIcons.CheckmarkCircle,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 onClick = {},
