@@ -14,8 +14,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * - [Plain]：无材质效果——实心底 / 不透明白卡 / 原胶囊形状 / 原配色，库内浮层顶栏模糊与
  *   选择卡底面模糊也一并关闭。
  *
- * 边光、指尖光斑、Q 弹按压放大与液态拖拽形变回弹三材质共用，不受材质模式门控。
- * API < 31 时 [Glass] 与 [Frosted] 都按 [Plain] 生效（见 [currentMaterialMode]），共用效果仍旧生效。
+ * 边光仅 Glass / Frosted 材质绘制（Plain 不画）；指尖光斑、Q 弹按压放大与液态拖拽形变回弹
+ * 三材质共用，不受材质模式门控。
+ * API < 31 时 [Glass] 与 [Frosted] 都按 [Plain] 生效（见 [currentMaterialMode]），此时无材质
+ * 底材与边光，共用效果仍旧生效。
  */
 public enum class MaterialMode {
     Glass,

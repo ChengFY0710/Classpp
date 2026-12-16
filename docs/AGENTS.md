@@ -35,11 +35,14 @@
 - 玻璃 / 磨砂都需要采样源，`Plain` 不挂；宿主采样源挂载与 `hazeState` 下发按有效材质门控，
   门控收在材质层。`Frosted` 复用玻璃的 `glassTint` / 模糊半径 / `onPrimaryGlass` / 投影档，
   样式经 `HazeBlurStyles.kt` 的 `hazeFrostedStyle` / `hazeFrostedCardStyle` 构造并 remember。
-- 边光（面内边光 / 指尖光斑 / 顶缘光束 `glassTopEdgeLight` / 选择卡四周边光
-  `glassCardEdgeLight`）、Q 弹按压放大（`glassPressFeedback` 统一走 `pressScale`）与液态拖拽
-  形变回弹（`rememberLiquidGlassState` / `liquidGlassLayer` / `liquidGlassGesture` /
-  `HazeGlassOutline`）三材质共用，不按材质或 `hazeState` 门控（Plain 与 API<31 同样生效）；
-  采样门控只决定材质底材是否挂载，不得用来关闭这些效果。`OverlaySheet` 顶栏模糊
+- 边光（面内边光 / 顶缘光束 `glassTopEdgeLight` / 选择卡四周边光 `glassCardEdgeLight`）仅
+  `Glass` / `Frosted` 绘制，普通材质（含 API<31 的 Plain）不画：`glassSurface` 的
+  `glassHighlights(edgeLightEnabled = …)`、`HazeGlassOutline(edgeLightEnabled = …)`、
+  `glassTopEdgeLight` / `glassCardEdgeLight` 内部门控统一按有效材质关闭边光，但仍保留指尖光斑；
+- 指尖光斑（`glassHighlights` 光斑）、Q 弹按压放大（`glassPressFeedback` 统一走 `pressScale`）
+  与液态拖拽形变回弹（`rememberLiquidGlassState` / `liquidGlassLayer` / `liquidGlassGesture`）
+  三材质共用，不按材质或 `hazeState` 门控（Plain 与 API<31 同样生效）；采样门控只决定材质
+  底材是否挂载，不得用来关闭这些效果。`OverlaySheet` 顶栏模糊
   （`LocalOverlayTopBarBlur`）是材质内细分开关：仅非普通材质生效，普通材质走渐变遮罩。
 - 禁用 `HazeSourceSelection.All`。所有 `HazeInput.Sources` 一律使用 `HazeSourceSelection.Behind`
   （Haze 2 默认值）：只采样 z 序位于最近祖先 hazeSource 之后的源（无匹配祖先时回退为全部源），
@@ -61,8 +64,8 @@
 - 底部选择卡的四周边光同样是这套边光的派生：唯一入口 `glassCardEdgeLight`
   （同文件，全周长定向渐变沿用左上 80% → 中段 10% → 右下 75%，保留 1dp 亮线；外侧柔光
   换成与顶缘光束同款 1→28dp 连续宽晕（按卡片轮廓距离场生成的加色宽晕位图），光色随
-  卡面底色向白混合、强度与顶缘光束共用 `edgeLightHeadroomAlpha` 加色余量换算，三材质共用
-  （玻璃 / 磨砂 / 普通都绘制），`BottomSelectSheet` 挂成卡片最后一张子层（空内容、
+  卡面底色向白混合、强度与顶缘光束共用 `edgeLightHeadroomAlpha` 加色余量换算，仅玻璃 / 磨砂
+  绘制（普通不画），`BottomSelectSheet` 挂成卡片最后一张子层（空内容、
   不参与命中测试）。不得在调用点自绘其它边光；边光参数门控收在 modifier 内。
 - 玻璃 / 磨砂的采样源一律复用本页 / 本浮层已有的 HazeState（同一节点同时喂顶栏磨砂与材质，
   只录一次）；`activeMaterialMode` 的门控收在材质层，宿主只按当前材质决定是否挂源 / 下发

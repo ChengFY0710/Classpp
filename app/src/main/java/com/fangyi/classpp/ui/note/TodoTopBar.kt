@@ -723,7 +723,7 @@ private fun Modifier.topBarPillShadow(shape: Shape): Modifier = graphicsLayer {
  * 顶栏胶囊的按压反馈 + 柔影 + 底材一体（分组/特殊分组/更多三处共用）：按压与底材
  * 走 effect/HazeGlass 的统一封装（[glassPressFeedback] / [glassSurface]，全 app 同一套
  * 样式）——[hazeState] 非空且玻璃 / 磨砂材质开启时走材质底材，null（默认，如 @Preview /
- * 无采样源）维持实心底；边光、指尖光斑与 Q弹按压三材质共用。按压放大取 1.10（顶栏胶囊
+ * 无采样源）维持实心底；指尖光斑与 Q弹按压三材质共用（边光仅玻璃 / 磨砂）。按压放大取 1.10（顶栏胶囊
  * 既有规格）。
  * 顺序：按压反馈 → 柔影 → 底材——投影随组件一起放大，材质受同一 clip 约束。
  */

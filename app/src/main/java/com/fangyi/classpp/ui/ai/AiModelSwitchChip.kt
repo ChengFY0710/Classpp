@@ -161,8 +161,8 @@ private data class SwitchChipItem(
  *
  * 玻璃 / 磨砂材质：宿主下发 [glassState]（null = 无采样源，普通材质），与输入栏同源。
  * 非空且玻璃 / 磨砂材质开启时胶囊改 [glassSurface] 出底（全 app 同一套材质样式），按压
- * 走 [glassPressFeedback]（pressScale Q 弹放大）；边光、指尖光斑与 Q弹按压三材质共用；
- * 无采样源 / 普通材质时底材回退实心 surface。
+ * 走 [glassPressFeedback]（pressScale Q 弹放大）；指尖光斑与 Q弹按压三材质共用（边光仅
+ * 玻璃 / 磨砂）；无采样源 / 普通材质时底材回退实心 surface。
  */
 @Composable
 private fun SwitchChip(

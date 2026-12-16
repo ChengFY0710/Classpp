@@ -149,13 +149,14 @@ data class PopupMenuSection(
  * 16dp 连续圆角，染纱取 `glassTint` 令牌，见 [hazeGlassStyle]，投影 44dp）；`Frosted`
  * 走磨砂卡（跨 Popup 窗口采样宿主页面的 hazeSource，普通高斯模糊 + 同款 `glassTint`，
  * 不含折射等玻璃光学，投影 44dp）；`Plain`、API < 31 或 [hazeState] 为 null（如
- * @Preview）退化为不透明白卡（投影 36dp）。边光、指尖光斑、液态形变回弹三材质共用。
+ * @Preview）退化为不透明白卡（投影 36dp）。指尖光斑、液态形变回弹三材质共用（边光仅
+ * Glass / Frosted）。
  * 宿主 [com.fangyi.freshui.component.PopupMenuPopup]
  * 退场全程保持活采样（防护约定见其 KDoc 与 PopupActionGate），玻璃 / 磨砂不中途卸载。
  *
  * 指尖（液态）参数 [liquid]：传同一个 [LiquidGlassState] 即可——卡片玻璃层的边光指向、
  * 指尖光斑、松手扩散由它驱动，手势（按下 / 拖动 / 抬起）挂在内容区、
- * 不消费任何事件；三材质共用（玻璃 / 磨砂 / 普通都挂手势、形变与高光）。拖拽形变的
+ * 不消费任何事件；三材质共用（玻璃 / 磨砂 / 普通都挂手势、形变与指尖光斑；边光仅玻璃 / 磨砂）。拖拽形变的
  * 缩放同样纳入玻璃采样补偿（与外侧 `liquidGlassLayer` 同门控，退场 / 非交互期自动退回
  * 恒等），玻璃全程与真实背景 1:1。默认 null，静止态与既有观感一致。
  */
@@ -176,7 +177,7 @@ fun PopupMenuCard(
     liquid: LiquidGlassState? = null,
 ) {
     // 有效材质：无采样状态 / API < 31 时为普通；玻璃与磨砂都算有材质（卡面底材 / 投影档），
-    // 玻璃样式只属于玻璃；液态高光与液态形变三材质共用
+    // 玻璃样式只属于玻璃；液态高光与液态形变三材质共用（边光仅玻璃 / 磨砂）
     val material = activeMaterialMode(hazeState)
     val hasMaterial = material != MaterialMode.Plain
     val glassEnabled = material == MaterialMode.Glass

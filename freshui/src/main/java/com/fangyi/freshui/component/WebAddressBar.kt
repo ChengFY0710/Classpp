@@ -127,7 +127,7 @@ internal fun resolveWebAddressBarAction(
  * 材质：[hazeState] 是宿主下发的采样状态（浮层经 LocalOverlayContentHazeState /
  * LocalOverlayBottomHazeState 下发，null = 无采样源），同一状态既喂底材与按钮的三态材质
  * （[glassSurface] / [glassPressFeedback]：玻璃 Haze Glass、磨砂普通高斯模糊 + 同款染色、
- * 普通实心，全 app 同一套），也透传给菜单；边光 / 指尖光斑 / Q弹按压三材质共用。聚焦时
+ * 普通实心，全 app 同一套），也透传给菜单；指尖光斑 / Q弹按压三材质共用，边光仅玻璃 / 磨砂。聚焦时
  * 边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边保持普通描边的
  * 手感——边光加色画在内容之后、会罩在描边上，不淡掉就读成「玻璃描边」。
  *

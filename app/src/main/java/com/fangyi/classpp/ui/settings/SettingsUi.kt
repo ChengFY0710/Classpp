@@ -313,7 +313,7 @@ internal data class SettingsTopBarAction(
  * 顶栏圆钮（返回 / 右侧确认共用）：47dp 圆、23dp 图标、45dp 黑色 20% 柔影。
  *
  * 玻璃 / 磨砂经 [glassSurface] / [glassPressFeedback] 出底与按压反馈（缩放连投影一起
- * 放大）；普通为实心底。边光、指尖光斑与 Q弹按压三材质共用。禁用态不挂点击与按压反馈，整颗淡到 40%。
+ * 放大）；普通为实心底。指尖光斑与 Q弹按压三材质共用（边光仅玻璃 / 磨砂）。禁用态不挂点击与按压反馈，整颗淡到 40%。
  */
 @Composable
 private fun SettingsTopCircleButton(

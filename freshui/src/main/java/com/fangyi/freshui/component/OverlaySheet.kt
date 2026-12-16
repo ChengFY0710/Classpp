@@ -210,7 +210,7 @@ val LocalOverlayBottomHazeState = staticCompositionLocalOf<HazeState?> { null }
  * 有效材质统一下发：玻璃与磨砂（含 API 31+ 门控）都需要采样，普通材质不下发。背景层里的
  * 装饰（如 AI 思考光场）把它挂成第二个 hazeSource，玻璃 / 磨砂就能同时透出装饰与内容。
  * 普通材质 / API < 31 / 本浮层 hazeEnabled = false 时为 null；槽内组件把 null 传给
- * `glassSurface` 即回退原实心材质（边光 / 指尖光斑 / 按压放大三材质共用，不受影响）。
+ * `glassSurface` 即回退原实心材质（指尖光斑 / 按压放大三材质共用，边光仅玻璃 / 磨砂，不受影响）。
  *
  * 覆盖槽画在滚动容器之外、顶栏之下（采样节点内没有它）：槽内玻璃组件可直接采样滚动
  * 内容——钉顶条折射从它下方滚过的行，不会出现读写同一层的 GPU 反馈环。
@@ -403,7 +403,7 @@ fun OverlaySheet(
     val sheetHazeState = hazeState ?: rememberHazeState()
     // 顶栏两侧按钮的材质：当前材质为玻璃 / 磨砂（含 API 31+ 门控）且本浮层参与 Haze 时
     // 下发采样状态——玻璃与磨砂都由 glassSurface 按有效材质出底，普通材质回退实心底
-    // （边光 / 指尖光斑 / Q弹按压三材质共用，不随采样状态关闭）。采样源 = 滚动内容列（hazeSource 与顶栏磨砂同源，
+    // （指尖光斑 / Q弹按压三材质共用，边光仅玻璃 / 磨砂，不随采样状态关闭）。采样源 = 滚动内容列（hazeSource 与顶栏磨砂同源，
     // 同一份采样只录一次）；按钮在顶栏层、不在采样节点内，材质不会照见自己。
     // 本浮层 hazeEnabled = false 时内容列不挂 hazeSource：按钮一并退回实心
     val materialButtonsEnabled = currentMaterialMode() != MaterialMode.Plain && hazeEnabled
@@ -1209,7 +1209,7 @@ private fun OverlaySheetTopBar(
  *
  *  材质（[hazeState] 非空时按有效材质三态渲染）：玻璃 = Haze Glass 出底（采样内容裁进
  *  胶囊形状，表面叠 containerColor 染色）+ Q弹按压；磨砂 = 普通高斯模糊 + 同款染色；普通 =
- *  原实心底。边光、指尖光斑与 Q弹按压三材质共用。材质参数与回退统一收在 `effect/HazeGlass`
+ *  原实心底。指尖光斑与 Q弹按压三材质共用（边光仅玻璃 / 磨砂）。材质参数与回退统一收在 `effect/HazeGlass`
  *  （glassSurface / glassPressFeedback，全 app 同一套样式），本组件不自带材质常量。
  *  [hazeState] 由调用方下发（OverlaySheet 传浮层的采样状态），null（默认）= 原实现，
  *  底部常驻钮等调用点不受影响。 */
@@ -1255,7 +1255,7 @@ fun SheetPillButton(
                 spotShadowColor = Color.Black.copy(alpha = 0.3f)
             }
             // 玻璃 / 磨砂由 Haze 出底（采样内容裁进胶囊形状，表面叠原色染色——
-            // 按钮色相不变、透出材质感）；普通实心底，边光与光斑三材质共用。
+            // 按钮色相不变、透出材质感）；普通实心底，指尖光斑三材质共用、边光仅玻璃 / 磨砂。
             // 缩放会让采样跟着放大（无采样补偿），blur + 染色 + 1.10 小倍率下不可感知，
             // 全 app 材质按钮同一取舍
             .glassSurface(

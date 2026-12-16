@@ -203,17 +203,19 @@ fun ExampleCard(
   `Frosted` 都需要 Haze 采样源，`Plain` 不挂。
 - **`glassSurface` 三态**：`Plain` 用 `background(containerColor, fallbackShape)` 实心底；`Frosted`
   用 `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`（按 `shape` 裁剪、
-  `baseColor` 垫底、同款染色）；`Glass` 走 Haze Glass 底材。三态都画同一套自绘边光与指尖
-  光斑（`glassHighlights`，Plain 画在 `fallbackShape` 上）。`PopupGlassCard` 同样按有效材质
-  选择玻璃 / 磨砂 / 白卡：玻璃必须同时有 `glassStyle`，磨砂用 `blurStyle`（默认
+  `baseColor` 垫底、同款染色）；`Glass` 走 Haze Glass 底材。三态都画指尖光斑（`glassHighlights`，
+  Plain 画在 `fallbackShape` 上）；**边光仅 Glass / Frosted 绘制，Plain 不画**。`PopupGlassCard`
+  同样按有效材质选择玻璃 / 磨砂 / 白卡：玻璃必须同时有 `glassStyle`，磨砂用 `blurStyle`（默认
   `hazeFrostedCardStyle()`：`HazeGlassCardBlurRadius` + `glassTint`，保留反向缩放），普通不挂
-  任何 Haze 节点；边光 / 指尖光斑同样三材质共用（始终挂 `HazeGlassOutline`）。
-- **边光、按压放大、液态拖拽形变回弹三材质共用**：不按材质或 `hazeState` 门控，玻璃 / 磨砂 /
-  普通（含 API < 31 的 Plain）都生效：
-  - 边光：`glassSurface` 的 `glassHighlights`、`HazeGlassOutline`、`glassTopEdgeLight`、
-    `glassCardEdgeLight` 均无条件绘制；
+  任何 Haze 节点；指尖光斑同样三材质共用（始终挂 `HazeGlassOutline`），边光由
+  `edgeLightEnabled = material != Plain` 开关。
+- **边光仅玻璃 / 磨砂；按压放大、液态拖拽形变回弹三材质共用**：
+  - 边光：`glassSurface` 的 `glassHighlights(edgeLightEnabled = …)`、`HazeGlassOutline`
+    （`PopupGlassCard` 按有效材质传 `edgeLightEnabled`）、`glassTopEdgeLight`、
+    `glassCardEdgeLight` 均只在 `Glass` / `Frosted` 绘制，Plain（含 API < 31）不画；关闭边光时
+    `HazeGlassOutline` 仍保留指尖光斑；
   - 按压放大：`glassPressFeedback` 统一走 `pressScale`（Q弹放大 + `holdOutsideBounds` + 同一条
-    探针驱动 `liquid`），不再按材质回退 `pressFeedback`；
+    探针驱动 `liquid`），不按材质门控、不再回退 `pressFeedback`；
   - 液态：`rememberLiquidGlassState` 不按材质传 `false`——只在组件不启用 / 退场 / 不交互时
     关闭（如 `PopupMenuPopup` 的 `motion.shown && expanded`、`WeekPickerCardShell` 的展开态），
     `PopupMenuCard` 的 `liquidOn` 只看 `liquid != null`；宿主采样门控只决定材质底材是否挂载，

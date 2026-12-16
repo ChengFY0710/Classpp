@@ -169,7 +169,7 @@ private fun Rect.toIntRect(): IntRect = IntRect(
  *
  * 材质：[hazeState] 是宿主下发的采样状态（同一状态也喂 + 号附件菜单的磨砂），按有效材质
  * 三态渲染——玻璃时输入卡与发送圆球走全 app 同一套 Haze Glass；磨砂时普通高斯模糊 +
- * 同款染色；普通材质回退实心底。边光、指尖光斑与 Q弹按压三材质共用（不按材质门控）。
+ * 同款染色；普通材质回退实心底。指尖光斑与 Q弹按压三材质共用（边光仅玻璃 / 磨砂，按材质 / 采样状态）。
  * 主色圆球在有材质（玻璃 / 磨砂）时内容色改用 [freshColors.onPrimaryGlass]（颜色规范）。
  * 采样层由宿主提供（OverlaySheet 钉底槽经
  * [com.fangyi.freshui.component.LocalOverlayBottomHazeState] 下发，与顶栏胶囊同源）。

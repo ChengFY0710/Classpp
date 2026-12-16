@@ -79,7 +79,7 @@ import dev.chrisbanes.haze.HazeState
  * [glassPressFeedback]（三材质共用 Q弹按压）；聚焦时蓝描边
  * **不吃边光**：边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边
  * 保持普通描边的手感（边光加色会罩在描边上、把蓝色洗成玻璃描边，AiChatInputBar 同款）。
- * null / 普通材质时底材完全回退实心实现，边光与按压放大三材质共用。
+ * null / 普通材质时底材完全回退实心实现（无采样源，边光不画），指尖光斑与按压放大三材质共用。
  *
  * 键盘行为与 SheetTextField 一致：已聚焦时再点搜索条任意处重新 show 一次键盘——Compose
  * 输入框已聚焦时再点不会拉起键盘，键盘一旦被收起就唤不回来（上机踩过）。

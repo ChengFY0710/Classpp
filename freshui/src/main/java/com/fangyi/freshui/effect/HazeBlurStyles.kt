@@ -139,8 +139,8 @@ internal fun hazeFrostedStyle(
 /**
  * 玻璃卡 / 弹层卡在磨砂材质下的默认模糊样式：沿用玻璃卡同一档半径
  * （[HazeGlassCardBlurRadius]）与同一染色令牌（`freshColors.glassTint`，已含 alpha）——
- * 磨砂与玻璃的底材浓淡保持同一套视觉真值，边光 / 指尖光斑 / 液态形变与 Q 弹按压由
- * 表层效果三材质共用。只在 Glass 与 Frosted 下使用，Plain / API < 31 不挂 Haze 节点。
+ * 磨砂与玻璃的底材浓淡保持同一套视觉真值，指尖光斑 / 液态形变与 Q 弹按压三材质共用
+ * （边光仅玻璃 / 磨砂共用）。只在 Glass 与 Frosted 下使用，Plain / API < 31 不挂 Haze 节点。
  */
 @Composable
 internal fun hazeFrostedCardStyle(): HazeBlurStyle {

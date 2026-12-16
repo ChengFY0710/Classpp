@@ -57,13 +57,14 @@ import kotlin.math.roundToInt
  * 全 app 唯一的材质层入口（玻璃 / 磨砂 / 普通三态，模式由 `theme/LocalMaterialMode.kt` 下发）：
  * - [activeMaterialMode] 解析某个表面的有效材质（无采样状态 / API < 31 → Plain）；
  *   `!= Plain` 管材质底材 / 形状 / 染色 / 内容色 / 投影档，`== Glass` 只决定是否走 Haze Glass
- *   材质底材（折射等玻璃光学）；边光 / 指尖光斑 / 液态形变 / Q 弹按压三材质共用，不再按材质门控；
+ *   材质底材（折射等玻璃光学）；边光仅 Glass / Frosted 绘制（Plain 不画），指尖光斑 / 液态形变 /
+ *   Q 弹按压三材质共用，不按材质门控；
  * - 玻璃观感参数 [hazeGlassStyle]——弹层玻璃卡、顶栏胶囊、导航胶囊、浮层按钮、搜索框 /
  *   地址栏等全部走它，改一处全局生效；
  * - 卡面组件 [HazeGlassSurface]（自带边光，缩放补偿宿主另见 [HazeGlassOutline]）；
  * - 按钮 / 胶囊的底材 `Modifier.glassSurface`——Plain 实心、Frosted 普通高斯模糊 + 同款染色、
  *   Glass Haze Glass，三态一次接好（磨砂样式见 [hazeFrostedStyle] / [hazeFrostedCardStyle]）；
- *   三态共用同一套自绘边光与指尖光斑。
+ *   三态共用同一套指尖光斑（边光另由 Glass / Frosted 绘制）。
  *
  * 技术路线：Haze 的 Glass 管线——源在主窗口、效果在 Popup / Dialog 窗口时，由 Haze 核心的
  * Screen 定位策略自动升格采样（HazePositionStrategy）。采样输入一律经 [hazeSources] 构造
@@ -179,7 +180,8 @@ fun hazeGlassStyle(
  * - `activeMaterialMode(state) != Plain`：有材质（玻璃 / 磨砂）——材质底材、形状、染色、
  *   内容色、投影档、采样源门控；
  * - `activeMaterialMode(state) == Glass`：只决定材质底材是否走 Haze Glass（折射 / 玻璃光学 /
- *   玻璃卡形状跟卡补偿）；边光、指尖光斑、液态形变、Q 弹按压三材质共用，不受它门控。
+ *   玻璃卡形状跟卡补偿）；指尖光斑、液态形变、Q 弹按压三材质共用，边光仅 Glass / Frosted 绘制
+ *   （Plain 不画），均不受它门控。
  * 不要再用 `hazeState != null` 当玻璃开关。
  */
 @Composable
@@ -404,8 +406,8 @@ internal fun HazeGlassSurface(
  *   [HazeGlassSurface] 同一套 [hazeGlassStyle] 配方；
  * - [MaterialMode.Frosted]：普通高斯模糊 + 同款染色——按 [shape] 裁剪，[baseColor] 垫底，
  *   再叠 `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`。
- * 三态都画同一套自绘边光与指尖光斑（[glassHighlights]）：Plain 画在 [fallbackShape] 上、
- * Glass / Frosted 画在 [shape] 上。
+ * 三态都画同一套指尖光斑（[glassHighlights]）：Plain 画在 [fallbackShape] 上、Glass /
+ * Frosted 画在 [shape] 上；边光仅 Glass / Frosted 绘制，Plain（含无采样状态）不画。
  *
  * 染色口径（玻璃与磨砂共用）：显式 [tint] 用其自身 alpha（导航选中蓝 0.70 / 未选白
  * 0.55）；未传时 `containerColor` 取 [HazeGlassButtonTintAlpha]（0.70）——按钮的语义色
@@ -416,7 +418,7 @@ internal fun HazeGlassSurface(
  * 用形状内的 `background(baseColor)` 兜底，默认主题页面底 `colorScheme.background`；特殊
  * 页面（如课表 BrightFresh 的周数胶囊）传本页页面底。
  *
- * 边光（三材质共用）：[edgeLightColor] 默认由 `(tint ?: containerColor)` 向白色混合取色，强度
+ * 边光（仅 Glass / Frosted，Plain 不画）：[edgeLightColor] 默认由 `(tint ?: containerColor)` 向白色混合取色，强度
  * 恒取浅色档，以加色渐变叠在内缘；传 `Color.Transparent` 关闭。[edgeLightAlpha] 是边光
  * 的额外浓度系数，供聚焦态线性淡尽，避免加色边光罩住调用点后挂的 2dp 聚焦描边。
  *
@@ -457,6 +459,7 @@ fun Modifier.glassSurface(
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
             spotSpread = spotSpread,
+            edgeLightEnabled = false,
         )
     }
     val material = currentMaterialMode()
@@ -467,6 +470,7 @@ fun Modifier.glassSurface(
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
             spotSpread = spotSpread,
+            edgeLightEnabled = false,
         )
     }
     val resolvedTint = tint ?: containerColor.copy(alpha = HazeGlassButtonTintAlpha)
@@ -548,7 +552,7 @@ fun Modifier.glassSurface(
  * 在裁剪高度内自然收尽、不留断口。
  *
  * [intensity] 是总浓度系数（1 = 令牌原样，0 = 不画、连路径都不建）。
- * 三材质共用（玻璃 / 磨砂 / 普通都绘制）。
+ * 仅 Glass / Frosted 材质绘制，Plain（含 API < 31）不画。
  */
 @Composable
 internal fun Modifier.glassTopEdgeLight(
@@ -557,6 +561,7 @@ internal fun Modifier.glassTopEdgeLight(
     cornerFadeWidth: Dp = SheetTopEdgeLightCornerFadeWidth,
     intensity: Float = 1f,
 ): Modifier {
+    if (currentMaterialMode() == MaterialMode.Plain) return this
     val background = MaterialTheme.colorScheme.background
     val peak = edgeLightHeadroomAlpha(
         background = background,
@@ -620,7 +625,7 @@ internal fun Modifier.glassTopEdgeLight(
  * 宽晕与亮线共用同一峰值（[HazeGlassEdgeLightPeakScale]）与定向渐变，整圈光强分布仍是
  * 「左上主光 + 右下微回亮」。
  *
- * 三材质共用（玻璃 / 磨砂 / 普通都绘制）。
+ * 仅 Glass / Frosted 材质绘制，Plain（含 API < 31）不画。
  * [background] 是卡面底色，只用于加色余量与默认光色换算（不参与绘制）；[color] 默认由
  * [background] 向白混合取色（浅色白边 / 深色灰边）；[intensity] 是总浓度系数（1 = 令牌
  * 原样，0 = 不画、连路径都不建）。宿主把它挂成卡片**最后**一层铺满卡片
@@ -633,6 +638,7 @@ internal fun Modifier.glassCardEdgeLight(
     color: Color = defaultGlassEdgeLightColor(background),
     intensity: Float = 1f,
 ): Modifier {
+    if (currentMaterialMode() == MaterialMode.Plain) return this
     val peak = edgeLightHeadroomAlpha(
         background = background,
         lightAlpha = color.alpha * intensity.coerceIn(0f, 1f),
@@ -980,6 +986,7 @@ private fun glassTopEdgeLightVerticalStops(): Array<Pair<Float, Color>> =
  *
  * 弹层玻璃卡的指尖高光也挂在这里：卡面子层的边光是透明的（否则形变层与补偿层会各画
  * 一份边光），光斑与指向指尖的边光在本层统一画。
+ * [edgeLightEnabled] 为 false 时只画指尖光斑、不画边光（Plain 材质用）。
  */
 @Composable
 internal fun HazeGlassOutline(
@@ -989,6 +996,7 @@ internal fun HazeGlassOutline(
     lightOrigin: (() -> Offset)? = null,
     spotStrength: (() -> Float)? = null,
     spotSpread: (() -> Float)? = null,
+    edgeLightEnabled: Boolean = true,
 ) {
     Box(
         modifier = modifier.glassHighlights(
@@ -997,6 +1005,7 @@ internal fun HazeGlassOutline(
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
             spotSpread = spotSpread,
+            edgeLightEnabled = edgeLightEnabled,
         ),
     )
 }
@@ -1124,6 +1133,9 @@ private class GlassEdgeLightPaths(
  * 玻璃的两层自绘高光：光斑在内容之下（否则文字/图标一起被加色洗白）、边光在内容之上。
  * 三个 lambda 每帧只求值一次，光斑与边光共用同一个指尖位置与同一段进度。
  *
+ * [edgeLightEnabled] 为 false 时只画指尖光斑、不画边光与描边（Plain 材质用；光斑仍取
+ * [edgeLightColor] 的光色）。
+ *
  * [shape] 视为在组件生命周期内不变（调用点都传常量形状），路径按尺寸缓存；
  * 尺寸变化（弹出生长 / 缩放补偿）时 [drawWithCache] 会自动重建。
  */
@@ -1133,15 +1145,16 @@ private fun Modifier.glassHighlights(
     lightOrigin: (() -> Offset)?,
     spotStrength: (() -> Float)?,
     spotSpread: (() -> Float)?,
+    edgeLightEnabled: Boolean = true,
 ): Modifier = drawWithCache {
-    // 边光是透明色（如弹层卡面层：描边改挂 HazeGlassOutline）时不建描边路径——
-    // 那类图层在进出场动画里逐帧改尺寸，缓存层没必要为不画的东西重建 Path
+    // 边光是透明色（如弹层卡面层：描边改挂 HazeGlassOutline）或 Plain 材质关闭边光时
+    // 不建描边路径——那类图层在进出场动画里逐帧改尺寸，缓存层没必要为不画的东西重建 Path
     val paths = glassEdgeLightPaths(
         shape = shape,
         size = size,
         layoutDirection = layoutDirection,
         density = this,
-        withEdgeLight = edgeLightColor.alpha > 0f,
+        withEdgeLight = edgeLightEnabled && edgeLightColor.alpha > 0f,
     )
     onDrawWithContent {
         val light = lightOrigin?.invoke()
@@ -1155,13 +1168,15 @@ private fun Modifier.glassHighlights(
             cardSize = size,
         )
         drawContent()
-        drawGlassEdgeLight(
-            paths = paths,
-            lightColor = edgeLightColor,
-            lightOrigin = light,
-            directedWeight = strength,
-            cardSize = size,
-        )
+        if (edgeLightEnabled) {
+            drawGlassEdgeLight(
+                paths = paths,
+                lightColor = edgeLightColor,
+                lightOrigin = light,
+                directedWeight = strength,
+                cardSize = size,
+            )
+        }
     }
 }
 

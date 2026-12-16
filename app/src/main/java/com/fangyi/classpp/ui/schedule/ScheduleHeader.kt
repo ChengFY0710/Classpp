@@ -979,7 +979,7 @@ private fun WeekPill(
         // 按压态的唯一来源：glassPressFeedback 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
         val pressInteraction = remember { MutableInteractionSource() }
         // 有效材质：有采样状态且当前材质为玻璃 / 磨砂时走材质底材（形状 / 投影 / 染色同口径）；
-        // 边光、指尖光斑、Q弹按压与周数弹窗的液态形变回弹三材质共用
+        // 指尖光斑、Q弹按压与周数弹窗的液态形变回弹三材质共用（边光仅玻璃 / 磨砂）
         val material = activeMaterialMode(hazeState)
         val useMaterial = material != MaterialMode.Plain
         // 滚动进度只在绘制期读；null 视作 0（预览 / 无进度宿主）。
@@ -1060,8 +1060,8 @@ private fun WeekPill(
                                     spotSpread = { liquid.spotSpread },
                                 )
                         } else {
-                            // 普通材质：底材保留 drawBehind 原渐变，不覆盖底色；边光与指尖
-                            // 光斑三材质共用（透明底只跳过实心背景，光色仍取 pillSurface）
+                            // 普通材质：底材保留 drawBehind 原渐变，不覆盖底色；边光仅玻璃 /
+                            // 磨砂（此处隐藏），指尖光斑三材质共用（透明底只跳过实心背景，光色仍取 pillSurface）
                             Modifier.glassSurface(
                                 containerColor = pillSurface.copy(alpha = 0f),
                                 state = null,
@@ -1305,8 +1305,8 @@ private fun WeekPickerCard(
  * （顶部固定 [WeekPickerShadowPadding]，左右/底部按剩余空间分配）容纳投影，
  * 避免被 Popup 窗口边界裁剪。
  * 材质与菜单卡同源：开启「更高级的玻璃材质」（API 31+）且 [hazeState] 非空时白底之上
- * 叠 haze-glass 玻璃，磨砂走高斯模糊 + 同染色，普通为白卡（材质底材三态；边光 / 液态等
- * 效果三材质共用）。玻璃 / 磨砂都跨 Popup 窗口采样课表网格 hazeSource。
+ * 叠 haze-glass 玻璃，磨砂走高斯模糊 + 同染色，普通为白卡（材质底材三态；液态形变回弹等
+ * 效果三材质共用、边光仅玻璃 / 磨砂）。玻璃 / 磨砂都跨 Popup 窗口采样课表网格 hazeSource。
  */
 @Composable
 private fun WeekPickerCardShell(
@@ -1334,7 +1334,7 @@ private fun WeekPickerCardShell(
     // 与 PopupGlassCard 的采样补偿同源），玻璃轮廓贴住变形后的卡缘
     val glassCornerScale = rememberGlassCornerScale(blurScale, glassLiquid)
     // 只构造玻璃配方；磨砂由 PopupGlassCard 用磨砂卡样式（普通高斯模糊 + 同染色）渲染，
-    // 普通材质则不挂 Haze 节点。边光 / 指尖光斑 / 液态形变三材质共用，由 PopupGlassCard 统一挂载
+    // 普通材质则不挂 Haze 节点。指尖光斑 / 液态形变三材质共用（边光仅玻璃 / 磨砂），由 PopupGlassCard 统一挂载
     val glassStyle = if (activeMaterialMode(hazeState) == MaterialMode.Glass) {
         hazeGlassStyle(
             blurRadius = HazeGlassCardBlurRadius,

@@ -401,8 +401,8 @@ fun Modifier.popupMotionScale(
  *   [hazeFrostedCardStyle]（卡玻璃模糊半径 + `glassTint` 同染色）；
  * - `Plain`（含 API < 31 / 无采样状态）：不挂任何 Haze 节点，[glassStyle] 与 [hazeState]
  *   都被忽略，只留不透明白卡。
- * 边光 / 指尖光斑三材质共用：无论哪一态都挂 [HazeGlassOutline]（玻璃分支的材质子层
- * 只负责底材，描边也由它画）。
+ * 指尖光斑三材质共用（边光仅 Glass / Frosted 绘制，普通关闭）：无论哪一态都挂
+ * [HazeGlassOutline]（玻璃分支的材质子层只负责底材，描边也由它画）。
  *
  * 玻璃分支（[glassStyle] 与 [hazeState] 均非空）：复用 `effect/HazeGlass.kt` 的
  * [com.fangyi.freshui.effect.HazeGlassSurface] 作为卡面子层（白底之上、内容之下），
@@ -521,13 +521,14 @@ fun PopupGlassCard(
         }
         // 描边不能留在补偿层内（1/s 反向缩放会丢掉卡壳的缩放），挂回随卡缩放的卡壳层；
         // 指尖光斑与指向指尖的边光同样画在这一层（卡面子层的边光是透明的）。
-        // 边光 / 指尖光斑三材质共用：磨砂与普通也挂这一层
+        // 指尖光斑三材质共用；边光仅 Glass / Frosted 绘制（普通关闭边光，保留光斑）
         HazeGlassOutline(
             shape = shape,
             modifier = Modifier.matchParentSize(),
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
             spotSpread = spotSpread,
+            edgeLightEnabled = material != MaterialMode.Plain,
         )
         // 只淡内容：白底 + 毛玻璃壳在本组件内恒为满 alpha（整卡首尾淡入淡出由宿主缩放层统一做）
         Box(
