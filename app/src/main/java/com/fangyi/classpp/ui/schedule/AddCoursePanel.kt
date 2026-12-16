@@ -402,7 +402,7 @@ fun AddCoursePanel(
         rightAction = if (existing != null && onDelete != null) {
             SheetTopAction(
                 label = stringResource(R.string.edit_delete),
-                icon = FreshIcons.DeleteFilled,
+                icon = FreshIcons.SubtractCircle,
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
                 contentColorGlass = MaterialTheme.freshColors.onPrimaryGlass,

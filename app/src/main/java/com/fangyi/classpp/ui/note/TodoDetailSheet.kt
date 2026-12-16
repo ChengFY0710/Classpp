@@ -230,9 +230,7 @@ internal fun TodoDetailSheet(
     OverlaySheet(
         title = stringResource(R.string.todo_detail_title),
         confirmLabel = stringResource(R.string.detail_edit),
-        confirmIcon = FreshIcons.Edit,
-        // 编辑图标单独调到 26dp（其余浮层维持默认 30dp）
-        confirmIconSize = 26.dp,
+        confirmIcon = FreshIcons.CircleEdit,
         onConfirm = {
             focusManager.clearFocus()
             onEdit(todo.copy(note = note.trim()))

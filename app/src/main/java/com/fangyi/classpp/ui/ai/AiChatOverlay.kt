@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +51,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -84,6 +86,7 @@ import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.component.SwipeCoordinator
+import com.fangyi.freshui.component.TopBarHeight
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.component.rememberImeVisible
@@ -100,9 +103,12 @@ import com.fangyi.classpp.ui.note.todoAttachmentSources
 import com.fangyi.classpp.ui.schedule.courseTagColors
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
+import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
+import com.fangyi.freshui.theme.SheetFieldHeight
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.theme.isGlassStyleEnabled
@@ -124,6 +130,14 @@ import kotlinx.coroutines.withContext
  * 思考开始 / 结束时消息列表会整体跳动。
  */
 private val AuroraHeadroom = 120.dp
+
+/** 钉底输入槽上下内距：槽位布局与空态居中计算共用，避免两处漂移 */
+private val BottomSlotTopPadding = 12.dp
+private val BottomSlotBottomPadding = 24.dp
+
+// 空态在可见聊天区内「居中偏上」的抬升比例：与日程页图片选择浮层同款，
+// 几何居中后再上移可见区高度的 10%（常见手机约 45dp）
+private const val EmptyStateLiftFraction = 0.10f
 
 /**
  * 底部渐变遮罩：从钉底槽顶再往上多画 [BottomScrimExtend]，高度比未延展时略高一点；
@@ -1010,7 +1024,7 @@ fun AiChatOverlay(
                         .fillMaxWidth()
                         .windowInsetsPadding(LocalNavigationBarInsets.current)
                         .imePadding()
-                        .padding(top = 12.dp, bottom = 24.dp)
+                        .padding(top = BottomSlotTopPadding, bottom = BottomSlotBottomPadding)
                         .padding(horizontal = PageHorizontalSpacing),
                 ) {
                     // 输入栏上方留出消息尾部安全区；胶囊行占用的高度从这段头寸里扣：
@@ -1082,11 +1096,11 @@ fun AiChatOverlay(
     ) {
         when {
             aiChatRepository == null -> AiChatLoadingState()
-            !configured -> {
-                AiChatNotConfigured(onOpenSettings = onOpenSettings)
+            !configured -> AiChatEmptyArea { lift ->
+                AiChatNotConfigured(onOpenSettings = onOpenSettings, modifier = lift)
             }
-            !hasMessages -> {
-                AiChatEmptyState()
+            !hasMessages -> AiChatEmptyArea { lift ->
+                AiChatEmptyState(modifier = lift)
             }
             else -> AiChatMessageList(
                 messagesState = messagesState,
@@ -1617,6 +1631,31 @@ private fun AiChatComposer(
         onRemoveImage = onRemoveImage,
         hazeState = hazeState,
     )
+}
+
+/**
+ * 空态在可见聊天区内「居中偏上」的承载容器：可见区 = 顶栏下缘 ↔ 钉底输入槽上缘。
+ * 滚动内容列给子项的纵向约束无界，撑不满整屏，改按窗口容器高度扣除状态栏、顶栏、
+ * 导航栏让位与钉底输入槽高度算出可见区高度，再在等高的 Box 里居中放置；抬升比例
+ * 与日程页图片选择浮层同款（几何居中后上移可见区高度的 10%）。
+ */
+@Composable
+private fun AiChatEmptyArea(content: @Composable (Modifier) -> Unit) {
+    val windowSize = LocalWindowInfo.current.containerDpSize
+    // 钉底槽高度 = 导航栏让位 + 上下内距 + 头部留白与胶囊行（两者之和恒为
+    // AuroraHeadroom，见 bottomContent 的 chipBlockHeight）+ 输入栏单行高度
+    val bottomSlotHeight = LocalNavigationBarHeight.current +
+        BottomSlotTopPadding + AuroraHeadroom + SheetFieldHeight + BottomSlotBottomPadding
+    val emptyAreaHeight = (windowSize.height - LocalStatusBarHeight.current -
+        TopBarHeight - bottomSlotHeight).coerceAtLeast(0.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(emptyAreaHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        content(Modifier.offset(y = -(emptyAreaHeight * EmptyStateLiftFraction)))
+    }
 }
 
 /** AI 仓库尚未完成后台预热：既不显示“未配置”引导，也不允许发送 */

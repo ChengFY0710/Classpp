@@ -227,7 +227,7 @@ internal fun AiModelConfigSheet(
         rightAction = if (editingModel != null) {
             SheetTopAction(
                 label = deleteLabel,
-                icon = FreshIcons.DeleteFilled,
+                icon = FreshIcons.SubtractCircle,
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
                 contentColorGlass = MaterialTheme.freshColors.onPrimaryGlass,

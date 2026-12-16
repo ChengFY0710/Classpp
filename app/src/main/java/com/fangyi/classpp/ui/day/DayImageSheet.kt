@@ -8,12 +8,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
@@ -30,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -45,9 +49,12 @@ import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.component.TopBarHeight
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.DayImageCellShape
+import com.fangyi.freshui.theme.LocalNavigationBarHeight
+import com.fangyi.freshui.theme.LocalStatusBarHeight
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +71,10 @@ private const val CellAspectRatio = 3f / 5f
 // 一次最多导入张数（PickMultipleVisualMedia 要求 ≥ 2）
 private const val MaxPickCount = 20
 
+// 空态在可见内容区「居中偏上」的抬升比例：几何居中后再上移内容区高度的 10%
+// （常见手机约 65dp），让视觉重心略高于几何中心
+private const val EmptyStateLiftFraction = 0.10f
+
 /**
  * 日程页「选择图片」浮层：网格展示已导入的图片，点一张即设为日程页背景并关闭；
  * 长按一张弹上下文菜单（单组单项「删除」），删除对应图片（文件与名单由日程页经
@@ -74,7 +85,8 @@ private const val MaxPickCount = 20
  * 背景——抽取逻辑（按当天日期做种子）在日程页，本浮层只管开关状态与落盘
  * （[onRandomChange]）；「壁纸视差」控制 01 态背景图随重力倾斜微移（[onParallaxChange]，
  * 逻辑在 ui.motion 的 TiltParallax）——两行都只管开关状态与落盘，效果本体不在浮层；
- * 无图可随机，空态不显示卡片，只显示通用 [EmptyState]。卡片与下方网格 16dp（对照设计稿）。
+ * 无图可随机，空态不显示卡片，只显示垂直居中略偏上的通用 [EmptyState]（图标用
+ * [FreshIcons.ImageRegular]）。卡片与下方网格 16dp（对照设计稿）。
  *
  * 顶栏两颗胶囊走 OverlaySheet 自带规格：左上「导入」= 确认胶囊（同「新建」按钮的
  * 蓝底加号），唤起系统相册（Photo Picker，[ActivityResultContracts.PickVisualMedia.ImageOnly]
@@ -162,12 +174,26 @@ fun DayImageSheet(
         modifier = modifier,
     ) {
         if (images.isEmpty()) {
-            // 空图库：复用通用空态（图标 + 标题 + 描述），引导从顶栏「导入」添加
-            EmptyState(
-                icon = FreshIcons.Image,
-                title = stringResource(R.string.day_image_empty_title),
-                description = stringResource(R.string.day_image_empty_desc),
-            )
+            // 空图库：复用通用空态（图标 + 标题 + 描述），引导从顶栏「导入」添加。
+            // 垂直居中于浮层可见内容区（顶栏下缘 ↔ 导航栏上缘）：滚动内容列给子项的
+            // 纵向约束无界，撑不满整屏，改按窗口容器高度扣除状态栏、顶栏与导航栏让位
+            // 算出内容区高度，在等高的 Box 里居中放置
+            val windowSize = LocalWindowInfo.current.containerDpSize
+            val emptyAreaHeight = (windowSize.height - LocalStatusBarHeight.current -
+                TopBarHeight - LocalNavigationBarHeight.current).coerceAtLeast(0.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(emptyAreaHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                EmptyState(
+                    icon = FreshIcons.ImageRegular,
+                    title = stringResource(R.string.day_image_empty_title),
+                    description = stringResource(R.string.day_image_empty_desc),
+                    modifier = Modifier.offset(y = -(emptyAreaHeight * EmptyStateLiftFraction)),
+                )
+            }
         } else {
             // 开关卡（与下方网格 16dp，对照设计稿）；卡片到顶栏的留白由
             // OverlaySheet 的 TopBarHeight 余量承担。整行可点切换，整行按压反馈铺满卡片

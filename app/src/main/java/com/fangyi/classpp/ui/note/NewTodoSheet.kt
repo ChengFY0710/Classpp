@@ -327,7 +327,7 @@ internal fun NewTodoSheet(
             // 编辑模式左上改红色「删除」（同 AddCoursePanel）；关闭改走返回/下拉/点遮罩
             SheetTopAction(
                 label = stringResource(R.string.edit_delete),
-                icon = FreshIcons.DeleteFilled,
+                icon = FreshIcons.SubtractCircle,
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
                 contentColorGlass = MaterialTheme.freshColors.onPrimaryGlass,
