@@ -213,4 +213,25 @@ class LiquidDeformTest {
         assertNotEquals(1f, settle.dampingRatio)
         assertTrue(settle.dampingRatio < 0.8f)
     }
+
+    /**
+     * 玻璃采样补偿的合成缩放：外层弹层缩放与液态形变逐轴相乘（两层相乘为恒等），
+     * 圆角取两轴均值；恒定输入即外层缩放原值，极端输入钳在补偿层区间内。
+     */
+    @Test
+    fun glassCompensationCombinesOuterAndLiquidScalePerAxis() {
+        assertEquals(
+            GlassCompensationScale(0.8f, 0.8f),
+            glassCompensationScale(outerScale = 0.8f, deform = LiquidDeform.Identity),
+        )
+        val deform = deform(Size(200f, 200f), drag = Offset(200f, 0f), pressProgress = 1f)
+        val scale = glassCompensationScale(outerScale = 0.5f, deform = deform)
+        assertEquals(0.5f * deform.scaleX, scale.x, 1e-6f)
+        assertEquals(0.5f * deform.scaleY, scale.y, 1e-6f)
+        assertEquals((deform.scaleX + deform.scaleY) * 0.5f, liquidCornerScale(deform), 1e-6f)
+        assertEquals(1f, liquidCornerScale(LiquidDeform.Identity), 0f)
+        val clamped = glassCompensationScale(outerScale = 4f, deform = deform)
+        assertEquals(2f, clamped.x, 0f)
+        assertEquals(2f, clamped.y, 0f)
+    }
 }

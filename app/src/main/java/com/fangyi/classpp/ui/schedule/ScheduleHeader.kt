@@ -104,6 +104,7 @@ import com.fangyi.freshui.motion.liquidGlassLayer
 import com.fangyi.freshui.motion.popupMotionScale
 import com.fangyi.freshui.motion.pressDragSelect
 import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.motion.rememberGlassCornerScale
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.motion.rememberPressDragTargets
 import com.fangyi.freshui.motion.rememberPopupMotion
@@ -1314,13 +1315,17 @@ private fun WeekPickerCardShell(
     modifier: Modifier = Modifier,
 ) {
     val cardShape = remember(geometry.cardCorner) { RoundedRectangle(geometry.cardCorner) }
+    // 液态形变采样补偿：只在液态启用期生效（退场 / 收起那一帧与外侧变形层同门控退回恒等）
+    val glassLiquid = liquid?.takeIf { liquidEnabled }
     // 玻璃材质（开关 + API 31+ 门控）：与菜单卡同一配方、同一档更深模糊（10dp）；
-    // 形状跟卡补偿的圆角逐帧取卡圆角 × s（cornerScale），玻璃轮廓贴住缩放后的卡缘
+    // 形状跟卡补偿的圆角逐帧取卡圆角 × s（cornerScale = 弹层缩放 × 液态形变两轴均值，
+    // 与 PopupGlassCard 的采样补偿同源），玻璃轮廓贴住变形后的卡缘
+    val glassCornerScale = rememberGlassCornerScale(blurScale, glassLiquid)
     val glassStyle = if (hazeState != null && isGlassStyleEnabled()) {
         hazeGlassStyle(
             blurRadius = HazeGlassCardBlurRadius,
             cornerRadius = geometry.cardCorner,
-            cornerScale = blurScale,
+            cornerScale = glassCornerScale,
         )
     } else {
         null
@@ -1372,6 +1377,8 @@ private fun WeekPickerCardShell(
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
             spotSpread = spotSpread,
+            // 液态形变采样补偿（与外侧 liquidGlassLayer 同门控）：拖拽变形时玻璃仍与真实背景 1:1
+            liquid = glassLiquid,
             // 周数网格按内容自适应宽度，不吃外壳最小约束（与原壳行为一致）
             propagateMinConstraints = false,
         ) {

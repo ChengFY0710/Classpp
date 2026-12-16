@@ -394,15 +394,19 @@ fun Modifier.popupMotionScale(
  *
  * 玻璃材质（[glassStyle] 与 [hazeState] 均非空）：复用 `effect/HazeGlass.kt` 的
  * [com.fangyi.freshui.effect.HazeGlassSurface] 作为卡面子层（白底之上、内容之下），
- * 并做**形状跟卡的采样补偿**（[glassMotionCompensation]）：布局尺寸随缩放取 s × 卡面 +
- * 1/s 反向缩放，两层相乘恒等——采样与真实背景全程 1:1（模糊不随缩放呼吸），同时子层
- * 轮廓恰好铺满缩放后的卡面，rim / 折射边随卡缘走；静止 s = 1 与不补偿完全一致。
+ * 并做**形状跟卡的采样补偿**（[glassMotionCompensation]）：布局尺寸随缩放取
+ * 「弹层缩放 × 液态形变缩放」× 卡面 + 逐轴 1/s 反向缩放，两层相乘恒等——采样与真实
+ * 背景全程 1:1（模糊不随缩放呼吸，拖拽变形时也不被外层 graphicsLayer 每帧重采样而
+ * 闪烁），同时子层轮廓恰好铺满缩放 / 变形后的卡面，rim / 折射边随卡缘走；静止 s = 1
+ * 与不补偿完全一致。液态形变的位移不做补偿：均匀平移下局部像素与屏幕像素仍 1:1。
  * 形状圆角由 [com.fangyi.freshui.effect.hazeGlassStyle] 的 cornerScale 逐帧取
- * cornerRadius × s；自绘高光描边移出补偿层
- * （[com.fangyi.freshui.effect.HazeGlassOutline]），随卡壳缩放、与卡缘始终重合。
- * 历史：早期「生长段反向缩放、回弹段不补偿」在 s = 1 的半程切换点让背景由钉住转为
- * 随卡滑动（02ee068d 回退），现方案全程恒等、无切换点；代价是动画期间玻璃子层逐帧
- * 重测量、Haze 效果随尺寸逐帧重解析。边光（rim / specular / ambient）常亮。
+ * cornerRadius × s（宿主用 [rememberGlassCornerScale] 组合弹层缩放与液态形变两轴均值）；
+ * 自绘高光描边移出补偿层（[com.fangyi.freshui.effect.HazeGlassOutline]），随卡壳缩放、
+ * 与卡缘始终重合。历史：早期「生长段反向缩放、回弹段不补偿」在 s = 1 的半程切换点让
+ * 背景由钉住转为随卡滑动（02ee068d 回退），现方案全程恒等、无切换点；代价是动画期间
+ * 玻璃子层逐帧重测量、Haze 效果随尺寸逐帧重解析。边光（rim / specular / ambient）常亮。
+ * 玻璃子层固定 `HazePerformanceMode.Quality`：Balanced 的 0.79x 输入采样与降采样模糊
+ * 副本在几何逐帧变化时采样相位每帧漂移，文字等高频背景会在动画里闪（见 [HazeGlassSurface]）。
  *
  * [propagateMinConstraints]：卡被外部 modifier 撑宽时内容至少跟着撑满（Surface 同款
  * 行为），玻璃模式菜单卡依赖它，换壳时不能丢。
@@ -413,6 +417,10 @@ fun Modifier.popupMotionScale(
  * 边光是 `Color.Transparent`，两边都画会叠出两份描边：`lightOrigin` 指尖位置
  * （卡面 px）、`spotStrength` 光斑强度 0..1、`spotSpread` 松手扩散进度 0..1。
  * 三者默认 null，静止态与既有观感一致。
+ *
+ * [liquid] 传与宿主 `liquidGlassLayer` 同一个 [LiquidGlassState]：采样补偿据此复算液态
+ * 形变缩放并按轴反向抵消（静止 / 非交互期传 null，与外侧变形层的 `enabled` 同门控）；
+ * 必须与 `hazeGlassStyle` 的 `cornerScale`（[rememberGlassCornerScale]）同源同门控。
  */
 @Composable
 fun PopupGlassCard(
@@ -431,6 +439,7 @@ fun PopupGlassCard(
     lightOrigin: (() -> Offset)? = null,
     spotStrength: (() -> Float)? = null,
     spotSpread: (() -> Float)? = null,
+    liquid: LiquidGlassState? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
@@ -483,9 +492,12 @@ fun PopupGlassCard(
                 input = hazeSources(hazeState),
                 shape = shape,
                 style = glassStyle,
+                // 全分辨率采样 + 平台全分辨率模糊链：Balanced 的 0.79x 输入与降采样模糊副本
+                // 在形状跟卡补偿逐帧改几何时采样相位每帧漂移，文字背景会闪（见 HazeGlassSurface）
+                performanceMode = HazePerformanceMode.Quality,
                 modifier = Modifier
                     .matchParentSize()
-                    .glassMotionCompensation(blurScale),
+                    .glassMotionCompensation(blurScale, liquid),
                 edgeLightColor = Color.Transparent,
             )
             // 描边不能留在补偿层内（1/s 反向缩放会丢掉卡壳的缩放），挂回随卡缩放的卡壳层；
@@ -508,40 +520,95 @@ fun PopupGlassCard(
 }
 
 /**
+ * 弹层玻璃卡的形状跟卡补偿圆角缩放（[com.fangyi.freshui.effect.hazeGlassStyle] 的 `cornerScale`）：
+ * 外层弹层缩放（宿主传 `motion::blurScale`）再叠液态拖拽形变的两轴均值。
+ *
+ * 玻璃子层的布局尺寸与反向缩放由 [PopupGlassCard] 的采样补偿逐帧取「外层缩放 × 液态形变」，
+ * 形状圆角必须取同一个因子才能贴住变形后的卡缘（两轴缩放差 <1%，单一半径取均值近似各向
+ * 同性圆角）；静止 / 无液态时等于 `outerScale()` 原值。宿主
+ * （[com.fangyi.freshui.component.PopupMenuCard] 与课表周数选择弹窗）都用它构造
+ * `hazeGlassStyle` 的 `cornerScale`，并给 [PopupGlassCard] 传同一个门控过的 `liquid`。
+ *
+ * 返回的 lambda 只在 Haze 样式求值的绘制期求值（读弹层缩放与液态状态），不触发重组；
+ * 由 [remember] 钉住实例，避免每次重组新建 lambda 让 Haze 样式重解析。
+ */
+@Composable
+public fun rememberGlassCornerScale(
+    outerScale: () -> Float,
+    liquid: LiquidGlassState?,
+): () -> Float = remember(outerScale, liquid) {
+    {
+        val deform = liquid?.currentDeform() ?: LiquidDeform.Identity
+        outerScale() * liquidCornerScale(deform)
+    }
+}
+
+/** 液态形变的等效圆角缩放：两轴均值（单一半径近似各向异性 <1% 的卡面圆角）。 */
+internal fun liquidCornerScale(deform: LiquidDeform): Float =
+    (deform.scaleX + deform.scaleY) * 0.5f
+
+/**
  * 玻璃材质的缩放采样补偿（[PopupGlassCard] 玻璃分支专用，**接在 matchParentSize 之后**）：
- * 布局尺寸改为 s × 卡面，再以 1/s 绕左上角反向缩放。外层生长缩放 × 本层缩放 = 恒等——
- * 玻璃采样与真实背景全程 1:1 对位（模糊不随缩放呼吸），同时子层在屏幕上的轮廓恰好
- * 铺满缩放后的卡面（材质 rim / 折射边随卡缘走）。静止 s = 1 与不做补偿完全一致。
+ * 布局尺寸改为「弹层缩放 × 液态形变缩放」× 卡面（两轴分开，见 [glassCompensationScale]），
+ * 再以逐轴 1/s 绕左上角反向缩放。外层生长缩放 / 液态拖拽形变 × 本层缩放 = 恒等——玻璃
+ * 采样与真实背景全程 1:1 对位（模糊不随缩放呼吸，拖拽变形时也不被外层 graphicsLayer
+ * 逐帧重采样），同时子层在屏幕上的轮廓恰好铺满缩放 / 变形后的卡面（材质 rim / 折射边随
+ * 卡缘走）。液态形变的位移不需要补偿：均匀平移下局部像素与屏幕像素仍 1:1。静止 s = 1
+ * 与不做补偿完全一致。
  *
  * 与毛玻璃快照方案的区别：毛玻璃没有轮廓，反向缩放 + 扩采即可；玻璃的轮廓画在自身
  * 形状边界上，若布局尺寸固定，反向缩放会把轮廓钉死在静止位置（生长段被卡壳裁掉、
  * 回弹段子层包不住卡面）。这里让布局尺寸逐帧跟随 s——只重测量一个叶节点，尺寸在
  * 屏幕乘 1/s 后仍恒等，Haze 随尺寸逐帧重解析。形状圆角由 [hazeGlassStyle] 的
- * `cornerScale` 逐帧取 cornerRadius × s 保持贴合；自绘描边由宿主挂回随卡缩放的图层
- * （[HazeGlassOutline]）。
+ * `cornerScale`（[rememberGlassCornerScale]）逐帧取同一个 s 保持贴合；自绘描边由宿主
+ * 挂回随卡缩放的图层（[HazeGlassOutline]）。
  */
-private fun Modifier.glassMotionCompensation(scale: () -> Float): Modifier = layout { measurable, constraints ->
+private fun Modifier.glassMotionCompensation(
+    outerScale: () -> Float,
+    liquid: LiquidGlassState?,
+): Modifier = layout { measurable, constraints ->
     val width = constraints.maxWidth
     val height = constraints.maxHeight
     if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight || width <= 0 || height <= 0) {
         val placeable = measurable.measure(constraints)
         layout(width.coerceAtLeast(0), height.coerceAtLeast(0)) { placeable.placeRelative(0, 0) }
     } else {
-        val s = scale().coerceIn(0.1f, 2f)
+        val s = glassCompensationScale(
+            outerScale = outerScale(),
+            deform = liquid?.currentDeform() ?: LiquidDeform.Identity,
+        )
         val placeable = measurable.measure(
             Constraints.fixed(
-                (width * s).roundToInt().coerceAtLeast(1),
-                (height * s).roundToInt().coerceAtLeast(1),
+                (width * s.x).roundToInt().coerceAtLeast(1),
+                (height * s.y).roundToInt().coerceAtLeast(1),
             ),
         )
         layout(width, height) { placeable.placeRelative(0, 0) }
     }
 }.graphicsLayer {
-    val s = scale().coerceIn(0.1f, 2f)
-    scaleX = 1f / s
-    scaleY = 1f / s
+    val s = glassCompensationScale(
+        outerScale = outerScale(),
+        deform = liquid?.currentDeform() ?: LiquidDeform.Identity,
+    )
+    scaleX = 1f / s.x
+    scaleY = 1f / s.y
     transformOrigin = TransformOrigin(0f, 0f)
 }
+
+/** 采样补偿的两轴合成缩放：外层弹层缩放 × 液态形变缩放，逐轴钳在 [0.1, 2]。 */
+internal data class GlassCompensationScale(val x: Float, val y: Float)
+
+/**
+ * 合成缩放纯函数（便于单测）：外层弹层缩放与液态形变缩放逐轴相乘并钳位。液态形变的
+ * 位移（`translationX/Y`）不参与——均匀平移不需要补偿，局部像素与屏幕像素仍 1:1。
+ */
+internal fun glassCompensationScale(
+    outerScale: Float,
+    deform: LiquidDeform,
+): GlassCompensationScale = GlassCompensationScale(
+    x = (outerScale * deform.scaleX).coerceIn(0.1f, 2f),
+    y = (outerScale * deform.scaleY).coerceIn(0.1f, 2f),
+)
 
 /**
  * 毛玻璃快照的扩采布局（[PopupGlassCard] 模糊子层专用，**接在 matchParentSize 之后**）：

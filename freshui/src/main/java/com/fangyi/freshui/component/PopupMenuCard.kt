@@ -63,6 +63,7 @@ import com.fangyi.freshui.motion.PressDragTargets
 import com.fangyi.freshui.motion.liquidGlassGesture
 import com.fangyi.freshui.motion.pressDragSelect
 import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.motion.rememberGlassCornerScale
 import com.fangyi.freshui.motion.rememberPressDragTargets
 import com.fangyi.freshui.theme.MenuShape
 import com.fangyi.freshui.theme.freshColors
@@ -139,8 +140,8 @@ data class PopupMenuSection(
  * [blurProgress] ∈ [0,1] 缩放投影强度（默认恒 1f 完整阴影）；[contentAlpha] 只淡内容行
  * （整卡的首尾淡入淡出由宿主缩放层统一做，见
  * [com.fangyi.freshui.motion.Motion.PopupCardFadeMillis]）；[blurScale] 供毛玻璃子层
- * 反向缩放、玻璃形状跟卡补偿（圆角 × s），动画全程与真实背景 1:1 对位；[blurOrigin]
- * 是生长锚点在卡面坐标系下的比例点
+ * 反向缩放、玻璃形状跟卡补偿（圆角 × s，并叠液态形变缩放），动画全程与真实背景 1:1
+ * 对位；[blurOrigin] 是生长锚点在卡面坐标系下的比例点
  * （反向缩放绕同一点，两层相乘为恒等）。
  *
  * 材质：默认不透明白卡；开启「更高级的玻璃材质」且 API 31+ 时，[hazeState] 非空则白底
@@ -153,7 +154,9 @@ data class PopupMenuSection(
  *
  * 指尖（液态）参数 [liquid]：传同一个 [LiquidGlassState] 即可——卡片玻璃层的边光指向、
  * 指尖光斑、松手扩散由它驱动，手势（按下 / 拖动 / 抬起）挂在内容区、
- * 不消费任何事件；只在玻璃分支生效。默认 null，静止态与既有观感一致。
+ * 不消费任何事件；只在玻璃分支生效。拖拽形变的缩放同样纳入玻璃采样补偿（与外侧
+ * `liquidGlassLayer` 同门控，退场 / 非交互期自动退回恒等），玻璃全程与真实背景 1:1。
+ * 默认 null，静止态与既有观感一致。
  */
 @Composable
 fun PopupMenuCard(
@@ -175,6 +178,10 @@ fun PopupMenuCard(
     // 液态（鼓起 / 形变 / 光斑 / 边光指向）只在玻璃分支真正有东西可画：开关关闭、低于
     // API 31 或没有采样源时手势一起关掉，回退的毛玻璃 / 白卡上没有这套高光语义
     val liquidOn = liquid != null && glassEnabled && hazeState != null
+    // 液态形变采样补偿：只在交互期生效（退场 / 收起那一帧与外侧变形层同门控一起退回恒等，
+    // 避免退场瞬态两边换算不同步）；圆角缩放与 PopupGlassCard 的补偿同源
+    val glassLiquid = liquid?.takeIf { interactive && liquidOn }
+    val glassCornerScale = rememberGlassCornerScale(blurScale, glassLiquid)
     // 三个 lambda 只在绘制阶段读状态（不重组）；用 remember 钉住实例——每次重组新建
     // lambda 会让 HazeGlassOutline 的高光层参数变化、白白触发一次重绘失效
     val lightOrigin = remember(liquid) { liquid?.let { state -> { state.light } } }
@@ -188,9 +195,12 @@ fun PopupMenuCard(
         hazeState = hazeState,
         // 「更高级的玻璃材质」开关 + API 31+ 双门控（同按钮玻璃）；关闭或低版本回退毛玻璃。
         // 弹层玻璃卡取更深一档模糊（10dp）；cornerScale 接同一缩放值：玻璃形状跟卡补偿，
-        // 圆角逐帧取 16dp × s 保持贴合
+        // 圆角逐帧取 16dp × s（弹层缩放 × 液态形变两轴均值）保持贴合
         glassStyle = if (hazeState != null && glassEnabled) {
-            hazeGlassStyle(blurRadius = HazeGlassCardBlurRadius, cornerScale = blurScale)
+            hazeGlassStyle(
+                blurRadius = HazeGlassCardBlurRadius,
+                cornerScale = glassCornerScale,
+            )
         } else {
             null
         },
@@ -205,6 +215,8 @@ fun PopupMenuCard(
         lightOrigin = lightOrigin,
         spotStrength = spotStrength,
         spotSpread = spotSpread,
+        // 液态形变采样补偿（与外侧 liquidGlassLayer 同门控）：拖拽变形时玻璃仍与真实背景 1:1
+        liquid = glassLiquid,
     ) {
         PopupMenuContent(
             sections = sections,

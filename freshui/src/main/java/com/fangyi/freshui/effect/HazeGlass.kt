@@ -83,7 +83,9 @@ import kotlin.math.min
  *
  * [cornerScale] 服务缩放动画的形状跟卡补偿（见 PopupGlassCard 的
  * glassMotionCompensation）：形状圆角逐帧取 `cornerRadius × cornerScale()`，
- * 让玻璃材质轮廓在采样钉住背景的同时仍贴住缩放后的卡缘。lambda 需读取弹层生命周期内
+ * 让玻璃材质轮廓在采样钉住背景的同时仍贴住缩放后的卡缘（弹层玻璃卡传
+ * `rememberGlassCornerScale(blurScale, liquid)`：外层弹层缩放 × 液态形变两轴均值，
+ * 与 PopupGlassCard 的采样补偿同源）。lambda 需读取弹层生命周期内
  * 同一份动画状态（Style 块会观察它并逐帧重解析，不重组调用点）；null 表示恒 1。
  * [shape] 非空时直接用它，[cornerRadius] / [cornerScale] 不再参与。
  * [baseColor] 非空时作为「采样透明区底色」合成在采样内容之后（见下）；null = 不补，
@@ -329,6 +331,12 @@ internal val HazeGlassButtonTintAlpha: Float = 0.70f
  * - [spotSpread]：松手后的扩散进度 0..1，让光斑在淡出中向外散开。
  *
  * 光斑画在内容之下、边光画在内容之上——顺序反了会把内容一起加色洗白。
+ *
+ * [performanceMode]：弹层玻璃卡传 [HazePerformanceMode.Quality]——Balanced 把玻璃输入
+ * 采样降到约 0.79x，且宽模糊走「降采样副本」链（源先缩小约 5 倍、模糊后再放大叠回），
+ * 而玻璃卡的形状跟卡补偿会逐帧改节点几何，采样相位每帧漂移，文字这类高频背景在进出场
+ * 与拖拽动画里会闪；Quality 为全分辨率输入采样 + 平台全分辨率模糊链，无降采样相位抖动。
+ * 按钮 / 胶囊的几何不逐帧重排（走 `glassSurface` 的 Balanced），不在此列。
  */
 @Composable
 internal fun HazeGlassSurface(
@@ -336,6 +344,7 @@ internal fun HazeGlassSurface(
     shape: Shape,
     modifier: Modifier = Modifier,
     style: GlassStyle = hazeGlassStyle(),
+    performanceMode: HazePerformanceMode = HazePerformanceMode.Balanced,
     edgeLightColor: Color = defaultGlassEdgeLightColor(MaterialTheme.freshColors.glassTint),
     lightOrigin: (() -> Offset)? = null,
     spotStrength: (() -> Float)? = null,
@@ -346,7 +355,7 @@ internal fun HazeGlassSurface(
             .hazeGlass(
                 input = input,
                 style = style,
-                performanceMode = HazePerformanceMode.Balanced,
+                performanceMode = performanceMode,
             )
             .glassHighlights(shape, edgeLightColor, lightOrigin, spotStrength, spotSpread),
     )

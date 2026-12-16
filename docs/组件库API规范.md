@@ -161,6 +161,18 @@ fun ExampleCard(
   spotStrength / spotSpread)`（`effect`，只收纯 lambda）；
 - 两个宿主已接：`PopupMenuCard`（菜单卡）与周数选择弹窗的 `WeekPickerCardShell`
   （app 侧，手势挂周数网格、变形层在投影留白之外，`contentOffset` = 左右 / 顶部留白）；
+- 拖拽形变采样补偿：玻璃卡的「形状跟卡」补偿除弹层进出场缩放外还要叠液态形变两轴缩放——
+  形变层是卡外 graphicsLayer，不补偿时已渲染的玻璃层会被每帧缩放 / 平移重采样（模糊闪烁、
+  背景不钉屏）。`PopupGlassCard` 传与 `liquidGlassLayer` 同一个门控过的 `liquid`（退场 /
+  非交互期传 null），`hazeGlassStyle` 的 `cornerScale` 用 `rememberGlassCornerScale(blurScale,
+  liquid)` 组合（外层缩放 × 形变两轴均值），两侧必须同源同门控；形变层尺寸 / 密度由
+  `liquidGlassLayer` 记入 `LiquidGlassState`，玻璃补偿按同一份 `liquidDeform` 复算（勿另写
+  一份形变公式）。形变的位移不补偿：均匀平移下局部像素与屏幕像素仍 1:1；
+- 弹层玻璃卡性能档固定 `HazePerformanceMode.Quality`（`PopupGlassCard` 的玻璃子层）：
+  Balanced 把输入采样降到约 0.79x，且宽模糊走「降采样副本」链（源缩小约 5 倍模糊再放大
+  叠回），而形状跟卡补偿会逐帧改玻璃节点几何，采样相位每帧漂移，文字等高频背景在进出场
+  与拖拽动画里会闪；Quality 为全分辨率输入 + 平台全分辨率模糊链。不要改回 Balanced（要
+  降开销只能另找方案）；按钮 / 胶囊走 `glassSurface` 的 Balanced 不动（几何不逐帧重排）；
 - `lightOrigin` 同时是**边光渐变轴的近端**与**光斑中心**：按住时那圈高光与光斑一起跟手，
   抬手按权重交叉淡回固定左上（不会跳轴，静止帧与既有观感逐像素一致）；`spotStrength`
   既是光斑强度也是这条「跟手权重」，所以「跟手」和「熄灭」是同一段进度；

@@ -125,6 +125,15 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
     private var releasePress = 0f
 
     /**
+     * 液态变形层最近一次绘制的尺寸与密度（[liquidGlassLayer] 绘制期记录）：玻璃采样补偿
+     * （[PopupGlassCard] 的形状跟卡补偿）据此用同一份纯函数复算形变缩放。普通字段而非状态
+     * ——形变期间层尺寸不变，布局期读到上一帧的值也是同一尺寸；只有层尺寸本身变化（窗口
+     * 尺寸 / 菜单内容改高）时才晚一帧，而那种帧不会有正在进行的拖拽缩放。
+     */
+    private var deformLayerSize: Size = Size.Zero
+    private var deformLayerDensity: Float = 1f
+
+    /**
      * 松手后的光斑扩散进度 0..1：按住期间恒 0（光斑只随强度长大，按下瞬间不会由大缩
      * 到小），抬起后从 0 平滑走到 1（按抬起时的进度归一），绘制层据此把半径扩到约
      * 2.2 倍——抬手的余光散开，而不是原地收缩熄灭。
@@ -240,6 +249,28 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
         }
     }
 
+    /** 记录液态变形层的绘制尺寸与密度（[liquidGlassLayer] 绘制期调用，供 [currentDeform] 复算）。 */
+    internal fun recordDeformLayer(size: Size, density: Float) {
+        deformLayerSize = size
+        deformLayerDensity = density
+    }
+
+    /**
+     * 当前液态形变（布局 / 绘制期读，不重组）：按 [liquidGlassLayer] 最近记录的层尺寸与密度，
+     * 用与外侧变形层同一份纯函数（[liquidDeform]）复算——两边同帧同值。未按下、已归零时
+     * 直接返回 [LiquidDeform.Identity]。玻璃采样补偿据此反向抵消形变缩放，拖拽全程玻璃与
+     * 真实背景 1:1（不被外层每帧缩放重采样，模糊不呼吸、不闪烁）。
+     */
+    internal fun currentDeform(): LiquidDeform {
+        if (!active) return LiquidDeform.Identity
+        return liquidDeform(
+            size = deformLayerSize,
+            pressProgress = pressProgress,
+            drag = dragOffset,
+            density = Density(deformLayerDensity),
+        )
+    }
+
     /**
      * 按压 / 拖动 / 减少动态效果的总门控（见 [rememberLiquidGlassState]）。翻转时立即
      * 清零：关闭后再跑一帧效果会与进出场动画叠在同一画面上，出现「边退边歪」。
@@ -308,7 +339,9 @@ fun rememberLiquidGlassState(enabled: Boolean = true): LiquidGlassState {
  * [deform] 传 false 时只保留指尖光斑、不做形变（内部可滚的宿主静态声明用；运行期
  * 被滚动吃掉的位移另由手势层逐帧判掉，见 [liquidGlassGesture]）。
  *
- * 全部量在绘制阶段读，不触发重组；两端点与幅度上限见 [liquidDeform]。
+ * 全部量在绘制阶段读，不触发重组；两端点与幅度上限见 [liquidDeform]。绘制期同时把变形层
+ * 尺寸 / 密度记入 [LiquidGlassState]：玻璃卡（[PopupGlassCard]）的形状跟卡补偿据此用同一份
+ * 纯函数复算同一份形变缩放，拖拽全程玻璃采样与真实背景 1:1（不被外层缩放重采样）。
  *
  * [state] 为 null 时不挂图层（调用点不必分支，与 [liquidGlassGesture] 同口径）。
  */
@@ -320,13 +353,10 @@ fun Modifier.liquidGlassLayer(
 ): Modifier {
     if (state == null) return this
     return graphicsLayer {
-        val result = if (enabled && deform && state.active) {
-            liquidDeform(
-                size = size,
-                pressProgress = state.pressProgress,
-                drag = state.dragOffset,
-                density = this,
-            )
+        // 记录层尺寸 / 密度：玻璃采样补偿（PopupGlassCard）按同一份纯函数复算形变缩放
+        state.recordDeformLayer(size, density)
+        val result = if (enabled && deform) {
+            state.currentDeform()
         } else {
             LiquidDeform.Identity
         }

@@ -470,8 +470,8 @@ fun PopupMenuPopup(
         expanded = expanded,
         animateExit = animateExit,
         onExitFinished = onExitFinished,
-        // 起始缩放 0.5（默认 0.3 太远）：玻璃随卡缩放（无采样补偿），0.3 会让
-        // 生长段的背景放大感过强；与周数弹窗同一档位
+        // 起始缩放 0.5（默认 0.3 太远）：与周数弹窗同一档位——玻璃子层有形状跟卡补偿
+        // 钉住背景，起始缩放只影响卡面与内容的生长幅度，0.3 会显得过猛
         enterStartScale = 0.5f,
     )
 
