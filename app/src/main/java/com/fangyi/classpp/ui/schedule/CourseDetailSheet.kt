@@ -24,6 +24,7 @@ import com.fangyi.classpp.data.model.CourseAdjustment
 import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.Todo
+import com.fangyi.classpp.data.sortedForCourseDetail
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.freshui.component.BackHandlerHidesKeyboard
 import com.fangyi.freshui.component.CardSection
@@ -58,6 +59,9 @@ import com.fangyi.freshui.theme.isDarkTheme
  *
  * 待办卡随该待办的倒计时开关（`Todo.countdown`）在左区显示距截止剩余天数（[deadlineDaysLeft]，
  * 与待办列表页同口径）；完成态由 [NoteCard] 自行隐藏倒计时。
+ *
+ * 待办卡排序（[sortedForCourseDetail]）：有截止日期的按截止日期降序（同待办列表页
+ * 「截止日期降序」——截止早的在前），没有截止日期的排在其后按待办时间升序。
  *
  * 待办卡整卡可点（[onTodoClick] 非空时）：交调用方唤起待办详情浮层（叠在本浮层之上，
  * 本层经 covered 缩小后退）——所点副本的分期日期随 todo.dates 首位带入，详情浮层的截止行
@@ -215,9 +219,11 @@ fun CourseDetailSheet(
             // 卡片转划线置灰而非消失，关闭浮层重开才移除。
             // 逾期"此刻"随重组取值（同 TodoList），跨截止时刻后重算标红；
             // completed 态 isOverdue 恒 false（完成优先于过期），无需特判
-            val visibleTodos = todos.filter { todo ->
-                !todo.completed || todo.occurrenceKey() in checkedThisSession
-            }
+            val visibleTodos = todos
+                .filter { todo ->
+                    !todo.completed || todo.occurrenceKey() in checkedThisSession
+                }
+                .sortedForCourseDetail()
             if (visibleTodos.isNotEmpty()) {
                 // 「今天」取 LocalToday（跨零点自动跳天）：与 deadlineDaysLeft 的天数口径同源，
                 // 逾期标红与左区倒计时不会在挂过夜后各说各话（同 TodoDetailSheet）

@@ -109,7 +109,6 @@ import com.fangyi.classpp.data.TodoFilter
 import com.fangyi.classpp.data.TodoOpResult
 import com.fangyi.classpp.data.TodoReadResult
 import com.fangyi.classpp.data.TodoRepository
-import com.fangyi.classpp.data.TodoSort
 import com.fangyi.classpp.data.calendar.ChineseDayMarks
 import com.fangyi.classpp.data.datesCoveredWithin
 import com.fangyi.classpp.data.expandRepeatOccurrences
@@ -124,7 +123,6 @@ import com.fangyi.classpp.data.occurrencesOn
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoGroup
 import com.fangyi.classpp.data.model.TodoTimeKind
-import com.fangyi.classpp.data.sortedFor
 import com.fangyi.classpp.data.withMatchedCourseTag
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.rememberDayImageDark
@@ -1765,14 +1763,13 @@ private fun DayScreenContent(
             val schedule = activeSchedule ?: return@let
             // 该课程标签（=课程名）命中的全部待办：先做重复待办的分期展开（同待办列表页
             // 口径——分期副本的日期与"随重复"折算截止才是当期真实值），再按标签过滤（标签
-            // 语义走 filterTodos 的"任一重合"），排序固定创建时间降序（不跟随待办页顶栏
-            // 的排序选择）。
+            // 语义走 filterTodos 的"任一重合"）；排序由浮层内按截止日期降序、无截止按
+            // 待办时间（见 CourseDetailSheet）。
             // 分期展开按选中日期算：从查看日的时间轴卡点进来，相关待办就是那天的口径
             val courseTodos = remember(todos, selectedDate, detail.name) {
                 todos
                     .expandRepeatOccurrences(selectedDate)
                     .filterTodos(TodoFilter(tags = setOf(detail.name)))
-                    .sortedFor(TodoSort.Created, descending = true)
             }
             // 新建课程待办浮层：详情浮层左上「新建」请求挂载。期望态 + 挂载态两段式
             //（同其它浮层），期望态同时驱动详情浮层 covered（上层在场时缩小后退）

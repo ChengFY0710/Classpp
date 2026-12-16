@@ -73,7 +73,6 @@ import com.fangyi.classpp.data.TodoFilter
 import com.fangyi.classpp.data.TodoOpResult
 import com.fangyi.classpp.data.TodoReadResult
 import com.fangyi.classpp.data.TodoRepository
-import com.fangyi.classpp.data.TodoSort
 import com.fangyi.classpp.data.ai.AiChatRepository
 import com.fangyi.classpp.data.expandRepeatOccurrences
 import com.fangyi.classpp.data.filterTodos
@@ -88,7 +87,6 @@ import com.fangyi.classpp.data.model.overlappingCourses
 import com.fangyi.classpp.data.model.occupiedSlotIds
 import com.fangyi.classpp.data.sync.SchoolRegistry
 import com.fangyi.classpp.data.withMatchedCourseTag
-import com.fangyi.classpp.data.sortedFor
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.LocalTodayState
 import com.fangyi.classpp.ui.components.BottomFadeScrim
@@ -1474,15 +1472,15 @@ fun ScheduleScreen(
             detailMounted?.let { detail ->
                 // 该课程标签（=课程名）命中的全部待办：先做重复待办的分期展开（同待办列表页
                 // 口径——分期副本的日期与"随重复"折算截止才是当期真实值，直接用存储层数据
-                // 会显示锚日期与原始截止），再按标签过滤（标签语义走 filterTodos 的"任一重合"），
-                // 排序固定创建时间降序（不跟随待办页顶栏的排序选择）；todos 回流时列表实时刷新。
+                // 会显示锚日期与原始截止），再按标签过滤（标签语义走 filterTodos 的"任一重合"）；
+                // 排序由浮层内按截止日期降序、无截止按待办时间（见 CourseDetailSheet）；
+                // todos 回流时列表实时刷新。
                 // "只显未完成"与"本次勾选的保留显示"的区分在浮层内做（见 CourseDetailSheet）
                 val today = LocalToday
                 val courseTodos = remember(todos, today, detail.name) {
                     todos
                         .expandRepeatOccurrences(today)
                         .filterTodos(TodoFilter(tags = setOf(detail.name)))
-                        .sortedFor(TodoSort.Created, descending = true)
                 }
                 // 新建课程待办浮层：详情浮层左上「新建」请求挂载。期望态 + 挂载态两段式
                 //（同其它浮层），期望态同时驱动详情浮层 covered（上层在场时缩小后退）

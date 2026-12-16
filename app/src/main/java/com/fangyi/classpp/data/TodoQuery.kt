@@ -5,6 +5,7 @@ import com.fangyi.classpp.data.model.REPEAT_END_COUNT_DEFAULT
 import com.fangyi.classpp.data.model.RepeatEndType
 import com.fangyi.classpp.data.model.RepeatType
 import com.fangyi.classpp.data.model.Todo
+import com.fangyi.classpp.data.model.TodoTimeKind
 import com.fangyi.classpp.data.model.TodoUrgency
 import com.fangyi.classpp.data.model.nextOccurrenceAfter
 import com.fangyi.classpp.data.model.occurrencesBetween
@@ -119,6 +120,29 @@ fun TodoSort.comparator(descending: Boolean = true): Comparator<Todo> {
 /** 过滤后的常用入口：按 [sort] 与方向排序返回新列表 */
 fun List<Todo>.sortedFor(sort: TodoSort, descending: Boolean = true): List<Todo> =
     sortedWith(sort.comparator(descending))
+
+/**
+ * 课程详情浮层待办排序：有截止日期的按截止日期降序（同 [TodoSort.Deadline] 降序——
+ * 截止早的在前，同日按截止时刻、无时刻垫后），没有截止日期的排在其后按待办时间升序
+ * （首个待办日期，同日按开始时刻、全天/无时刻垫后）；待办日期也缺的垫底。
+ * 稳定排序，同键保持原次序。
+ */
+fun List<Todo>.sortedForCourseDetail(): List<Todo> {
+    val (withDeadline, withoutDeadline) = partition { it.deadlineDate != null }
+    return withDeadline.sortedFor(TodoSort.Deadline) +
+        withoutDeadline.sortedWith(
+            compareBy<Todo>(
+                { it.dates.minOfOrNull { date -> date.epochDay } ?: Long.MAX_VALUE },
+                {
+                    if (it.timeKind == TodoTimeKind.Period) {
+                        it.startMinute ?: Int.MAX_VALUE
+                    } else {
+                        Int.MAX_VALUE
+                    }
+                },
+            ),
+        )
+}
 
 /**
  * 是否已逾期：只有截止日期能判定——截止日早于 [today]，或正是 [today] 且截止时刻

@@ -172,6 +172,37 @@ class TodoQueryTest {
         assertEquals(listOf(criticalFar, lowNear), listOf(lowNear, criticalFar).sortedFor(TodoSort.Urgency))
     }
 
+    @Test
+    fun `course detail sort orders by deadline desc then no-deadline by todo time`() {
+        val early = testTodo(id = "early", deadlineDate = d0618, deadlineMinute = 600)
+        val sameDayLateMinute = testTodo(id = "sameDay", deadlineDate = d0618, deadlineMinute = 900)
+        val late = testTodo(id = "late", deadlineDate = d0620, deadlineMinute = 600)
+        val morning = testTodo(
+            id = "morning",
+            dates = listOf(d0610),
+            timeKind = TodoTimeKind.Period,
+            startMinute = 540,
+            endMinute = 600,
+        )
+        val evening = testTodo(
+            id = "evening",
+            dates = listOf(d0610),
+            timeKind = TodoTimeKind.Period,
+            startMinute = 1080,
+            endMinute = 1140,
+        )
+        val allDay = testTodo(id = "allDay", dates = listOf(d0610), timeKind = TodoTimeKind.AllDay)
+        val multiDate = testTodo(id = "multi", dates = listOf(d0615, d0611))
+        val noDate = testTodo(id = "noDate")
+        val shuffled = listOf(noDate, late, multiDate, evening, sameDayLateMinute, allDay, early, morning)
+        // 有截止：截止早的在前（同日按时刻）；无截止在后：按首个待办日期，同日按开始时刻，
+        // 全天/无时刻垫后；无日期垫底
+        assertEquals(
+            listOf(early, sameDayLateMinute, late, morning, evening, allDay, multiDate, noDate),
+            shuffled.sortedForCourseDetail(),
+        )
+    }
+
     // ---------- 逾期判定 ----------
 
     @Test
