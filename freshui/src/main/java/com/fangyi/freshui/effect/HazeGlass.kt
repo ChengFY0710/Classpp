@@ -1,5 +1,8 @@
 package com.fangyi.freshui.effect
 
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint as AndroidPaint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
@@ -14,16 +17,22 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.theme.PillShape
@@ -39,6 +48,7 @@ import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * 全 app 唯一的玻璃材质（Haze Glass）：
@@ -471,8 +481,9 @@ fun Modifier.glassSurface(
  * 整段盖掉。
  *
  * [cornerFadeWidth] 是「两端沿圆角隐没」的宽度，默认取 [com.fangyi.freshui.theme.SheetShape]
- * 顶角半径的 2/3（见 [SheetTopEdgeLightCornerFadeWidth]）。它不能比想照亮的弧长还窄：
- * 圆角末端的横向浓度掉不到 0，裁剪高度就会把亮线切断，留下硬断口。
+ * 顶角半径的 1/3（见 [SheetTopEdgeLightCornerFadeWidth]）。圆角弧的横向位置 x 越小越靠近
+ * 弧的下段，隐没段收窄让弧线更早到达谷底亮度、光更贴近整条圆角；x → 0 处浓度仍归零，
+ * 在裁剪高度内自然收尽、不留断口。
  *
  * [intensity] 是总浓度系数（1 = 令牌原样，0 = 不画、连路径都不建）。
  */
@@ -531,19 +542,20 @@ internal fun Modifier.glassTopEdgeLight(
 }
 
 /**
- * 卡片四周的玻璃边光：把玻璃自绘边光 [drawGlassEdgeLight] 的全周长定向版搬到不透明
- * 圆角卡面上——[com.fangyi.freshui.component.BottomSelectSheet] 是它唯一的宿主。
+ * 卡片四周的玻璃边光：把玻璃自绘边光的全周长定向版搬到不透明圆角卡面上——
+ * [com.fangyi.freshui.component.BottomSelectSheet] 是它唯一的宿主。
  *
  * 与玻璃面内边光同源：`BlendMode.Plus` 加色、光色由卡面底色向白混合
  * （[defaultGlassEdgeLightColor]：浅色白 / 深色灰）、固定左上→右下定向渐变
- * （近端 80% / 中段 10% / 远端 75%，隐没线穿过右上、左下圆角）、1dp 亮线 + 1.8 倍宽
- * 柔光晕，沿整圈卡缘铺开。几何、渐变与双遍描边完全复用 [glassEdgeLightPaths] /
- * [drawGlassEdgeLight]（`lightOrigin = null` 走固定左上轴），不另起第二套边光绘制。
+ * （近端 80% / 中段 10% / 远端 75%，隐没线穿过右上、左下圆角）。
+ * 1dp 亮线保留（[glassEdgeLightAxis] + [glassEdgeLightBandBrush] 的核心描边），外侧窄柔光
+ * 换成与顶缘光束 [glassTopEdgeLight] 同款的 **1→28dp 连续宽晕**：纵向剖面复用
+ * [sheetTopEdgeLightVerticalFalloff]（同一套 28dp 收尽曲线），沿整圈轮廓向内铺开，
+ * 圆角处按真实轮廓距离连续过渡（见 [buildCardEdgeHaloBitmap]）。
  *
- * 唯一差别是强度口径：玻璃面的染纱自带底色、浓度恒取 [HazeGlassEdgeLightIntensity]，
- * 而不透明卡面（尤其浅色白卡）只有很少的加色余量。这里与顶缘光束 [glassTopEdgeLight]
- * 共用同一套余量换算（[edgeLightHeadroomAlpha]）：浅色卡面压到下限、深色卡面放到上限——
- * 浅色下是一条克制的细亮边、深色下读出柔光晕。
+ * 强度口径与顶缘光束共用 [edgeLightHeadroomAlpha]（浅色卡面压到下限、深色卡面放到上限），
+ * 宽晕与亮线共用同一峰值（[HazeGlassEdgeLightPeakScale]）与定向渐变，整圈光强分布仍是
+ * 「左上主光 + 右下微回亮」。
  *
  * [background] 是卡面底色，只用于加色余量与默认光色换算（不参与绘制）；[color] 默认由
  * [background] 向白混合取色（浅色白边 / 深色灰边）；[intensity] 是总浓度系数（1 = 令牌
@@ -571,16 +583,194 @@ internal fun Modifier.glassCardEdgeLight(
             density = this,
             withEdgeLight = true,
         )
-        onDrawBehind {
-            drawGlassEdgeLight(
-                paths = paths,
+        val strokePeak = light.alpha * HazeGlassEdgeLightPeakScale
+        val halo = if (size.width > 0f && size.height > 0f) {
+            buildCardEdgeHaloBitmap(
+                outline = paths.spotlight,
+                size = size,
+                density = this,
                 lightColor = light,
-                lightOrigin = null,
-                directedWeight = 0f,
-                cardSize = size,
+                peak = strokePeak,
+            )
+        } else {
+            null
+        }
+        onDrawBehind {
+            if (size.width <= 0f || size.height <= 0f) return@onDrawBehind
+            if (halo != null) {
+                drawImage(
+                    image = halo,
+                    dstOffset = IntOffset.Zero,
+                    dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                    blendMode = BlendMode.Plus,
+                    filterQuality = FilterQuality.Low,
+                )
+            }
+            val axis = glassEdgeLightAxis(size, null)
+            drawGlassEdgeStroke(
+                path = paths.core,
+                stroke = paths.coreWidth,
+                brush = glassEdgeLightBandBrush(axis, light, strokePeak),
+                alpha = 1f,
             )
         }
     }
+}
+
+/**
+ * 四周宽晕位图的分辨率（每 dp 采样格数）：低分辨率生成 + 绘制期双线性放大——宽晕是
+ * 低频渐变（28dp 内从 1 衰减到 0），放大后依然平滑，同时把 CPU 距离变换的成本压到
+ * 一张小图；只随卡片尺寸 / 光色 / 主题重建（[drawWithCache]）。
+ */
+private const val CardEdgeHaloCellsPerDp = 1.5f
+
+/**
+ * 生成卡片四周的 1→28dp 连续宽晕位图（整卡尺寸，ARGB 颜色 + alpha，尚未预乘）：
+ * - 轮廓栅格化成低分辨率二值蒙版（形状路径按 [size] 缩放画进格子）；
+ * - 两遍 chamfer 距离变换求出每格到最近的卡外格的格距（外圈垫一格「外部」格，形状
+ *   贴到画布边时距离仍从卡缘算起；格心距离减半格换算成距卡缘的深度）；
+ * - 每格 alpha = [sheetTopEdgeLightVerticalFalloff]（距卡缘深度）× 定向渐变
+ *   （[glassEdgeLightAxis] 的 0.8 / 0.1 / 0.75 三段线性投影）× [peak]，RGB 统一取
+ *   [lightColor]（浅色白 / 深色灰）；
+ * - 与形状相邻的外部格也填入边界值（深度 0），避免放大时双线性把卡缘附近的晕洗暗
+ *   （卡外像素最终会被卡片 shape 裁剪裁掉）。
+ *
+ * 位图每帧只做一次缩放贴图（`BlendMode.Plus`），不用全卡尺寸的 `saveLayer`，拖动 /
+ * 进出场动画期间也没有离屏层开销。
+ */
+private fun buildCardEdgeHaloBitmap(
+    outline: Path,
+    size: Size,
+    density: Density,
+    lightColor: Color,
+    peak: Float,
+): ImageBitmap? {
+    if (size.width <= 0f || size.height <= 0f || peak <= 0f) return null
+    val widthDp = size.width / density.density
+    val heightDp = size.height / density.density
+    val bitmapWidth = (widthDp * CardEdgeHaloCellsPerDp).roundToInt().coerceAtLeast(1)
+    val bitmapHeight = (heightDp * CardEdgeHaloCellsPerDp).roundToInt().coerceAtLeast(1)
+    val maskBitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
+    val canvas = AndroidCanvas(maskBitmap)
+    canvas.scale(bitmapWidth / size.width, bitmapHeight / size.height)
+    val maskPaint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+    canvas.drawPath(outline.asAndroidPath(), maskPaint)
+    val maskPixels = IntArray(bitmapWidth * bitmapHeight)
+    maskBitmap.getPixels(maskPixels, 0, bitmapWidth, 0, 0, bitmapWidth, bitmapHeight)
+
+    val gridWidth = bitmapWidth + 2
+    val gridHeight = bitmapHeight + 2
+    val inside = BooleanArray(gridWidth * gridHeight)
+    for (y in 0 until bitmapHeight) {
+        val row = (y + 1) * gridWidth + 1
+        val pixelRow = y * bitmapWidth
+        for (x in 0 until bitmapWidth) {
+            inside[row + x] = (maskPixels[pixelRow + x] ushr 24) >= 128
+        }
+    }
+
+    val large = 1e6f
+    val distance = FloatArray(gridWidth * gridHeight) { index -> if (inside[index]) large else 0f }
+    val diagonal = 1.4142135f
+    for (y in 0 until gridHeight) {
+        for (x in 0 until gridWidth) {
+            val index = y * gridWidth + x
+            if (!inside[index]) continue
+            var best = distance[index]
+            if (x > 0) best = min(best, distance[index - 1] + 1f)
+            if (y > 0) {
+                best = min(best, distance[index - gridWidth] + 1f)
+                if (x > 0) best = min(best, distance[index - gridWidth - 1] + diagonal)
+                if (x < gridWidth - 1) best = min(best, distance[index - gridWidth + 1] + diagonal)
+            }
+            distance[index] = best
+        }
+    }
+    for (y in gridHeight - 1 downTo 0) {
+        for (x in gridWidth - 1 downTo 0) {
+            val index = y * gridWidth + x
+            if (!inside[index]) continue
+            var best = distance[index]
+            if (x < gridWidth - 1) best = min(best, distance[index + 1] + 1f)
+            if (y < gridHeight - 1) {
+                best = min(best, distance[index + gridWidth] + 1f)
+                if (x < gridWidth - 1) best = min(best, distance[index + gridWidth + 1] + diagonal)
+                if (x > 0) best = min(best, distance[index + gridWidth - 1] + diagonal)
+            }
+            distance[index] = best
+        }
+    }
+
+    val axis = glassEdgeLightAxis(size, null)
+    val axisDx = axis.end.x - axis.start.x
+    val axisDy = axis.end.y - axis.start.y
+    val axisLengthSquared = axisDx * axisDx + axisDy * axisDy
+    val cellPxX = size.width / bitmapWidth
+    val cellPxY = size.height / bitmapHeight
+    val cellDp = (widthDp / bitmapWidth + heightDp / bitmapHeight) * 0.5f
+    val maxDepthDp = SheetTopEdgeLightDepth.value
+    val red = (lightColor.red * 255f).roundToInt().coerceIn(0, 255)
+    val green = (lightColor.green * 255f).roundToInt().coerceIn(0, 255)
+    val blue = (lightColor.blue * 255f).roundToInt().coerceIn(0, 255)
+    val rgb = (red shl 16) or (green shl 8) or blue
+
+    fun directionalRatio(px: Float, py: Float): Float {
+        val t = if (axisLengthSquared > 0f) {
+            (((px - axis.start.x) * axisDx + (py - axis.start.y) * axisDy) / axisLengthSquared)
+                .coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        return if (t < 0.5f) {
+            axis.near + (axis.mid - axis.near) * (t * 2f)
+        } else {
+            axis.mid + (axis.far - axis.mid) * ((t - 0.5f) * 2f)
+        }
+    }
+
+    val output = IntArray(bitmapWidth * bitmapHeight)
+    for (cy in 0 until bitmapHeight) {
+        val gridRow = (cy + 1) * gridWidth + 1
+        val py = (cy + 0.5f) * cellPxY
+        for (cx in 0 until bitmapWidth) {
+            val gridIndex = gridRow + cx
+            if (!inside[gridIndex]) continue
+            val depthDp = (distance[gridIndex] - 0.5f).coerceAtLeast(0f) * cellDp
+            if (depthDp >= maxDepthDp) continue
+            val depthAlpha = sheetTopEdgeLightVerticalFalloff(depthDp, maxDepthDp)
+            if (depthAlpha <= 0f) continue
+            val px = (cx + 0.5f) * cellPxX
+            val alpha = (peak * directionalRatio(px, py) * depthAlpha).coerceIn(0f, 1f)
+            val a = (alpha * 255f).roundToInt()
+            if (a > 0) output[cy * bitmapWidth + cx] = (a shl 24) or rgb
+        }
+    }
+    for (cy in 0 until bitmapHeight) {
+        val gridRow = (cy + 1) * gridWidth + 1
+        val py = (cy + 0.5f) * cellPxY
+        for (cx in 0 until bitmapWidth) {
+            val gridIndex = gridRow + cx
+            if (inside[gridIndex]) continue
+            var nearInside = false
+            for (dy in -1..1) {
+                val row = gridIndex + dy * gridWidth
+                for (dx in -1..1) {
+                    if ((dx != 0 || dy != 0) && inside[row + dx]) {
+                        nearInside = true
+                        break
+                    }
+                }
+                if (nearInside) break
+            }
+            if (!nearInside) continue
+            val px = (cx + 0.5f) * cellPxX
+            val alpha = (peak * directionalRatio(px, py)).coerceIn(0f, 1f)
+            val a = (alpha * 255f).roundToInt()
+            if (a > 0) output[cy * bitmapWidth + cx] = (a shl 24) or rgb
+        }
+    }
+    return Bitmap.createBitmap(output, bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
+        .asImageBitmap()
 }
 
 /**
@@ -616,20 +806,21 @@ private const val SheetTopEdgeLightStopCount = 48
 
 /**
  * 「两端沿圆角隐没」段（[glassTopEdgeLight] 的 `cornerFadeWidth`）的默认宽度：取
- * [com.fangyi.freshui.theme.SheetShape] 顶角半径 36dp 的 2/3。
+ * [com.fangyi.freshui.theme.SheetShape] 顶角半径 36dp 的 1/3（12dp）。
  *
- * 为什么不是整个半径：横向位置与弧长的关系不是线性的（`x = R(1 − sinθ)`），弧一半走到
- * θ=45° 时 x 才 0.29R。段宽取一整个半径，圆角就只在开头 1/3 弧长上亮一下、中段只剩一成；
- * 取 2/3 半径则整条平直顶边都是满浓度，弧上的中段还有三到四成，读得出「光沿圆角散下去」。
- * 再窄（< 半径 1/2）圆角末端会掉得太急、读作断口。
+ * 横向位置与弧长的关系不是线性的（`x = R(1 − sinθ)`）：弧走到 θ=45° 时 x 才 0.29R，
+ * 越靠近弧底 x 越小。隐没段越窄、smoothstep(x / 段宽) 越早爬到满浓度，圆角弧线在更低的
+ * 位置也保持谷底亮度——12dp 时整条圆角（含弧中段）都被照亮、仍沿弧向下渐隐到 0；
+ * 再窄（< 半径 1/3）整条弧接近等亮、底部收口变陡，读作断口而不是沿圆角散尽。
  */
-private val SheetTopEdgeLightCornerFadeWidth: Dp = 24.dp
+private val SheetTopEdgeLightCornerFadeWidth: Dp = 12.dp
 
 /**
  * 横向剖面的「谷底」：两端（圆角处）至少保留多少比例。0 = 圆角完全暗掉（旧观感），
- * 0.42 = 光铺满整条顶边、沿圆角散下去，仍能读出一束光的中心更亮（中心 : 圆角 ≈ 1 : 0.42）。
+ * 0.58 = 光铺满整条顶边、两侧圆角弧线更亮更满，同时保留中心平顶的「一束光」层次
+ * （中心 : 圆角 ≈ 1 : 0.6）。
  */
-private const val SheetTopEdgeLightBeamFloor = 0.42f
+private const val SheetTopEdgeLightBeamFloor = 0.58f
 
 /** 加色余量 → 浓度的增益：浅色卡面余量 ~4% 时顶到下限，深色卡面顶到上限。 */
 private const val SheetTopEdgeLightHeadroomGain = 1.6f
@@ -1004,22 +1195,29 @@ private fun DrawScope.drawGlassEdgeBand(
     peak: Float,
     alpha: Float = 1f,
 ) {
-    fun bandBrush(weight: Float): Brush = Brush.linearGradient(
-        0f to lightColor.copy(alpha = weight * axis.near),
-        0.5f to lightColor.copy(alpha = weight * axis.mid),
-        1f to lightColor.copy(alpha = weight * axis.far),
-        start = axis.start,
-        end = axis.end,
-    )
+    val brush = glassEdgeLightBandBrush(axis, lightColor, peak)
     // 各自按自身线宽内缩，两遍都完整落在形状内侧（不外溢成光晕）
     drawGlassEdgeStroke(
         paths.soft,
         paths.softWidth,
-        bandBrush(peak),
+        brush,
         alpha = HazeGlassEdgeLightSoftAlpha * alpha,
     )
-    drawGlassEdgeStroke(paths.core, paths.coreWidth, bandBrush(peak), alpha = alpha)
+    drawGlassEdgeStroke(paths.core, paths.coreWidth, brush, alpha = alpha)
 }
+
+/** 玻璃边光的定向渐变笔刷（左上→右下 0.8 / 0.1 / 0.75 三段），[weight] 为峰值浓度。 */
+private fun glassEdgeLightBandBrush(
+    axis: GlassEdgeLightAxis,
+    lightColor: Color,
+    weight: Float,
+): Brush = Brush.linearGradient(
+    0f to lightColor.copy(alpha = weight * axis.near),
+    0.5f to lightColor.copy(alpha = weight * axis.mid),
+    1f to lightColor.copy(alpha = weight * axis.far),
+    start = axis.start,
+    end = axis.end,
+)
 
 /**
  * 指尖光斑：以指尖为中心的加色径向光斑（`BlendMode.Plus`），画在**内容之下**——

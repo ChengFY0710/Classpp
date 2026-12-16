@@ -13,7 +13,8 @@ import org.junit.Test
  *   一截才不会是「亮线被切断」，圆角外也不会多出一条竖线；
  * - **平直顶边保持高浓度**：隐没段以内浓度贴住上限——2026-12-13 调宽的核心诉求
  *   （此前光在圆角之前就淡没了，走不到 36dp 的圆角上）；
- * - **圆角中段仍看得见**：段宽取顶角半径 2/3，弧走到一半还有三四成，读得出「沿圆角散下去」；
+ * - **圆角中段仍看得见**：段宽取顶角半径 1/3，圆角弧线从顶边往下保持接近谷底亮度，
+ *   中段仍有近三成，读得出「沿圆角散下去」；
  * - **中心最亮且明显高于圆角起点**：剖面仍是「一束光」，不是一条等亮的边；
  * - **左右对称、无硬折线**：两端与中心导数都归零，加色叠在卡面上不会读出折线（Mach band）。
  *
@@ -24,8 +25,8 @@ import org.junit.Test
  */
 class GlassTopEdgeLightTest {
 
-    /** 390dp 卡宽 + 24dp 隐没段（= 36dp 顶角半径的 2/3），与 OverlaySheet 的默认参数一致 */
-    private val fade = 24f / 390f
+    /** 390dp 卡宽 + 12dp 隐没段（= 36dp 顶角半径的 1/3），与 OverlaySheet 的默认参数一致 */
+    private val fade = 12f / 390f
 
     private fun falloff(t: Float, fadeRatio: Float = fade) =
         sheetTopEdgeLightFalloff(t, fadeRatio)
@@ -52,8 +53,8 @@ class GlassTopEdgeLightTest {
     fun straightTopStaysLitUpToTheCorner() {
         assertTrue("圆角起点应仍有至少四成光：${falloff(fade)}", falloff(fade) >= 0.4f)
         assertTrue("圆角起点应仍有至少四成光：${falloff(1f - fade)}", falloff(1f - fade) >= 0.4f)
-        // 圆角弧走到一半（x ≈ 0.29R ≈ 10dp，落在隐没段中段）：仍可见，不是「亮一下就没了」
-        assertTrue("圆角中段应仍看得见：${falloff(fade / 2f)}", falloff(fade / 2f) > 0.15f)
+        // 圆角弧中段（x = 隐没段一半 = 6dp，距顶边约 16dp）：仍保留近三成亮度，不是「亮一下就没了」
+        assertTrue("圆角中段应仍看得见：${falloff(fade / 2f)}", falloff(fade / 2f) > 0.25f)
     }
 
     /** 剖面按顶边中线镜像。 */
@@ -70,14 +71,15 @@ class GlassTopEdgeLightTest {
         }
     }
 
-    /** 从两端往中心单调变亮，且没有跳变（隐没段斜率最大，按它定上限）。 */
+    /** 从两端往中心单调变亮，且没有跳变（smoothstep 的最大斜率为 1.5 / 隐没段宽）。 */
     @Test
     fun profileGrowsSmoothlyTowardsTheCenter() {
         val samples = (0..300).map { step -> falloff(step / 300f) }
+        val maxJump = 1.5f / fade / 300f
         // 前半段（t: 0 → 0.5）一路变亮，后半段由镜像测试兜住
         samples.subList(0, 151).zipWithNext { left, right ->
             assertTrue("应向中心单调变亮：$left → $right", right >= left - 1e-6f)
-            assertTrue("剖面跳变：$left → $right", right - left <= 0.04f)
+            assertTrue("剖面跳变：$left → $right", right - left <= maxJump)
         }
         assertEquals(0f, samples.first(), 1e-5f)
         assertEquals(1f, samples[150], 1e-5f)
@@ -96,16 +98,16 @@ class GlassTopEdgeLightTest {
     }
 
     /**
-     * 隐没段越窄，同一位置越亮（斜坡更陡）——但更早贴到 0，圆角末端会读出断口。
-     * 这条把「段宽」这个参数的方向钉死，也解释了默认值为什么取半径 2/3 而不是更窄。
+     * 隐没段越窄，同一位置越亮（斜坡更陡）——默认取半径 1/3：够小让圆角整体接近谷底亮度，
+     * 又保留横向渐隐到 0、沿圆角散尽的过渡。
      */
     @Test
     fun narrowerFadeSegmentRampsHarder() {
         val wide = falloff(fade / 2f, fade)
         val narrow = falloff(fade / 2f, fade / 4f)
         assertTrue("段窄时同一位置更亮：$narrow vs $wide", narrow > wide)
-        // 段窄到 1/4 时，隐没段终点以外几乎没有光（= 圆角只亮开头一小段）
-        assertTrue(falloff(fade / 4f, fade / 4f) < 0.55f)
+        // 段窄到 1/4 时，隐没段终点以外只剩谷底一档（≈ 0.58），不再有额外边缘衰减
+        assertTrue(falloff(fade / 4f, fade / 4f) < 0.60f)
     }
 
     // ——— 纵向剖面 ———
