@@ -765,6 +765,18 @@ fun OverlaySheet(
                 // draggable 手势、不属于本作用域的滚动容器，与 overscroll 互不干扰
                 ProvideOverscroll {
                     Box {
+                        // 卡片底色采样源：底色画在采样源内侧（Haze 只录节点内侧内容），否则
+                        // 卡片间隙在滚动源里是透明像素——弹层玻璃卡（输出 α 跟随采样 α）在
+                        // 那里整块透明、露出卡壳的 surface 灰底。单独成源垫在最下层：光场
+                        // 与滚动内容各自是排在它之上的源，合成序与真实层序（底色 → 光场 → 内容）一致
+                        if (hazeEnabled) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .hazeSource(sheetHazeState)
+                                    .background(MaterialTheme.colorScheme.background),
+                            )
+                        }
                         // 卡片背景层：铺满整张卡片（含顶栏盖住的区域），本层不裁剪；
                         // 顶栏最后组合仍盖在其上，内容列的 12dp 页边距不作用于本层。
                         // 同时下发卡片采样状态：背景层里的光场等装饰可挂同一 hazeSource，

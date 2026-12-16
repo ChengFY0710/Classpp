@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.settings
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -24,6 +26,9 @@ import dev.chrisbanes.haze.hazeSource
 /**
  * 设置子页通用滚动正文（个性化 / 通知 / AI / 账号与同步共用），统一四件事：
  * - 整页铺开并挂 Haze 采样源（顶栏模糊与玻璃返回按钮同一个源，背后始终有内容可采）；
+ *   页面底色也画在采样源内侧（同 MainActivity / WebViewPageScaffold 约定）——Haze 只录
+ *   节点内侧内容，底色留在外侧会在卡片间隙留下透明采样洞，弹层玻璃卡（输出 α 跟随采样
+ *   α）在那里整块透明、露出卡壳的 surface 灰底；
  * - 标准 verticalScroll + 页面自有 [OffsetOverscrollEffect]：内容可滚时边缘橡皮筋、
  *   顶栏标题渐显都读同一实例；
  * - 正文至少一屏高、并留 [OverScrollSlack] 可滚余量——内容偏短的子页（如移走连接表单后的
@@ -49,6 +54,9 @@ internal fun SettingsScrollContent(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(hazeState)
+                // 页面底色必须画在 hazeSource 内侧（节点外侧的底色不在录制范围内），
+                // 否则卡片间隙在采样源里是透明像素（Scaffold 同色兜底，静态观感不变）
+                .background(MaterialTheme.colorScheme.background)
                 // 必须在 verticalScroll 之前（祖先位）：pre 阶段整份消费滚动量
                 .blockScrollWhile(scrollBlocked)
                 .verticalScroll(

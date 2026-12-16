@@ -1030,7 +1030,11 @@ fun TodoScreen(
                         } else {
                             Modifier.hazeSource(hazeState)
                         },
-                    ),
+                    )
+                    // 页面底色画在采样源内侧（同 SettingsScrollContent）：Haze 只录节点内侧
+                    // 内容，底色留在外层会让列表间隙在采样源里成为透明像素（外框同色兜底，
+                    // 静态观感不变）
+                    .background(MaterialTheme.colorScheme.background),
             ) {
                 // 分组/特殊分组页/标签页切换的整页交叉过渡（ui.motion 的 CrossPages，
                 // Cresto 层级交叉动效的移植）：每个页面身份一个独立列表组合，旧页淡出

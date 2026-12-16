@@ -2,6 +2,7 @@ package com.fangyi.classpp.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -829,7 +830,8 @@ private fun SettingsHomePage(
                 repository == null -> Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .hazeSource(hazeState),
+                        .hazeSource(hazeState)
+                        .background(MaterialTheme.colorScheme.background),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
@@ -840,6 +842,9 @@ private fun SettingsHomePage(
                         modifier = Modifier
                             .fillMaxSize()
                             .hazeSource(hazeState)
+                            // 页面底色画在采样源内侧（同 SettingsScrollContent）：Haze 只录
+                            // 节点内侧内容，底色留在外侧会让卡片间隙在采样源里成为透明像素
+                            .background(MaterialTheme.colorScheme.background)
                             // 转场期禁滚：冻结键含滚动位置，滚动会让键失配回退实时 Haze
                             .blockScrollWhile(settingsTransforming)
                             // 橡皮筋增强版 verticalScroll：入口卡不足一屏的大屏上也能拉出

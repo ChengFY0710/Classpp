@@ -259,7 +259,8 @@ fun AISettingsScreen(
                 aiChatRepository == null || !loaded -> Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .hazeSource(hazeState),
+                        .hazeSource(hazeState)
+                        .background(MaterialTheme.colorScheme.background),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
