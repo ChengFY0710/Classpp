@@ -244,8 +244,10 @@ private class PressScaleDriver(
     /**
      * 按下：打断在播回弹与上一轮上行，从当前值接着鼓（快速连点不会拖成两拍）。
      *
-     * 探针本轮已结束（down 那一帧就被外层消费、按下事件迟到）时按压不落地，
-     * 立刻收——否则这颗永远不会到来的「抬起」会把放大留在屏上。
+     * 探针本轮已结束（可滚动容器里 clickable 的按压缩发会推迟 TapIndicationDelay，
+     * 点按的 Press / Release 在抬手后才背靠背补发；或 down 被外层消费、按下事件迟到）
+     * 时按压照样落地，只是立刻转入松手节奏——上行照常鼓满再回弹。这里不能 settle
+     * 直接收掉：补发的 Press 到达时探针早已走完，settle 会把整段按压动画截没。
      */
     fun press(pressedScale: Float) {
         pressedScaleTarget = pressedScale
@@ -253,7 +255,7 @@ private class PressScaleDriver(
         exitJob?.cancel()
         pressJob?.cancel()
         pressJob = scope.launch { animatePress(pressedScale) }
-        if (holdOutsideBounds && !pointerAlive && pointerRounds > 0) settle()
+        if (holdOutsideBounds && !pointerAlive && pointerRounds > 0) release()
     }
 
     /**
