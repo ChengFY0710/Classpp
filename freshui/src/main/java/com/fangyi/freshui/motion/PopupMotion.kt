@@ -544,8 +544,8 @@ fun PopupGlassCard(
  * 外层弹层缩放（宿主传 `motion::blurScale`）再叠液态拖拽形变的两轴均值。
  *
  * 玻璃子层的布局尺寸与反向缩放由 [PopupGlassCard] 的采样补偿逐帧取「外层缩放 × 液态形变」，
- * 形状圆角必须取同一个因子才能贴住变形后的卡缘（两轴缩放差 <1%，单一半径取均值近似各向
- * 同性圆角）；静止 / 无液态时等于 `outerScale()` 原值。宿主
+ * 形状圆角必须取同一个因子才能贴住变形后的卡缘（两轴缩放略有差异，单一半径取均值近似
+ * 各向同性圆角）；静止 / 无液态时等于 `outerScale()` 原值。宿主
  * （[com.fangyi.freshui.component.PopupMenuCard] 与课表周数选择弹窗）都用它构造
  * `hazeGlassStyle` 的 `cornerScale`，并给 [PopupGlassCard] 传同一个门控过的 `liquid`。
  *
@@ -563,7 +563,7 @@ public fun rememberGlassCornerScale(
     }
 }
 
-/** 液态形变的等效圆角缩放：两轴均值（单一半径近似各向异性 <1% 的卡面圆角）。 */
+/** 液态形变的等效圆角缩放：两轴均值（单一半径近似两轴差异的卡面圆角）。 */
 internal fun liquidCornerScale(deform: LiquidDeform): Float =
     (deform.scaleX + deform.scaleY) * 0.5f
 

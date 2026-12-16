@@ -547,13 +547,13 @@ fun PopupMenuPopup(
                     val card = position(anchorBounds, windowSize, cardSize)
                     IntRect(card.x, card.y, card.x + cardSize.width, card.y + cardSize.height)
                 } ?: placeMenu(placement, anchorRect, cardSize, available, density)
-                // 先按安全区钳位，再按 Popup 内容边界终钳：后者只会把卡片往窗口内推（不会
-                // 更贴边），投影留白因此不会被窗口边缘裁掉
+                // 先按安全区钳位；卡片的最终矩形即 placeMenu/clampCard 的结果。窗口位置
+                // 扣掉留白后直接落到卡片矩形上，不再把窗口钳进屏幕：留白允许悬出屏幕外
+                // （Popup 已关裁切 / FLAG_LAYOUT_NO_LIMITS），否则越大的留白会把贴屏幕
+                // 边缘的卡片越推越靠里，且液态拖拽形变需要这圈留白当外溢余量
                 val cardRect = clampCard(desired, cardSize, available)
-                val offsetX = (cardRect.left - shadowPaddingPx)
-                    .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-                val offsetY = (cardRect.top - shadowPaddingPx)
-                    .coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0))
+                val offsetX = cardRect.left - shadowPaddingPx
+                val offsetY = cardRect.top - shadowPaddingPx
                 // 生长锚点必须按最终几何反推：位置计算写入、draw 阶段读取
                 geometry.cardRect = IntRect(
                     left = offsetX + shadowPaddingPx,
@@ -677,7 +677,7 @@ fun PopupMenuPopup(
                     // 手势挂在卡片内容区（见 PopupMenuCard），投影留白不参与
                     liquid = liquid,
                     // 投影留白垫在卡外（裁切线 = Popup 窗口边缘，留白多大柔影就有多少活动空间）：
-                    // 左右上 16dp、底部 48dp——光源在上投影向下坠得最远（WeekPicker 同款配方，
+                    // 左右上 40dp、底部 48dp——光源在上投影向下坠得最远（WeekPicker 同款配方，
                     // 留白取值不同：周数弹窗顶部 50dp、左右按屏宽封顶、底部 60dp）；
                     // 缩放排在其外，整卡（含柔影）一起变换
                     modifier = Modifier

@@ -51,9 +51,9 @@ import kotlin.math.tanh
  * 位移拆两截（[dragOffset] = 跟随 + 残余）：按下或拖动被滚动接管时都不硬清零，而是把
  * 当前值并进残余、交给 [Motion.LiquidResidualResponse] 的短弹簧平滑收掉。
  *
- * 位移与放大都有硬上限（[Motion.LiquidMaxScale] / [Motion.LiquidMaxTranslationDp]），
- * 钳在 [liquidDeform] 里：变形层外面还有左右上 16dp、下 48dp 的投影留白，超出就会被
- * 宿主窗口切边。
+ * 位移与放大都有渐近上限（[Motion.LiquidMaxScale] / [Motion.LiquidMaxTranslationDp]），
+ * 在 [liquidDeform] 里按 tanh 渐近曲线平滑趋近而非硬钳：变形层外面还有左右上 40dp、
+ * 下 48dp 的投影留白，超出就会被宿主窗口切边。
  */
 @Stable
 class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
@@ -332,7 +332,7 @@ fun rememberLiquidGlassState(enabled: Boolean = true): LiquidGlassState {
  *   「边退边歪」。退场期由 [enabled] 立即归零，两层不会同时非恒等。
  *
  * [contentOffset]：手势节点（内容区）左上角在**本图层坐标系**里的偏移——即本图层之内、
- * 内容之外的那圈投影留白（菜单卡为左右上 16dp、下 48dp）。锚点是内容区 px 点，必须
+ * 内容之外的那圈投影留白（菜单卡为左右上 40dp、下 48dp）。锚点是内容区 px 点，必须
  * 叠上这个偏移再除以图层尺寸才是本层的 `transformOrigin`；漏掉它，绕出来的点会比指尖
  * 偏一圈留白（底部最多 48dp），「绕指尖变形」就不是手指那个点。
  *
@@ -394,7 +394,7 @@ fun Modifier.liquidGlassLayer(
  * **整个按住期间都不回弹**：内容列开始滚动、指尖滑出卡面和留白，都不中断这一轮——
  * 形状一直「被指尖扯着」，只有真正抬起（`!change.pressed`）才走回弹。中途收回（旧的
  * 「被滚动接管即收／硬归零」）会读作「手指还在，卡自己弹回去了」。
- * 位移上限仍由 [liquidDeform] 钳住（≤ 8dp、≤ 1.03），扯再远也不会把卡拖走。
+ * 位移与放大仍由 [liquidDeform] 的 tanh 渐近曲线收住（渐近 ≤ 24dp、≤ 1.08），扯再远也不会把卡拖走。
  *
  * [deform] 传 false 时只跟手、不记位移；按钮 / 胶囊由 [pressScale] 的探针统一驱动
  * （同一条 `pointerInput`，见 [glassPressFeedback]），不必再挂本手势。
@@ -447,17 +447,19 @@ internal data class LiquidDeform(
 }
 
 /**
- * 液态形变：按压鼓起 + 沿拖动方向各向异性拉伸 + `tanh` 阻尼位移。纯函数、无 Compose
- * 组合依赖，便于单测；[size] 传变形层尺寸（含投影留白），返回值直接写图层。
+ * 液态形变：按压鼓起 + 沿拖动方向各向异性拉伸 + `tanh` 阻尼位移 + tanh 渐近上限。纯函数、
+ * 无 Compose 组合依赖，便于单测；[size] 传变形层尺寸（含投影留白），返回值直接写图层。
  *
- * 三段的量级都是「刚好能察觉」：
+ * 三段量级（按住 / 拖满一个短边时的典型量）：
  * - **鼓起**：`pressLiftDp / 参考高度 × 按压进度`，参考高度是把卡高夹到
  *   [Motion.LiquidPressReferenceMin]～[Motion.LiquidPressReferenceMax]——200dp 高的卡
- *   约 +1%（读作被按凹，而不是变大），45dp 的胶囊约 +2.5%（明显但不到按钮按压的 1.15）；
+ *   约 +2%，45dp 的矮控件约 +4.4%（明显但不到按钮按压的 1.15）；
  * - **拉伸**：`[Motion.LiquidStretchRatio] × 轴向位移 / 短边 × 长宽比惩罚`，拖满一个
- *   短边才 1.2%；`cos` / `sin` 取的是拖动方向上的投影，所以只有被拖的那一轴会胀；
- * - **位移**：`短边 × tanh([Motion.LiquidTranslationDamping] × 轴向位移 / 短边)`，渐近
- *   而非线性——拖再远也只在短边的 3%～10% 区间里收敛，卡片不会被真的拖走。
+ *   短边横向原始 +4.5%、纵向因参考长度收到 60% 更强；`cos` / `sin` 取的是拖动方向
+ *   上的投影，所以只有被拖的那一轴会胀；
+ * - **位移**：`[Motion.LiquidMaxTranslationDp] × tanh([Motion.LiquidTranslationDamping]
+ *   × 轴向位移 / [Motion.LiquidMaxTranslationDp])`——小位移段近似线性跟手（斜率即阻尼），
+ *   短边拖满约 14dp，继续拖还会缓增、渐近趋近 24dp 上限，绝不会突然停住。
  *
  * 两项修正：
  * - **纵向参考长度随拖拽比例收缩到短边的 60%**（`1 − 0.4 × 拖拽比例`）：纵向拖起来
@@ -465,7 +467,9 @@ internal data class LiquidDeform(
  * - **长宽比惩罚**：某轴方向与卡面短边方向偏差越大，该轴的拉伸被压得越狠（上限 0.97），
  *   天生细长的控件（胶囊）不会一拉就变成柱子；[aspectPenalty] 传 1f 直接关掉惩罚。
  *
- * 最后统一钳位：放大不超过 [Motion.LiquidMaxScale]、位移不超过
+ * 上限走**渐近曲线**而不是硬钳位：放大增量与位移都按 `上限 × tanh(原始值 / 上限)` 收敛
+ * ——小位移段与原始值同斜率，越接近上限涨得越慢但永不真正停住，没有硬钳位或软饱和
+ * 拐点带来的「撞墙停顿」。上限分别取 `[Motion.LiquidMaxScale] − 1` 与
  * [Motion.LiquidMaxTranslationDp]（投影留白约束，见 [LiquidGlassState] 的说明）。
  *
  * @param size 变形层尺寸（含投影留白）
@@ -495,7 +499,7 @@ internal fun liquidDeform(
         )
     }
     val lift = with(density) { pressLiftDp.dp.toPx() }
-    val pressScale = 1f + lift / pressReference * pressProgress.coerceIn(0f, 1f)
+    val pressLift = lift / pressReference * pressProgress.coerceIn(0f, 1f)
 
     // 长宽比惩罚：横向按 w/h、纵向按 h/w，都封顶在 0.97；aspectPenalty 抬高纵向下限
     val aspectRatio = size.width / size.height
@@ -506,17 +510,21 @@ internal fun liquidDeform(
     val angle = atan2(drag.y, drag.x)
     val draggedRatio = (drag.getDistance() / shortSide).coerceIn(0f, 1f)
     val verticalReference = shortSide * (1f - LiquidVerticalRefShrink * draggedRatio)
-    val scaleX = pressScale + stretchRatio * abs(cos(angle) * drag.x) / shortSide * penaltyX
-    val scaleY = pressScale + stretchRatio * abs(sin(angle) * drag.y) / verticalReference * penaltyY
+    val rawDeltaX = pressLift + stretchRatio * abs(cos(angle) * drag.x) / shortSide * penaltyX
+    val rawDeltaY = pressLift + stretchRatio * abs(sin(angle) * drag.y) / verticalReference * penaltyY
 
-    val translationX = shortSide * tanh(translationDamping * drag.x / shortSide)
-    val translationY = shortSide * tanh(translationDamping * drag.y / shortSide)
+    // 位移逐轴 tanh 渐近（局部斜率即阻尼系数），tanh 的尺度取渐近上限而非短边：
+    // 小位移与参考口径一致，拖远后仍缓增、渐近趋近上限，不会在某个距离后骤然停住
+    val translationX = maxTranslation * tanh(translationDamping * drag.x / maxTranslation)
+    val translationY = maxTranslation * tanh(translationDamping * drag.y / maxTranslation)
 
+    // 放大增量同样走 tanh 渐近：与原始增量同斜率起步，越接近渐近上限涨得越慢
+    val maxScaleDelta = Motion.LiquidMaxScale - 1f
     return LiquidDeform(
-        scaleX = min(scaleX, Motion.LiquidMaxScale),
-        scaleY = min(scaleY, Motion.LiquidMaxScale),
-        translationX = translationX.coerceIn(-maxTranslation, maxTranslation),
-        translationY = translationY.coerceIn(-maxTranslation, maxTranslation),
+        scaleX = 1f + maxScaleDelta * tanh(rawDeltaX / maxScaleDelta),
+        scaleY = 1f + maxScaleDelta * tanh(rawDeltaY / maxScaleDelta),
+        translationX = translationX,
+        translationY = translationY,
     )
 }
 
