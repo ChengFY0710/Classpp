@@ -52,7 +52,7 @@ const val HazeTopBarTintAlpha = 0.30f
  * [opacity] 供课表头 / 编辑栏随滚动进度渐入（旧 `alpha = progress`），传 null 表示恒 1
  * （设置 / 待办 / 日程等静态顶栏与 Preview）。
  * [endIntensity] 是渐变**底部**的模糊强度：null / 0 即默认的「上实下虚」；传 1 则整块
- * 均匀满强度（课表页有背景图时展开态用，顶栏整体压在照片上、不需要向下让位）。
+ * 均匀满强度。
  * [tintAlpha] 是 tint 染色浓度：默认 [HazeTopBarTintAlpha]（30%）；课表页顶栏压在
  * 背景图上时不再叠白/黑纱，改由 [brightness] 对采样背景做乘性亮度（浅色提亮 / 深色压暗），
  * 保留照片自身的色彩与对比、观感不发灰。

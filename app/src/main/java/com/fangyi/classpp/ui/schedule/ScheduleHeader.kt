@@ -383,10 +383,9 @@ internal fun collapsedPillX(
  * [hazeState] 为 null 时同样保持不透明背景。
  *
  * [overImage]（课表页有背景图）：顶栏整体压在照片上，磨砂改为**常驻**——
- * 展开态整块均匀满强度（不再是「顶部最强、向下渐弱」），不再叠白/黑纱，
+ * 展开态与收起态同为「顶部最强、向下渐弱」的渐变磨砂，不再叠白/黑纱，
  * 改按 [TopBarBrightnessOverImage] 对采样背景做乘性亮度（浅色提亮 +15%、
- * 深色压暗 −15%，保留照片色彩对比、不发灰），随折叠进度淡出底部强度，
- * 收起时正好过渡到原有的渐变磨砂；同时周数胶囊从第一帧就是收起态材质
+ * 深色压暗 −15%，保留照片色彩对比、不发灰）；同时周数胶囊从第一帧就是收起态材质
  * （玻璃开关开着用玻璃，否则恒为 surface 白底 + 投影），不再有展开态的扁平灰底。
  * 深色页的周数选择弹窗随之把普通周数字换成课程卡教师/地点的近白墨——弹窗压在
  * 照片上同样深浅不可控，固定灰阶在深色玻璃/卡底上过暗。
@@ -435,7 +434,7 @@ fun ScheduleHeader(
     // [LocalPageOverlayTransform] 注入的外层状态，用于视差期间顶栏冻结
     overlayTransitionState: PageOverlayTransitionState? = null,
     style: ScheduleCardStyle = ScheduleCardStyle.SimplePremium,
-    // 课表页背景图在场：顶栏常驻磨砂（展开态整块均匀、收起时过渡到原有渐变），
+    // 课表页背景图在场：顶栏常驻渐变磨砂（展开态与收起态同款，顶部最强向下渐隐），
     // 周数胶囊常驻收起态材质（玻璃 / 白底 + 投影），见 [WeekPill]
     overImage: Boolean = false,
 ) {
@@ -450,14 +449,11 @@ fun ScheduleHeader(
     val hazeActive by remember(blurProgress, overImage) {
         derivedStateOf { overImage || progress() > 0f }
     }
-    // 磨砂透明度与渐变底部强度：无背景图沿用「随滚动渐入 + 上实下虚」；
-    // 有背景图时恒为满透明度，底部强度随折叠从 1（整块均匀）过渡到 0（现有渐变磨砂）。
-    // 两者都是 remember 住的派生 State，Style 只按身份比较、逐帧变化不重建
+    // 磨砂透明度：无背景图沿用「随滚动渐入」；有背景图时顶栏常驻磨砂，恒为满透明度。
+    // 渐变底部强度两种模式恒取默认 0（上实下虚），展开态与收起态同为渐变磨砂。
+    // remember 住的派生 State，Style 只按身份比较、逐帧变化不重建
     val hazeAlpha = remember(blurProgress, overImage) {
         derivedStateOf { if (overImage) 1f else progress() }
-    }
-    val hazeEndIntensity = remember(blurProgress, overImage) {
-        derivedStateOf { if (overImage) 1f - progress() else 0f }
     }
     // 兜底色两端：展开端（进度 0）与页面底（进度 1）。简约高级 surface → background；
     // 明快清新页面底与顶栏带互换，展开端 background → 滚动端 surface。
@@ -753,7 +749,6 @@ fun ScheduleHeader(
                         style = hazeTopBarStyle(
                             radius = 25.dp,
                             opacity = hazeAlpha,
-                            endIntensity = hazeEndIntensity,
                             brightness = if (overImage) overImageBrightness else 0f,
                         ),
                         // 被采样源是滚动的课表列：Quality 关降采样等于每帧全分辨率多趟重采样，
