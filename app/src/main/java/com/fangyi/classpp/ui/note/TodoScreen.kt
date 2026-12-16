@@ -112,6 +112,7 @@ import com.fangyi.freshui.component.SwipeCoordinator
 import com.fangyi.freshui.component.ChecklistCard
 import com.fangyi.freshui.component.ChecklistItem
 import com.fangyi.classpp.ui.components.labelText
+import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.component.rememberPopupActionGate
@@ -132,11 +133,11 @@ import com.fangyi.freshui.theme.CardSectionTitleSpacing
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CancellationException
@@ -1616,9 +1617,15 @@ fun TodoScreen(
                         // 对齐交由 AnimatedContent（TopCenter）负责，本体铺满宽度即可
                         modifier = Modifier,
                         hazeState = hazeState,
-                        // 胶囊玻璃与顶栏磨砂同一采样源，但材质开关（含 API 31+）要先在宿主侧
-                        // 门控：关掉玻璃时传 null，胶囊内容色才回到 onPrimary 而非 onPrimaryGlass
-                        pillHazeState = if (isGlassStyleEnabled()) hazeState else null,
+                        // 胶囊与顶栏磨砂同一采样源，但材质（含 API 31+）要先在宿主侧门控：
+                        // 玻璃 / 磨砂都下发状态（内容色走 onPrimaryGlass），普通材质传 null
+                        pillHazeState = if (
+                            activeMaterialMode(hazeState) != MaterialMode.Plain
+                        ) {
+                            hazeState
+                        } else {
+                            null
+                        },
                         tabTransition = tabTransition,
                         // 菜单退场播完冲刷延后的排序/视图重写（分类开关走 forRewrite 不经此门）
                         onMenuExitFinished = { menuRewriteGate.flush() },

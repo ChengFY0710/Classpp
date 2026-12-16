@@ -85,12 +85,13 @@ import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.HazeGlassCardBlurRadius
+import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
 import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.effect.hazeGlassStyle
-import com.fangyi.freshui.theme.isGlassStyleEnabled
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.motion.LiquidGlassState
@@ -955,8 +956,8 @@ private fun WeekPill(
             (windowSizeDp.height - LocalStatusBarHeight.current - WeekPickerPillBottomReserve -
                 LocalNavigationBarHeight.current).value
         val weekRows = ((weekRange.last - weekRange.first + 1 + 5) / 6).coerceAtLeast(1)
-        // 投影按玻璃开关分档：玻璃开用更重的参考值，回退毛玻璃保持原值
-        val pickerShadowElevation = if (isGlassStyleEnabled()) {
+        // 投影按有效材质分档：玻璃 / 磨砂用更重的参考值，普通材质保持原值
+        val pickerShadowElevation = if (activeMaterialMode(hazeState) != MaterialMode.Plain) {
             WeekPickerGlassShadowElevation
         } else {
             WeekPickerShadowElevation
@@ -977,8 +978,11 @@ private fun WeekPill(
 
         // 按压态的唯一来源：glassPressFeedback 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
         val pressInteraction = remember { MutableInteractionSource() }
-        // 玻璃：有采样状态且材质开关开启（开关/SDK 判定收在材质层）
-        val useGlass = hazeState != null && isGlassStyleEnabled()
+        // 有效材质：有采样状态且当前材质为玻璃 / 磨砂时走材质底材（形状 / 投影 / 染色同口径），
+        // 其中液态高光、Q 弹按压与周数弹窗的玻璃补偿只属于玻璃
+        val material = activeMaterialMode(hazeState)
+        val useMaterial = material != MaterialMode.Plain
+        val isGlass = material == MaterialMode.Glass
         // 滚动进度只在绘制期读；null 视作 0（预览 / 无进度宿主）。
         // 背景图在场时直接取 1：底材、投影与玻璃 alpha 全都停在「收起态」——展开态压在
         // 照片上，原扁平灰底会糊成一块；玻璃关闭时同样恒为 surface，不再有灰→白过渡
@@ -995,8 +999,8 @@ private fun WeekPill(
         // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
         val pillShape = glassPillShape(hazeState)
         // 液态：按住时光斑亮在指尖、松手扩散（按钮类只上光斑，不做形变——尺寸小，
-        // 形变会读作抖动）。玻璃关闭时状态恒为无效果值
-        val liquid = rememberLiquidGlassState(enabled = useGlass)
+        // 形变会读作抖动）。仅玻璃材质；磨砂 / 普通状态恒为无效果值
+        val liquid = rememberLiquidGlassState(enabled = isGlass)
         // 胶囊 = 按压反馈 + 柔影 + 手势 + 内容；底材单独拆成底层子 Box——玻璃要随
         // blurProgress 淡入，只有独立子图层才能只淡玻璃底、不牵连文字内容
         //（graphicsLayer 若放在同一链上，alpha 会连子内容一起淡掉）
@@ -1042,7 +1046,7 @@ private fun WeekPill(
                         drawRect(lerp(pillBackground, pillSurface, pillProgress()))
                     }
                     .then(
-                        if (useGlass) {
+                        if (useMaterial) {
                             Modifier
                                 .graphicsLayer { alpha = pillProgress() }
                                 .glassSurface(
@@ -1149,7 +1153,7 @@ private fun WeekPill(
         // 液态（与菜单卡同一套：按住鼓起 + 拖拽形变 + 指尖光斑跟手）门控也在这一档：
         // 只在「在场且展开」+ 玻璃材质开启时挂，退场那一帧立即清零——它占独立图层，
         // 与 popupMotionScale 的缩放各占一层，否则「边退边歪」
-        val pickerLiquidEnabled = motion.shown && menuExpanded && useGlass
+        val pickerLiquidEnabled = motion.shown && menuExpanded && isGlass
         val pickerLiquid = rememberLiquidGlassState(enabled = pickerLiquidEnabled)
         if (motion.shown) {
             Popup(
@@ -1321,7 +1325,9 @@ private fun WeekPickerCardShell(
     // 形状跟卡补偿的圆角逐帧取卡圆角 × s（cornerScale = 弹层缩放 × 液态形变两轴均值，
     // 与 PopupGlassCard 的采样补偿同源），玻璃轮廓贴住变形后的卡缘
     val glassCornerScale = rememberGlassCornerScale(blurScale, glassLiquid)
-    val glassStyle = if (hazeState != null && isGlassStyleEnabled()) {
+    // 只构造玻璃配方；磨砂由 PopupGlassCard 用磨砂卡样式（普通高斯模糊 + 同染色）渲染，
+    // 普通材质则不挂 Haze 节点
+    val glassStyle = if (activeMaterialMode(hazeState) == MaterialMode.Glass) {
         hazeGlassStyle(
             blurRadius = HazeGlassCardBlurRadius,
             cornerRadius = geometry.cardCorner,

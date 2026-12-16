@@ -123,4 +123,4 @@ python freshui/web/tools/fetch_fallback_fonts.py
 - **语言**：`WebResources.language` 是 Compose 状态，切换后页面自有文案与库内 `stringResource` 文案一起重组；
 - **导航**：各分组在滚动内容中的纵坐标由 `onGloballyPositioned` 记录，点击侧栏 / 胶囊时 `animateScrollTo` 定位；`activeId` 随滚动位置变化高亮当前分组；
 - **首屏归位**：陈列里的 `BottomTextFieldCard` 首次组合会主动请求焦点，可能把外层滚动容器带离顶部，`GalleryScaffold` 在首轮聚焦落定后执行一次 `scrollTo(0)`；
-- **玻璃材质**：画廊用 `LocalGlassStyle provides false`，浮层示例走不透明卡面回退（与未开启「更高级的玻璃材质」的宿主一致），「液态玻璃」分组展示的是自绘高光层与形变量级。
+- **材质模式**：画廊用 `LocalMaterialMode provides MaterialMode.Plain`，浮层示例走不透明卡面回退（与宿主普通材质一致），「液态玻璃」分组展示的是自绘高光层与形变量级。

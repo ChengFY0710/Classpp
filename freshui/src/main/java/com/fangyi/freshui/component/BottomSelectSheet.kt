@@ -47,12 +47,13 @@ import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.BottomSelectSheetShape
+import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.TopBarRowHorizontalPadding
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -106,18 +107,19 @@ private val CardBlurRadius: Dp = 20.dp
  *   **播完后才回调 [onDismissed]**，调用方在这一刻把弹窗移出组合；
  * - 不做拖拽关闭（卡片矮、内容少，点遮罩/按钮足够）。
  *
- * 遮罩随进度压暗不变；卡片本体是一块**磨砂玻璃**：[hazeState] 非空时在 bottomSheetColor
- * 底色之上叠加背景模糊（hazeBlur 画在底色之上、内容之下，同 [PopupMenuCard] /
- * WeekPickerCardShell 的白卡毛玻璃配方：CardBlurRadius + hazeTint 60%），背后的
- * hazeSource 内容透出毛玻璃质感；null = 纯 bottomSheetColor 平底卡。宿主把页面/浮层内容挂
- * hazeSource 后将同一状态传进来。
+ * 遮罩随进度压暗不变；卡片本体在玻璃 / 磨砂材质（含 API 31+ 门控）且 [hazeState] 非空时
+ * 是一块**磨砂卡**：在 bottomSheetColor 底色之上叠加背景模糊（hazeBlur 画在底色之上、内容
+ * 之下，同 [PopupMenuCard] / WeekPickerCardShell 的磨砂卡配方：CardBlurRadius + hazeTint
+ * 60%），背后的 hazeSource 内容透出磨砂质感；普通材质（或 [hazeState] 为 null）= 纯
+ * bottomSheetColor 平底卡，不挂采样源。宿主把页面 / 浮层内容挂 hazeSource 后将同一状态传进来。
  *
- * 卡片四周另叠一圈常亮的玻璃边光（[glassCardEdgeLight]）：左上主光 + 右下微回亮，
- * 1dp 亮线 + 柔光晕，光色随卡面底色向白混合、强度按卡面加色余量自适应；挂成卡片最后
- * 一张子层（空内容、无指针输入，不参与命中测试）。
+ * 卡片四周另叠一圈边光（[glassCardEdgeLight]）：左上主光 + 右下微回亮，1dp 亮线 + 柔光晕，
+ * 光色随卡面底色向白混合、强度按卡面加色余量自适应；**仅玻璃材质绘制**（modifier 内门控，
+ * 磨砂与普通不画），挂成卡片最后一张子层（空内容、无指针输入，不参与命中测试）。
  *
- * 顶栏两颗胶囊在「更高级的玻璃材质」开关开启时（API 31+）改玻璃底 + Q弹按压
- * （[SheetPillButton] 内置）；开关关闭维持原实心底。
+ * 顶栏两颗胶囊按有效材质三态渲染（[SheetPillButton] 内置）：玻璃 = 玻璃底 + Q弹按压；
+ * 磨砂 = 普通高斯模糊 + 同款染色、按压回退 pressFeedback（无折射 / 边光 / 液态）；
+ * 普通 = 原实心底。
  *
  * **胶囊的采样源是卡面自己，不是宿主 hazeState**：卡片底色（bottomSheetColor）不透明，
  * 胶囊又贴在卡面上，吃宿主状态等于把玻璃采成一块穿过卡面照见底层页面的「透视窗」——
@@ -169,13 +171,15 @@ fun BottomSelectSheet(
     val cardInteraction = remember { MutableInteractionSource() }
 
     // 顶栏两侧按钮**不吃**宿主 hazeState（那会采到卡面背后的页面内容，见 KDoc）：
-    // 它们采样卡面层自己的状态 cardHazeState。这里只判「玻璃是否成立」（宿主给了采样源
-    // 且材质开关开启），推理同 [isGlassStyleEnabled]；另用于确认钮内容色二选一。
-    val glassEnabled = hazeState != null && isGlassStyleEnabled()
-    // 卡面层的采样状态：卡面（底色 + 磨砂）挂成它的 source，顶栏胶囊消费它。
+    // 它们采样卡面层自己的状态 cardHazeState。有效材质为玻璃 / 磨砂（含 API 31+ 门控且
+    // 宿主给了采样源）时才有材质：卡面挂源 + 模糊，胶囊采样卡面；普通模式下都不挂。
+    val material = activeMaterialMode(hazeState)
+    val materialEnabled = material != MaterialMode.Plain
+    val cardBlurState = hazeState?.takeIf { materialEnabled }
+    // 卡面层的采样状态：卡面（底色 + 模糊）挂成它的 source，顶栏胶囊消费它。
     val cardHazeState = rememberHazeState()
-    // 给胶囊的状态：玻璃不成立时传 null，让 [SheetPillButton] 退回实心底（与整卡平底同源）
-    val cardGlassState = if (glassEnabled) cardHazeState else null
+    // 给胶囊的状态：普通材质传 null，让 [SheetPillButton] 退回实心底（与整卡平底同源）
+    val cardMaterialState = if (materialEnabled) cardHazeState else null
 
     // ——— 进出场共用一条进度：0 = 完全显示，1 = 完全滑出屏幕下方 ———
     // 滑动位移与遮罩透明度都从它派生
@@ -308,7 +312,7 @@ fun BottomSelectSheet(
                         modifier = Modifier
                             .matchParentSize()
                             .then(
-                                if (cardGlassState != null) {
+                                if (cardMaterialState != null) {
                                     Modifier.hazeSource(cardHazeState)
                                 } else {
                                     Modifier
@@ -316,9 +320,9 @@ fun BottomSelectSheet(
                             )
                             .background(MaterialTheme.freshColors.bottomSheetColor)
                             .then(
-                                if (hazeState != null) {
+                                if (cardBlurState != null) {
                                     Modifier.hazeBlur(
-                                        input = hazeSources(hazeState),
+                                        input = hazeSources(cardBlurState),
                                         style = hazeCardStyle(radius = CardBlurRadius),
                                         performanceMode = HazePerformanceMode.Balanced,
                                     )
@@ -365,7 +369,7 @@ fun BottomSelectSheet(
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.height(TopBarPillHeight),
                                 // 采样卡面层（不是宿主 hazeState，见 KDoc）
-                                hazeState = cardGlassState,
+                                hazeState = cardMaterialState,
                                 onClick = { if (!closeRequested) onDismiss() },
                             )
                             SheetPillButton(
@@ -379,14 +383,14 @@ fun BottomSelectSheet(
                                 },
                                 contentColor = when {
                                     !confirmEnabled -> MaterialTheme.freshColors.negative
-                                    // primary 底玻璃染色后偏暗，深色下换玻璃前景色
-                                    glassEnabled -> MaterialTheme.freshColors.onPrimaryGlass
+                                    // primary 底经玻璃 / 磨砂染色后偏暗，深色下换材质前景色
+                                    materialEnabled -> MaterialTheme.freshColors.onPrimaryGlass
                                     else -> MaterialTheme.colorScheme.onPrimary
                                 },
                                 modifier = Modifier.height(TopBarPillHeight),
                                 iconAtEnd = true,
                                 enabled = confirmEnabled,
-                                hazeState = cardGlassState,
+                                hazeState = cardMaterialState,
                                 onClick = { if (!closeRequested && confirmEnabled) onConfirm() },
                             )
                         }

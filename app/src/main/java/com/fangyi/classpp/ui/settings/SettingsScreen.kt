@@ -65,6 +65,7 @@ import com.fangyi.classpp.ui.schools.SchoolUiBindings
 import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.DefaultAccentSpec
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.ThemeMode
 import com.fangyi.freshui.theme.accentSpec
@@ -276,9 +277,9 @@ fun SettingsScreen(
     scheduleColorMode: State<ScheduleColorMode> =
         mutableStateOf(ScheduleColorMode.FollowWallpaper),
     onScheduleColorModeChange: (ScheduleColorMode) -> Unit = {},
-    // 玻璃材质开关（同 cardHeights 的透传纪律；兜底值与 GlassPreferences 默认一致为开启）
-    glassStyle: State<Boolean> = mutableStateOf(true),
-    onGlassStyleChange: (Boolean) -> Unit = {},
+    // 材质模式（同 cardHeights 的透传纪律；兜底值与 MaterialPreferences 默认一致为玻璃）
+    materialMode: State<MaterialMode> = mutableStateOf(MaterialMode.Glass),
+    onMaterialModeChange: (MaterialMode) -> Unit = {},
     // 待办收集箱「瀑布流视图」开关（同 cardHeights 的透传纪律）
     todoMasonry: State<Boolean> = mutableStateOf(true),
     onTodoMasonryChange: (Boolean) -> Unit = {},
@@ -665,8 +666,8 @@ fun SettingsScreen(
                                                 onScheduleBackgroundChange = onScheduleBackgroundChange,
                                                 scheduleColorMode = scheduleColorMode,
                                                 onScheduleColorModeChange = onScheduleColorModeChange,
-                                                glassStyle = glassStyle,
-                                                onGlassStyleChange = onGlassStyleChange,
+                                                materialMode = materialMode,
+                                                onMaterialModeChange = onMaterialModeChange,
                                                 todoMasonry = todoMasonry,
                                                 onTodoMasonryChange = onTodoMasonryChange,
                                                 showOverdueTodos = showOverdueTodos,

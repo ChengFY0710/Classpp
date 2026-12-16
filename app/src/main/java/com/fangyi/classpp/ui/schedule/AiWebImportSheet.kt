@@ -81,9 +81,10 @@ import com.fangyi.classpp.ui.settings.SettingsTopBarAction
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.LocalStatusBarHeight
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.PageHorizontalSpacing
+import com.fangyi.freshui.theme.currentMaterialMode
 import com.fangyi.freshui.theme.freshColors
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.classpp.ui.webview.WebDesktopUserAgent
 import com.fangyi.classpp.ui.webview.applyPageViewport
 import com.fangyi.classpp.ui.webview.rememberWebMobileUserAgent
@@ -435,12 +436,13 @@ internal fun AiWebImportSheet(
     }
 
     val background = MaterialTheme.colorScheme.background
-    val glassEnabled = isGlassStyleEnabled()
-    // 玻璃采样源：只录整页底色（WebView 不能进 Compose 采样层，见下方结构注释）。
-    // 顶栏圆钮与底部地址栏在采样节点之外，玻璃不会照见自己；关闭开关时该节点不挂载
+    // 有效材质（玻璃 / 磨砂，含 API 31+ 门控）：两者都要采样源与材质前景色
+    val materialActive = currentMaterialMode() != MaterialMode.Plain
+    // 材质采样源：只录整页底色（WebView 不能进 Compose 采样层，见下方结构注释）。
+    // 顶栏圆钮与底部地址栏在采样节点之外，材质不会照见自己；普通材质时该节点不挂载
     val glassHazeState = rememberHazeState()
-    val buttonHazeState = if (glassEnabled) glassHazeState else null
-    val confirmContentColor = if (glassEnabled) {
+    val buttonHazeState = if (materialActive) glassHazeState else null
+    val confirmContentColor = if (materialActive) {
         MaterialTheme.freshColors.onPrimaryGlass
     } else {
         MaterialTheme.colorScheme.onPrimary
@@ -478,7 +480,7 @@ internal fun AiWebImportSheet(
         // 玻璃采样层只记录整页底色：WebView 是 AndroidView，放进 Compose 采样层会被
         // 反复录制，导致页面概率性闪烁；顶栏圆钮 / 地址栏仍采样同色背景，玻璃材质与
         // 按压反馈不受影响
-        if (glassEnabled) {
+        if (materialActive) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

@@ -73,8 +73,10 @@ import com.fangyi.freshui.theme.SheetFieldHeight
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.effect.HazeGlassPillShape
+import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.SheetCardGlassShape
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazeState
@@ -166,16 +168,16 @@ private fun Rect.toIntRect(): IntRect = IntRect(
  * 的作用域内，此修饰符空转（键盘弹起时消息列表的跟随由 AiChatOverlay 的 IME 补偿负责）；
  * 直排宿主里同样空转。
  *
- * 玻璃材质：[hazeState] 是宿主下发的采样状态（同一状态也喂 + 号附件菜单的磨砂），
- * 非空且「更高级的玻璃材质」开启时输入卡与发送圆球改 [glassSurface] 出底——全 app 同一
- * 套 Haze Glass 样式与染色浓度，圆球按压走 [glassPressFeedback]（pressScale Q 弹放大）；
- * 主色圆球的内容色随之改用 [freshColors.onPrimaryGlass]（颜色规范）。Haze Glass 没有
- * 外投影参数，旧实现里只给玻璃路径加的极轻外投影一并去掉——实心底与玻璃底都不带投影。
- * null / 开关关闭时底材与按压反馈完全回退旧实现，采样层由宿主提供（OverlaySheet 钉底槽
- * 经 [com.fangyi.freshui.component.LocalOverlayBottomHazeState] 下发，与顶栏胶囊同源）。
+ * 材质：[hazeState] 是宿主下发的采样状态（同一状态也喂 + 号附件菜单的磨砂），按有效材质
+ * 三态渲染——玻璃时输入卡与发送圆球走全 app 同一套 Haze Glass（含折射 / 边光 / Q弹按压 /
+ * 液态光斑）；磨砂时只保留普通高斯模糊 + 同款染色（无折射 / 边光 / 液态，按压回退普通
+ * pressFeedback）；普通材质回退实心底。主色圆球在有材质（玻璃 / 磨砂）时内容色改用
+ * [freshColors.onPrimaryGlass]（颜色规范）。null / 普通材质下底材与按压反馈完全回退旧实现，
+ * 采样层由宿主提供（OverlaySheet 钉底槽经
+ * [com.fangyi.freshui.component.LocalOverlayBottomHazeState] 下发，与顶栏胶囊同源）。
  * 聚焦时玻璃边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha）：边光画在内容之后、
- * 以加色叠在下面这条 2dp 主色描边上，不淡掉会把描边洗成玻璃描边
- * （SheetSearchField / WebAddressBar 同款）。
+ * 以加色叠在下面这条 2dp 主色描边上，不淡掉会把描边洗成玻璃描边（磨砂无此边光；
+ * SheetSearchField / WebAddressBar 同款）。
  */
 @Composable
 fun AiChatInputBar(
@@ -251,9 +253,10 @@ fun AiChatInputBar(
     val actionEnabled = sending || canSend
     val valueStyle = MaterialTheme.freshTextStyles.fieldValue
     val hint = if (sending) sendingPlaceholder else placeholder
-    // 主色玻璃按钮的内容色：玻璃模式用 onPrimaryGlass（颜色规范），普通材质仍 onPrimary
-    val glassEnabled = hazeState != null && isGlassStyleEnabled()
-    val activeSendContentColor = if (glassEnabled) {
+    // 主色材质按钮的内容色：玻璃 / 磨砂模式用 onPrimaryGlass（颜色规范，染色后底偏暗），
+    // 普通材质仍 onPrimary
+    val materialActive = activeMaterialMode(hazeState) != MaterialMode.Plain
+    val activeSendContentColor = if (materialActive) {
         MaterialTheme.freshColors.onPrimaryGlass
     } else {
         MaterialTheme.colorScheme.onPrimary

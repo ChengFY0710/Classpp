@@ -2,6 +2,7 @@ package com.fangyi.consumercheck
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -9,14 +10,18 @@ import com.fangyi.freshui.component.BottomSelectSheet
 import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.PopupGlassCard
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.theme.LocalMaterialMode
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.MenuShape
 import com.fangyi.freshui.theme.SheetCardGlassShape
 import com.fangyi.freshui.theme.SheetShape
+import com.fangyi.freshui.theme.currentMaterialMode
 
 /**
  * 独立 consumer 编译探针：本模块只 `implementation` 依赖 :freshui，不含 haze / kyant
@@ -54,6 +59,16 @@ private fun probeGlass(
             shape = glassShape,
         ),
     )
+
+@Suppress("unused")
+@Composable
+private fun probeMaterialMode(state: dev.chrisbanes.haze.HazeState) {
+    CompositionLocalProvider(LocalMaterialMode provides MaterialMode.Plain) {
+        val current: MaterialMode = currentMaterialMode()
+        val active: MaterialMode = activeMaterialMode(state)
+        if (current != active) return@CompositionLocalProvider
+    }
+}
 
 @Suppress("unused")
 @Composable

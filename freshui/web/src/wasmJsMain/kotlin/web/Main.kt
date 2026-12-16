@@ -39,7 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeViewport
 import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.FreshTheme
-import com.fangyi.freshui.theme.LocalGlassStyle
+import com.fangyi.freshui.theme.LocalMaterialMode
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.SettingsSectionSpacing
 import com.fangyi.freshui.theme.ThemeAccent
@@ -97,8 +98,8 @@ fun GalleryApp() {
     }
     if (!fontsReady) return
     FreshTheme(darkTheme = darkTheme, accent = accent) {
-        // 画廊示例的浮层走不透明卡面回退（与未开启「更高级的玻璃材质」开关的宿主一致）
-        CompositionLocalProvider(LocalGlassStyle provides false) {
+        // 画廊示例统一走普通材质（不透明卡面回退，不挂 Haze 效果）
+        CompositionLocalProvider(LocalMaterialMode provides MaterialMode.Plain) {
             GalleryScaffold(
                 darkTheme = darkTheme,
                 accent = accent,

@@ -4,10 +4,11 @@ import android.content.Context
 import com.fangyi.classpp.data.preferences.UiPrefs
 
 /**
- * 「浮层顶栏模糊」开关持久化：SharedPreferences 单键存储（模式同 [GlassPreferences]）。
+ * 「浮层顶栏模糊」开关持久化：SharedPreferences 单键存储（模式同 [MaterialPreferences]）。
  *
- * 开启时 OverlaySheet 顶栏恢复原来的 Haze 渐变磨砂；关闭时用 Background 同色渐变遮罩
- * （顶段不透明、底缘渐隐）。默认关闭——上一版顶栏已改为渐变遮罩，老用户升级后观感不变。
+ * 开启且当前材质为玻璃 / 磨砂时 OverlaySheet 顶栏用 Haze 渐变模糊；关闭或普通材质用
+ * Background 同色渐变遮罩（顶段不透明、底缘渐隐）。默认关闭——上一版顶栏已改为渐变遮罩，
+ * 老用户升级后观感不变。普通材质下开关不生效但保留底层偏好，切回非普通材质即恢复。
  * 开关值经组合根部的 [com.fangyi.classpp.ui.components.LocalOverlayTopBarBlur] 下发，
  * OverlaySheet 顶栏在叶子内读取；此处只管持久化。
  */

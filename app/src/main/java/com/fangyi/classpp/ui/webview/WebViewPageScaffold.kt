@@ -32,9 +32,10 @@ import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.LocalStatusBarHeight
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.PageHorizontalSpacing
+import com.fangyi.freshui.theme.currentMaterialMode
 import com.fangyi.freshui.theme.freshColors
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -87,11 +88,12 @@ internal fun WebViewPageScaffold(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.background
-    val glassEnabled = isGlassStyleEnabled()
-    // 玻璃采样源：只记录整页底色；顶栏圆钮与地址栏在采样节点之外，玻璃不照见自己
+    // 有效材质（玻璃 / 磨砂，含 API 31+ 门控）：两者都要采样源与材质前景色
+    val materialActive = currentMaterialMode() != MaterialMode.Plain
+    // 材质采样源：只记录整页底色；顶栏圆钮与地址栏在采样节点之外，材质不照见自己
     val glassHazeState = rememberHazeState()
-    val buttonHazeState = if (glassEnabled) glassHazeState else null
-    val confirmContentColor = if (glassEnabled) {
+    val buttonHazeState = if (materialActive) glassHazeState else null
+    val confirmContentColor = if (materialActive) {
         MaterialTheme.freshColors.onPrimaryGlass
     } else {
         MaterialTheme.colorScheme.onPrimary
@@ -118,7 +120,7 @@ internal fun WebViewPageScaffold(
             // 统一不避让横向 inset：铺满屏幕宽（左右顶到边缘），状态栏交给顶栏自理
             .background(background),
     ) {
-        if (glassEnabled) {
+        if (materialActive) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

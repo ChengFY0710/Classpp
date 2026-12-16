@@ -5,7 +5,7 @@ import com.fangyi.classpp.data.preferences.UiPrefs
 
 /**
  * 待办收集箱布局偏好：SharedPreferences 单文件单键存储（同
- * [com.fangyi.classpp.ui.settings.GlassPreferences] /
+ * [com.fangyi.classpp.ui.settings.MaterialPreferences] /
  * [com.fangyi.classpp.ui.schedule.TeacherDisplayPreferences] 模式，单值不值得引入
  * DataStore；apply 异步落盘，UI 状态由调用方同步更新）。
  *

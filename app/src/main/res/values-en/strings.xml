@@ -408,10 +408,12 @@
     <string name="appearance_accent_naming_title">Name color</string>
     <string name="appearance_accent_naming_hint">Enter a color name</string>
     <string name="appearance_accent_saved_toast">Saved “%1$s”</string>
-    <string name="glass_material">Advanced glass material</string>
-    <string name="glass_material_desc">Glass material blur and refraction. Requires Android 12+. Uses more performance, best off on low-end devices</string>
+    <string name="material_style">Material</string>
+    <string name="material_glass">Glass</string>
+    <string name="material_frosted">Frosted</string>
+    <string name="material_plain">Plain</string>
     <string name="overlay_topbar_blur">Overlay top bar blur</string>
-    <string name="overlay_topbar_blur_desc">Gradient blur for overlay sheet top bars. Uses more performance, best off on low-end devices</string>
+    <string name="overlay_topbar_blur_desc">Gradient blur for overlay sheet top bars, effective only with Glass and Frosted materials. Uses more performance, best off on low-end devices</string>
     <string name="section_days">Days per week</string>
     <string name="section_slots">Slots and times</string>
     <string name="section_display">Display</string>

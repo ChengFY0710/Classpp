@@ -114,6 +114,40 @@ fun hazeTopBarStyle(
 }
 
 /**
+ * 磨砂材质（[com.fangyi.freshui.theme.MaterialMode.Frosted]）的普通高斯模糊样式：
+ * 仅模糊 + 染色，不掺折射 / 色散 / 边光等玻璃光学。[tint] 由调用方按玻璃同一口径解析好
+ * （玻璃按钮取显式 tint 或 `containerColor × HazeGlassButtonTintAlpha`，玻璃卡取
+ * `freshColors.glassTint`），alpha 已烘进颜色，这里不再乘浓度。
+ *
+ * 与 [hazeTopBarStyle] / [hazeCardStyle] 同一纪律：Haze 2.1 起 `HazeBlurStyle` 按
+ * identity 比较，必须 remember，否则每次重组都会让材质节点重新解析并重绘。
+ */
+@Composable
+internal fun hazeFrostedStyle(
+    radius: Dp,
+    tint: Color,
+): HazeBlurStyle {
+    return remember(radius, tint) {
+        HazeBlurStyle {
+            blurRadius(radius)
+            colorEffects(listOf(HazeColorEffect.tint(tint)))
+            noiseFactor(0f)
+        }
+    }
+}
+
+/**
+ * 玻璃卡 / 弹层卡在磨砂材质下的默认模糊样式：沿用玻璃卡同一档半径
+ * （[HazeGlassCardBlurRadius]）与同一染色令牌（`freshColors.glassTint`，已含 alpha）——
+ * 磨砂只把折射 / 边光 / 液态等高光拿掉，卡面浓淡与玻璃保持同一套视觉真值。
+ */
+@Composable
+internal fun hazeFrostedCardStyle(): HazeBlurStyle {
+    val tint = MaterialTheme.freshColors.glassTint
+    return hazeFrostedStyle(radius = HazeGlassCardBlurRadius, tint = tint)
+}
+
+/**
  * 白卡 / 浮层卡磨砂：磨砂 tint 60%（弹出菜单卡、周数选择卡、底部选择卡同款配方）。
  * [radius] 由调用方给出：白卡 12dp，底部选择卡用自己的 CardBlurRadius。
  * [tintAlpha] 染色浓度（0~1）：越大玻璃越「实」、背景越淡；调用点可单独覆盖，

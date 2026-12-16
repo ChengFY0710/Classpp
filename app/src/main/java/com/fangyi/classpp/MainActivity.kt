@@ -113,15 +113,17 @@ import com.fangyi.classpp.ui.settings.AboutUpdateSheet
 import com.fangyi.classpp.ui.settings.AgendaPreferences
 import com.fangyi.classpp.ui.settings.DefaultHomePage
 import com.fangyi.classpp.ui.settings.DefaultHomePagePreferences
-import com.fangyi.classpp.ui.settings.GlassPreferences
 import com.fangyi.classpp.ui.settings.LocalSettingsFreezeEpoch
+import com.fangyi.classpp.ui.settings.MaterialPreferences
 import com.fangyi.classpp.ui.settings.LocalSettingsTopBarMeasured
 import com.fangyi.classpp.ui.settings.OverlayTopBarPreferences
 import com.fangyi.classpp.ui.settings.SettingsScreen
 import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.FreshTheme
-import com.fangyi.freshui.theme.LocalGlassStyle
+import com.fangyi.freshui.theme.LocalMaterialMode
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.ThemeMode
+import com.fangyi.freshui.theme.currentMaterialMode
 import com.fangyi.freshui.theme.ThemePreferences
 import com.fangyi.freshui.theme.buildFreshColorScheme
 import com.fangyi.classpp.widget.WidgetRefresh
@@ -349,8 +351,8 @@ class MainActivity : ComponentActivity() {
             }
         // 课表颜色模式（跟随壁纸 / 浅色 / 深色）：同为 prefs 真源，读一次
         val savedScheduleColorMode = ScheduleColorModePreferences.load(this)
-        // 玻璃材质开关（更高级的玻璃材质）：同为 SharedPreferences 真源，冷启动读一次
-        val savedGlassStyle = GlassPreferences.load(this)
+        // 材质模式（玻璃 / 磨砂 / 普通）：同为 SharedPreferences 真源，冷启动读一次
+        val savedMaterialMode = MaterialPreferences.load(this)
         // 待办收集箱「瀑布流视图」开关：同为 SharedPreferences 真源，冷启动读一次
         val savedTodoMasonry = TodoInboxPreferences.loadMasonryView(this)
         // 浮层顶栏模糊开关：同为 SharedPreferences 真源，冷启动读一次
@@ -446,8 +448,9 @@ class MainActivity : ComponentActivity() {
             // 课表颜色模式状态：同 scheduleCardStyle（prefs 真源、回调即时落盘）；
             // 根部据此解析课表页深浅覆盖，State 实例同时喂个性化页「课表颜色模式」选择行
             val scheduleColorModeState = remember { mutableStateOf(savedScheduleColorMode) }
-            // 玻璃材质开关状态：同 showTeacher（prefs 真源、回调即时落盘）
-            val glassStyleState = remember { mutableStateOf(savedGlassStyle) }
+            // 材质模式状态：同 showTeacher（prefs 真源、回调即时落盘）；State 实例同时喂
+            // 个性化页「材质」选择行与根部 LocalMaterialMode 下发
+            val materialModeState = remember { mutableStateOf(savedMaterialMode) }
             // 待办收集箱「瀑布流视图」开关状态：同 showTeacher（prefs 真源、回调即时落盘）；
             // State 实例透传给待办页，收集箱布局在叶子内读值
             val todoMasonryState = remember { mutableStateOf(savedTodoMasonry) }
@@ -464,15 +467,14 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.Light -> false
                 ThemeMode.Dark -> true
             }
-            // 玻璃材质开关（更高级的玻璃材质）与浮层顶栏模糊开关：组合根部下发，浮层
-            // 顶栏等共享组件经 LocalGlassStyle / LocalOverlayTopBarBlur 读取；读 .value，
-            // 翻转自根部重组（与 themeMode 同拍）
+            // 材质模式与浮层顶栏模糊开关：组合根部下发，FreshUI 组件经 LocalMaterialMode /
+            // LocalOverlayTopBarBlur 读取；读 .value，翻转自根部重组（与 themeMode 同拍）
             // 非 focusable 菜单的「点外部收起」注册表：菜单展开时向窗口根部的按下观察层
             // 登记，窗口内任意按下即收起（部分机型非焦点弹窗收不到 ACTION_OUTSIDE，
             // 见 MenuOutsideTap 的 KDoc）
             val menuOutsideTap = remember { MenuOutsideTapRegistry() }
             CompositionLocalProvider(
-                LocalGlassStyle provides glassStyleState.value,
+                LocalMaterialMode provides materialModeState.value,
                 LocalOverlayTopBarBlur provides overlayTopBarBlurState.value,
                 LocalMenuOutsideTap provides menuOutsideTap,
             ) {
@@ -780,10 +782,10 @@ class MainActivity : ComponentActivity() {
                             ScheduleColorModePreferences.save(this@MainActivity, mode)
                         }
                     }
-                    val onSettingsGlassStyleChange = remember {
-                        { enabled: Boolean ->
-                            glassStyleState.value = enabled
-                            GlassPreferences.save(this@MainActivity, enabled)
+                    val onSettingsMaterialModeChange = remember {
+                        { mode: MaterialMode ->
+                            materialModeState.value = mode
+                            MaterialPreferences.save(this@MainActivity, mode)
                         }
                     }
                     val onSettingsTodoMasonryChange = remember {
@@ -1057,13 +1059,12 @@ class MainActivity : ComponentActivity() {
                         pagerState.reRecordParkedTabs()
                     }
 
-                    // 玻璃材质（GlassPreferences）：开启时把页面世界标记成 Haze 采样源，
-                    // 三胶囊经 glassSurface 取样出玻璃底（模糊 + 染色 + 边光）。采样内容 =
-                    // 页面底色 + 各 tab 页——底色必须画在 hazeSource 内侧（Haze 只录节点内侧
-                    // 内容，色画外侧会漏采、玻璃后漏透明像素）；导航栏在采样 Box 之外，玻璃
-                    // 不会照见自己。blur 需 API 31+，API 31 以下开关保留但维持原白底渲染。
-                    // 关闭开关时 hazeSource 不挂载，采样零开销
-                    val useGlass = glassStyleState.value && Build.VERSION.SDK_INT >= 31
+                    // 材质模式：玻璃 / 磨砂时把页面世界标记成 Haze 采样源，三胶囊经 glassSurface
+                    // 按有效材质出底（玻璃折射 / 磨砂高斯模糊，均含染色）；普通材质不挂源。
+                    // 采样内容 = 页面底色 + 各 tab 页——底色必须画在 hazeSource 内侧（Haze 只录
+                    // 节点内侧内容，色画外侧会漏采、材质后漏透明像素）；导航栏在采样 Box 之外，
+                    // 材质不会照见自己。blur 需 API 31+，currentMaterialMode 已含该门控。
+                    val useMaterial = currentMaterialMode() != MaterialMode.Plain
                     val navHazeState = rememberHazeState()
                     // 导航栏显隐：编辑态 / 页内全屏浮层 / AI 对话浮层在场时隐藏（退场动画仍占组合）。
                     // 采样层只在导航栏真正留在组合里时挂载——退场动画中胶囊仍在屏上取样，
@@ -1116,7 +1117,7 @@ class MainActivity : ComponentActivity() {
                                 Modifier
                                     .fillMaxSize()
                                     .then(
-                                        if (useGlass && navBarMounted) {
+                                        if (useMaterial && navBarMounted) {
                                             Modifier
                                                 .hazeSource(navHazeState)
                                                 .background(MaterialTheme.colorScheme.background)
@@ -1301,9 +1302,9 @@ class MainActivity : ComponentActivity() {
                                         selectedIndex = pagerState.selectedTab.ordinal,
                                         modifier = Modifier.padding(top = NavBarTransitionHeadroom),
                                         // 关闭时必须传 null：状态非空即玻璃（材质层再判开关），
-                                        // 采样状态对象本身常驻（源挂载与否由 useGlass 门控），
-                                        // 非空会让胶囊误走玻璃分支
-                                        hazeState = if (useGlass) navHazeState else null,
+                                        // 采样状态对象本身常驻（源挂载与否由 useMaterial 门控），
+                                        // 普通材质传 null，胶囊走实心底
+                                        hazeState = if (useMaterial) navHazeState else null,
                                         // 退场动画期间仍在组合中，挡掉点击：编辑中途或浮层打开时不许切 tab。
                                         // 设置页是模态覆盖层：打开与转场期间导航不切页（否则设置会盖着
                                         // 背后新 tab，状态不一致）。待办页已选中时胶囊即「新建」入口
@@ -1414,9 +1415,9 @@ class MainActivity : ComponentActivity() {
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）；课表页与
                                 // 底部导航栏的深浅覆盖随状态翻转
                                 onScheduleColorModeChange = onSettingsScheduleColorModeChange,
-                                glassStyle = glassStyleState,
+                                materialMode = materialModeState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
-                                onGlassStyleChange = onSettingsGlassStyleChange,
+                                onMaterialModeChange = onSettingsMaterialModeChange,
                                 todoMasonry = todoMasonryState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
                                 onTodoMasonryChange = onSettingsTodoMasonryChange,

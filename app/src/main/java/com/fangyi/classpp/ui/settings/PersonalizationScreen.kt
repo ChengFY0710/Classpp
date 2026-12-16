@@ -85,6 +85,7 @@ import com.fangyi.classpp.ui.schedule.toUiSlots
 import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.DefaultAccentSpec
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.ThemeAccent
@@ -172,10 +173,10 @@ fun PersonalizationScreen(
     scheduleColorMode: State<ScheduleColorMode> =
         mutableStateOf(ScheduleColorMode.FollowWallpaper),
     onScheduleColorModeChange: (ScheduleColorMode) -> Unit = {},
-    // 玻璃材质开关（State 实例透传纪律同上，值只在 ColorModeSection 叶子内读；
-    // 兜底值与 GlassPreferences 默认一致为开启）
-    glassStyle: State<Boolean> = mutableStateOf(true),
-    onGlassStyleChange: (Boolean) -> Unit = {},
+    // 材质模式（玻璃 / 磨砂 / 普通；State 实例透传纪律同上，值只在 ColorModeSection
+    // 与选择卡叶子内读；兜底值与 MaterialPreferences 默认一致为玻璃）
+    materialMode: State<MaterialMode> = mutableStateOf(MaterialMode.Glass),
+    onMaterialModeChange: (MaterialMode) -> Unit = {},
     // 待办收集箱「瀑布流视图」开关（State 实例透传纪律同上，值只在 TodoSection 叶子内读）
     todoMasonry: State<Boolean> = mutableStateOf(true),
     onTodoMasonryChange: (Boolean) -> Unit = {},
@@ -254,6 +255,8 @@ fun PersonalizationScreen(
     var savedColorMenuExpanded by remember { mutableStateOf(false) }
     var modePickerMounted by rememberSaveable { mutableStateOf(false) }
     var modePickerVisible by rememberSaveable { mutableStateOf(false) }
+    var materialPickerMounted by rememberSaveable { mutableStateOf(false) }
+    var materialPickerVisible by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
         // 统一不避让横向 inset：内容全宽出血（左右顶到屏幕边缘）；纵向由内容与顶栏自理（同设置根页）
@@ -294,7 +297,7 @@ fun PersonalizationScreen(
                             showCourseNote.value,
                             showGridLines.value,
                             scheduleCardStyle.value,
-                            glassStyle.value,
+                            materialMode.value,
                             overlayTopBarBlur.value,
                             todoMasonry.value,
                             showOverdueTodos.value,
@@ -331,8 +334,11 @@ fun PersonalizationScreen(
                         accentPickerMounted = true
                         accentPickerVisible = true
                     },
-                    glassStyle = glassStyle,
-                    onGlassStyleChange = onGlassStyleChange,
+                    materialMode = materialMode,
+                    onMaterialModeClick = {
+                        materialPickerMounted = true
+                        materialPickerVisible = true
+                    },
                     overlayTopBarBlur = overlayTopBarBlur,
                     onOverlayTopBarBlurChange = onOverlayTopBarBlurChange,
                 )
@@ -397,6 +403,7 @@ fun PersonalizationScreen(
     // 模式切换与自定义主题色在卡片收起动画播完（onDismissed）才应用，避免弹卡自己在
     // 退场途中先变色；预设色球沿既有行为在确认时立即交回
     var pendingThemeMode by remember { mutableStateOf<ThemeMode?>(null) }
+    var pendingMaterialMode by remember { mutableStateOf<MaterialMode?>(null) }
     var pendingCustomSeed by remember { mutableStateOf<Color?>(null) }
     if (modePickerMounted) {
         ThemeModeSelectCard(
@@ -415,6 +422,26 @@ fun PersonalizationScreen(
                 // 先记下选择并请求收起，应用延迟到退场播完（见 onDismissed）
                 pendingThemeMode = picked
                 modePickerVisible = false
+            },
+        )
+    }
+    if (materialPickerMounted) {
+        MaterialModeSelectCard(
+            visible = materialPickerVisible,
+            mode = materialMode,
+            onDismiss = { materialPickerVisible = false },
+            onDismissed = {
+                materialPickerMounted = false
+                pendingMaterialMode?.let { picked ->
+                    pendingMaterialMode = null
+                    onMaterialModeChange(picked)
+                }
+            },
+            hazeState = hazeState,
+            onConfirm = { picked ->
+                // 同样等弹卡退场播完再应用，避免弹卡自己在退场途中换材质
+                pendingMaterialMode = picked
+                materialPickerVisible = false
             },
         )
     }
@@ -1202,15 +1229,12 @@ private fun AgendaSection(
  * 末位「自定义」渐变色球再进 [AccentColorPickerCard] HSV 选色卡，卡内实时预览派生效果），
  * 确认才交回并全局生效（[themeAccent] / [onThemeAccentChange]，弹卡的挂载与状态在页面层）。
  * 保存流程：选色卡「保存自定义颜色」→ 选色卡退场 → 颜色命名输入卡 → 确认保存并自动应用。
- * 同组下方为
- * 「更高级的玻璃材质」开关（[glassStyle] /
- * [onGlassStyleChange]，控制底部导航栏三胶囊、待办页顶栏胶囊、设置页顶栏返回按钮、
- * 课表页顶栏周数胶囊与 OverlaySheet / BottomSelectSheet 顶栏按钮的 Haze Glass 玻璃
- * 渲染 + Q弹按压；关闭即各自原实现，低版本与性能说明见描述文案，持久化见
- * GlassPreferences）。「浮层顶栏模糊」开关（[overlayTopBarBlur] /
- * [onOverlayTopBarBlurChange]，开启时 OverlaySheet 顶栏恢复 Haze 渐变磨砂，关闭用
- * Background 同色渐变遮罩；持久化见 OverlayTopBarPreferences）与其同卡：两者同属
- * 材质观感开关。
+ * 同组下方为「材质」选择行（[materialMode] / [onMaterialModeClick]，行尾显示当前材质名，
+ * 点行唤起 [MaterialModeSelectCard] 三选一：玻璃 / 磨砂 / 普通；持久化见
+ * MaterialPreferences）。「浮层顶栏模糊」开关（[overlayTopBarBlur] /
+ * [onOverlayTopBarBlurChange]，开启时 OverlaySheet 顶栏在非普通材质下用 Haze 渐变模糊，
+ * 关闭或普通材质用 Background 同色渐变遮罩；持久化见 OverlayTopBarPreferences）与其同卡：
+ * 两者同属材质观感；普通材质下该开关置灰且不生效，但保留底层偏好。
  */
 @Composable
 private fun ColorModeSection(
@@ -1219,12 +1243,12 @@ private fun ColorModeSection(
     // 行尾名称已由页面层解析（已保存自定义色显示其名称，否则预设名/「自定义」）
     themeAccentName: String,
     onThemeAccentClick: () -> Unit,
-    glassStyle: State<Boolean>,
-    onGlassStyleChange: (Boolean) -> Unit,
+    materialMode: State<MaterialMode>,
+    onMaterialModeClick: () -> Unit,
     overlayTopBarBlur: State<Boolean>,
     onOverlayTopBarBlurChange: (Boolean) -> Unit,
 ) {
-    // 颜色模式与玻璃材质同属外观分组：两卡收进同一 CardSection（无标题纯分组容器，
+    // 颜色模式与材质同属外观分组：两卡收进同一 CardSection（无标题纯分组容器，
     // 组内卡间距 10dp），与「课表」分组的两卡结构对齐；顶部信息头卡用个性化图标 +
     // Primary 色渐变（iconColor 传入后在卡内做 45° 同色淡出渐变，见 SettingsInfoHeaderCard）
     CardSection {
@@ -1248,25 +1272,33 @@ private fun ColorModeSection(
                 ),
             ),
         )
-        // 独立一张卡片：开关与模式行分开（组内卡间距 10dp，见 CardSection）；
-        // 两枚开关同属材质观感，收在同一卡
+        // 独立一张卡片：模式行与开关分开（组内卡间距 10dp，见 CardSection）；
+        // 材质选择行与顶栏模糊开关同属材质观感，收在同一卡
+        val topBarBlurActive = materialMode.value != MaterialMode.Plain
         SettingsCard(
             items = listOf(
-                SettingsCardItem.Toggle(
-                    label = stringResource(R.string.glass_material),
-                    description = stringResource(R.string.glass_material_desc),
-                    checked = glassStyle.value,
-                    onCheckedChange = onGlassStyleChange,
+                SettingsCardItem.Nav(
+                    label = stringResource(R.string.material_style),
+                    value = stringResource(materialMode.value.labelRes()),
+                    onClick = onMaterialModeClick,
                 ),
                 SettingsCardItem.Toggle(
                     label = stringResource(R.string.overlay_topbar_blur),
                     description = stringResource(R.string.overlay_topbar_blur_desc),
-                    checked = overlayTopBarBlur.value,
+                    checked = topBarBlurActive && overlayTopBarBlur.value,
                     onCheckedChange = onOverlayTopBarBlurChange,
+                    enabled = topBarBlurActive,
                 ),
             ),
         )
     }
+}
+
+/** 材质模式名对应的界面文案 */
+private fun MaterialMode.labelRes(): Int = when (this) {
+    MaterialMode.Glass -> R.string.material_glass
+    MaterialMode.Frosted -> R.string.material_frosted
+    MaterialMode.Plain -> R.string.material_plain
 }
 
 /**
@@ -1307,7 +1339,7 @@ private fun ThemeModeSelectCard(
     ) {
         BottomSelectCard {
             ThemeMode.entries.forEach { candidate ->
-                ThemeModeRow(
+                OptionSelectRow(
                     label = stringResource(candidate.labelRes),
                     selected = candidate == draft,
                     onClick = { draft = candidate },
@@ -1317,9 +1349,50 @@ private fun ThemeModeSelectCard(
     }
 }
 
-/** 模式行：文字占满、勾贴行尾（同 SelectCard 行的选中动效与按压反馈） */
+/**
+ * 材质选择卡：与 [ThemeModeSelectCard] 同构的三选一（玻璃 / 磨砂 / 普通），草稿确认后
+ * 由宿主在收起播完再应用——弹卡本身也在切材质，若确认即切换会让退场中的卡片中途换材质。
+ * [mode] 传 State 实例，仅在挂载时（打开弹卡时）读一次作为草稿初值，不把值读取带回页面层。
+ */
 @Composable
-private fun ThemeModeRow(
+private fun MaterialModeSelectCard(
+    visible: Boolean,
+    mode: State<MaterialMode>,
+    onConfirm: (MaterialMode) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    onDismissed: () -> Unit = {},
+    hazeState: HazeState? = null,
+    shadowAlpha: Float = 0.3f,
+) {
+    var draft by remember { mutableStateOf(mode.value) }
+    BottomSelectSheet(
+        cancelLabel = stringResource(R.string.settings_cancel),
+        confirmLabel = stringResource(R.string.edit_confirm),
+        title = stringResource(R.string.material_style),
+        visible = visible,
+        onDismiss = onDismiss,
+        onDismissed = onDismissed,
+        shadowAlpha = shadowAlpha,
+        hazeState = hazeState,
+        modifier = modifier,
+        onConfirm = { onConfirm(draft) },
+    ) {
+        BottomSelectCard {
+            MaterialMode.entries.forEach { candidate ->
+                OptionSelectRow(
+                    label = stringResource(candidate.labelRes()),
+                    selected = candidate == draft,
+                    onClick = { draft = candidate },
+                )
+            }
+        }
+    }
+}
+
+/** 模式 / 材质选择行：文字占满、勾贴行尾（同 SelectCard 行的选中动效与按压反馈） */
+@Composable
+private fun OptionSelectRow(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,

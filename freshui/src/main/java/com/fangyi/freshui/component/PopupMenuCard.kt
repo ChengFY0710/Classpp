@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.HazeGlassCardBlurRadius
-import com.fangyi.freshui.effect.hazeCardStyle
+import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.effect.hazeGlassStyle
 import com.fangyi.freshui.motion.LiquidGlassState
 import com.fangyi.freshui.motion.PopupGlassCard
@@ -65,10 +65,10 @@ import com.fangyi.freshui.motion.pressDragSelect
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rememberGlassCornerScale
 import com.fangyi.freshui.motion.rememberPressDragTargets
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.MenuShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazeState
 
 /** 勾选图标边长；未勾选行保留同宽空槽，勾选/未勾选的文字左缘对齐（设计稿） */
@@ -144,19 +144,19 @@ data class PopupMenuSection(
  * 对位；[blurOrigin] 是生长锚点在卡面坐标系下的比例点
  * （反向缩放绕同一点，两层相乘为恒等）。
  *
- * 材质：默认不透明白卡；开启「更高级的玻璃材质」且 API 31+ 时，[hazeState] 非空则白底
- * 之上叠 Haze 玻璃材质（haze-glass：折射 / rim / 边缘描边，16dp 连续圆角，染纱取
- * 令牌：浅色白 50% / 深色纯黑 50%，见 [hazeGlassStyle]）；开关关闭或低版本回退 Haze
- * 毛玻璃（跨 Popup 窗口采样宿主页面的 hazeSource，样式 16dp + 70% tint，为菜单卡
- * 单独调过的值）；null（如 @Preview）退化为不透明白卡。宿主
- * [com.fangyi.freshui.component.PopupMenuPopup]
- * 退场全程保持活采样（防护约定见其 KDoc 与 PopupActionGate），玻璃 / 毛玻璃不中途卸载。
+ * 材质：按有效材质三态（[com.fangyi.freshui.effect.activeMaterialMode]）——
+ * `Glass` 且 [hazeState] 非空时白底之上叠 Haze 玻璃（haze-glass：折射 / rim / 边缘描边，
+ * 16dp 连续圆角，染纱取 `glassTint` 令牌，见 [hazeGlassStyle]，投影 44dp）；`Frosted`
+ * 走磨砂卡（跨 Popup 窗口采样宿主页面的 hazeSource，普通高斯模糊 + 同款 `glassTint`，
+ * 无折射 / 边光 / 液态，投影 44dp）；`Plain`、API < 31 或 [hazeState] 为 null（如
+ * @Preview）退化为不透明白卡（投影 36dp）。宿主 [com.fangyi.freshui.component.PopupMenuPopup]
+ * 退场全程保持活采样（防护约定见其 KDoc 与 PopupActionGate），玻璃 / 磨砂不中途卸载。
  *
  * 指尖（液态）参数 [liquid]：传同一个 [LiquidGlassState] 即可——卡片玻璃层的边光指向、
  * 指尖光斑、松手扩散由它驱动，手势（按下 / 拖动 / 抬起）挂在内容区、
- * 不消费任何事件；只在玻璃分支生效。拖拽形变的缩放同样纳入玻璃采样补偿（与外侧
- * `liquidGlassLayer` 同门控，退场 / 非交互期自动退回恒等），玻璃全程与真实背景 1:1。
- * 默认 null，静止态与既有观感一致。
+ * 不消费任何事件；只在玻璃分支生效（磨砂 / 普通不挂手势、无形变与高光）。拖拽形变的
+ * 缩放同样纳入玻璃采样补偿（与外侧 `liquidGlassLayer` 同门控，退场 / 非交互期自动退回
+ * 恒等），玻璃全程与真实背景 1:1。默认 null，静止态与既有观感一致。
  */
 @Composable
 fun PopupMenuCard(
@@ -174,10 +174,14 @@ fun PopupMenuCard(
     selectionMode: Boolean? = null,
     liquid: LiquidGlassState? = null,
 ) {
-    val glassEnabled = isGlassStyleEnabled()
-    // 液态（鼓起 / 形变 / 光斑 / 边光指向）只在玻璃分支真正有东西可画：开关关闭、低于
-    // API 31 或没有采样源时手势一起关掉，回退的毛玻璃 / 白卡上没有这套高光语义
-    val liquidOn = liquid != null && glassEnabled && hazeState != null
+    // 有效材质：无采样状态 / API < 31 时为普通；玻璃与磨砂都算有材质（卡面底材 / 投影档），
+    // 液态高光、玻璃补偿与玻璃样式只属于玻璃
+    val material = activeMaterialMode(hazeState)
+    val hasMaterial = material != MaterialMode.Plain
+    val glassEnabled = material == MaterialMode.Glass
+    // 液态（鼓起 / 形变 / 光斑 / 边光指向）只在玻璃分支真正有东西可画：磨砂 / 普通、
+    // 低于 API 31 或没有采样源时手势一起关掉，回退的磨砂 / 白卡上没有这套高光语义
+    val liquidOn = liquid != null && glassEnabled
     // 液态形变采样补偿：只在交互期生效（退场 / 收起那一帧与外侧变形层同门控一起退回恒等，
     // 避免退场瞬态两边换算不同步）；圆角缩放与 PopupGlassCard 的补偿同源
     val glassLiquid = liquid?.takeIf { interactive && liquidOn }
@@ -189,13 +193,14 @@ fun PopupMenuCard(
     val spotSpread = remember(liquid) { liquid?.let { state -> { state.spotSpread } } }
     PopupGlassCard(
         shape = MenuShape,
-        // 玻璃开：44dp 柔影（玻璃卡需要更重投影压住背景）；回退毛玻璃/白卡：原 36dp
-        shadowElevation = if (glassEnabled) 44.dp else 36.dp,
+        // 有材质（玻璃 / 磨砂）：44dp 柔影压住背景；普通白卡：原 36dp
+        shadowElevation = if (hasMaterial) 44.dp else 36.dp,
         spotShadowColor = Color.Black.copy(alpha = 0.15f),
         hazeState = hazeState,
-        // 「更高级的玻璃材质」开关 + API 31+ 双门控（同按钮玻璃）；关闭或低版本回退毛玻璃。
-        // 弹层玻璃卡取更深一档模糊（10dp）；cornerScale 接同一缩放值：玻璃形状跟卡补偿，
-        // 圆角逐帧取 16dp × s（弹层缩放 × 液态形变两轴均值）保持贴合
+        // 玻璃专属配方（含 API 31+ 门控）：弹层玻璃卡取更深一档模糊（10dp）；cornerScale
+        // 接同一缩放值——玻璃形状跟卡补偿，圆角逐帧取 16dp × s 保持贴合。
+        // 磨砂 / 普通由 PopupGlassCard 内部按有效材质解析：磨砂用默认同染色模糊配方，
+        // 普通不挂 Haze 节点，这里的 glassStyle 会被忽略
         glassStyle = if (hazeState != null && glassEnabled) {
             hazeGlassStyle(
                 blurRadius = HazeGlassCardBlurRadius,
@@ -206,8 +211,6 @@ fun PopupMenuCard(
         },
         modifier = modifier,
         blurOrigin = blurOrigin,
-        // 菜单卡单独调过的毛玻璃（默认配方 12dp + 60%，见 hazeCardStyle）
-        blurStyle = hazeCardStyle(radius = 16.dp, tintAlpha = 0.7f),
         blurScale = blurScale,
         contentAlpha = contentAlpha,
         blurProgress = blurProgress,

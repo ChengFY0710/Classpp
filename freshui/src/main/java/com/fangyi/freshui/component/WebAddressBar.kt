@@ -124,12 +124,12 @@ internal fun resolveWebAddressBarAction(
  * 时把 openedUrl 更新为目标地址即可让右侧从箭头切到更多；跳转后的重定向 / 页内跳转
  * 由宿主同步 value 与 openedUrl。
  *
- * 玻璃材质：[hazeState] 是宿主下发的采样状态（浮层经 LocalOverlayContentHazeState /
- * LocalOverlayBottomHazeState 下发，null = 关闭），同一状态既喂底材与按钮的玻璃
- * （[glassSurface] / [glassPressFeedback]，全 app 同一套 Haze Glass 样式、surface 染色），
- * 也透传给菜单做毛玻璃。null / 开关关闭时完全回退实心实现。聚焦时玻璃边光随描边进度
- * 淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边保持普通描边的手感——边光加色
- * 画在内容之后、会罩在描边上，不淡掉就读成「玻璃描边」（SheetSearchField 同款）。
+ * 材质：[hazeState] 是宿主下发的采样状态（浮层经 LocalOverlayContentHazeState /
+ * LocalOverlayBottomHazeState 下发，null = 无采样源），同一状态既喂底材与按钮的三态材质
+ * （[glassSurface] / [glassPressFeedback]：玻璃 Haze Glass、磨砂普通高斯模糊 + 同款染色、
+ * 普通实心，全 app 同一套），也透传给菜单。null / 普通材质时完全回退实心实现。聚焦时
+ * 玻璃边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边保持普通描边的
+ * 手感——边光加色画在内容之后、会罩在描边上，不淡掉就读成「玻璃描边」（磨砂无此边光）。
  *
  * 菜单与 Haze：菜单打开时把 [hazeState] 透传给 PopupMenuCard 做毛玻璃。切换 UA 会触发
  * 网页重载（采样源结构重写），因此菜单项的 [onDesktopModeChange] 经

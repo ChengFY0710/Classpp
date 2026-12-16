@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
@@ -38,6 +39,7 @@ import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazeState
@@ -98,12 +100,12 @@ public val NavBarTransitionHeadroom: Dp = 20.dp
  * 调用点不再手动补播——Compose 1.12 起 combinedClickable 在 onLongClick 后自动播
  * LongPress 触感，手动再播会连震两下。
  *
- * 玻璃样式（[hazeState] 非空时启用，与全 app 玻璃按钮同一套材质——调用方传页面世界的
- * 采样状态、开关判定收在材质层）：胶囊白底改由 Haze Glass 渲染——模糊 + 折射 + 表面
- * 染色（选中项主题蓝、未选中白玻璃），选中蓝底指示器取消、图标文字转白；
- * 尺寸/间距/形状/投影/按压反馈与白底实现完全一致。
- * [hazeState] 的采样源由调用方标记（页面世界挂 hazeSource），导航栏自身必须在
- * 采样节点之外，否则玻璃会照见自己。
+ * 材质（[hazeState] 非空时按有效材质渲染，门控收在材质层——调用方传页面世界的采样状态）：
+ * 玻璃 / 磨砂时胶囊改由 `glassSurface` 出底（模糊 + 表面染色：选中项主题蓝、未选中白玻璃 /
+ * 白磨砂），选中蓝底指示器取消、图标文字转白；玻璃另带折射、边光、Q弹按压与液态光斑，
+ * 磨砂只有普通高斯模糊 + 同款染色与普通按压，普通材质回退白底实心实现。
+ * 尺寸 / 间距 / 形状 / 投影档 / 按压与白底布局一致；[hazeState] 的采样源由调用方标记
+ * （页面世界挂 hazeSource），导航栏自身必须在采样节点之外，否则材质会照见自己。
  */
 @Composable
 public fun BottomNavBar(
@@ -115,7 +117,9 @@ public fun BottomNavBar(
     onTabLongPress: ((Int) -> Unit)? = null,
     longPressLabel: String? = null,
 ) {
-    val useGlass = hazeState != null
+    // 有材质（玻璃 / 磨砂，含 API 31+ 门控）时选中项走材质前景色并取消实心指示器；
+    // 普通材质（或无采样状态）保持原实心配色与指示器
+    val materialActive = activeMaterialMode(hazeState) != MaterialMode.Plain
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -139,7 +143,7 @@ public fun BottomNavBar(
                 NavPill(
                     tab = tab,
                     selected = selected,
-                    useGlass = useGlass,
+                    materialActive = materialActive,
                     hazeState = hazeState,
                     onClick = { onTabSelected(index) },
                     // 仅选中项响应长按：未选中胶囊不注册长按动作
@@ -160,17 +164,17 @@ public fun BottomNavBar(
 private fun NavPill(
     tab: NavTabItem,
     selected: Boolean,
-    useGlass: Boolean,
+    materialActive: Boolean,
     hazeState: HazeState?,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     longClickLabel: String?,
     modifier: Modifier = Modifier,
 ) {
-    // 玻璃模式下选中项转白：染了主题蓝的玻璃上用主题蓝/深色图文都读不清
+    // 有材质（玻璃 / 磨砂）时选中项转白：染了主题蓝的材质表面上用主题蓝 / 深色图文都读不清
     val contentColor =
         when {
-            useGlass && selected -> MaterialTheme.freshColors.onPrimaryGlass
+            materialActive && selected -> MaterialTheme.freshColors.onPrimaryGlass
             selected -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.onSurface
         }
@@ -250,7 +254,7 @@ private fun NavPill(
     ) {
         // 选中指示器：浮在白胶囊内侧，四周内缩 PillIndicatorInset。
         // 玻璃模式的选中态由整胶囊主题蓝染色 + 白色图文承担，蓝底指示器退场
-        if (selected && !useGlass) {
+        if (selected && !materialActive) {
             Box(
                 Modifier
                     .matchParentSize()

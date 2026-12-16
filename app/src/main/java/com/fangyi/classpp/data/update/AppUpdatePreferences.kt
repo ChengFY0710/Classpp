@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * 更新相关偏好持久化：SharedPreferences 单文件两件事——
  *
- * - 「启动时检查更新」开关（模式同 GlassPreferences 等布尔设置项）：开启时 app 冷启动
+ * - 「启动时检查更新」开关（模式同 MaterialPreferences 等偏好设置项）：开启时 app 冷启动
  *   （`savedInstanceState == null` 的真冷启动，旋转等重建不算）静默检查一次远端清单，
  *   发现新版本弹「检查更新」浮层，已是最新或检查失败零提示；关闭时不发起任何启动期
  *   请求，更新检查回到纯手动（关于页入口）。

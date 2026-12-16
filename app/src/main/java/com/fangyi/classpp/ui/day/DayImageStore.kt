@@ -18,7 +18,7 @@ import kotlin.random.Random
  * 相册选图走 Photo Picker，返回的 URI 是临时授权（无 persistable 权限，跨重启即失效），
  * 直接存 URI 当背景会失效——导入时把图片解码转正压缩后拷贝进 [imageDir]，持久化的只是
  * 文件名。列表、选中项与随机轮播状态（开关、当日命中）存 SharedPreferences 单文件
- * （模式同 GlassPreferences：单值不值得引入 DataStore），列表用 JSON 数组承载以保持导入顺序。
+ * （模式同 MaterialPreferences：单值不值得引入 DataStore），列表用 JSON 数组承载以保持导入顺序。
  */
 object DayImageStore {
     private const val FILE_NAME = "day_image_prefs"

@@ -3,7 +3,7 @@
 > **模块**：`:freshui`（目录 `freshui/`，namespace `com.fangyi.freshui`，Android Library）
 > **消费方**：`:app` 是唯一业务宿主；`:consumer-check` 是公开 API 的传递性编译探针
 > **展示画廊**：子模块 `:freshui:web`（目录 `web/`，Compose Multiplatform / Wasm，独立构建、不进 Android AAR），见 [web/README.md](web/README.md)
-> **基线**：2026-12-14 —— `component/` 下 53 个源文件、53 个 public `@Composable` 声明（含 `Modifier` 扩展）、114 个图标、45 组中英文文案、30 个测试类 / 224 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
+> **基线**：2026-12-16 —— `component/` 下 53 个源文件、53 个 public `@Composable` 声明（含 `Modifier` 扩展）、114 个图标、45 组中英文文案、31 个测试类 / 226 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
 > **规范**：[组件库 API 规范](../docs/组件库API规范.md)是公开 API 的唯一约束；颜色 / 字体 / 间距分别见 [颜色使用规范](../docs/颜色使用规范.md)、[字体使用规范](../docs/字体使用规范.md)、[间距使用规范](../docs/间距使用规范.md)
 
 ---
@@ -42,7 +42,7 @@ freshui/
 │   │   ├── AccentDerivation.kt, ThemeMode.kt # HSL 派生规则 / 外观模式与偏好持久化
 │   │   ├── TextTokens.kt, Type.kt, Fonts.kt # 语义化文字 token 与字体家族
 │   │   ├── Spacing.kt, Shape.kt             # 间距与连续曲率形状
-│   │   ├── LocalGlassStyle.kt               # 「更高级的玻璃材质」开关与门控
+│   │   ├── LocalMaterialMode.kt             # 玻璃 / 磨砂 / 普通三态材质与门控
 │   │   ├── Indication.kt                    # 全局涟漪退场（NoOpIndication）
 │   │   └── StableWindowInsets.kt            # 稳定系统栏让位
 │   ├── effect/                              # Haze 2 磨砂 / 玻璃材质（HazeGlass）与崩溃退让状态机
@@ -52,7 +52,7 @@ freshui/
 ├── src/main/res/values{,-en}/strings.xml    # 库自有文案，45 键中英一一对应
 ├── src/debug/java/com/fangyi/freshui/showcase/
 │   └── FreshShowcase.kt + 5 个 Gallery + ShowcaseScaffold # 6 组 × 深浅 = 12 个 @Preview，不进 release AAR
-├── src/test/java/com/fangyi/freshui/        # 30 个测试类：守卫 + 组件 / 动效行为单测
+├── src/test/java/com/fangyi/freshui/        # 31 个测试类：守卫 + 组件 / 动效行为单测
 └── web/                                     # :freshui:web 子模块：FreshUI 展示画廊网页（Kotlin/Wasm，见 web/README.md）
 ```
 
@@ -175,7 +175,7 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 
 `src/debug/.../showcase/` 是视觉回归基线：`FreshShowcase` 提供基础控件、表单、浮层、弹卡与菜单、卡片、液态玻璃六组预览，每组深浅各一（12 个 `@Preview`）。预览不进 release AAR；`ShowcaseCoverageTest` 保证每个 public `@Composable` 都在预览中出现（行为型 API 有白名单），并反查预览里的库 import 没有野指针。
 
-测试侧共 30 个类 / 224 个 `@Test`，其中 6 类守卫覆盖 token 使用、边界与文档基线：
+测试侧共 31 个类 / 226 个 `@Test`，其中 6 类守卫覆盖 token 使用、边界与文档基线：
 
 | 守卫 | 约束 |
 |---|---|

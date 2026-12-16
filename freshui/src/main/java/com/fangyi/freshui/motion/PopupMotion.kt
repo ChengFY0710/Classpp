@@ -38,8 +38,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import com.fangyi.freshui.effect.HazeGlassOutline
 import com.fangyi.freshui.effect.HazeGlassSurface
-import com.fangyi.freshui.effect.hazeCardStyle
+import com.fangyi.freshui.effect.activeMaterialMode
+import com.fangyi.freshui.effect.hazeFrostedCardStyle
 import com.fangyi.freshui.effect.hazeSources
+import com.fangyi.freshui.theme.MaterialMode
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -392,7 +394,15 @@ fun Modifier.popupMotionScale(
  * 胶囊中心长出」）。恒等变换要求它与宿主缩放图层（[popupMotionScale] 的 origin，
  * 图层坐标 = 卡面 + 四周留白）指向同一个物理点：两边锚点相差一圈 padding 平移。
  *
- * 玻璃材质（[glassStyle] 与 [hazeState] 均非空）：复用 `effect/HazeGlass.kt` 的
+ * 材质按 `activeMaterialMode(hazeState)` 三态解析（[glassStyle] 只在 `Glass` 下使用）：
+ * - `Glass` 且 [glassStyle] 非空：走玻璃分支（下述采样补偿 + 边光）；玻璃缺配方时退化为
+ *   白卡模糊；
+ * - `Frosted`：走白卡模糊分支（现有反向缩放 + 扩采，无折射 / 边光 / 液态），默认
+ *   [hazeFrostedCardStyle]（卡玻璃模糊半径 + `glassTint` 同染色）；
+ * - `Plain`（含 API < 31 / 无采样状态）：不挂任何 Haze 节点，[glassStyle] 与 [hazeState]
+ *   都被忽略，只留不透明白卡。
+ *
+ * 玻璃分支（[glassStyle] 与 [hazeState] 均非空）：复用 `effect/HazeGlass.kt` 的
  * [com.fangyi.freshui.effect.HazeGlassSurface] 作为卡面子层（白底之上、内容之下），
  * 并做**形状跟卡的采样补偿**（[glassMotionCompensation]）：布局尺寸随缩放取
  * 「弹层缩放 × 液态形变缩放」× 卡面 + 逐轴 1/s 反向缩放，两层相乘恒等——采样与真实
@@ -410,8 +420,8 @@ fun Modifier.popupMotionScale(
  *
  * [propagateMinConstraints]：卡被外部 modifier 撑宽时内容至少跟着撑满（Surface 同款
  * 行为），玻璃模式菜单卡依赖它，换壳时不能丢。
- * [blurStyle] 毛玻璃样式（[hazeCardStyle] 组合期构建，tint 读主题），调用方单独覆盖
- * 半径/染色时不影响其他玻璃卡。
+ * [blurStyle] 磨砂卡模糊样式（默认 [hazeFrostedCardStyle]，组合期构建，tint 读主题），
+ * 调用方单独覆盖半径 / 染色时不影响其他卡；只在磨砂（或玻璃缺配方回退）分支使用。
  *
  * 指尖（液态）参数只在玻璃分支生效，且**只挂在 [HazeGlassOutline] 上**——卡面子层的
  * 边光是 `Color.Transparent`，两边都画会叠出两份描边：`lightOrigin` 指尖位置
@@ -431,7 +441,7 @@ fun PopupGlassCard(
     modifier: Modifier = Modifier,
     glassStyle: GlassStyle? = null,
     blurOrigin: (Size) -> TransformOrigin = { TransformOrigin(0f, 0f) },
-    blurStyle: HazeBlurStyle = hazeCardStyle(),
+    blurStyle: HazeBlurStyle = hazeFrostedCardStyle(),
     blurScale: () -> Float = { 1f },
     contentAlpha: () -> Float = { 1f },
     blurProgress: () -> Float = { 1f },
@@ -453,7 +463,12 @@ fun PopupGlassCard(
             }
             .background(MaterialTheme.colorScheme.surface),
     ) {
-        if (hazeState != null && glassStyle == null) {
+        // 有效材质解析：有采样状态时按当前材质（含 API 31+ 门控），否则普通。
+        // 玻璃必须同时有 glassStyle 配方；磨砂（以及玻璃缺配方时的回退）走白卡模糊；
+        // 普通模式不挂任何 Haze 节点，glassStyle 在磨砂 / 普通下被忽略。
+        val material = activeMaterialMode(hazeState)
+        val resolvedGlassStyle = glassStyle?.takeIf { material == MaterialMode.Glass }
+        if (hazeState != null && material != MaterialMode.Plain && resolvedGlassStyle == null) {
             // 白卡毛玻璃（跨 Popup 窗口采样宿主页面 hazeSource）。独立子层 + 反向缩放
             // （理由见上方 KDoc）：锚点由 [blurOrigin] 给出，须与宿主缩放图层指向同一
             // 物理点。生长/果冻回弹都会短暂偏离 1，反向缩放对任意 s 成立，故恒生效。
@@ -484,14 +499,14 @@ fun PopupGlassCard(
                     ),
             )
         }
-        if (hazeState != null && glassStyle != null) {
+        if (hazeState != null && resolvedGlassStyle != null) {
             // 玻璃材质子层（复用 effect/HazeGlass.kt）做形状跟卡的采样补偿：布局尺寸随
             // 缩放取 s × 卡面 + 1/s 反向缩放，两层相乘恒等——采样与真实背景全程 1:1，
             // 子层轮廓又恰好铺满缩放后的卡面（理由见上方 KDoc 玻璃段落）
             HazeGlassSurface(
                 input = hazeSources(hazeState),
                 shape = shape,
-                style = glassStyle,
+                style = resolvedGlassStyle,
                 // 全分辨率采样 + 平台全分辨率模糊链：Balanced 的 0.79x 输入与降采样模糊副本
                 // 在形状跟卡补偿逐帧改几何时采样相位每帧漂移，文字背景会闪（见 HazeGlassSurface）
                 performanceMode = HazePerformanceMode.Quality,

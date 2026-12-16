@@ -106,12 +106,13 @@ import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.LocalStatusBarHeight
+import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.SheetFieldHeight
+import com.fangyi.freshui.theme.currentMaterialMode
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.io.File
@@ -305,8 +306,9 @@ fun AiChatOverlay(
     // 底部玻璃采样：光场节点与消息列注册到同一个 HazeState（OverlaySheet 下发的卡片级
     // 状态），按 z 序合成——光场在下、内容列在上，玻璃后同时透出消息内容与光球颜色。
     // 两者都在消费节点（输入栏 / 胶囊）之外，不会出现读写同一层的反馈环。
-    // 玻璃关闭 / API<31 时光场不挂采样源，输入栏回退现有实心底。
-    val glassEnabled = isGlassStyleEnabled()
+    // 普通材质（API<31 自动按普通）时光场不挂采样源，输入栏回退现有实心底；玻璃与磨砂
+    // 都需要采样，磨砂输入栏同样要透出光场颜色。
+    val materialActive = currentMaterialMode() != MaterialMode.Plain
     val density = LocalDensity.current
     // 键盘可见性：消息列表跟随键盘的触发源（输入栏在钉底槽，不参与内容列的滚动追踪）
     val imeVisible = rememberImeVisible()
@@ -957,7 +959,7 @@ fun AiChatOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(
-                        if (glassEnabled && cardHazeState != null) {
+                        if (materialActive && cardHazeState != null) {
                             Modifier.hazeSource(cardHazeState)
                         } else {
                             Modifier
