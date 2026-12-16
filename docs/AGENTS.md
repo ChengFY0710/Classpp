@@ -43,6 +43,11 @@
   `DstIn` 纵向 alpha 蒙版逐像素衰减，无阶梯）+ 横向「中心亮 × 两端沿圆角隐没」，
   光铺满整条顶边并沿 36dp 圆角散尽），`OverlaySheet` 挂成卡片最后一张子层（顶栏顶段
   不透明，画在下面会被盖掉）。观感调 `SheetTopEdgeLight*` 常量，不得在调用点自绘第二份顶缘光。
+- 底部选择卡的四周边光同样是这套边光的派生：唯一入口 `glassCardEdgeLight`
+  （同文件，复用 `drawGlassEdgeLight` 的全周长定向渐变（左上 80% → 中段 10% → 右下 75%）
+  + 1dp 亮线 + 1.8 倍宽柔光晕，光色随卡面底色向白混合、强度与顶缘光束共用
+  `edgeLightHeadroomAlpha` 加色余量换算，常亮不随玻璃开关），`BottomSelectSheet` 挂成
+  卡片最后一张子层（空内容、不参与命中测试）。不得在调用点自绘其它边光。
 - 玻璃的采样源一律复用本页 / 本浮层已有的 HazeState（同一节点同时喂顶栏磨砂与玻璃，
   只录一次）；`isGlassStyleEnabled`（开关 + API 31+）的门控收在材质层，调用点只判断
   「有没有采样状态」。只录底色型页面（WebView）把底色画进 hazeSource 内侧，见

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.R
 import com.fangyi.freshui.component.rememberImeVisible
+import com.fangyi.freshui.effect.glassCardEdgeLight
 import com.fangyi.freshui.effect.hazeCardStyle
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.icon.FreshIcons
@@ -110,6 +111,10 @@ private val CardBlurRadius: Dp = 20.dp
  * WeekPickerCardShell 的白卡毛玻璃配方：CardBlurRadius + hazeTint 60%），背后的
  * hazeSource 内容透出毛玻璃质感；null = 纯 bottomSheetColor 平底卡。宿主把页面/浮层内容挂
  * hazeSource 后将同一状态传进来。
+ *
+ * 卡片四周另叠一圈常亮的玻璃边光（[glassCardEdgeLight]）：左上主光 + 右下微回亮，
+ * 1dp 亮线 + 柔光晕，光色随卡面底色向白混合、强度按卡面加色余量自适应；挂成卡片最后
+ * 一张子层（空内容、无指针输入，不参与命中测试）。
  *
  * 顶栏两颗胶囊在「更高级的玻璃材质」开关开启时（API 31+）改玻璃底 + Q弹按压
  * （[SheetPillButton] 内置）；开关关闭维持原实心底。
@@ -391,6 +396,17 @@ fun BottomSelectSheet(
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
+                    // 卡片四周边光：玻璃边光的全周长定向版（左上主光 + 右下微回亮），
+                    // 与 OverlaySheet 顶缘光束同口径的加色余量自适应、常亮；必须是卡片
+                    // 最后一张子层，空内容、无指针输入，不挡顶栏按钮与内容手势
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .glassCardEdgeLight(
+                                shape = BottomSelectSheetShape,
+                                background = MaterialTheme.freshColors.bottomSheetColor,
+                            ),
+                    )
                 }
             }
         }

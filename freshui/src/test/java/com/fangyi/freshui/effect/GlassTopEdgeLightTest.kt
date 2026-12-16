@@ -1,5 +1,6 @@
 package com.fangyi.freshui.effect
 
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -147,5 +148,24 @@ class GlassTopEdgeLightTest {
         drops.zipWithNext { left, right ->
             assertTrue("剖面出现折线（阶梯残留）：$left → $right", kotlin.math.abs(right - left) <= 0.01f)
         }
+    }
+
+    // ——— 加色余量换算（顶缘光束与卡片四周边光共用） ———
+
+    @Test
+    fun headroomAlphaAdaptsToCardFace() {
+        // 浅色卡面（近白）余量极小：压到下限 0.08
+        val lightFace = edgeLightHeadroomAlpha(Color(0xFFF2F4F6), 0.70f)
+        assertEquals(0.70f * 0.08f, lightFace, 1e-4f)
+        // 深色卡面几乎全余量：放到上限 0.85
+        val darkFace = edgeLightHeadroomAlpha(Color(0xFF0B0C0F), 0.70f)
+        assertEquals(0.70f * 0.85f, darkFace, 1e-4f)
+        // 中间灰卡面按余量线性放大（不触上下限）：约 0.70 × (0.498 × 1.6) ≈ 0.558
+        val midFace = edgeLightHeadroomAlpha(Color(128, 128, 128), 0.70f)
+        assertEquals(0.558f, midFace, 1e-3f)
+        assertTrue("中间灰应在深浅之间：$lightFace / $midFace / $darkFace",
+            midFace > lightFace && midFace < darkFace)
+        // lightAlpha <= 0 不画
+        assertEquals(0f, edgeLightHeadroomAlpha(Color.Black, 0f), 1e-6f)
     }
 }

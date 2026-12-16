@@ -452,7 +452,7 @@ fun Modifier.glassSurface(
  * 叠回卡面。早先的五层等浓度描边只在层内平涂、层间断崖跳变，浅深卡面上都会读出
  * 一圈一圈的阶梯状白底；连续蒙版从根上消除了层间硬边。
  *
- * 浓度按卡面的**加色余量**定（见 [sheetTopEdgeLightAlpha]）：加色最多把像素推到纯白，
+ * 浓度按卡面的**加色余量**定（见 [edgeLightHeadroomAlpha]）：加色最多把像素推到纯白，
  * 浅色卡面（`colorScheme.background` 已接近白）只剩几个百分点的余量、深色卡面几乎全余量，
  * 所以同一套配方浅色下是一条细亮边、深色下才读得出柔和光晕——与玻璃边光的深浅表现同源。
  *
@@ -475,7 +475,7 @@ internal fun Modifier.glassTopEdgeLight(
     intensity: Float = 1f,
 ): Modifier {
     val background = MaterialTheme.colorScheme.background
-    val peak = sheetTopEdgeLightAlpha(
+    val peak = edgeLightHeadroomAlpha(
         background = background,
         lightAlpha = color.alpha * intensity.coerceIn(0f, 1f),
     )
@@ -513,6 +513,59 @@ internal fun Modifier.glassTopEdgeLight(
                 blendMode = BlendMode.DstIn,
             )
             canvas.restore()
+        }
+    }
+}
+
+/**
+ * 卡片四周的玻璃边光：把玻璃自绘边光 [drawGlassEdgeLight] 的全周长定向版搬到不透明
+ * 圆角卡面上——[com.fangyi.freshui.component.BottomSelectSheet] 是它唯一的宿主。
+ *
+ * 与玻璃面内边光同源：`BlendMode.Plus` 加色、光色由卡面底色向白混合
+ * （[defaultGlassEdgeLightColor]：浅色白 / 深色灰）、固定左上→右下定向渐变
+ * （近端 80% / 中段 10% / 远端 75%，隐没线穿过右上、左下圆角）、1dp 亮线 + 1.8 倍宽
+ * 柔光晕，沿整圈卡缘铺开。几何、渐变与双遍描边完全复用 [glassEdgeLightPaths] /
+ * [drawGlassEdgeLight]（`lightOrigin = null` 走固定左上轴），不另起第二套边光绘制。
+ *
+ * 唯一差别是强度口径：玻璃面的染纱自带底色、浓度恒取 [HazeGlassEdgeLightIntensity]，
+ * 而不透明卡面（尤其浅色白卡）只有很少的加色余量。这里与顶缘光束 [glassTopEdgeLight]
+ * 共用同一套余量换算（[edgeLightHeadroomAlpha]）：浅色卡面压到下限、深色卡面放到上限——
+ * 浅色下是一条克制的细亮边、深色下读出柔光晕。
+ *
+ * [background] 是卡面底色，只用于加色余量与默认光色换算（不参与绘制）；[color] 默认由
+ * [background] 向白混合取色（浅色白边 / 深色灰边）；[intensity] 是总浓度系数（1 = 令牌
+ * 原样，0 = 不画、连路径都不建）。宿主把它挂成卡片**最后**一层铺满卡片
+ * （`matchParentSize`），空内容、无指针输入，不参与命中测试。
+ */
+@Composable
+internal fun Modifier.glassCardEdgeLight(
+    shape: Shape,
+    background: Color = MaterialTheme.colorScheme.background,
+    color: Color = defaultGlassEdgeLightColor(background),
+    intensity: Float = 1f,
+): Modifier {
+    val peak = edgeLightHeadroomAlpha(
+        background = background,
+        lightAlpha = color.alpha * intensity.coerceIn(0f, 1f),
+    )
+    if (peak <= 0f) return this
+    val light = color.copy(alpha = peak)
+    return drawWithCache {
+        val paths = glassEdgeLightPaths(
+            shape = shape,
+            size = size,
+            layoutDirection = layoutDirection,
+            density = this,
+            withEdgeLight = true,
+        )
+        onDrawBehind {
+            drawGlassEdgeLight(
+                paths = paths,
+                lightColor = light,
+                lightOrigin = null,
+                directedWeight = 0f,
+                cardSize = size,
+            )
         }
     }
 }
@@ -575,12 +628,13 @@ private const val SheetTopEdgeLightPeakMin = 0.08f
 private const val SheetTopEdgeLightPeakMax = 0.85f
 
 /**
- * 顶缘光束的峰值浓度：加色（`BlendMode.Plus`）最多把像素推到纯白，能加多少取决于卡面
- * 还剩多少余量——浅色 `background` 已经接近白（余量只有几个百分点），深色几乎全余量。
- * 所以按 [sRGBLuminance] 求余量再换算浓度：同一个配方在浅色下是细亮边、深色下是柔光晕，
+ * 加色余量 → 浓度系数（顶缘光束 [glassTopEdgeLight] 与卡片四周边光 [glassCardEdgeLight]
+ * 共用）：加色（`BlendMode.Plus`）最多把像素推到纯白，能加多少取决于卡面还剩多少余量——
+ * 浅色 `background` 已经接近白（余量只有几个百分点），深色几乎全余量。所以按
+ * [sRGBLuminance] 求余量再换算浓度：同一套配方在浅色下是细亮边、深色下是柔光晕，
  * 不必为深浅各写一套（与 `isDarkTheme` 手动挑色不同，这里算的是物理上的可加空间）。
  */
-private fun sheetTopEdgeLightAlpha(background: Color, lightAlpha: Float): Float {
+internal fun edgeLightHeadroomAlpha(background: Color, lightAlpha: Float): Float {
     if (lightAlpha <= 0f) return 0f
     val headroom = (1f - background.sRGBLuminance()).coerceIn(0f, 1f)
     val gain = (headroom * SheetTopEdgeLightHeadroomGain)
