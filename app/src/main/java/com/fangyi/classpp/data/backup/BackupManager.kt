@@ -30,6 +30,7 @@ import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore
 import com.fangyi.classpp.ui.schedule.scheduleBackgroundModeFromStorage
+import com.fangyi.classpp.ui.schedule.scheduleTopBarBlurStyleFromStorage
 import com.fangyi.classpp.ui.settings.SavedAccentColor
 import com.fangyi.classpp.ui.settings.SavedAccentColorsPreferences
 import java.io.File
@@ -159,6 +160,7 @@ class BackupManager(private val context: Context) {
             image = scheduleImageName,
             brightness = scheduleBackground.brightness,
             blur = scheduleBackground.blur,
+            topBarBlurStyle = scheduleBackground.topBarBlurStyle.name,
         )
         // 已保存自定义主题色：名称 + 不透明 ARGB（无符号 32 位，便于包内直读）
         val savedAccentColors = SavedAccentColorsPreferences.load(context)
@@ -379,6 +381,9 @@ class BackupManager(private val context: Context) {
                         blur = scheduleBackground.blur.coerceIn(
                             0f,
                             ScheduleBackgroundSettings.BlurMax,
+                        ),
+                        topBarBlurStyle = scheduleTopBarBlurStyleFromStorage(
+                            scheduleBackground.topBarBlurStyle,
                         ),
                     ),
                 )

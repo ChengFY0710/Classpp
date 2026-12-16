@@ -545,6 +545,10 @@ fun ScheduleScreen(
     val backgroundBlur = remember(scheduleBackground) {
         derivedStateOf { scheduleBackground.value.blur }
     }
+    // 顶栏展开态模糊样式（离散切换）：派生 State 收窄订阅，亮度/模糊滑条拖动不牵动本页
+    val backgroundTopBarBlurStyle by remember(scheduleBackground) {
+        derivedStateOf { scheduleBackground.value.topBarBlurStyle }
+    }
     val backgroundImageVisible = backgroundMode != ScheduleBackgroundMode.None
     // 预模糊位图：IO 线程烘焙背景档/卡片档纹理，模糊度去抖（见 ScheduleBackgroundBlur.kt）。
     // 不再有全屏 RenderEffect 与逐卡 Haze 模糊，绘制期只贴图。[blurredBackground] 是
@@ -1300,8 +1304,10 @@ fun ScheduleScreen(
                             termStartWeekdayIndex = termStartWeekdayIndex,
                             termEndWeekdayIndex = termEndWeekdayIndex,
                             style = cardStyle.value,
-                            // 背景图在场：顶栏常驻磨砂、周数胶囊常驻收起态材质（玻璃/白底）
+                            // 背景图在场：顶栏常驻磨砂、周数胶囊常驻收起态材质（玻璃/白底），
+                            // 展开态模糊样式由课表外观设置决定（渐变 / 均匀）
                             overImage = backgroundImageVisible,
+                            topBarBlurStyle = backgroundTopBarBlurStyle,
                             modifier = Modifier.onGloballyPositioned { coords ->
                                 headerHeight = with(density) { coords.size.height.toFloat().toDp() }
                             },

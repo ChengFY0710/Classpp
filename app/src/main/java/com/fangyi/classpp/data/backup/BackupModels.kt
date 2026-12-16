@@ -69,7 +69,8 @@ data class BackupDayImages(
  * 相互独立：应用内切到「无背景 / 跟随台历图片」后自定义图副本仍保留（供切回时复用），
  * 备份同样保留，恢复后行为一致。
  *
- * [dim] / [blur] / [brightness] 是背景调节的增量字段，不升 [BACKUP_FORMAT_VERSION]：
+ * [dim] / [blur] / [brightness] / [topBarBlurStyle] 是背景调节的增量字段，
+ * 不升 [BACKUP_FORMAT_VERSION]：
  * 旧备份缺该字段按默认读——导出时那版应用还没有对应能力，恢复后重现当时的原图观感；
  * 旧版本应用读新备份靠 `ignoreUnknownKeys` 忽略本字段。
  *
@@ -87,6 +88,8 @@ data class BackupScheduleBackground(
     val blur: Float = 0f,
     /** 背景亮度（-0.6–0.6，负数压暗、正数提亮）；缺省（旧备份）回退 -[dim] */
     val brightness: Float? = null,
+    /** 顶栏展开态模糊样式（Gradient / Uniform）；缺省或未知回退 Gradient */
+    val topBarBlurStyle: String? = null,
 )
 
 /** 有效背景亮度：新字段优先，旧备份按「压暗 d = 亮度 -d」迁移，两者都缺为 0（原图） */

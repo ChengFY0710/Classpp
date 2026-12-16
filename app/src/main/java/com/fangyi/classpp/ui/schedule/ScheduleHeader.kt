@@ -383,7 +383,9 @@ internal fun collapsedPillX(
  * [hazeState] 为 null 时同样保持不透明背景。
  *
  * [overImage]（课表页有背景图）：顶栏整体压在照片上，磨砂改为**常驻**——
- * 展开态与收起态同为「顶部最强、向下渐弱」的渐变磨砂，不再叠白/黑纱，
+ * 展开态按 [topBarBlurStyle] 取「顶部最强、向下渐弱」的渐变磨砂
+ * （[ScheduleTopBarBlurStyle.Gradient]）或整块均匀模糊（[ScheduleTopBarBlurStyle.Uniform]，
+ * 随折叠进度过渡回收起态的渐变），收起态恒为渐变磨砂，不再叠白/黑纱，
  * 改按 [TopBarBrightnessOverImage] 对采样背景做乘性亮度（浅色提亮 +15%、
  * 深色压暗 −15%，保留照片色彩对比、不发灰）；同时周数胶囊从第一帧就是收起态材质
  * （玻璃开关开着用玻璃，否则恒为 surface 白底 + 投影），不再有展开态的扁平灰底。
@@ -434,9 +436,11 @@ fun ScheduleHeader(
     // [LocalPageOverlayTransform] 注入的外层状态，用于视差期间顶栏冻结
     overlayTransitionState: PageOverlayTransitionState? = null,
     style: ScheduleCardStyle = ScheduleCardStyle.SimplePremium,
-    // 课表页背景图在场：顶栏常驻渐变磨砂（展开态与收起态同款，顶部最强向下渐隐），
-    // 周数胶囊常驻收起态材质（玻璃 / 白底 + 投影），见 [WeekPill]
+    // 课表页背景图在场：顶栏常驻磨砂，周数胶囊常驻收起态材质（玻璃 / 白底 + 投影），
+    // 见 [WeekPill]
     overImage: Boolean = false,
+    // 背景图在场时顶栏展开态的模糊样式（渐变 / 均匀）；收起态恒为渐变，无背景图不生效
+    topBarBlurStyle: ScheduleTopBarBlurStyle = ScheduleTopBarBlurStyle.Gradient,
 ) {
     val fraction = collapseFraction.coerceIn(0f, 1f)
     val iconAlpha = 1f - fraction
@@ -450,10 +454,22 @@ fun ScheduleHeader(
         derivedStateOf { overImage || progress() > 0f }
     }
     // 磨砂透明度：无背景图沿用「随滚动渐入」；有背景图时顶栏常驻磨砂，恒为满透明度。
-    // 渐变底部强度两种模式恒取默认 0（上实下虚），展开态与收起态同为渐变磨砂。
     // remember 住的派生 State，Style 只按身份比较、逐帧变化不重建
     val hazeAlpha = remember(blurProgress, overImage) {
         derivedStateOf { if (overImage) 1f else progress() }
+    }
+    // 渐变底部强度：背景图 + 均匀模糊样式时展开态整块满强度（1），随折叠进度淡回
+    // 收起态的渐变磨砂（0）；渐变样式 / 无背景图恒取默认 0（上实下虚）
+    val hazeEndIntensity: State<Float>? = remember(
+        blurProgress,
+        overImage,
+        topBarBlurStyle,
+    ) {
+        if (overImage && topBarBlurStyle == ScheduleTopBarBlurStyle.Uniform) {
+            derivedStateOf { 1f - progress() }
+        } else {
+            null
+        }
     }
     // 兜底色两端：展开端（进度 0）与页面底（进度 1）。简约高级 surface → background；
     // 明快清新页面底与顶栏带互换，展开端 background → 滚动端 surface。
@@ -749,6 +765,7 @@ fun ScheduleHeader(
                         style = hazeTopBarStyle(
                             radius = 25.dp,
                             opacity = hazeAlpha,
+                            endIntensity = hazeEndIntensity,
                             brightness = if (overImage) overImageBrightness else 0f,
                         ),
                         // 被采样源是滚动的课表列：Quality 关降采样等于每帧全分辨率多趟重采样，

@@ -662,6 +662,10 @@
     <string name="schedule_color_mode_follow_wallpaper">跟随壁纸</string>
     <string name="schedule_color_mode_light">浅色</string>
     <string name="schedule_color_mode_dark">深色</string>
+    <string name="schedule_topbar_blur_style">顶栏模糊</string>
+    <string name="schedule_topbar_blur_style_desc">顶栏展开时的模糊样式，收起时固定为渐变模糊</string>
+    <string name="schedule_topbar_blur_gradient">渐变模糊</string>
+    <string name="schedule_topbar_blur_uniform">均匀模糊</string>
     <string name="schedule_background_blur">背景模糊</string>
     <string name="schedule_background_blur_desc">模糊背景图，柔化照片细节</string>
     <string name="schedule_background_blur_value">%1$d%%</string>

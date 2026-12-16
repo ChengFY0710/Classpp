@@ -78,6 +78,7 @@ import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundStore
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.ScheduleColorMode
+import com.fangyi.classpp.ui.schedule.ScheduleTopBarBlurStyle
 import com.fangyi.classpp.ui.schedule.cardHeightBounds
 import com.fangyi.classpp.ui.schedule.referenceDurationMinutes
 import com.fangyi.classpp.ui.schedule.toUiSlots
@@ -764,8 +765,9 @@ private fun GeneralSection(
  * 背景图卡片（[scheduleBackground]）在背景生效后追加「课表颜色模式」选择行
  * （[scheduleColorMode] / [onScheduleColorModeChange]）：跟随壁纸/浅色/深色，
  * 决定课表页与课表页选中时底部导航栏的深浅覆盖（见
- * [com.fangyi.classpp.ui.schedule.ScheduleColorMode]），以及「背景模糊」「背景亮度」
- * 两条滑条行：模糊度 0–100%、默认 10%（API 31+ 才显示，见
+ * [com.fangyi.classpp.ui.schedule.ScheduleColorMode]）、「顶栏模糊」选择行（展开态
+ * 渐变 / 均匀两选一，仅 API 31+ 显示，见 [ScheduleTopBarBlurStyle]），以及
+ * 「背景模糊」「背景亮度」两条滑条行：模糊度 0–100%、默认 10%（API 31+ 才显示，见
  * [ScheduleBackgroundSettings.blur]），亮度 -60%–+60%、默认 -20%
  * （负数压暗、正数提亮，见 [ScheduleBackgroundSettings.brightness]），拖动即时生效。
  */
@@ -934,8 +936,9 @@ internal fun ScheduleSection(
  * 「课表背景图」卡片（叶子读值，独立组件只为收窄重组范围）：
  * 选择「自定义图片」时已有副本直接切回、没有则拉起系统相册（导入成功才落为自定义）；
  * 自定义模式下多一行「更换 / 从相册选择」；背景生效后（任一模式非「无背景」）追加
- * 「课表颜色模式」选择行与「背景模糊 / 背景亮度」滑条行——颜色模式跟随壁纸时按壁纸
- * 明暗自动适配课表页深浅，选中即交回并落盘；两条滑条连续拖动只更新背景层绘制。
+ * 「课表颜色模式」选择行、「顶栏模糊」选择行（展开态渐变 / 均匀，收起态恒为渐变）
+ * 与「背景模糊 / 背景亮度」滑条行——颜色模式跟随壁纸时按壁纸明暗自动适配课表页
+ * 深浅，选中即交回并落盘；两条滑条连续拖动只更新背景层绘制。
  */
 @Composable
 private fun ScheduleBackgroundCard(
@@ -1042,6 +1045,32 @@ private fun ScheduleBackgroundCard(
                 // 背景模糊滑条：0–100%（默认 10%），满值映射 30dp 模糊半径，
                 // 拖动即时生效；值同样在背景层绘制期读取，拖动不重组课表页
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    // 顶栏模糊样式：仅控制展开态（渐变 / 均匀），收起态固定渐变；
+                    // 与背景模糊同属 Haze / RenderEffect 能力，API 31+ 才显示
+                    add(
+                        SettingsCardItem.Select(
+                            label = stringResource(R.string.schedule_topbar_blur_style),
+                            description = stringResource(
+                                R.string.schedule_topbar_blur_style_desc,
+                            ),
+                            value = stringResource(backgroundOnCard.topBarBlurStyle.labelRes),
+                            items = ScheduleTopBarBlurStyle.entries.map { style ->
+                                style.labelRes to stringResource(style.labelRes)
+                            },
+                            selectedId = backgroundOnCard.topBarBlurStyle.labelRes,
+                            onPick = { labelRes ->
+                                ScheduleTopBarBlurStyle.entries
+                                    .firstOrNull { it.labelRes == labelRes }
+                                    ?.let { style ->
+                                        onScheduleBackgroundChange(
+                                            scheduleBackground.value.copy(
+                                                topBarBlurStyle = style,
+                                            ),
+                                        )
+                                    }
+                            },
+                        ),
+                    )
                     add(
                         SettingsCardItem.Slider(
                             label = stringResource(R.string.schedule_background_blur),

@@ -55,8 +55,17 @@ enum class ScheduleBackgroundMode(@StringRes val labelRes: Int) {
 }
 
 /**
+ * 课表页顶栏展开态的模糊样式（仅背景图在场时生效）：渐变模糊顶部最强、向下渐隐；
+ * 均匀模糊整块满强度，随折叠进度过渡回收起态的渐变模糊。
+ */
+enum class ScheduleTopBarBlurStyle(@StringRes val labelRes: Int) {
+    Gradient(R.string.schedule_topbar_blur_gradient),
+    Uniform(R.string.schedule_topbar_blur_uniform),
+}
+
+/**
  * 课表背景设置快照：模式 + 自定义图片文件名（仅 [ScheduleBackgroundMode.Custom] 使用）
- * + 亮度 [brightness] + 模糊度 [blur]。
+ * + 亮度 [brightness] + 模糊度 [blur] + 顶栏展开态模糊样式 [topBarBlurStyle]。
  */
 data class ScheduleBackgroundSettings(
     val mode: ScheduleBackgroundMode = ScheduleBackgroundMode.None,
@@ -65,6 +74,8 @@ data class ScheduleBackgroundSettings(
     val brightness: Float = BrightnessDefault,
     /** 模糊度比例（0–[BlurMax]，默认 [BlurDefault] = 不模糊）：满值映射 [BlurRadiusDp] dp */
     val blur: Float = BlurDefault,
+    /** 顶栏展开态模糊样式（有背景图时生效，收起态恒为渐变模糊） */
+    val topBarBlurStyle: ScheduleTopBarBlurStyle = ScheduleTopBarBlurStyle.Gradient,
 ) {
     companion object {
         /** 亮度默认值：与原「压暗 20%」观感一致，可手动调到 0 或正值提亮 */
@@ -98,6 +109,7 @@ object ScheduleBackgroundStore {
     /** 旧版「压暗浓度」键：仅作迁移读取，新写入只落 [KEY_BRIGHTNESS] */
     private const val KEY_LEGACY_DIM = "schedule_background_dim"
     private const val KEY_BLUR = "schedule_background_blur"
+    private const val KEY_TOPBAR_BLUR_STYLE = "schedule_background_topbar_blur_style"
     private const val DIR_NAME = "schedule_background_images"
 
     fun imageDir(context: Context): File = File(context.filesDir, DIR_NAME)
@@ -127,6 +139,9 @@ object ScheduleBackgroundStore {
             ),
             blur = prefs.getFloat(KEY_BLUR, ScheduleBackgroundSettings.BlurDefault)
                 .coerceIn(0f, ScheduleBackgroundSettings.BlurMax),
+            topBarBlurStyle = scheduleTopBarBlurStyleFromStorage(
+                prefs.getString(KEY_TOPBAR_BLUR_STYLE, null),
+            ),
         )
     }
 
@@ -137,6 +152,7 @@ object ScheduleBackgroundStore {
             .putString(KEY_IMAGE, settings.image)
             .putFloat(KEY_BRIGHTNESS, settings.brightness)
             .putFloat(KEY_BLUR, settings.blur)
+            .putString(KEY_TOPBAR_BLUR_STYLE, settings.topBarBlurStyle.name)
             .apply()
     }
 
@@ -163,6 +179,11 @@ object ScheduleBackgroundStore {
 /** 存储名 → 枚举（load 与单测共用的纯映射；null/未知回退 [ScheduleBackgroundMode.None]） */
 internal fun scheduleBackgroundModeFromStorage(name: String?): ScheduleBackgroundMode =
     ScheduleBackgroundMode.entries.firstOrNull { it.name == name } ?: ScheduleBackgroundMode.None
+
+/** 存储名 → 顶栏模糊样式（load / 备份恢复与单测共用的纯映射；null/未知回退 Gradient） */
+internal fun scheduleTopBarBlurStyleFromStorage(name: String?): ScheduleTopBarBlurStyle =
+    ScheduleTopBarBlurStyle.entries.firstOrNull { it.name == name }
+        ?: ScheduleTopBarBlurStyle.Gradient
 
 /**
  * 日程页图库快照（宿主把启动协程预读的 DayInitialData 投影成这四项）：课表页「跟随

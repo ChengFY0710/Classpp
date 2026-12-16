@@ -124,6 +124,7 @@ class BackupArchiveTest {
                     image = scheduleImageNames.firstOrNull(),
                     brightness = -0.35f,
                     blur = 0.6f,
+                    topBarBlurStyle = "Uniform",
                 ),
             ),
             savedAccentColorsJson = ScheduleJson.encodeStorage(
@@ -189,6 +190,7 @@ class BackupArchiveTest {
         assertEquals("bg.jpg", scheduleBackground.image)
         assertEquals(-0.35f, scheduleBackground.effectiveBrightness(), 0f)
         assertEquals(0.6f, scheduleBackground.blur, 0f)
+        assertEquals("Uniform", scheduleBackground.topBarBlurStyle)
 
         val savedAccentColors = ScheduleJson.decodeStorage<BackupSavedAccentColors>(
             File(target, BackupArchive.ENTRY_SAVED_ACCENT_COLORS).readText(),

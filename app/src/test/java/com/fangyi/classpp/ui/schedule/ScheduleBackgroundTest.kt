@@ -111,6 +111,27 @@ class ScheduleBackgroundTest {
     }
 
     @Test
+    fun `topBarBlurStyleDefaultsToGradientAndRoundTrips`() {
+        assertEquals(
+            ScheduleTopBarBlurStyle.Gradient,
+            ScheduleBackgroundSettings().topBarBlurStyle,
+        )
+        assertEquals(
+            ScheduleTopBarBlurStyle.Gradient,
+            scheduleTopBarBlurStyleFromStorage(null),
+        )
+        assertEquals(
+            ScheduleTopBarBlurStyle.Gradient,
+            scheduleTopBarBlurStyleFromStorage("Unknown"),
+        )
+        ScheduleTopBarBlurStyle.entries.forEach { style ->
+            assertEquals(style, scheduleTopBarBlurStyleFromStorage(style.name))
+        }
+        val labelResIds = ScheduleTopBarBlurStyle.entries.map { it.labelRes }
+        assertEquals(labelResIds.size, labelResIds.distinct().size)
+    }
+
+    @Test
     fun `randomPickStaysNullWhenRandomDisabledOrGalleryEmpty`() {
         assertNull(pickRandomDayImage(listOf("a.jpg"), randomEnabled = false, epochDay = 20_000))
         assertNull(pickRandomDayImage(emptyList(), randomEnabled = true, epochDay = 20_000))
