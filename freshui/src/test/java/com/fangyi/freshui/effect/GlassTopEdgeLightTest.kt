@@ -5,8 +5,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 浮层顶缘光束的横向剖面 [sheetTopEdgeLightFalloff] 的守卫：
+ * 浮层顶缘光束剖面的守卫：
  *
+ * 横向 [sheetTopEdgeLightFalloff]：
  * - **两端必须是 0**：圆角处的横向位置随弧线下降而变小，浓度在这里归零，裁剪高度上那
  *   一截才不会是「亮线被切断」，圆角外也不会多出一条竖线；
  * - **平直顶边保持高浓度**：隐没段以内浓度贴住上限——2026-12-13 调宽的核心诉求
@@ -14,6 +15,11 @@ import org.junit.Test
  * - **圆角中段仍看得见**：段宽取顶角半径 2/3，弧走到一半还有三四成，读得出「沿圆角散下去」；
  * - **中心最亮且明显高于圆角起点**：剖面仍是「一束光」，不是一条等亮的边；
  * - **左右对称、无硬折线**：两端与中心导数都归零，加色叠在卡面上不会读出折线（Mach band）。
+ *
+ * 纵向 [sheetTopEdgeLightVerticalFalloff]：
+ * - **卡缘峰值 1、28dp 归零**，越界输入被钳住；
+ * - **与旧五层累计档位基本一致**（1 / 3 / 7 / 15dp 处 ≈ 0.50 / 0.24 / 0.10 / 0.03）；
+ * - **单调递减、逐段连续**：相邻采样点的变化没有断崖，不再出现层间硬跳的阶梯。
  */
 class GlassTopEdgeLightTest {
 
@@ -99,5 +105,47 @@ class GlassTopEdgeLightTest {
         assertTrue("段窄时同一位置更亮：$narrow vs $wide", narrow > wide)
         // 段窄到 1/4 时，隐没段终点以外几乎没有光（= 圆角只亮开头一小段）
         assertTrue(falloff(fade / 4f, fade / 4f) < 0.55f)
+    }
+
+    // ——— 纵向剖面 ———
+
+    private val maxDepth = 28f
+
+    private fun vertical(depth: Float) = sheetTopEdgeLightVerticalFalloff(depth, maxDepth)
+
+    @Test
+    fun verticalPeakAtEdgeAndZeroAtMaxDepth() {
+        assertEquals(1f, vertical(0f), 1e-5f)
+        assertEquals(0f, vertical(maxDepth), 1e-5f)
+        // 越界输入被钳住，调用点不必自己防
+        assertEquals(1f, vertical(-4f), 1e-5f)
+        assertEquals(0f, vertical(99f), 1e-5f)
+        assertEquals(0f, sheetTopEdgeLightVerticalFalloff(1f, 0f), 1e-5f)
+    }
+
+    /** 与旧五层描边的累计档位基本一致：连亮线手感与软晕宽度都保留，只去掉层间硬跳。 */
+    @Test
+    fun verticalMatchesLegacyCumulativeBands() {
+        assertEquals("1dp 处应约为旧 0.5 档", 0.50f, vertical(1f), 0.02f)
+        assertEquals("3dp 处应约为旧 0.24 档", 0.24f, vertical(3f), 0.02f)
+        assertEquals("7dp 处应约为旧 0.10 档", 0.10f, vertical(7f), 0.02f)
+        assertEquals("15dp 处应约为旧 0.035 档", 0.035f, vertical(15f), 0.015f)
+    }
+
+    /**
+     * 单调递减且无断崖：以 0.05dp 为步长采样，相邻变化不超过卡缘最大斜率（1 / dp），
+     * 相邻变化之差（二阶差分）同样平稳——旧五层描边在 1dp 处一档就跳 0.5，这里不再是阶梯。
+     */
+    @Test
+    fun verticalDecaysMonotonicallyWithoutCliffs() {
+        val samples = (0..560).map { index -> vertical(index * 0.05f) }
+        val drops = samples.zipWithNext { near, far ->
+            assertTrue("应向卡内单调衰减：$near → $far", far <= near + 1e-6f)
+            assertTrue("相邻采样跳变过大：$near → $far", near - far <= 0.05f)
+            near - far
+        }
+        drops.zipWithNext { left, right ->
+            assertTrue("剖面出现折线（阶梯残留）：$left → $right", kotlin.math.abs(right - left) <= 0.01f)
+        }
     }
 }
