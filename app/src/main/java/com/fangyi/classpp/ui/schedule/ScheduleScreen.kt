@@ -1589,6 +1589,8 @@ fun ScheduleScreen(
                 // 回调（协程）里不是组合上下文，字符串在组合期解析（同待办页浮层约定）
                 val stepDeletedMessage = stringResource(R.string.toast_todo_step_deleted)
                 val todoArchivedMessage = stringResource(R.string.toast_todo_archived)
+                val todoPinnedMessage = stringResource(R.string.toast_todo_pinned)
+                val todoUnpinnedMessage = stringResource(R.string.toast_todo_unpinned)
                 val attachmentDeletedMessage = stringResource(R.string.toast_todo_attachment_deleted)
                 val attachmentOpenFailedMessage =
                     stringResource(R.string.toast_todo_attachment_open_failed)
@@ -1691,6 +1693,17 @@ fun ScheduleScreen(
                                 scope.launch {
                                     if (todoRepo.setOccurrenceCompleted(todo.id, date, completed) is TodoOpResult.Err) {
                                         AppToasts.show(context, todoSaveFailedMessage)
+                                    }
+                                }
+                            },
+                            // 置顶开关（详情菜单项）：落库后待办卡移入/移出「已置顶」组，
+                            // 本浮层菜单文案随仓库回流自动切换；成功 Toast 同步反馈
+                            onPinToggle = { pinned ->
+                                scope.launch {
+                                    when (todoRepo.setPinned(todo.id, pinned)) {
+                                        TodoOpResult.Ok ->
+                                            AppToasts.show(context, if (pinned) todoPinnedMessage else todoUnpinnedMessage)
+                                        is TodoOpResult.Err -> AppToasts.show(context, todoSaveFailedMessage)
                                     }
                                 }
                             },

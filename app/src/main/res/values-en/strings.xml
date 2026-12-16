@@ -840,6 +840,8 @@
     <!-- Todo details sheet: title-row more menu -->
     <string name="todo_menu_add_to_calendar">Add to calendar</string>
     <string name="todo_menu_add_to_alarm">Add to alarm</string>
+    <string name="todo_menu_pin">Pin</string>
+    <string name="todo_menu_unpin">Unpin</string>
     <string name="todo_menu_countdown_start">Start countdown</string>
     <string name="todo_menu_countdown_stop">Stop countdown</string>
     <string name="todo_menu_archive">Archive</string>

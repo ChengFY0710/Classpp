@@ -1782,6 +1782,17 @@ fun TodoScreen(
                         if (result is TodoOpResult.Err) AppToasts.show(context, saveFailedMessage)
                     }
                 },
+                // 置顶开关（详情菜单项）：落库后列表卡移入/移出「已置顶」组，本浮层
+                // 菜单文案随仓库回流自动切换；成功 Toast 同步反馈
+                onPinToggle = { pinned ->
+                    scope.launch {
+                        when (repository.setPinned(detail.id, pinned)) {
+                            TodoOpResult.Ok ->
+                                AppToasts.show(context, if (pinned) todoPinnedMessage else todoUnpinnedMessage)
+                            is TodoOpResult.Err -> AppToasts.show(context, groupSaveFailedMessage)
+                        }
+                    }
+                },
                 // 倒计时开关：落库后列表卡左区显示剩余天数（详情菜单文案随仓库回流自动切换）；
                 // 收集箱视图打开时整项置灰（该视图的卡不渲染倒计时，见 detailCountdownAvailable）
                 countdownAvailable = detailCountdownAvailable,

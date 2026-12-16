@@ -161,6 +161,9 @@ internal fun TodoDetailSheet(
     // 完成情况浮层里点绿/红球切换某一期的完成状态（true = 补完成、false = 取消完成）；
     // 由宿主落库（repository.setOccurrenceCompleted），失败 Toast
     onOccurrenceCompletedChange: (date: IsoDate, completed: Boolean) -> Unit,
+    // 开关置顶（true = 置顶、false = 取消置顶）；落库后列表卡移入/移出「已置顶」组、
+    // 本层菜单文案随传入的 todo 自动回流，失败 Toast 由宿主提示
+    onPinToggle: (Boolean) -> Unit,
     // 开关列表卡倒计时（true = 开启）；落库后本层菜单文案随传入的 todo 自动回流
     onCountdownToggle: (Boolean) -> Unit,
     // 归档本待办（移入「已归档」特殊分组页，归档后本浮层由宿主反查落空自动收起）；
@@ -299,6 +302,8 @@ internal fun TodoDetailSheet(
                             alarmEnabled = !todo.completed &&
                                 AlarmClockPlanner.minuteOf(todo) != null,
                             onAddToAlarm = onAddToAlarm,
+                            pinned = todo.pinned,
+                            onPinToggle = onPinToggle,
                             // 无截止日期、已标记完成或当前视图不显示倒计时（收集箱）：倒计时
                             // 项置灰不可点（无截止时仓库不变式也保证开关必为 false；完成后仅
                             // 禁用入口，开关值原样保留，取消完成即恢复可点）
@@ -586,7 +591,9 @@ internal fun TodoDetailSheet(
  * 可时点按交 [onAddToCalendar] 由宿主写入系统日历，流程见 CalendarAddFlow——待办页与日程页
  * 两个详情浮层共用同一套）；添加到闹钟（[alarmEnabled] = false 即无截止时刻/待办开始时刻
  * 或该待办已标记完成时置灰不可点；可时点按交 [onAddToAlarm]，由宿主经 rememberAddToAlarm
- * 写入系统时钟的一次性闹钟——静默添加、不设重复星期）；倒计时在
+ * 写入系统时钟的一次性闹钟——静默添加、不设重复星期）。以上两项与下方操作之间画分割线
+ *（第二分组 `showDivider = true`）。置顶：随传入的 [pinned] 在「置顶/取消置顶」间切换
+ *（状态源 = `Todo.pinned`，不在本组件内留存），点按把新值交 [onPinToggle] 落库；倒计时在
  * [countdownEnabled] 为 false（无截止日期、该待办已标记完成，或当前视图不显示倒计时）
  * 时置灰不可点（`freshColors.negative`）、可点时点按把新开关值交 [onCountdownToggle]
  * 落库；文案：置灰时恒显「开启倒计时」（不暴露「关闭」误导用户以为还能操作），
@@ -603,15 +610,18 @@ private fun TitleMoreMenu(
     onAddToCalendar: () -> Unit,
     alarmEnabled: Boolean,
     onAddToAlarm: () -> Unit,
+    pinned: Boolean,
+    onPinToggle: (Boolean) -> Unit,
     countdownEnabled: Boolean,
     countdownOn: Boolean,
     onCountdownToggle: (Boolean) -> Unit,
     onArchive: () -> Unit,
 ) {
-    // 日历/倒计时/归档三项动作都随落库重写本浮层内容列（被采样源：日历事件落待办、
-    // 倒计时标签显隐、归档让详情与列表条目消失），菜单退场活采样期间不可撞：延后到
-    // 退场播完（PopupActionGate，机制见 PopupMenuPopup KDoc）。「添加到闹钟」只拉起
-    // 外部时钟应用、不改写采样源，收起菜单后直接执行
+    // 置顶/日历/倒计时/归档四项动作都随落库重写本浮层采样源（置顶让列表卡片移入/移出
+    //「已置顶」组并改写菜单文案、日历事件落待办、倒计时标签显隐、归档让详情与列表条目
+    // 消失），菜单退场活采样期间不可撞：延后到退场播完（PopupActionGate，机制见
+    // PopupMenuPopup KDoc）。「添加到闹钟」只拉起外部时钟应用、不改写采样源，收起菜单后
+    // 直接执行
     val rewriteGate = rememberPopupActionGate()
     PopupMenuPopup(
         expanded = expanded,
@@ -642,6 +652,25 @@ private fun TitleMoreMenu(
                         onClick = {
                             onDismiss()
                             onAddToAlarm()
+                        },
+                    ),
+                ),
+            ),
+            // 置顶与倒计时紧随分割线之后；归档为 destructive，自动在其前再补一条分割线
+            PopupMenuSection(
+                showDivider = true,
+                items = listOf(
+                    // 置顶：文案与图标随 todo.pinned 在「置顶/取消置顶」间切换；详情只可能
+                    // 被活跃待办打开，恒可点（重复待办整系列一并置顶，单模型字段语义同归档）
+                    PopupMenuItem(
+                        label = stringResource(
+                            if (pinned) R.string.todo_menu_unpin else R.string.todo_menu_pin,
+                        ),
+                        icon = if (pinned) FreshIcons.PinOff else FreshIcons.Pin,
+                        onClick = {
+                            onDismiss()
+                            // 交宿主落库（列表卡移入/移出「已置顶」组）；本层文案随回流切换
+                            rewriteGate.defer { onPinToggle(!pinned) }
                         },
                     ),
                     PopupMenuItem(

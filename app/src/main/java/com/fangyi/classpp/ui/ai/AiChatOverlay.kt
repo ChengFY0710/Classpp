@@ -239,6 +239,8 @@ fun AiChatOverlay(
     val aiSaveFailedMessage = stringResource(R.string.ai_save_failed)
     val stepDeletedMessage = stringResource(R.string.toast_todo_step_deleted)
     val archivedMessage = stringResource(R.string.toast_todo_archived)
+    val todoPinnedMessage = stringResource(R.string.toast_todo_pinned)
+    val todoUnpinnedMessage = stringResource(R.string.toast_todo_unpinned)
     val attachmentDeletedMessage = stringResource(R.string.toast_todo_attachment_deleted)
     val attachmentOpenFailedMessage = stringResource(R.string.toast_todo_attachment_open_failed)
     val attachmentDownloadFailedMessage =
@@ -1287,6 +1289,19 @@ fun AiChatOverlay(
                         scope.launch {
                             if (repository.setOccurrenceCompleted(detail.id, date, completed) is TodoOpResult.Err) {
                                 AppToasts.show(context, saveFailedMessage)
+                            }
+                        }
+                    }
+                },
+                // 置顶开关（详情菜单项）：落库后待办移入/移出「已置顶」组，本浮层菜单
+                // 文案随仓库回流自动切换；AI 浮层仓库未装配时跳过
+                onPinToggle = { pinned ->
+                    if (repository != null) {
+                        scope.launch {
+                            when (repository.setPinned(detail.id, pinned)) {
+                                TodoOpResult.Ok ->
+                                    AppToasts.show(context, if (pinned) todoPinnedMessage else todoUnpinnedMessage)
+                                is TodoOpResult.Err -> AppToasts.show(context, saveFailedMessage)
                             }
                         }
                     }
