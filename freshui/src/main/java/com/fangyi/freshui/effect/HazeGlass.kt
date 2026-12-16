@@ -515,10 +515,14 @@ internal fun Modifier.glassTopEdgeLight(
             // 横向光束渐变填满形状轮廓（被离屏层边界裁成顶缘），再以 DstIn 乘上纵向
             // 连续剖面——alpha 逐像素衰减，不再有层与层之间的浓度硬跳
             drawPath(path = outline, brush = beamBrush)
+            // 蒙版向下多铺 2px：saveLayer 的离屏层边界按设备像素外扩取整，卡片拖动做
+            // 亚像素位移时层底会多出不足 1px 的像素行——不罩住的话，整卡轮廓填充的光束
+            // （未乘纵向剖面）会在光晕底部露出一条极细白线。纵向渐变在 endY 之后钳到
+            // 末色标（alpha 0），多铺的这几像素正好把外扩行清成透明
             drawRect(
                 brush = fadeBrush,
                 topLeft = Offset.Zero,
-                size = bounds.size,
+                size = Size(bounds.width, bounds.height + 2f),
                 blendMode = BlendMode.DstIn,
             )
             canvas.restore()
