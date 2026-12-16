@@ -156,16 +156,15 @@ internal val WeekPickerGap = 16.dp
 private val WeekPickerPillBottomReserve = (TopBarHeight + WeekPillHeight) / 2
 
 /**
- * 周数选择弹窗的投影留白上限（菜单族仍用 `CardShadowPadding` / `CardShadowBottomPadding`，
- * 已上移 [com.fangyi.freshui.theme] 的 Spacing 令牌）：
- * 52dp 柔影比菜单族更重，左右/顶部最多留 50dp，底部坠得最远、单独用
- * [WeekPickerShadowBottomPadding]。顶部留白向上压进头部区域，**不占**高度预算；左右/底部
- * 只做上下限钳制，实际值由剩余空间决定，不再反过来挤压卡片。
+ * 周数选择弹窗的投影留白上限（与菜单族 `CardShadowPadding` / `CardShadowBottomPadding`
+ * 同档）：52dp 柔影比菜单族更重，左右/顶部最多留 64dp，底部坠得最远、单独用
+ * [WeekPickerShadowBottomPadding]（96dp）。顶部留白向上压进头部区域，**不占**高度预算；
+ * 左右/底部只做上下限钳制，实际值由剩余空间决定，不再反过来挤压卡片。
  */
-internal val WeekPickerShadowPadding = 50.dp
+internal val WeekPickerShadowPadding = 64.dp
 
 /** 周数选择弹窗专用的底部投影留白上限（其余三边用 [WeekPickerShadowPadding]）。 */
-internal val WeekPickerShadowBottomPadding = 60.dp
+internal val WeekPickerShadowBottomPadding = 96.dp
 
 /**
  * 投影留白的最低余量：高度不足时等比缩放会吃掉留白，但始终给投影留 8dp，
@@ -1350,7 +1349,7 @@ private fun WeekPickerCardShell(
     val spotStrength = remember(liquid) { liquid?.let { state -> { state.pressProgress } } }
     val spotSpread = remember(liquid) { liquid?.let { state -> { state.spotSpread } } }
     Box(modifier = modifier) {
-        // 留白层的点按语义等同「点卡片外」→ 收起弹窗：顶部 50dp 留白会盖住胶囊下半，
+        // 留白层的点按语义等同「点卡片外」→ 收起弹窗：顶部 64dp 留白会盖住胶囊下半，
         // 不接住点击就是「点了没反应」的死区（窗口无法把点击穿透给下层窗口）
         Box(
             Modifier
@@ -1369,7 +1368,7 @@ private fun WeekPickerCardShell(
             modifier = Modifier
                 // 液态变形层：在投影留白之外（padding 之前）、进出场缩放图层之内，
                 // 整卡（含柔影）一起变形。contentOffset 交出手势节点（周数网格）在本图层
-                // 里的偏移——留白不补，绕出来的锚点会比指尖偏一圈（顶部 50dp 最明显）
+                // 里的偏移——留白不补，绕出来的锚点会比指尖偏一圈（顶部 64dp 最明显）
                 .liquidGlassLayer(
                     state = liquid,
                     enabled = liquidEnabled,

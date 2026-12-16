@@ -119,10 +119,10 @@ val EditBarTopPadding: Dp = 6.dp
  * 只描述几何、不含业务语义，故随间距令牌放在 theme 层；卡片落位由安全区钳位，留白
  * 允许随窗口悬出屏幕外。
  */
-val CardShadowPadding: Dp = 40.dp
+val CardShadowPadding: Dp = 64.dp
 
 /**
  * 弹层卡壳**底部的投影留白**：投影向下延伸最多，底部单独加大透明留白，防止被 Popup
  * 窗口下缘裁切（菜单族与 [CardShadowPadding] 成对使用）。
  */
-val CardShadowBottomPadding: Dp = 48.dp
+val CardShadowBottomPadding: Dp = 96.dp

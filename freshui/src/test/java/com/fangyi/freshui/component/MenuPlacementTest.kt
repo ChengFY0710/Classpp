@@ -40,9 +40,9 @@ class MenuPlacementTest {
     /** 可用区（已扣安全区与 margin）：0..1000 × 0..800 */
     private val available = IntRect(0, 0, 1000, 800)
 
-    /** 左右/上留白 40dp、下留白 48dp @1x（CardShadowPadding / CardShadowBottomPadding） */
-    private val padSide = 40f
-    private val padTop = 40f
+    /** 左右/上留白 64dp、下留白 96dp @1x（CardShadowPadding / CardShadowBottomPadding） */
+    private val padSide = 64f
+    private val padTop = 64f
 
     private fun fraction(card: IntRect, anchorCenter: Offset) =
         menuAnchorFraction(card, anchorCenter)!!
@@ -137,7 +137,7 @@ class MenuPlacementTest {
         val card = IntRect(100, 600, 300, 720)
         val layer = Size(
             width = card.width + padSide * 2,
-            height = card.height + padTop + 48f,
+            height = card.height + padTop + 96f,
         )
         val origin = menuAnchorOrigin(
             layerSize = layer,
@@ -161,8 +161,8 @@ class MenuPlacementTest {
                 layerSize = Size.Zero,
                 cardRect = IntRect(0, 0, 100, 100),
                 anchorCenter = Offset.Zero,
-                padStart = 40f,
-                padTop = 40f,
+                padStart = 64f,
+                padTop = 64f,
             ),
         )
     }

@@ -76,8 +76,8 @@ public val LocalLiquidSoftness: ProvidableCompositionLocal<State<Float>> =
  * 当前值并进残余、交给 [Motion.LiquidResidualResponse] 的短弹簧平滑收掉。
  *
  * 位移与放大都有渐近上限（[Motion.LiquidMaxScale] / [Motion.LiquidMaxTranslationDp]），
- * 在 [liquidDeform] 里按 tanh 渐近曲线平滑趋近而非硬钳：变形层外面还有左右上 40dp、
- * 下 48dp 的投影留白，超出就会被宿主窗口切边。
+ * 在 [liquidDeform] 里按 tanh 渐近曲线平滑趋近而非硬钳：变形层外面还有左右上 64dp、
+ * 下 96dp 的投影留白，超出就会被宿主窗口切边。
  */
 @Stable
 class LiquidGlassState internal constructor(
@@ -364,9 +364,9 @@ fun rememberLiquidGlassState(enabled: Boolean = true): LiquidGlassState {
  *   「边退边歪」。退场期由 [enabled] 立即归零，两层不会同时非恒等。
  *
  * [contentOffset]：手势节点（内容区）左上角在**本图层坐标系**里的偏移——即本图层之内、
- * 内容之外的那圈投影留白（菜单卡为左右上 40dp、下 48dp）。锚点是内容区 px 点，必须
+ * 内容之外的那圈投影留白（菜单卡为左右上 64dp、下 96dp）。锚点是内容区 px 点，必须
  * 叠上这个偏移再除以图层尺寸才是本层的 `transformOrigin`；漏掉它，绕出来的点会比指尖
- * 偏一圈留白（底部最多 48dp），「绕指尖变形」就不是手指那个点。
+ * 偏一圈留白（底部最多 96dp），「绕指尖变形」就不是手指那个点。
  *
  * [deform] 传 false 时只保留指尖光斑、不做形变（内部可滚的宿主静态声明用；运行期
  * 被滚动吃掉的位移另由手势层逐帧判掉，见 [liquidGlassGesture]）。

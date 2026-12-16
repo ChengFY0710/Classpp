@@ -408,7 +408,7 @@ internal fun Modifier.menuScrollDismiss(signal: MenuScrollSignal): Modifier {
  * [MenuBackHandler] 在宿主组合里兜底。
  *
  * 投影留白区（弹窗窗口内、卡外的透明圈）的点按同样收起：ACTION_OUTSIDE 只覆盖窗口**外**
- * 的触摸，窗口内留白是框架层死区。AI 附件菜单贴输入卡上方 8dp 弹出，底部 48dp 留白会压住
+ * 的触摸，窗口内留白是框架层死区。AI 附件菜单贴输入卡上方 8dp 弹出，底部 96dp 留白会压住
  * 输入卡上半截——不补这层，点输入卡那段区域既关不掉菜单也不透到下层。
  *
  * 按住拖动选行（见 [PopupMenuContent]）：在行上按下后滑到别的行，高亮随指尖换行，在目标行
@@ -643,7 +643,7 @@ fun PopupMenuPopup(
             Box {
                 // 投影留白区（弹窗窗口内、卡外的透明圈）点按 = 点卡片外：
                 // ACTION_OUTSIDE 只覆盖窗口「外」的触摸，窗口内留白原本是死区——
-                // AI 附件菜单贴输入卡上方 8dp 弹出，底部 48dp 留白压住输入卡上半截，
+                // AI 附件菜单贴输入卡上方 8dp 弹出，底部 96dp 留白压住输入卡上半截，
                 // 点输入卡这段区域既关不掉菜单、也不透到下层（整行热区因此点不动）。
                 // 垫在卡后面：卡内容自带滚动与行点击，点卡上的事件被子级先消费，不会误触
                 if (expanded) {
@@ -677,8 +677,8 @@ fun PopupMenuPopup(
                     // 手势挂在卡片内容区（见 PopupMenuCard），投影留白不参与
                     liquid = liquid,
                     // 投影留白垫在卡外（裁切线 = Popup 窗口边缘，留白多大柔影就有多少活动空间）：
-                    // 左右上 40dp、底部 48dp——光源在上投影向下坠得最远（WeekPicker 同款配方，
-                    // 留白取值不同：周数弹窗顶部 50dp、左右按屏宽封顶、底部 60dp）；
+                    // 左右上 64dp、底部 96dp——光源在上投影向下坠得最远（WeekPicker 同款配方，
+                    // 留白同档：周数弹窗顶部 64dp、左右按屏宽封顶 64dp、底部最多 96dp）；
                     // 缩放排在其外，整卡（含柔影）一起变换
                     modifier = Modifier
                         // Esc 收起（系统返回键由 Popup / MenuBackHandler 承担）

@@ -105,7 +105,7 @@ class WeekPickerGeometryTest {
         assertEquals(60f, geometry(450f, 800f).cellSize.value, EPS)
     }
 
-    /** 超过 450dp：弹窗不再放大，卡片 416dp 居中，留白随屏宽增长并封顶 50dp */
+    /** 超过 450dp：弹窗不再放大，卡片 416dp 居中，留白随屏宽增长并封顶 64dp */
     @Test
     fun widthsAbove450StopGrowing() {
         listOf(451f, 500f, 518f, 800f, 1200f).forEach { width ->
