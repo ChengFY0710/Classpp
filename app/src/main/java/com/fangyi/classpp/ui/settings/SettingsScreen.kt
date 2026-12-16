@@ -50,6 +50,7 @@ import com.fangyi.freshui.component.SheetBottomSlack
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayActive
 import com.fangyi.freshui.motion.LocalPageOverlayPrewarm
+import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PageOverlayTransition
 import com.fangyi.freshui.motion.PageOverlayTransitionState
 import com.fangyi.freshui.motion.ProvideOverscroll
@@ -292,6 +293,9 @@ fun SettingsScreen(
     // 浮层顶栏模糊开关（同 cardHeights 的透传纪律）
     overlayTopBarBlur: State<Boolean> = mutableStateOf(false),
     onOverlayTopBarBlurChange: (Boolean) -> Unit = {},
+    // 液态拖拽软硬程度（同 cardHeights 的透传纪律；兜底值与偏好默认一致为标准手感）
+    liquidSoftness: State<Float> = mutableStateOf(Motion.LiquidSoftnessDefault),
+    onLiquidSoftnessChange: (Float) -> Unit = {},
     // 外层设置页覆盖层的进度状态（MainActivity 持有）：根页顶栏在设置页进出场视差
     // 期间冻结重放需要它。null = 独立预览等无覆盖层场景
     overlayTransitionState: PageOverlayTransitionState? = null,
@@ -676,6 +680,8 @@ fun SettingsScreen(
                                                 onDefaultHomeChange = onDefaultHomeChange,
                                                 overlayTopBarBlur = overlayTopBarBlur,
                                                 onOverlayTopBarBlurChange = onOverlayTopBarBlurChange,
+                                                liquidSoftness = liquidSoftness,
+                                                onLiquidSoftnessChange = onLiquidSoftnessChange,
                                                 settingsTransforming = settingsTransforming,
                                                 modifier = fullSizeModifier,
                                             )

@@ -537,6 +537,10 @@
     <string name="material_glass">玻璃</string>
     <string name="material_frosted">磨砂</string>
     <string name="material_plain">普通</string>
+    <string name="liquid_softness_label">拖拽软硬</string>
+    <string name="liquid_softness_desc">拖动菜单与周数选择卡时的形变与回弹力度，往左更硬、往右更软</string>
+    <string name="liquid_softness_default">标准</string>
+    <string name="liquid_softness_value">%1$d%%</string>
     <string name="overlay_topbar_blur">浮层顶栏模糊</string>
     <string name="overlay_topbar_blur_desc">浮层顶栏渐变模糊效果，仅在玻璃与磨砂材质下生效，较耗性能，低端设备建议关闭</string>
     <string name="section_days">每周上课天数</string>

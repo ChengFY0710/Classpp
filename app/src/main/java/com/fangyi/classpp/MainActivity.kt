@@ -71,6 +71,7 @@ import com.fangyi.classpp.ui.ai.AiChatOverlay
 import com.fangyi.classpp.ui.ai.MaxImagesPerMessage
 import com.fangyi.freshui.component.LocalMenuOutsideTap
 import com.fangyi.freshui.component.LocalOverlayTopBarBlur
+import com.fangyi.freshui.motion.LocalLiquidSoftness
 import com.fangyi.freshui.component.MenuOutsideTapRegistry
 import com.fangyi.freshui.component.menuOutsideTapDismiss
 import com.fangyi.classpp.ui.day.DayInitialData
@@ -113,6 +114,7 @@ import com.fangyi.classpp.ui.settings.AboutUpdateSheet
 import com.fangyi.classpp.ui.settings.AgendaPreferences
 import com.fangyi.classpp.ui.settings.DefaultHomePage
 import com.fangyi.classpp.ui.settings.DefaultHomePagePreferences
+import com.fangyi.classpp.ui.settings.LiquidSoftnessPreferences
 import com.fangyi.classpp.ui.settings.LocalSettingsFreezeEpoch
 import com.fangyi.classpp.ui.settings.MaterialPreferences
 import com.fangyi.classpp.ui.settings.LocalSettingsTopBarMeasured
@@ -353,6 +355,8 @@ class MainActivity : ComponentActivity() {
         val savedScheduleColorMode = ScheduleColorModePreferences.load(this)
         // 材质模式（玻璃 / 磨砂 / 普通）：同为 SharedPreferences 真源，冷启动读一次
         val savedMaterialMode = MaterialPreferences.load(this)
+        // 液态拖拽软硬程度（0 硬 .. 1 软）：同为 SharedPreferences 真源，冷启动读一次
+        val savedLiquidSoftness = LiquidSoftnessPreferences.load(this)
         // 待办收集箱「瀑布流视图」开关：同为 SharedPreferences 真源，冷启动读一次
         val savedTodoMasonry = TodoInboxPreferences.loadMasonryView(this)
         // 浮层顶栏模糊开关：同为 SharedPreferences 真源，冷启动读一次
@@ -451,6 +455,10 @@ class MainActivity : ComponentActivity() {
             // 材质模式状态：同 showTeacher（prefs 真源、回调即时落盘）；State 实例同时喂
             // 个性化页「材质」选择行与根部 LocalMaterialMode 下发
             val materialModeState = remember { mutableStateOf(savedMaterialMode) }
+            // 液态拖拽软硬状态：同 showTeacher（prefs 真源、回调即时落盘）；State 实例同时
+            // 喂个性化页滑条与根部 LocalLiquidSoftness（组件只在绘制/手势期读 .value，连续
+            // 拖动滑条不会重组整棵树）
+            val liquidSoftnessState = remember { mutableStateOf(savedLiquidSoftness) }
             // 待办收集箱「瀑布流视图」开关状态：同 showTeacher（prefs 真源、回调即时落盘）；
             // State 实例透传给待办页，收集箱布局在叶子内读值
             val todoMasonryState = remember { mutableStateOf(savedTodoMasonry) }
@@ -476,6 +484,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalMaterialMode provides materialModeState.value,
                 LocalOverlayTopBarBlur provides overlayTopBarBlurState.value,
+                LocalLiquidSoftness provides liquidSoftnessState,
                 LocalMenuOutsideTap provides menuOutsideTap,
             ) {
                 AppTheme(darkTheme = darkTheme, accent = themeAccent) {
@@ -786,6 +795,13 @@ class MainActivity : ComponentActivity() {
                         { mode: MaterialMode ->
                             materialModeState.value = mode
                             MaterialPreferences.save(this@MainActivity, mode)
+                        }
+                    }
+                    // 实时落盘：同 onSettingsCardCornerRadiusChange（apply 异步，不阻塞拖动）
+                    val onSettingsLiquidSoftnessChange = remember {
+                        { softness: Float ->
+                            liquidSoftnessState.value = softness
+                            LiquidSoftnessPreferences.save(this@MainActivity, softness)
                         }
                     }
                     val onSettingsTodoMasonryChange = remember {
@@ -1418,6 +1434,9 @@ class MainActivity : ComponentActivity() {
                                 materialMode = materialModeState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
                                 onMaterialModeChange = onSettingsMaterialModeChange,
+                                liquidSoftness = liquidSoftnessState,
+                                // 逐档写回即落盘（同 cardCornerRadius），液态组件读根部下发状态
+                                onLiquidSoftnessChange = onSettingsLiquidSoftnessChange,
                                 todoMasonry = todoMasonryState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
                                 onTodoMasonryChange = onSettingsTodoMasonryChange,

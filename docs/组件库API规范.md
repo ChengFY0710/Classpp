@@ -152,7 +152,12 @@ fun ExampleCard(
 - 形变与回弹：`Motion.LiquidPressLiftDp`、`LiquidPressReferenceMin/Max`、
   `LiquidStretchRatio`、`LiquidTranslationDamping`、`LiquidMaxScale`、
   `LiquidMaxTranslationDp`、`LiquidPressIn/OutResponse`、`LiquidResidualResponse`、
-  `liquidPressSpring()`、`LiquidDragSettleFloat`；
+  `liquidPressSpring()`、`LiquidDragSettleFloat`（以上为标准手感 = 面板档）；软硬滑杆
+  另有 `LiquidSoftnessDefault` 与 `LiquidHard*` / `LiquidSoft*` 两端档位（按压鼓起 /
+  拉伸比 / 位移阻尼 / 位移与放大渐近上限 / 回弹阻尼比与刚度），中间档由 `motion` 的
+  `liquidTuning(softness)` 线性插值；宿主经 `LocalLiquidSoftness`（`State<Float>`，
+  0 最硬 .. 1 最软，默认 0.5 = 标准手感，组件只在绘制 / 手势期读 `.value`，连续拖动
+  滑杆不触发重组）下发一个稳定状态；
 - 宿主接法：`rememberLiquidGlassState()`（`motion`）+ `Modifier.liquidGlassLayer(…,
   contentOffset = …)`（整卡变形，必须有留白外的图层；`contentOffset` 交出手势节点在该
   图层里的偏移，**不传就是绕错点**）+ `Modifier.liquidGlassGesture(…)`（挂在卡片
@@ -182,7 +187,8 @@ fun ExampleCard(
 - **按住期间不回弹**：指尖还在屏上时，形变一直跟手——内容列开始滚动、指尖滑出卡面
   和留白都不中断这一轮，只有真正抬起才走回弹（「手指还在就一直被扯着」）。禁止沿用
   「被滚动接管即冻结/收回」的旧口径：那一帧会读作「手指还在，卡自己弹回去了」。
-  位移与放大仍由形变纯函数的 tanh 渐近曲线收住，扯再远也只渐近逼近 ≤ 24dp / ≤ 1.08；
+  位移与放大仍由形变纯函数的 tanh 渐近曲线收住，扯再远也只渐近逼近当前软硬档的上限
+  （标准 ≤ 24dp / ≤ 1.08，软端 ≤ 28dp / ≤ 1.10）；
 - 位移分「跟随」与「残余」两截：**按下打断上一轮回弹**时，残余位移交给短弹簧收零，
   **禁止硬写 `Offset.Zero`**（那一帧卡片会跳回原点）；
 - 按钮 / 胶囊是例外：它们没有可冻结的形变（只有整体放大），列表起手时把放大留在屏上

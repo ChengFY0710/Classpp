@@ -491,6 +491,11 @@ object Motion {
     // 收向渐近上限（1.08 / 24dp）——小位移段与原始增量同斜率、拖远后越涨越慢但始终
     // 在动，没有硬钳位或拐点。上限仍受投影留白约束——变形层外面还有左右上 40dp、
     // 下 48dp 的柔影留白，超出就会被宿主窗口切边。全部数值在绘制阶段读，不引入布局动画。
+    //
+    // 下方这组是「标准手感」（软硬值 [LiquidSoftnessDefault] = 0.5）：宿主可经
+    // LocalLiquidSoftness 下发 0（最硬）～1（最软）的软硬值，两端档位见 LiquidHard* /
+    // LiquidSoft*，中间线性插值（映射见 LiquidGlassInteraction 的 liquidTuning）。
+    // 软端（1.10 / 28dp）仍在 40dp 留白余量内。
 
     /**
      * 按住不动时的鼓起量（dp）：换算成参考高度（[LiquidPressReferenceMin]～
@@ -527,6 +532,51 @@ object Motion {
     /** 位移渐近上限（dp）：同 [LiquidMaxScale]，同为投影留白约束，tanh 渐近逼近。 */
     const val LiquidMaxTranslationDp = 24f
 
+    /** 软硬滑杆默认位置：0 = 最硬、1 = 最软，0.5 即上面这组标准手感（面板档参数）。 */
+    const val LiquidSoftnessDefault = 0.5f
+
+    /** 硬端（软硬值 0）：按压鼓起量（dp）。 */
+    const val LiquidHardPressLiftDp = 3f
+
+    /** 硬端：拖动拉伸比。 */
+    const val LiquidHardStretchRatio = 0.030f
+
+    /** 硬端：位移阻尼（局部斜率，跟手更收敛）。 */
+    const val LiquidHardTranslationDamping = 0.070f
+
+    /** 硬端：位移渐近上限（dp，更早拉满）。 */
+    const val LiquidHardMaxTranslationDp = 16f
+
+    /** 硬端：放大的渐近上限（更早拉满）。 */
+    const val LiquidHardMaxScale = 1.06f
+
+    /** 硬端：回弹弹簧阻尼比（过冲约 5%，利落收住）。 */
+    const val LiquidHardSettleDampingRatio = 0.72f
+
+    /** 硬端：回弹弹簧刚度（更快回位）。 */
+    const val LiquidHardSettleStiffness = 330f
+
+    /** 软端（软硬值 1）：按压鼓起量（dp）。 */
+    const val LiquidSoftPressLiftDp = 5f
+
+    /** 软端：拖动拉伸比。 */
+    const val LiquidSoftStretchRatio = 0.055f
+
+    /** 软端：位移阻尼（局部斜率，跟手更软）。 */
+    const val LiquidSoftTranslationDamping = 0.090f
+
+    /** 软端：位移渐近上限（dp，跟得更远）。 */
+    const val LiquidSoftMaxTranslationDp = 28f
+
+    /** 软端：放大的渐近上限（拉伸持续更久）。 */
+    const val LiquidSoftMaxScale = 1.10f
+
+    /** 软端：回弹弹簧阻尼比（过冲约 28%，更弹）。 */
+    const val LiquidSoftSettleDampingRatio = 0.38f
+
+    /** 软端：回弹弹簧刚度（余振更慢、更明显）。 */
+    const val LiquidSoftSettleStiffness = 240f
+
     /**
      * 按压「鼓满」的响应时长（秒）：快起。由 [liquidPressSpring] 换算刚度，
      * 临界阻尼、无过冲——鼓起不能跟着弹簧抖，否则读作抖动。
@@ -555,11 +605,19 @@ object Motion {
         )
     }
 
+    /** 标准手感回弹弹簧的阻尼比（ζ = 0.5，约 16% 过冲）。 */
+    const val LiquidSettleDampingRatio = 0.5f
+
+    /** 标准手感回弹弹簧的刚度。 */
+    const val LiquidSettleStiffness = 300f
+
     /**
-     * 松手回位弹簧：欠阻尼（ζ = 0.5）中刚度，约 16% 过冲——位移渐近上限 24dp 时反向多弹
-     * 约 3~4dp，「Q弹」的来源，单调收束就没有回弹感。**不能复用 [Settle]**：那是无过冲的
-     * 收敛，语义正好相反。驱动的是回位进度（0→1，位移按 `位移 × (1 − 进度)` 折算），
-     * 所以只要标量版；阈值 0.001 让末帧吸附在位移上不可见。
+     * 标准手感回弹弹簧（软硬值 [LiquidSoftnessDefault] 时使用）：欠阻尼（ζ = 0.5）中刚度，
+     * 约 16% 过冲——位移渐近上限 24dp 时反向多弹约 3~4dp，「Q弹」的来源，单调收束就没有
+     * 回弹感。**不能复用 [Settle]**：那是无过冲的收敛，语义正好相反。驱动的是回位进度
+     * （0→1，位移按 `位移 × (1 − 进度)` 折算），所以只要标量版；阈值 0.001 让末帧吸附在
+     * 位移上不可见。软硬滑杆非标准档的回弹弹簧由 [LiquidSettleDampingRatio] /
+     * [LiquidSettleStiffness] 与软硬两端档位插值得到（见 LiquidGlassInteraction）。
      */
-    val LiquidDragSettleFloat: AnimationSpec<Float> = spring(0.5f, 300f, 0.001f)
+    val LiquidDragSettleFloat: AnimationSpec<Float> = spring(LiquidSettleDampingRatio, LiquidSettleStiffness, 0.001f)
 }

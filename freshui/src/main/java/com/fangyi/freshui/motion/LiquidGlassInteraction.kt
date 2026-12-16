@@ -1,16 +1,21 @@
 package com.fangyi.freshui.motion
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -32,6 +37,23 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.tanh
 
+/** 未提供宿主偏好时的默认软硬状态（标准手感）：静态单例，避免无 Provider 场景每次新建。 */
+private val DefaultLiquidSoftnessState: State<Float> = mutableStateOf(Motion.LiquidSoftnessDefault)
+
+/**
+ * 液态拖拽与回弹的软硬程度（0 = 最硬、1 = 最软，默认 [Motion.LiquidSoftnessDefault] = 0.5
+ * 即标准手感）：宿主在组合根部提供一个稳定的 `State<Float>`，组件只在绘制 / 手势阶段读
+ * `.value`——滑杆连续拖动不会触发组件重组，下一次按下 / 拖动 / 回弹即按新档位生效。
+ *
+ * 软硬值同时驱动按压鼓起、拖动拉伸、位移渐近上限与松手回弹弹簧（映射见 [liquidTuning]，
+ * 标准档 = 本文件上方的面板档 token 与 [Motion.LiquidDragSettleFloat]）；菜单卡
+ * （PopupMenuPopup）与周数选择弹窗（WeekPickerCardShell）的液态形变、回弹与玻璃采样补偿
+ * 都经 [rememberLiquidGlassState] 读取同一个值。三材质共用，不按材质门控；未提供
+ * （预览、Web 画廊等）时为标准手感。
+ */
+public val LocalLiquidSoftness: ProvidableCompositionLocal<State<Float>> =
+    staticCompositionLocalOf { DefaultLiquidSoftnessState }
+
 /**
  * 玻璃面一次「按住 → 拖动 → 松手」周期的状态机：按压进度、相对按下点的位移、指尖位置、
  * 变形锚点四组量都在这里；形变数学在 [liquidDeform]（纯函数、可单测）。
@@ -41,6 +63,8 @@ import kotlin.math.tanh
  *   实例、不读写字段，驱动的入口是内部的 press / move / release / reset；
  * - **门控收在 [rememberLiquidGlassState]**（enabled + 系统「减少动态效果」）：关闭时
  *   四组量立即归零，且后续 press / move 一律忽略；三材质共用，不按材质模式门控；
+ * - **软硬程度**（[LocalLiquidSoftness]）：形变参数（[liquidTuning]）与松手回弹弹簧都在
+ *   读取时按当前软硬值解析，不缓存；标准档即面板档 token；
  * - **拖动期不重设变形锚点**：锚点在按下那一次写成手势节点坐标系下的 px 点
  *   （[deformOrigin]），由 [liquidGlassLayer] 叠上内容偏移再除以图层尺寸换算成
  *   `transformOrigin`——锚点存 px 而不是比例，是因为手势节点（内容区）与变形图层
@@ -56,7 +80,11 @@ import kotlin.math.tanh
  * 下 48dp 的投影留白，超出就会被宿主窗口切边。
  */
 @Stable
-class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
+class LiquidGlassState internal constructor(
+    private val scope: CoroutineScope,
+    /** 宿主软硬偏好（绘制 / 手势期读 `.value`，组合期不读：滑杆拖动不触发重组）。 */
+    private val softness: State<Float>,
+) {
 
     /**
      * 按压进度与位移都只是「绘制期读的状态」，不是布局量：写在这里只让读它的
@@ -101,7 +129,7 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
      */
     val pressProgress: Float get() = press
 
-    /** 相对按下点的位移（px）：拖动期逐帧跟手，松手按 [Motion.LiquidDragSettleFloat] 过冲弹回零。 */
+    /** 相对按下点的位移（px）：拖动期逐帧跟手，松手按当前软硬档的回弹弹簧过冲弹回零。 */
     val dragOffset: Offset get() = follow + residual
 
     /** 指尖在卡面局部坐标系的位置（px）：严格跟手，松手原地不动。 */
@@ -216,12 +244,13 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
         settleJob?.cancel()
         if (from == Offset.Zero) return
         settleJob = scope.launch {
-            // 用进度弹簧（ζ = 0.5）驱动位移：进度越过 1 时位移越过零轴反向、再荡回来，
-            // 过冲幅度与直接对位移做弹簧一致，且不必为「位移」单独建一个动画对象
+            // 用进度弹簧（ζ < 1 的欠阻尼档）驱动位移：进度越过 1 时位移越过零轴反向、再荡
+            // 回来，过冲幅度与直接对位移做弹簧一致，且不必为「位移」单独建一个动画对象；
+            // 弹簧规格按当前软硬程度解析（标准档 = Motion.LiquidDragSettleFloat）
             animate(
                 initialValue = 0f,
                 targetValue = 1f,
-                animationSpec = Motion.LiquidDragSettleFloat,
+                animationSpec = liquidTuning(softness.value).settleSpec,
             ) { progress, _ ->
                 residual = from * (1f - progress)
             }
@@ -268,6 +297,7 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
             pressProgress = pressProgress,
             drag = dragOffset,
             density = Density(deformLayerDensity),
+            tuning = liquidTuning(softness.value),
         )
     }
 
@@ -313,7 +343,9 @@ class LiquidGlassState internal constructor(private val scope: CoroutineScope) {
 @Composable
 fun rememberLiquidGlassState(enabled: Boolean = true): LiquidGlassState {
     val scope = rememberCoroutineScope()
-    val state = remember(scope) { LiquidGlassState(scope) }
+    // 只取稳定的 State 实例、不在组合期读 .value：软硬滑杆逐帧变化不会重组组件树
+    val softness = LocalLiquidSoftness.current
+    val state = remember(scope, softness) { LiquidGlassState(scope, softness) }
     val animationsEnabled = rememberSystemAnimationsEnabled()
     LaunchedEffect(state, enabled, animationsEnabled) {
         state.setMotionEnabled(enabled && animationsEnabled)
@@ -446,6 +478,105 @@ internal data class LiquidDeform(
     }
 }
 
+/** 一次液态拖拽解析后的手感参数：形变公式与松手回弹弹簧共用同一份软硬档。 */
+internal data class LiquidTuning(
+    val pressLiftDp: Float,
+    val stretchRatio: Float,
+    val translationDamping: Float,
+    val maxTranslationDp: Float,
+    val maxScale: Float,
+    val settleDampingRatio: Float,
+    val settleStiffness: Float,
+) {
+    /** 松手回位进度弹簧：与 [Motion.LiquidDragSettleFloat] 同口径，阈值 0.001 让末帧吸附隐形。 */
+    val settleSpec: AnimationSpec<Float>
+        get() = spring(settleDampingRatio, settleStiffness, 0.001f)
+
+    companion object {
+        /** 标准手感（软硬值 [Motion.LiquidSoftnessDefault]）：面板档 token 原值。 */
+        val Standard = LiquidTuning(
+            pressLiftDp = Motion.LiquidPressLiftDp,
+            stretchRatio = Motion.LiquidStretchRatio,
+            translationDamping = Motion.LiquidTranslationDamping,
+            maxTranslationDp = Motion.LiquidMaxTranslationDp,
+            maxScale = Motion.LiquidMaxScale,
+            settleDampingRatio = Motion.LiquidSettleDampingRatio,
+            settleStiffness = Motion.LiquidSettleStiffness,
+        )
+    }
+}
+
+/**
+ * 软硬值（0 最硬 … 1 最软）→ 手感参数：以 [Motion.LiquidSoftnessDefault] 为标准档分段
+ * 线性插值——低于标准向硬端 [Motion.LiquidHardPressLiftDp] 等插值，高于标准向软端
+ * [Motion.LiquidSoftPressLiftDp] 等插值；越界钳到 0..1，NaN 回退标准档。纯函数便于单测。
+ */
+internal fun liquidTuning(softness: Float): LiquidTuning {
+    val s = if (softness.isNaN()) {
+        Motion.LiquidSoftnessDefault
+    } else {
+        softness.coerceIn(0f, 1f)
+    }
+    return if (s <= Motion.LiquidSoftnessDefault) {
+        val t = s / Motion.LiquidSoftnessDefault
+        LiquidTuning(
+            pressLiftDp = lerp(Motion.LiquidHardPressLiftDp, Motion.LiquidPressLiftDp, t),
+            stretchRatio = lerp(Motion.LiquidHardStretchRatio, Motion.LiquidStretchRatio, t),
+            translationDamping = lerp(
+                Motion.LiquidHardTranslationDamping,
+                Motion.LiquidTranslationDamping,
+                t,
+            ),
+            maxTranslationDp = lerp(
+                Motion.LiquidHardMaxTranslationDp,
+                Motion.LiquidMaxTranslationDp,
+                t,
+            ),
+            maxScale = lerp(Motion.LiquidHardMaxScale, Motion.LiquidMaxScale, t),
+            settleDampingRatio = lerp(
+                Motion.LiquidHardSettleDampingRatio,
+                Motion.LiquidSettleDampingRatio,
+                t,
+            ),
+            settleStiffness = lerp(
+                Motion.LiquidHardSettleStiffness,
+                Motion.LiquidSettleStiffness,
+                t,
+            ),
+        )
+    } else {
+        val t = (s - Motion.LiquidSoftnessDefault) / (1f - Motion.LiquidSoftnessDefault)
+        LiquidTuning(
+            pressLiftDp = lerp(Motion.LiquidPressLiftDp, Motion.LiquidSoftPressLiftDp, t),
+            stretchRatio = lerp(Motion.LiquidStretchRatio, Motion.LiquidSoftStretchRatio, t),
+            translationDamping = lerp(
+                Motion.LiquidTranslationDamping,
+                Motion.LiquidSoftTranslationDamping,
+                t,
+            ),
+            maxTranslationDp = lerp(
+                Motion.LiquidMaxTranslationDp,
+                Motion.LiquidSoftMaxTranslationDp,
+                t,
+            ),
+            maxScale = lerp(Motion.LiquidMaxScale, Motion.LiquidSoftMaxScale, t),
+            settleDampingRatio = lerp(
+                Motion.LiquidSettleDampingRatio,
+                Motion.LiquidSoftSettleDampingRatio,
+                t,
+            ),
+            settleStiffness = lerp(
+                Motion.LiquidSettleStiffness,
+                Motion.LiquidSoftSettleStiffness,
+                t,
+            ),
+        )
+    }
+}
+
+private fun lerp(start: Float, stop: Float, fraction: Float): Float =
+    start + (stop - start) * fraction
+
 /**
  * 液态形变：按压鼓起 + 沿拖动方向各向异性拉伸 + `tanh` 阻尼位移 + tanh 渐近上限。纯函数、
  * 无 Compose 组合依赖，便于单测；[size] 传变形层尺寸（含投影留白），返回值直接写图层。
@@ -469,13 +600,13 @@ internal data class LiquidDeform(
  *
  * 上限走**渐近曲线**而不是硬钳位：放大增量与位移都按 `上限 × tanh(原始值 / 上限)` 收敛
  * ——小位移段与原始值同斜率，越接近上限涨得越慢但永不真正停住，没有硬钳位或软饱和
- * 拐点带来的「撞墙停顿」。上限分别取 `[Motion.LiquidMaxScale] − 1` 与
- * [Motion.LiquidMaxTranslationDp]（投影留白约束，见 [LiquidGlassState] 的说明）。
+ * 拐点带来的「撞墙停顿」。上限分别取 `tuning.maxScale − 1` 与 `tuning.maxTranslationDp`
+ * （默认 [LiquidTuning.Standard]，投影留白约束，见 [LiquidGlassState] 的说明）。
  *
  * @param size 变形层尺寸（含投影留白）
  * @param pressProgress 按压进度 0..1（超出按 0..1 处理）
  * @param drag 相对按下点的指针位移（px）
- * @param pressLiftDp 鼓起量（dp）；分母取夹过的参考高度，不直接取卡高
+ * @param tuning 当前软硬档解析出的手感参数（默认标准档，见 [liquidTuning]）
  * @param aspectPenalty 纵向惩罚的下限，长条控件传 1f 关闭；null = 用默认上限
  */
 internal fun liquidDeform(
@@ -483,22 +614,20 @@ internal fun liquidDeform(
     pressProgress: Float,
     drag: Offset,
     density: Density,
-    pressLiftDp: Float = Motion.LiquidPressLiftDp,
-    stretchRatio: Float = Motion.LiquidStretchRatio,
-    translationDamping: Float = Motion.LiquidTranslationDamping,
+    tuning: LiquidTuning = LiquidTuning.Standard,
     aspectPenalty: Float? = null,
 ): LiquidDeform {
     val shortSide = min(size.width, size.height)
     if (shortSide <= 0f) return LiquidDeform.Identity
 
-    val maxTranslation = with(density) { Motion.LiquidMaxTranslationDp.dp.toPx() }
+    val maxTranslation = with(density) { tuning.maxTranslationDp.dp.toPx() }
     val pressReference = with(density) {
         size.height.coerceIn(
             Motion.LiquidPressReferenceMin.toPx(),
             Motion.LiquidPressReferenceMax.toPx(),
         )
     }
-    val lift = with(density) { pressLiftDp.dp.toPx() }
+    val lift = with(density) { tuning.pressLiftDp.dp.toPx() }
     val pressLift = lift / pressReference * pressProgress.coerceIn(0f, 1f)
 
     // 长宽比惩罚：横向按 w/h、纵向按 h/w，都封顶在 0.97；aspectPenalty 抬高纵向下限
@@ -510,16 +639,18 @@ internal fun liquidDeform(
     val angle = atan2(drag.y, drag.x)
     val draggedRatio = (drag.getDistance() / shortSide).coerceIn(0f, 1f)
     val verticalReference = shortSide * (1f - LiquidVerticalRefShrink * draggedRatio)
+    val stretchRatio = tuning.stretchRatio
     val rawDeltaX = pressLift + stretchRatio * abs(cos(angle) * drag.x) / shortSide * penaltyX
     val rawDeltaY = pressLift + stretchRatio * abs(sin(angle) * drag.y) / verticalReference * penaltyY
 
     // 位移逐轴 tanh 渐近（局部斜率即阻尼系数），tanh 的尺度取渐近上限而非短边：
     // 小位移与参考口径一致，拖远后仍缓增、渐近趋近上限，不会在某个距离后骤然停住
+    val translationDamping = tuning.translationDamping
     val translationX = maxTranslation * tanh(translationDamping * drag.x / maxTranslation)
     val translationY = maxTranslation * tanh(translationDamping * drag.y / maxTranslation)
 
     // 放大增量同样走 tanh 渐近：与原始增量同斜率起步，越接近渐近上限涨得越慢
-    val maxScaleDelta = Motion.LiquidMaxScale - 1f
+    val maxScaleDelta = tuning.maxScale - 1f
     return LiquidDeform(
         scaleX = 1f + maxScaleDelta * tanh(rawDeltaX / maxScaleDelta),
         scaleY = 1f + maxScaleDelta * tanh(rawDeltaY / maxScaleDelta),

@@ -189,6 +189,10 @@ fun PersonalizationScreen(
     // 浮层顶栏模糊开关（State 实例透传纪律同上，值只在 ColorModeSection 叶子内读）
     overlayTopBarBlur: State<Boolean> = mutableStateOf(false),
     onOverlayTopBarBlurChange: (Boolean) -> Unit = {},
+    // 液态拖拽软硬程度（State 实例透传纪律同上，值只在 LiquidSoftnessCard 叶子内读；
+    // 兜底值与偏好默认一致为标准手感）
+    liquidSoftness: State<Float> = mutableStateOf(Motion.LiquidSoftnessDefault),
+    onLiquidSoftnessChange: (Float) -> Unit = {},
     // 设置页任一覆盖层（外层 + 各子页）是否正在转场：顶栏据此冻结重放就位帧
     settingsTransforming: () -> Boolean = { false },
 ) {
@@ -299,6 +303,7 @@ fun PersonalizationScreen(
                             scheduleCardStyle.value,
                             materialMode.value,
                             overlayTopBarBlur.value,
+                            liquidSoftness.value,
                             todoMasonry.value,
                             showOverdueTodos.value,
                             defaultHome.value,
@@ -341,6 +346,8 @@ fun PersonalizationScreen(
                     },
                     overlayTopBarBlur = overlayTopBarBlur,
                     onOverlayTopBarBlurChange = onOverlayTopBarBlurChange,
+                    liquidSoftness = liquidSoftness,
+                    onLiquidSoftnessChange = onLiquidSoftnessChange,
                 )
                 GeneralSection(
                     defaultHome = defaultHome,
@@ -1235,6 +1242,8 @@ private fun AgendaSection(
  * [onOverlayTopBarBlurChange]，开启时 OverlaySheet 顶栏在非普通材质下用 Haze 渐变模糊，
  * 关闭或普通材质用 Background 同色渐变遮罩；持久化见 OverlayTopBarPreferences）与其同卡：
  * 两者同属材质观感；普通材质下该开关置灰且不生效，但保留底层偏好。
+ * 材质卡下方为独立一张「拖拽软硬」滑条卡（[liquidSoftness] / [onLiquidSoftnessChange]，
+ * 见 [LiquidSoftnessCard]）：0 最硬 … 1 最软、默认 0.5 标准手感，三材质共用。
  */
 @Composable
 private fun ColorModeSection(
@@ -1247,6 +1256,8 @@ private fun ColorModeSection(
     onMaterialModeClick: () -> Unit,
     overlayTopBarBlur: State<Boolean>,
     onOverlayTopBarBlurChange: (Boolean) -> Unit,
+    liquidSoftness: State<Float>,
+    onLiquidSoftnessChange: (Float) -> Unit,
 ) {
     // 颜色模式与材质同属外观分组：两卡收进同一 CardSection（无标题纯分组容器，
     // 组内卡间距 10dp），与「课表」分组的两卡结构对齐；顶部信息头卡用个性化图标 +
@@ -1291,7 +1302,54 @@ private fun ColorModeSection(
                 ),
             ),
         )
+        // 独立一张卡片：液态拖拽软硬滑条（与材质同属观感交互，叶子读值独立收窄重组）
+        LiquidSoftnessCard(
+            liquidSoftness = liquidSoftness,
+            onLiquidSoftnessChange = onLiquidSoftnessChange,
+        )
     }
+}
+
+/**
+ * 液态拖拽软硬滑条卡（叶子读值，独立组件只为收窄重组范围）：0（最硬）～1（最软）、
+ * 默认 0.5 = 标准手感（与接入前的面板档一致）；拖动四舍五入到 1% 并钳入
+ * [LiquidSoftnessPreferences.Range]，逐档写回即落盘（MainActivity 回调里保存）；菜单卡与
+ * 周数选择弹窗的拖拽形变、回弹弹簧与玻璃采样补偿经组合根部 LocalLiquidSoftness 即时跟随，
+ * 三材质共用。值等于默认时右上显示「标准」，否则显示百分比。
+ */
+@Composable
+private fun LiquidSoftnessCard(
+    liquidSoftness: State<Float>,
+    onLiquidSoftnessChange: (Float) -> Unit,
+) {
+    val softness = liquidSoftness.value
+    val percent = (softness * 100).roundToInt()
+    val defaultPercent = (Motion.LiquidSoftnessDefault * 100).roundToInt()
+    SettingsCard(
+        items = listOf(
+            SettingsCardItem.Slider(
+                label = stringResource(R.string.liquid_softness_label),
+                description = stringResource(R.string.liquid_softness_desc),
+                value = softness,
+                onValueChange = { value ->
+                    val rounded = (value * 100).roundToInt() / 100f
+                    onLiquidSoftnessChange(
+                        rounded.coerceIn(
+                            LiquidSoftnessPreferences.Range.start,
+                            LiquidSoftnessPreferences.Range.endInclusive,
+                        ),
+                    )
+                },
+                valueText = if (percent == defaultPercent) {
+                    stringResource(R.string.liquid_softness_default)
+                } else {
+                    stringResource(R.string.liquid_softness_value, percent)
+                },
+                defaultValue = Motion.LiquidSoftnessDefault,
+                valueRange = LiquidSoftnessPreferences.Range,
+            ),
+        ),
+    )
 }
 
 /** 材质模式名对应的界面文案 */
