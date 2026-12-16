@@ -40,7 +40,6 @@ import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.currentMaterialMode
 import com.fangyi.freshui.theme.freshColors
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.theme.toHslColor
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -57,12 +56,14 @@ import kotlin.math.roundToInt
 /**
  * 全 app 唯一的材质层入口（玻璃 / 磨砂 / 普通三态，模式由 `theme/LocalMaterialMode.kt` 下发）：
  * - [activeMaterialMode] 解析某个表面的有效材质（无采样状态 / API < 31 → Plain）；
- *   `!= Plain` 管材质底材 / 形状 / 染色 / 内容色 / 投影档，`== Glass` 才管玻璃专属光学与动效；
+ *   `!= Plain` 管材质底材 / 形状 / 染色 / 内容色 / 投影档，`== Glass` 只决定是否走 Haze Glass
+ *   材质底材（折射等玻璃光学）；边光 / 指尖光斑 / 液态形变 / Q 弹按压三材质共用，不再按材质门控；
  * - 玻璃观感参数 [hazeGlassStyle]——弹层玻璃卡、顶栏胶囊、导航胶囊、浮层按钮、搜索框 /
  *   地址栏等全部走它，改一处全局生效；
  * - 卡面组件 [HazeGlassSurface]（自带边光，缩放补偿宿主另见 [HazeGlassOutline]）；
  * - 按钮 / 胶囊的底材 `Modifier.glassSurface`——Plain 实心、Frosted 普通高斯模糊 + 同款染色、
- *   Glass Haze Glass，三态一次接好（磨砂样式见 [hazeFrostedStyle] / [hazeFrostedCardStyle]）。
+ *   Glass Haze Glass，三态一次接好（磨砂样式见 [hazeFrostedStyle] / [hazeFrostedCardStyle]）；
+ *   三态共用同一套自绘边光与指尖光斑。
  *
  * 技术路线：Haze 的 Glass 管线——源在主窗口、效果在 Popup / Dialog 窗口时，由 Haze 核心的
  * Screen 定位策略自动升格采样（HazePositionStrategy）。采样输入一律经 [hazeSources] 构造
@@ -177,8 +178,8 @@ fun hazeGlassStyle(
  * 组件与宿主自定义表面统一用它解析三态：
  * - `activeMaterialMode(state) != Plain`：有材质（玻璃 / 磨砂）——材质底材、形状、染色、
  *   内容色、投影档、采样源门控；
- * - `activeMaterialMode(state) == Glass`：玻璃专属效果——折射、边光、指尖光斑、液态形变、
- *   Q 弹按压、玻璃卡形状补偿与边光指向。
+ * - `activeMaterialMode(state) == Glass`：只决定材质底材是否走 Haze Glass（折射 / 玻璃光学 /
+ *   玻璃卡形状跟卡补偿）；边光、指尖光斑、液态形变、Q 弹按压三材质共用，不受它门控。
  * 不要再用 `hazeState != null` 当玻璃开关。
  */
 @Composable
@@ -399,12 +400,12 @@ internal fun HazeGlassSurface(
  * 门控收在本函数内（[currentMaterialMode] + [state]）：
  * - [state] 为 null、API < 31 或当前材质为 [MaterialMode.Plain]：维持实心底
  *   [Modifier.background]（形状用 [fallbackShape]）；
- * - [MaterialMode.Glass]：Haze Glass 出底——采样内容裁进 [shape]、表面叠染色、自绘边光 /
- *   指尖光斑，与 [HazeGlassSurface] 同一套 [hazeGlassStyle] 配方；
+ * - [MaterialMode.Glass]：Haze Glass 出底——采样内容裁进 [shape]、表面叠染色，与
+ *   [HazeGlassSurface] 同一套 [hazeGlassStyle] 配方；
  * - [MaterialMode.Frosted]：普通高斯模糊 + 同款染色——按 [shape] 裁剪，[baseColor] 垫底，
- *   再叠 `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`；不画边光与
- *   指尖光斑，[lightOrigin] / [spotStrength] / [spotSpread] 与 [edgeLightColor] /
- *   [edgeLightAlpha] 在磨砂 / 普通下忽略。
+ *   再叠 `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`。
+ * 三态都画同一套自绘边光与指尖光斑（[glassHighlights]）：Plain 画在 [fallbackShape] 上、
+ * Glass / Frosted 画在 [shape] 上。
  *
  * 染色口径（玻璃与磨砂共用）：显式 [tint] 用其自身 alpha（导航选中蓝 0.70 / 未选白
  * 0.55）；未传时 `containerColor` 取 [HazeGlassButtonTintAlpha]（0.70）——按钮的语义色
@@ -415,7 +416,7 @@ internal fun HazeGlassSurface(
  * 用形状内的 `background(baseColor)` 兜底，默认主题页面底 `colorScheme.background`；特殊
  * 页面（如课表 BrightFresh 的周数胶囊）传本页页面底。
  *
- * 边光（仅玻璃）：[edgeLightColor] 默认由 `(tint ?: containerColor)` 向白色混合取色，强度
+ * 边光（三材质共用）：[edgeLightColor] 默认由 `(tint ?: containerColor)` 向白色混合取色，强度
  * 恒取浅色档，以加色渐变叠在内缘；传 `Color.Transparent` 关闭。[edgeLightAlpha] 是边光
  * 的额外浓度系数，供聚焦态线性淡尽，避免加色边光罩住调用点后挂的 2dp 聚焦描边。
  *
@@ -427,7 +428,7 @@ internal fun HazeGlassSurface(
  * 形状：[fallbackShape] 只用于普通材质的实心底；有材质（玻璃 / 磨砂）统一用 [shape]
  * （胶囊调用点传 [HazeGlassPillShape]，普通回退 [PillShape]，与 [glassPillShape] 同口径）。
  *
- * 指尖（液态）参数只在玻璃分支生效、绘制阶段才求值，null 即既有观感：[lightOrigin] 同时
+ * 指尖（液态）参数三材质共用、绘制阶段才求值，null 即既有观感：[lightOrigin] 同时
  * 决定边光渐变轴近端与光斑中心，[spotStrength] 为光斑强度 0..1，[spotSpread] 为松手
  * 扩散进度 0..1。
  */
@@ -445,9 +446,29 @@ fun Modifier.glassSurface(
     spotStrength: (() -> Float)? = null,
     spotSpread: (() -> Float)? = null,
 ): Modifier {
-    if (state == null) return background(containerColor, fallbackShape)
+    // 边光浓度由 edgeLightAlpha 统一缩放（0 = 不画：路径也不建，见 glassHighlights）
+    val scaledEdgeColor = edgeLightColor.copy(
+        alpha = edgeLightColor.alpha * edgeLightAlpha.coerceIn(0f, 1f),
+    )
+    if (state == null) {
+        return background(containerColor, fallbackShape).glassHighlights(
+            shape = fallbackShape,
+            edgeLightColor = scaledEdgeColor,
+            lightOrigin = lightOrigin,
+            spotStrength = spotStrength,
+            spotSpread = spotSpread,
+        )
+    }
     val material = currentMaterialMode()
-    if (material == MaterialMode.Plain) return background(containerColor, fallbackShape)
+    if (material == MaterialMode.Plain) {
+        return background(containerColor, fallbackShape).glassHighlights(
+            shape = fallbackShape,
+            edgeLightColor = scaledEdgeColor,
+            lightOrigin = lightOrigin,
+            spotStrength = spotStrength,
+            spotSpread = spotSpread,
+        )
+    }
     val resolvedTint = tint ?: containerColor.copy(alpha = HazeGlassButtonTintAlpha)
     if (material == MaterialMode.Frosted) {
         val frostedStyle = hazeFrostedStyle(
@@ -461,6 +482,13 @@ fun Modifier.glassSurface(
                 input = hazeSources(state),
                 style = frostedStyle,
                 performanceMode = HazePerformanceMode.Balanced,
+            )
+            .glassHighlights(
+                shape = shape,
+                edgeLightColor = scaledEdgeColor,
+                lightOrigin = lightOrigin,
+                spotStrength = spotStrength,
+                spotSpread = spotSpread,
             )
     }
     val style = hazeGlassStyle(
@@ -476,12 +504,9 @@ fun Modifier.glassSurface(
         )
         // 光斑在内容之下（否则文字/图标一起被加色洗白），边光在内容之上；
         // 两者共用同一个指尖位置：边光的近端与光斑中心都指向手指。
-        // 边光浓度由 edgeLightAlpha 统一缩放（0 = 不画：路径也不建，见 glassHighlights）
         .glassHighlights(
             shape = shape,
-            edgeLightColor = edgeLightColor.copy(
-                alpha = edgeLightColor.alpha * edgeLightAlpha.coerceIn(0f, 1f),
-            ),
+            edgeLightColor = scaledEdgeColor,
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
             spotSpread = spotSpread,
@@ -523,7 +548,7 @@ fun Modifier.glassSurface(
  * 在裁剪高度内自然收尽、不留断口。
  *
  * [intensity] 是总浓度系数（1 = 令牌原样，0 = 不画、连路径都不建）。
- * 仅 `Glass` 材质绘制（modifier 内门控），磨砂与普通材质不画。
+ * 三材质共用（玻璃 / 磨砂 / 普通都绘制）。
  */
 @Composable
 internal fun Modifier.glassTopEdgeLight(
@@ -532,8 +557,6 @@ internal fun Modifier.glassTopEdgeLight(
     cornerFadeWidth: Dp = SheetTopEdgeLightCornerFadeWidth,
     intensity: Float = 1f,
 ): Modifier {
-    // 顶缘光束属于玻璃材质：磨砂（普通高斯模糊）与普通材质都不画
-    if (!isGlassStyleEnabled()) return this
     val background = MaterialTheme.colorScheme.background
     val peak = edgeLightHeadroomAlpha(
         background = background,
@@ -597,7 +620,7 @@ internal fun Modifier.glassTopEdgeLight(
  * 宽晕与亮线共用同一峰值（[HazeGlassEdgeLightPeakScale]）与定向渐变，整圈光强分布仍是
  * 「左上主光 + 右下微回亮」。
  *
- * 仅 `Glass` 材质绘制（modifier 内门控），磨砂（只保留高斯模糊与染色）与普通材质不画。
+ * 三材质共用（玻璃 / 磨砂 / 普通都绘制）。
  * [background] 是卡面底色，只用于加色余量与默认光色换算（不参与绘制）；[color] 默认由
  * [background] 向白混合取色（浅色白边 / 深色灰边）；[intensity] 是总浓度系数（1 = 令牌
  * 原样，0 = 不画、连路径都不建）。宿主把它挂成卡片**最后**一层铺满卡片
@@ -610,8 +633,6 @@ internal fun Modifier.glassCardEdgeLight(
     color: Color = defaultGlassEdgeLightColor(background),
     intensity: Float = 1f,
 ): Modifier {
-    // 四周边光只属于玻璃材质：磨砂与普通都不画
-    if (!isGlassStyleEnabled()) return this
     val peak = edgeLightHeadroomAlpha(
         background = background,
         lightAlpha = color.alpha * intensity.coerceIn(0f, 1f),

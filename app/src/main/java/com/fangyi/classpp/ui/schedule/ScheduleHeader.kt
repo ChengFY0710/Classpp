@@ -978,11 +978,10 @@ private fun WeekPill(
 
         // 按压态的唯一来源：glassPressFeedback 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
         val pressInteraction = remember { MutableInteractionSource() }
-        // 有效材质：有采样状态且当前材质为玻璃 / 磨砂时走材质底材（形状 / 投影 / 染色同口径），
-        // 其中液态高光、Q 弹按压与周数弹窗的玻璃补偿只属于玻璃
+        // 有效材质：有采样状态且当前材质为玻璃 / 磨砂时走材质底材（形状 / 投影 / 染色同口径）；
+        // 边光、指尖光斑、Q弹按压与周数弹窗的液态形变回弹三材质共用
         val material = activeMaterialMode(hazeState)
         val useMaterial = material != MaterialMode.Plain
-        val isGlass = material == MaterialMode.Glass
         // 滚动进度只在绘制期读；null 视作 0（预览 / 无进度宿主）。
         // 背景图在场时直接取 1：底材、投影与玻璃 alpha 全都停在「收起态」——展开态压在
         // 照片上，原扁平灰底会糊成一块；玻璃关闭时同样恒为 surface，不再有灰→白过渡
@@ -999,21 +998,20 @@ private fun WeekPill(
         // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
         val pillShape = glassPillShape(hazeState)
         // 液态：按住时光斑亮在指尖、松手扩散（按钮类只上光斑，不做形变——尺寸小，
-        // 形变会读作抖动）。仅玻璃材质；磨砂 / 普通状态恒为无效果值
-        val liquid = rememberLiquidGlassState(enabled = isGlass)
+        // 形变会读作抖动）。三材质共用
+        val liquid = rememberLiquidGlassState()
         // 胶囊 = 按压反馈 + 柔影 + 手势 + 内容；底材单独拆成底层子 Box——玻璃要随
         // blurProgress 淡入，只有独立子图层才能只淡玻璃底、不牵连文字内容
         //（graphicsLayer 若放在同一链上，alpha 会连子内容一起淡掉）
         Box(
             modifier = Modifier
                 .height(WeekPillHeight)
-                // 按压反馈：玻璃模式官方 Q弹按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮），
-                // 非玻璃维持 pressFeedback（封装见 effect/HazeGlass + motion）；两态同取 1.10。
+                // 按压反馈：三材质共用官方 Q弹按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮，
+                // 封装见 effect/HazeGlass + motion）；两态同取 1.10。
                 // 接在带 clip 的图层之前，投影随组件一起放大
                 .glassPressFeedback(
                     interactionSource = pressInteraction,
                     shape = pillShape,
-                    state = hazeState,
                     liquid = liquid,
                 )
                 // 投影随模糊进度长出；graphicsLayer 在 draw 阶段读进度 State，不引发重组
@@ -1062,7 +1060,16 @@ private fun WeekPill(
                                     spotSpread = { liquid.spotSpread },
                                 )
                         } else {
-                            Modifier
+                            // 普通材质：底材保留 drawBehind 原渐变，不覆盖底色；边光与指尖
+                            // 光斑三材质共用（透明底只跳过实心背景，光色仍取 pillSurface）
+                            Modifier.glassSurface(
+                                containerColor = pillSurface.copy(alpha = 0f),
+                                state = null,
+                                fallbackShape = pillShape,
+                                lightOrigin = { liquid.light },
+                                spotStrength = { liquid.pressProgress },
+                                spotSpread = { liquid.spotSpread },
+                            )
                         },
                     ),
             )
@@ -1151,9 +1158,9 @@ private fun WeekPill(
         // 开关动画与菜单族同款（rememberPopupMotion）：果冻曲线 + 只淡内容行 + 尾淡兜底；
         // 缩放锚点跟随胶囊实际中心（见上方 anchorSnapshot），收起播完才移除 Popup。
         // 液态（与菜单卡同一套：按住鼓起 + 拖拽形变 + 指尖光斑跟手）门控也在这一档：
-        // 只在「在场且展开」+ 玻璃材质开启时挂，退场那一帧立即清零——它占独立图层，
-        // 与 popupMotionScale 的缩放各占一层，否则「边退边歪」
-        val pickerLiquidEnabled = motion.shown && menuExpanded && isGlass
+        // 只在「在场且展开」时挂，退场那一帧立即清零——它占独立图层，
+        // 与 popupMotionScale 的缩放各占一层，否则「边退边歪」。三材质共用，不按材质门控
+        val pickerLiquidEnabled = motion.shown && menuExpanded
         val pickerLiquid = rememberLiquidGlassState(enabled = pickerLiquidEnabled)
         if (motion.shown) {
             Popup(
@@ -1298,7 +1305,8 @@ private fun WeekPickerCard(
  * （顶部固定 [WeekPickerShadowPadding]，左右/底部按剩余空间分配）容纳投影，
  * 避免被 Popup 窗口边界裁剪。
  * 材质与菜单卡同源：开启「更高级的玻璃材质」（API 31+）且 [hazeState] 非空时白底之上
- * 叠 haze-glass 玻璃，否则回退 Haze 毛玻璃（两者都跨 Popup 窗口采样课表网格 hazeSource）。
+ * 叠 haze-glass 玻璃，磨砂走高斯模糊 + 同染色，普通为白卡（材质底材三态；边光 / 液态等
+ * 效果三材质共用）。玻璃 / 磨砂都跨 Popup 窗口采样课表网格 hazeSource。
  */
 @Composable
 private fun WeekPickerCardShell(
@@ -1326,7 +1334,7 @@ private fun WeekPickerCardShell(
     // 与 PopupGlassCard 的采样补偿同源），玻璃轮廓贴住变形后的卡缘
     val glassCornerScale = rememberGlassCornerScale(blurScale, glassLiquid)
     // 只构造玻璃配方；磨砂由 PopupGlassCard 用磨砂卡样式（普通高斯模糊 + 同染色）渲染，
-    // 普通材质则不挂 Haze 节点
+    // 普通材质则不挂 Haze 节点。边光 / 指尖光斑 / 液态形变三材质共用，由 PopupGlassCard 统一挂载
     val glassStyle = if (activeMaterialMode(hazeState) == MaterialMode.Glass) {
         hazeGlassStyle(
             blurRadius = HazeGlassCardBlurRadius,

@@ -92,7 +92,6 @@ import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.currentMaterialMode
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -211,7 +210,7 @@ val LocalOverlayBottomHazeState = staticCompositionLocalOf<HazeState?> { null }
  * 有效材质统一下发：玻璃与磨砂（含 API 31+ 门控）都需要采样，普通材质不下发。背景层里的
  * 装饰（如 AI 思考光场）把它挂成第二个 hazeSource，玻璃 / 磨砂就能同时透出装饰与内容。
  * 普通材质 / API < 31 / 本浮层 hazeEnabled = false 时为 null；槽内组件把 null 传给
- * `glassSurface` / `glassPressFeedback` 即回退原实心材质。
+ * `glassSurface` 即回退原实心材质（边光 / 指尖光斑 / 按压放大三材质共用，不受影响）。
  *
  * 覆盖槽画在滚动容器之外、顶栏之下（采样节点内没有它）：槽内玻璃组件可直接采样滚动
  * 内容——钉顶条折射从它下方滚过的行，不会出现读写同一层的 GPU 反馈环。
@@ -403,8 +402,8 @@ fun OverlaySheet(
     // 采样源状态：调用方传入共享 hazeState 则复用（叠层弹窗同源采样），否则自建
     val sheetHazeState = hazeState ?: rememberHazeState()
     // 顶栏两侧按钮的材质：当前材质为玻璃 / 磨砂（含 API 31+ 门控）且本浮层参与 Haze 时
-    // 下发采样状态——玻璃与磨砂都由 glassSurface 按有效材质出底，普通材质回退实心
-    // （pressFeedback + background）。采样源 = 滚动内容列（hazeSource 与顶栏磨砂同源，
+    // 下发采样状态——玻璃与磨砂都由 glassSurface 按有效材质出底，普通材质回退实心底
+    // （边光 / 指尖光斑 / Q弹按压三材质共用，不随采样状态关闭）。采样源 = 滚动内容列（hazeSource 与顶栏磨砂同源，
     // 同一份采样只录一次）；按钮在顶栏层、不在采样节点内，材质不会照见自己。
     // 本浮层 hazeEnabled = false 时内容列不挂 hazeSource：按钮一并退回实心
     val materialButtonsEnabled = currentMaterialMode() != MaterialMode.Plain && hazeEnabled
@@ -1203,16 +1202,15 @@ private fun OverlaySheetTopBar(
  * 顶栏胶囊按钮。图标为「实心圆+镂空图形」，整体 tint 后即得设计稿效果（确认图标在前，
  *  取消/删除文字在前——见 [iconAtEnd]）；投影同设置页返回按钮的大柔影做法（形状为胶囊）；
  *  [iconSize] 独立控制图标大小（顶栏钮与底部常驻钮可各配各的）。
- *  按压反馈：整体放大 + 主体提亮（ui.motion 的 pressFeedback），按压放大固定 1.10f
- *  （本组件统一值，顶栏与底部常驻钮一视同仁，不随全局默认）。
+ *  按压反馈：三材质共用 Q弹按压放大 + 主体提亮（ui.motion 的 pressScale），按压放大固定
+ *  1.10f（本组件统一值，顶栏与底部常驻钮一视同仁，不随全局默认）。
  *  [enabled] = false 时点击与按压反馈一并失效（点击源不派发即无反馈）；置灰颜色由调用方
  *  传 contentColor（如 theme 的 negative），组件不自动改色。
  *
  *  材质（[hazeState] 非空时按有效材质三态渲染）：玻璃 = Haze Glass 出底（采样内容裁进
- *  胶囊形状，表面叠 containerColor 染色）+ Q弹按压；磨砂 = 普通高斯模糊 + 同款染色、
- *  按压回退普通 pressFeedback（无折射 / 边光 / 液态）；普通 = 原实心底。材质参数与回退
- *  统一收在 `effect/HazeGlass`（glassSurface / glassPressFeedback，全 app 同一套样式），
- *  本组件不自带材质常量。
+ *  胶囊形状，表面叠 containerColor 染色）+ Q弹按压；磨砂 = 普通高斯模糊 + 同款染色；普通 =
+ *  原实心底。边光、指尖光斑与 Q弹按压三材质共用。材质参数与回退统一收在 `effect/HazeGlass`
+ *  （glassSurface / glassPressFeedback，全 app 同一套样式），本组件不自带材质常量。
  *  [hazeState] 由调用方下发（OverlaySheet 传浮层的采样状态），null（默认）= 原实现，
  *  底部常驻钮等调用点不受影响。 */
 @Composable
@@ -1236,16 +1234,15 @@ fun SheetPillButton(
     val pressInteraction = remember { MutableInteractionSource() }
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     val pillShape = glassPillShape(hazeState)
-    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。与玻璃材质同门控
-    val liquid = rememberLiquidGlassState(enabled = hazeState != null && isGlassStyleEnabled())
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
+    val liquid = rememberLiquidGlassState()
     Row(
         modifier = modifier
-            // 玻璃模式换 Q弹按压放大（官方软弹簧果冻过冲 + 沿轮廓加色提亮）；
-            // 非玻璃维持 pressFeedback（封装见 effect/HazeGlass + motion）
+            // 三材质共用 Q弹按压放大（官方软弹簧果冻过冲 + 沿轮廓加色提亮）；
+            // 封装见 effect/HazeGlass + motion
             .glassPressFeedback(
                 interactionSource = pressInteraction,
                 shape = pillShape,
-                state = hazeState,
                 liquid = liquid,
                 enabled = enabled,
             )
@@ -1257,10 +1254,10 @@ fun SheetPillButton(
                 shadowElevation = 45.dp.toPx()
                 spotShadowColor = Color.Black.copy(alpha = 0.3f)
             }
-            // 玻璃模式改由 Haze Glass 出底（采样内容裁进胶囊形状，表面叠原色染色——
-            // 按钮色相不变、透出玻璃感）；非玻璃实心底。
+            // 玻璃 / 磨砂由 Haze 出底（采样内容裁进胶囊形状，表面叠原色染色——
+            // 按钮色相不变、透出材质感）；普通实心底，边光与光斑三材质共用。
             // 缩放会让采样跟着放大（无采样补偿），blur + 染色 + 1.10 小倍率下不可感知，
-            // 全 app 玻璃按钮同一取舍
+            // 全 app 材质按钮同一取舍
             .glassSurface(
                 containerColor = containerColor,
                 state = hazeState,

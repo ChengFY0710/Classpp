@@ -52,7 +52,6 @@ import com.fangyi.freshui.motion.blurRevealLayer
 import com.fangyi.freshui.motion.transitionFreeze
 import com.fangyi.classpp.ui.schedule.totalWeeks
 import com.fangyi.freshui.theme.FreshTheme
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.icon.FreshIcons
@@ -313,8 +312,8 @@ internal data class SettingsTopBarAction(
 /**
  * 顶栏圆钮（返回 / 右侧确认共用）：47dp 圆、23dp 图标、45dp 黑色 20% 柔影。
  *
- * 玻璃模式经 [glassSurface] / [glassPressFeedback] 出底与按压反馈（缩放连投影一起
- * 放大）；非玻璃为实心底 + 普通按压反馈。禁用态不挂点击与按压反馈，整颗淡到 40%。
+ * 玻璃 / 磨砂经 [glassSurface] / [glassPressFeedback] 出底与按压反馈（缩放连投影一起
+ * 放大）；普通为实心底。边光、指尖光斑与 Q弹按压三材质共用。禁用态不挂点击与按压反馈，整颗淡到 40%。
  */
 @Composable
 private fun SettingsTopCircleButton(
@@ -328,14 +327,14 @@ private fun SettingsTopCircleButton(
     enabled: Boolean = true,
 ) {
     val press = remember { MutableInteractionSource() }
-    // 液态：按住时指尖亮起光斑、松手扩散（圆钮只上光斑，不做形变）。与玻璃材质同门控
-    val liquid = rememberLiquidGlassState(enabled = hazeState != null && isGlassStyleEnabled())
+    // 液态：按住时指尖亮起光斑、松手扩散（圆钮只上光斑，不做形变）。三材质共用
+    val liquid = rememberLiquidGlassState()
     val feedbackModifier = if (enabled) {
         Modifier
-            // 按压反馈接在柔影图层之前：缩放连投影一起放大。玻璃模式换官方 Q弹
-            // 按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮）；非玻璃维持 pressFeedback
-            //（封装见 effect/HazeGlass + motion）。放大两态同取 1.10（不随全局默认）
-            .glassPressFeedback(press, CircleShape, state = hazeState, liquid = liquid)
+            // 按压反馈接在柔影图层之前：缩放连投影一起放大。三材质共用官方 Q弹
+            // 按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮，封装见 effect/HazeGlass + motion）。
+            // 放大两态同取 1.10（不随全局默认）
+            .glassPressFeedback(press, CircleShape, liquid = liquid)
             .graphicsLayer {    // 圆钮投影
                 shape = CircleShape
                 clip = true

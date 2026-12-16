@@ -116,7 +116,7 @@ internal fun resolveWebAddressBarAction(
  *   校验并加载；输入框未聚焦且内容等于 [openedUrl] 时显示 ic_more_circle，点击弹出
  *   UA 菜单（[PopupMenuPopup] + PopupMenuCard 勾选行：电脑版 / 手机版）；
  * - 加载圆环、前往箭头与更多按钮统一 primary 色；两个按钮的按压反馈直接落在
- *   24dp 图标圆上（玻璃模式 Q弹放大、普通模式硬节奏缩放提亮，同搜索框清空钮）；
+ *   24dp 图标圆上（三材质共用 Q弹按压放大，同搜索框清空钮）；
  * - 输入框是 Uri 键盘 + Go 动作；singleLine 硬行并滤换行符。
  *
  * 状态完全由宿主持有：文字 [value] / [onValueChange]、当前 UA [desktopMode] /
@@ -127,9 +127,9 @@ internal fun resolveWebAddressBarAction(
  * 材质：[hazeState] 是宿主下发的采样状态（浮层经 LocalOverlayContentHazeState /
  * LocalOverlayBottomHazeState 下发，null = 无采样源），同一状态既喂底材与按钮的三态材质
  * （[glassSurface] / [glassPressFeedback]：玻璃 Haze Glass、磨砂普通高斯模糊 + 同款染色、
- * 普通实心，全 app 同一套），也透传给菜单。null / 普通材质时完全回退实心实现。聚焦时
- * 玻璃边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边保持普通描边的
- * 手感——边光加色画在内容之后、会罩在描边上，不淡掉就读成「玻璃描边」（磨砂无此边光）。
+ * 普通实心，全 app 同一套），也透传给菜单；边光 / 指尖光斑 / Q弹按压三材质共用。聚焦时
+ * 边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边保持普通描边的
+ * 手感——边光加色画在内容之后、会罩在描边上，不淡掉就读成「玻璃描边」。
  *
  * 菜单与 Haze：菜单打开时把 [hazeState] 透传给 PopupMenuCard 做毛玻璃。切换 UA 会触发
  * 网页重载（采样源结构重写），因此菜单项的 [onDesktopModeChange] 经
@@ -242,7 +242,7 @@ fun WebAddressBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(pillShape)
-                // 玻璃开启时由 Haze Glass 出底；null 回退实心 surface
+                // 玻璃 / 磨砂由 Haze 出底；其余回退实心 surface
                 .glassSurface(
                     shape = HazeGlassPillShape,
                     fallbackShape = pillShape,
@@ -393,11 +393,10 @@ fun WebAddressBar(
                         imageVector = FreshIcons.ArrowCircleRightFilled,
                         contentDescription = openLabel,
                         tint = MaterialTheme.colorScheme.primary,
-                        // 按压反馈直接落在 24dp 图标圆上：玻璃 + API 31+ 走 pressScale Q弹，
-                        // 否则回退 pressFeedback 硬节奏缩放提亮（glassPressFeedback 内部二选一）
+                        // 按压反馈直接落在 24dp 图标圆上：三材质共用 Q弹按压
                         modifier = Modifier
                             .size(24.dp)
-                            .glassPressFeedback(actionInteraction, CircleShape, state = hazeState),
+                            .glassPressFeedback(actionInteraction, CircleShape),
                     )
                 }
             }
@@ -431,7 +430,6 @@ fun WebAddressBar(
                                     Modifier.glassPressFeedback(
                                         actionInteraction,
                                         CircleShape,
-                                        state = hazeState,
                                     )
                                 },
                             ),

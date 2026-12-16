@@ -80,7 +80,6 @@ import com.fangyi.freshui.motion.rememberOffsetOverscrollFactory
 import com.fangyi.freshui.motion.rubberBandHorizontalScroll
 import com.fangyi.freshui.motion.transitionFreeze
 import com.fangyi.freshui.theme.FreshTextTokens
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.EditActionBarHeight
 import com.fangyi.freshui.theme.EditActionIconSize
@@ -723,10 +722,10 @@ private fun Modifier.topBarPillShadow(shape: Shape): Modifier = graphicsLayer {
 /**
  * 顶栏胶囊的按压反馈 + 柔影 + 底材一体（分组/特殊分组/更多三处共用）：按压与底材
  * 走 effect/HazeGlass 的统一封装（[glassPressFeedback] / [glassSurface]，全 app 同一套
- * 玻璃样式）——[hazeState] 非空且玻璃材质开启时走玻璃（Q弹按压放大 + Haze Glass 出底，
- * 底部导航栏/浮层顶栏玻璃按钮同款）；null（默认，如 @Preview / 无采样源）维持原实现
- * （pressFeedback + 实心底）。按压放大两态同取 1.10（顶栏胶囊既有规格）。
- * 顺序：按压反馈 → 柔影 → 底材——投影随组件一起放大，玻璃受同一 clip 约束。
+ * 样式）——[hazeState] 非空且玻璃 / 磨砂材质开启时走材质底材，null（默认，如 @Preview /
+ * 无采样源）维持实心底；边光、指尖光斑与 Q弹按压三材质共用。按压放大取 1.10（顶栏胶囊
+ * 既有规格）。
+ * 顺序：按压反馈 → 柔影 → 底材——投影随组件一起放大，材质受同一 clip 约束。
  */
 @Composable
 private fun Modifier.topBarPillMaterial(
@@ -736,12 +735,11 @@ private fun Modifier.topBarPillMaterial(
 ): Modifier {
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     val pillShape = glassPillShape(hazeState)
-    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。与玻璃材质同门控
-    val liquid = rememberLiquidGlassState(enabled = hazeState != null && isGlassStyleEnabled())
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
+    val liquid = rememberLiquidGlassState()
     return glassPressFeedback(
         interactionSource = pressInteraction,
         shape = pillShape,
-        state = hazeState,
         liquid = liquid,
     )
         .topBarPillShadow(pillShape)

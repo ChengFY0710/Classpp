@@ -78,7 +78,6 @@ import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.SheetCardGlassShape
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazeState
 import java.io.File
 import kotlin.math.roundToInt
@@ -169,15 +168,14 @@ private fun Rect.toIntRect(): IntRect = IntRect(
  * 直排宿主里同样空转。
  *
  * 材质：[hazeState] 是宿主下发的采样状态（同一状态也喂 + 号附件菜单的磨砂），按有效材质
- * 三态渲染——玻璃时输入卡与发送圆球走全 app 同一套 Haze Glass（含折射 / 边光 / Q弹按压 /
- * 液态光斑）；磨砂时只保留普通高斯模糊 + 同款染色（无折射 / 边光 / 液态，按压回退普通
- * pressFeedback）；普通材质回退实心底。主色圆球在有材质（玻璃 / 磨砂）时内容色改用
- * [freshColors.onPrimaryGlass]（颜色规范）。null / 普通材质下底材与按压反馈完全回退旧实现，
+ * 三态渲染——玻璃时输入卡与发送圆球走全 app 同一套 Haze Glass；磨砂时普通高斯模糊 +
+ * 同款染色；普通材质回退实心底。边光、指尖光斑与 Q弹按压三材质共用（不按材质门控）。
+ * 主色圆球在有材质（玻璃 / 磨砂）时内容色改用 [freshColors.onPrimaryGlass]（颜色规范）。
  * 采样层由宿主提供（OverlaySheet 钉底槽经
  * [com.fangyi.freshui.component.LocalOverlayBottomHazeState] 下发，与顶栏胶囊同源）。
- * 聚焦时玻璃边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha）：边光画在内容之后、
- * 以加色叠在下面这条 2dp 主色描边上，不淡掉会把描边洗成玻璃描边（磨砂无此边光；
- * SheetSearchField / WebAddressBar 同款）。
+ * 聚焦时边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha）：边光画在内容之后、
+ * 以加色叠在下面这条 2dp 主色描边上，不淡掉会把描边洗成玻璃描边
+ * （SheetSearchField / WebAddressBar 同款）。
  */
 @Composable
 fun AiChatInputBar(
@@ -213,8 +211,8 @@ fun AiChatInputBar(
     val interactionSource = remember { MutableInteractionSource() }
     val sendInteractionSource = remember { MutableInteractionSource() }
     val addInteractionSource = remember { MutableInteractionSource() }
-    // 液态：发送钮的指尖光斑（按钮只上光斑，不做形变）。与玻璃材质同门控
-    val sendLiquid = rememberLiquidGlassState(enabled = hazeState != null && isGlassStyleEnabled())
+    // 液态：发送钮的指尖光斑（按钮只上光斑，不做形变）。三材质共用
+    val sendLiquid = rememberLiquidGlassState()
     // 整行热区的聚焦目标：输入卡内距 / 留白点下去都落到本输入框
     val tapFocusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -519,12 +517,11 @@ fun AiChatInputBar(
         Box(
             modifier = Modifier
                 .size(SheetFieldHeight)
-                // 按压反馈接在底材之前：玻璃模式 pressScale Q 弹放大、普通材质
-                // pressFeedback，缩放与提亮覆盖整颗圆球（同设置页玻璃圆钮）
+                // 按压反馈接在底材之前：三材质共用 pressScale Q 弹放大，
+                // 缩放与提亮覆盖整颗圆球（同设置页玻璃圆钮）
                 .glassPressFeedback(
                     interactionSource = sendInteractionSource,
                     shape = CircleShape,
-                    state = hazeState,
                     pressedScale = SendPressScale,
                     liquid = sendLiquid,
                     enabled = actionEnabled,

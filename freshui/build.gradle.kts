@@ -52,7 +52,7 @@ dependencies {
     api(libs.androidx.compose.animation)
     api(libs.androidx.lifecycle.runtime.compose)
 
-    // 组件公开签名直接暴露第三方类型（glassSurface / glassPressFeedback 的 HazeState、
+    // 组件公开签名直接暴露第三方类型（glassSurface / PopupGlassCard / PopupMenuPopup 等的 HazeState、
     // Shape.kt 的 RoundedRectangle 系与 SheetCardGlassShape 的 ContinuousRoundedCornerShape、
     // hazeSources/hazeTopBarStyle 的 HazeState/HazeBlurStyle、PopupGlassCard 的 GlassStyle、
     // OverlaySheet 的玻璃 CompositionLocal），必须 api：

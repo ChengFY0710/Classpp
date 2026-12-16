@@ -39,8 +39,8 @@ import kotlin.math.tanh
  * 设计口径：
  * - **只在绘制阶段被读**（`graphicsLayer` / `drawWithContent`），不触发重组。宿主只持有
  *   实例、不读写字段，驱动的入口是内部的 press / move / release / reset；
- * - **门控收在 [rememberLiquidGlassState]**（材质开关 + 系统「减少动态效果」）：关闭时
- *   四组量立即归零，且后续 press / move 一律忽略；
+ * - **门控收在 [rememberLiquidGlassState]**（enabled + 系统「减少动态效果」）：关闭时
+ *   四组量立即归零，且后续 press / move 一律忽略；三材质共用，不按材质模式门控；
  * - **拖动期不重设变形锚点**：锚点在按下那一次写成手势节点坐标系下的 px 点
  *   （[deformOrigin]），由 [liquidGlassLayer] 叠上内容偏移再除以图层尺寸换算成
  *   `transformOrigin`——锚点存 px 而不是比例，是因为手势节点（内容区）与变形图层

@@ -41,7 +41,6 @@ import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.freshColors
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import dev.chrisbanes.haze.HazeState
 
 /**
@@ -102,8 +101,8 @@ public val NavBarTransitionHeadroom: Dp = 20.dp
  *
  * 材质（[hazeState] 非空时按有效材质渲染，门控收在材质层——调用方传页面世界的采样状态）：
  * 玻璃 / 磨砂时胶囊改由 `glassSurface` 出底（模糊 + 表面染色：选中项主题蓝、未选中白玻璃 /
- * 白磨砂），选中蓝底指示器取消、图标文字转白；玻璃另带折射、边光、Q弹按压与液态光斑，
- * 磨砂只有普通高斯模糊 + 同款染色与普通按压，普通材质回退白底实心实现。
+ * 白磨砂），选中蓝底指示器取消、图标文字转白；玻璃另带折射；边光、Q弹按压与液态光斑
+ * 三材质共用；普通材质回退白底实心实现。
  * 尺寸 / 间距 / 形状 / 投影档 / 按压与白底布局一致；[hazeState] 的采样源由调用方标记
  * （页面世界挂 hazeSource），导航栏自身必须在采样节点之外，否则材质会照见自己。
  */
@@ -194,24 +193,22 @@ private fun NavPill(
     val pressInteraction = remember { MutableInteractionSource() }
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     val pillShape = glassPillShape(hazeState)
-    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。与玻璃材质同门控：
-    // 开关关闭 / 低于 API 31 时状态恒为无效果值
-    val liquid = rememberLiquidGlassState(enabled = hazeState != null && isGlassStyleEnabled())
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
+    val liquid = rememberLiquidGlassState()
     // 长按语义：仅启用的选中项声明标签，无障碍朗读与触感同步
     val isSelected = selected
     val resolvedLongClickLabel = if (onLongClick != null) longClickLabel else null
     Box(
         modifier = modifier
             .height(PillHeight)
-            // 按压反馈：玻璃模式换官方 Q弹按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮），
-            // 非玻璃维持 pressFeedback（封装见 effect/HazeGlass + motion）；导航胶囊单独
-            // 调大到 1.15（与其他玻璃按钮的 1.10 不同，沿用胶囊原按压记忆）。
-            // 缩放会让玻璃采样跟着放大（无 layerBlock 补偿），blur + 染色下不可感知，
+            // 按压反馈：三材质共用官方 Q弹按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮，
+            // 封装见 effect/HazeGlass + motion）；导航胶囊单独调大到 1.15（与其他玻璃按钮
+            // 的 1.10 不同，沿用胶囊原按压记忆）。
+            // 缩放会让材质采样跟着放大（无 layerBlock 补偿），blur + 染色下不可感知，
             // 与原实现同一取舍
             .glassPressFeedback(
                 interactionSource = pressInteraction,
                 shape = pillShape,
-                state = hazeState,
                 pressedScale = 1.15f,
                 liquid = liquid,
             )

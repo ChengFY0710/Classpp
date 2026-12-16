@@ -66,7 +66,7 @@ import dev.chrisbanes.haze.HazeState
  * 与 SheetTextField 的差异（搜索语义）：
  * - 卡高不带 60dp 下限：14×2 上下内距 + 24dp 图标自然撑出 ≈52dp 单行条；
  * - 左侧恒显 ic_search（24dp 灰），有内容时右侧补 ic_dismiss_circle 清空钮
- *   （24dp 灰，按压反馈直接落在图标圆上：玻璃模式 Q弹放大、普通模式硬节奏缩放提亮）；
+ *   （24dp 灰，按压反馈直接落在图标圆上：三材质共用 Q弹放大）；
  * - singleLine 硬行 + 滤换行符：搜索词永不换行（SheetTextField 是视觉换行、逻辑单行）；
  * - 整条点击热区：图标、左右内距与行内空白都算输入区，点任一处聚焦输入框并拉起键盘
  *   （文本区自身仍由 BasicTextField 处理光标落点，清空钮的点击仍归清空钮）；
@@ -76,10 +76,10 @@ import dev.chrisbanes.haze.HazeState
  * 材质：[hazeState] 是宿主下发的采样状态（浮层经 LocalOverlayContentHazeState /
  * LocalOverlayBottomHazeState 下发，null = 无采样源）。玻璃 / 磨砂时底材改 [glassSurface]
  * （玻璃 Haze Glass、磨砂普通高斯模糊 + 同款染色，全 app 同一套），清空钮改
- * [glassPressFeedback]（仅玻璃 Q弹按压，磨砂回退普通 pressFeedback）；聚焦时蓝描边
- * **不吃玻璃边光**：边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边
- * 保持普通描边的手感（边光加色会罩在描边上、把蓝色洗成玻璃描边，AiChatInputBar 同款；
- * 磨砂本来就没有边光）。null / 普通材质时底材与按压反馈完全回退实心实现。
+ * [glassPressFeedback]（三材质共用 Q弹按压）；聚焦时蓝描边
+ * **不吃边光**：边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边
+ * 保持普通描边的手感（边光加色会罩在描边上、把蓝色洗成玻璃描边，AiChatInputBar 同款）。
+ * null / 普通材质时底材完全回退实心实现，边光与按压放大三材质共用。
  *
  * 键盘行为与 SheetTextField 一致：已聚焦时再点搜索条任意处重新 show 一次键盘——Compose
  * 输入框已聚焦时再点不会拉起键盘，键盘一旦被收起就唤不回来（上机踩过）。
@@ -129,7 +129,7 @@ internal fun SheetSearchField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(pillShape)
-                // 玻璃开启时由 Haze Glass 出底（采样源透出钉住时下方滚过的内容）；null 回退实心 surface
+                // 玻璃 / 磨砂由 Haze 出底（采样源透出钉住时下方滚过的内容）；其余回退实心 surface
                 .glassSurface(
                     shape = HazeGlassPillShape,
                     fallbackShape = pillShape,
@@ -225,11 +225,10 @@ internal fun SheetSearchField(
                     imageVector = FreshIcons.DismissCircle,
                     contentDescription = clearContentDescription.ifEmpty { null },
                     tint = MaterialTheme.freshColors.secondaryText,
-                    // 按压反馈直接落在 24dp 图标圆上：玻璃 + API 31+ 走 pressScale Q弹，
-                    // 否则回退 pressFeedback 硬节奏缩放提亮（glassPressFeedback 内部二选一）
+                    // 按压反馈直接落在 24dp 图标圆上：三材质共用 pressScale Q弹放大
                     modifier = Modifier
                         .size(24.dp)
-                        .glassPressFeedback(clearInteraction, CircleShape, state = hazeState),
+                        .glassPressFeedback(clearInteraction, CircleShape),
                 )
             }
         }

@@ -61,13 +61,13 @@ import kotlinx.coroutines.launch
  * （拖动被滚动抢走）才回弹，后者不等上行、列表起手不闪。
  *
  * 默认关闭：`Cancel` 一律立即回弹，行为与 [pressFeedback] 等价的「原语义」，也不挂
- * 探针（零额外指针开销）。这是刻意的门控口径——该特性只属于玻璃材质
- * （[glassPressFeedback] 的玻璃分支传 true），玻璃关闭走 pressFeedback 时行为保持原样。
+ * 探针（零额外指针开销）。这是刻意的门控口径——材质按钮统一经 [glassPressFeedback]
+ * 传 true（三材质共用），直接调用 [pressScale] 的调用点保持原语义。
  *
  * [liquid]（可选）：把指尖高光的状态机交给**同一条指针探针**驱动——按下 / 逐帧位置 /
  * 抬起（含 stolen）都从这一份采样喂给 [LiquidGlassState]，不再另挂一条
  * `liquidGlassGesture`。两条探针并存时各跑一遍 `awaitEachGesture`，指针开销翻倍；
- * 更要紧的是「被滚动抢走」的判定会出现分歧（放大收了、光斑还在跟手）。玻璃按钮通过
+ * 更要紧的是「被滚动抢走」的判定会出现分歧（放大收了、光斑还在跟手）。材质按钮通过
  * [glassPressFeedback] 传它，禁用态传 null（否则禁用按钮也会亮一颗光斑）。
  *
  * 用法：接在调用方自己的 modifier 链上，惯例位置与 pressFeedback 相同——
@@ -202,8 +202,9 @@ internal fun Modifier.pressScaleClickable(
  *   不消费任何事件，只用来纠正 Cancel 的语义：clickable 在指尖滑出边界时就 Cancel，
  *   但那时手指仍按着，按压必须保持；反过来，边界外抬起收不到 Release，得由探针补回弹。
  *
- * 探针只在 [holdOutsideBounds] 开启时挂（玻璃分支专用）；关闭时两条输入线退化成
- * 原版行为——`Cancel` 立即回弹、没有探针也就没有「保持」，与 [pressFeedback] 等价。
+ * 探针只在 [holdOutsideBounds] 开启时挂（材质按钮经 [glassPressFeedback] 统一开启）；
+ * 关闭时两条输入线退化成原版行为——`Cancel` 立即回弹、没有探针也就没有「保持」，
+ * 与 [pressFeedback] 等价。
  *
  * 状态量全部是普通字段（绘制期经 Animatable 读取），不参与组合、不触发重组。
  */

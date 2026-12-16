@@ -395,12 +395,14 @@ fun Modifier.popupMotionScale(
  * 图层坐标 = 卡面 + 四周留白）指向同一个物理点：两边锚点相差一圈 padding 平移。
  *
  * 材质按 `activeMaterialMode(hazeState)` 三态解析（[glassStyle] 只在 `Glass` 下使用）：
- * - `Glass` 且 [glassStyle] 非空：走玻璃分支（下述采样补偿 + 边光）；玻璃缺配方时退化为
+ * - `Glass` 且 [glassStyle] 非空：走玻璃分支（下述采样补偿）；玻璃缺配方时退化为
  *   白卡模糊；
- * - `Frosted`：走白卡模糊分支（现有反向缩放 + 扩采，无折射 / 边光 / 液态），默认
+ * - `Frosted`：走白卡模糊分支（现有反向缩放 + 扩采），默认
  *   [hazeFrostedCardStyle]（卡玻璃模糊半径 + `glassTint` 同染色）；
  * - `Plain`（含 API < 31 / 无采样状态）：不挂任何 Haze 节点，[glassStyle] 与 [hazeState]
  *   都被忽略，只留不透明白卡。
+ * 边光 / 指尖光斑三材质共用：无论哪一态都挂 [HazeGlassOutline]（玻璃分支的材质子层
+ * 只负责底材，描边也由它画）。
  *
  * 玻璃分支（[glassStyle] 与 [hazeState] 均非空）：复用 `effect/HazeGlass.kt` 的
  * [com.fangyi.freshui.effect.HazeGlassSurface] 作为卡面子层（白底之上、内容之下），
@@ -423,7 +425,7 @@ fun Modifier.popupMotionScale(
  * [blurStyle] 磨砂卡模糊样式（默认 [hazeFrostedCardStyle]，组合期构建，tint 读主题），
  * 调用方单独覆盖半径 / 染色时不影响其他卡；只在磨砂（或玻璃缺配方回退）分支使用。
  *
- * 指尖（液态）参数只在玻璃分支生效，且**只挂在 [HazeGlassOutline] 上**——卡面子层的
+ * 指尖（液态）参数三材质共用，且**只挂在 [HazeGlassOutline] 上**——卡面子层的
  * 边光是 `Color.Transparent`，两边都画会叠出两份描边：`lightOrigin` 指尖位置
  * （卡面 px）、`spotStrength` 光斑强度 0..1、`spotSpread` 松手扩散进度 0..1。
  * 三者默认 null，静止态与既有观感一致。
@@ -468,7 +470,8 @@ fun PopupGlassCard(
         // 普通模式不挂任何 Haze 节点，glassStyle 在磨砂 / 普通下被忽略。
         val material = activeMaterialMode(hazeState)
         val resolvedGlassStyle = glassStyle?.takeIf { material == MaterialMode.Glass }
-        if (hazeState != null && material != MaterialMode.Plain && resolvedGlassStyle == null) {
+        val glassOn = hazeState != null && resolvedGlassStyle != null
+        if (hazeState != null && material != MaterialMode.Plain && !glassOn) {
             // 白卡毛玻璃（跨 Popup 窗口采样宿主页面 hazeSource）。独立子层 + 反向缩放
             // （理由见上方 KDoc）：锚点由 [blurOrigin] 给出，须与宿主缩放图层指向同一
             // 物理点。生长/果冻回弹都会短暂偏离 1，反向缩放对任意 s 成立，故恒生效。
@@ -515,16 +518,17 @@ fun PopupGlassCard(
                     .glassMotionCompensation(blurScale, liquid),
                 edgeLightColor = Color.Transparent,
             )
-            // 描边不能留在补偿层内（1/s 反向缩放会丢掉卡壳的缩放），挂回随卡缩放的卡壳层；
-            // 指尖光斑与指向指尖的边光同样画在这一层（卡面子层的边光是透明的）
-            HazeGlassOutline(
-                shape = shape,
-                modifier = Modifier.matchParentSize(),
-                lightOrigin = lightOrigin,
-                spotStrength = spotStrength,
-                spotSpread = spotSpread,
-            )
         }
+        // 描边不能留在补偿层内（1/s 反向缩放会丢掉卡壳的缩放），挂回随卡缩放的卡壳层；
+        // 指尖光斑与指向指尖的边光同样画在这一层（卡面子层的边光是透明的）。
+        // 边光 / 指尖光斑三材质共用：磨砂与普通也挂这一层
+        HazeGlassOutline(
+            shape = shape,
+            modifier = Modifier.matchParentSize(),
+            lightOrigin = lightOrigin,
+            spotStrength = spotStrength,
+            spotSpread = spotSpread,
+        )
         // 只淡内容：白底 + 毛玻璃壳在本组件内恒为满 alpha（整卡首尾淡入淡出由宿主缩放层统一做）
         Box(
             propagateMinConstraints = propagateMinConstraints,

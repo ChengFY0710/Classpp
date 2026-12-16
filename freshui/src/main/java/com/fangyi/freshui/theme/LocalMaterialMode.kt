@@ -8,14 +8,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 /**
  * 表面材质模式：玻璃、磨砂、普通。
  *
- * - [Glass]：完整 Haze Glass 观感——折射、染色、边光、指尖光斑、液态形变、Q 弹按压，
- *   以及浮层顶缘光束 / 选择卡四周边光等玻璃装饰；
+ * - [Glass]：Haze Glass 材质底材——折射、染色、玻璃光学等完整观感；
  * - [Frosted]：普通高斯模糊 + 与玻璃同款的染色语义，保留容器色 / 选中色 / 文字对比度 /
- *   形状 / 投影档，去掉折射、全部边光、指尖光斑、液态形变与 Q 弹按压；
- * - [Plain]：无材质效果——实心底 / 不透明白卡 / 原胶囊形状 / 原配色 / 普通按压，库内
- *   浮层顶栏模糊与选择卡底面模糊也一并关闭。
+ *   形状 / 投影档，不含折射等玻璃光学；
+ * - [Plain]：无材质效果——实心底 / 不透明白卡 / 原胶囊形状 / 原配色，库内浮层顶栏模糊与
+ *   选择卡底面模糊也一并关闭。
  *
- * API < 31 时 [Glass] 与 [Frosted] 都按 [Plain] 生效（见 [currentMaterialMode]）。
+ * 边光、指尖光斑、Q 弹按压放大与液态拖拽形变回弹三材质共用，不受材质模式门控。
+ * API < 31 时 [Glass] 与 [Frosted] 都按 [Plain] 生效（见 [currentMaterialMode]），共用效果仍旧生效。
  */
 public enum class MaterialMode {
     Glass,
@@ -45,18 +45,9 @@ internal fun effectiveMaterialMode(
 ): MaterialMode = if (sdkInt >= 31) selected else MaterialMode.Plain
 
 /**
- * 当前生效的材质模式（含 API 31+ 门控）。所有「是否使用材质」「是否玻璃专属效果」的
- * 判断都从这里取，不要在调用点自行检查 SDK 或旧布尔开关。
+ * 当前生效的材质模式（含 API 31+ 门控）。所有「是否使用材质底材」的判断都从这里取
+ * （或经 `activeMaterialMode(state)` 叠加采样状态），不要在调用点自行检查 SDK 或旧布尔开关。
  */
 @Composable
 public fun currentMaterialMode(): MaterialMode =
     effectiveMaterialMode(LocalMaterialMode.current, Build.VERSION.SDK_INT)
-
-/**
- * 玻璃专属效果是否启用：[currentMaterialMode] 为 [MaterialMode.Glass]（API 31+ 门控已含）。
- * 只用于折射、边光、指尖光斑、液态形变、Q 弹按压、玻璃卡形状补偿与边光指向这类仅属于
- * 玻璃的效果；「玻璃与磨砂都算有材质」的场景（材质底材、形状、染色、内容色、投影档、
- * 采样源门控）改用 [currentMaterialMode] 与 `activeMaterialMode(state)`。
- */
-@Composable
-public fun isGlassStyleEnabled(): Boolean = currentMaterialMode() == MaterialMode.Glass

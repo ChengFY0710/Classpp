@@ -42,7 +42,6 @@ import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.freshColors
-import com.fangyi.freshui.theme.isGlassStyleEnabled
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.motion.glassPressFeedback
@@ -160,10 +159,10 @@ private data class SwitchChipItem(
  *   这次「打开」，避免退场动画播到一半又反向进场；
  * - 锚点取点开那一刻的胶囊窗口坐标，键盘让位/inset 变化时菜单不跟着漂。
  *
- * 玻璃材质：宿主下发 [glassState]（null = 普通材质），与输入栏同源。非空且玻璃材质
- * 开启时胶囊改 [glassSurface] 出底（全 app 同一套 Haze Glass 样式），按压走
- * [glassPressFeedback]（pressScale Q 弹放大），否则维持 pressFeedback，两者都是整体放大
- * 提亮；null / 开关关闭时底材与按压反馈完全回退：实心 surface 底 + pressFeedback。
+ * 玻璃 / 磨砂材质：宿主下发 [glassState]（null = 无采样源，普通材质），与输入栏同源。
+ * 非空且玻璃 / 磨砂材质开启时胶囊改 [glassSurface] 出底（全 app 同一套材质样式），按压
+ * 走 [glassPressFeedback]（pressScale Q 弹放大）；边光、指尖光斑与 Q弹按压三材质共用；
+ * 无采样源 / 普通材质时底材回退实心 surface。
  */
 @Composable
 private fun SwitchChip(
@@ -184,10 +183,8 @@ private fun SwitchChip(
     // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
     //（本胶囊无 clip，形状即轮廓，按压提亮与底材必须同形状）
     val pillShape = glassPillShape(glassState)
-    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。与玻璃材质同门控
-    val liquid = rememberLiquidGlassState(
-        enabled = glassState != null && isGlassStyleEnabled(),
-    )
+    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
+    val liquid = rememberLiquidGlassState()
     val contentColor = if (enabled) {
         MaterialTheme.colorScheme.onSurface
     } else {
@@ -207,12 +204,11 @@ private fun SwitchChip(
         Row(
             modifier = Modifier
                 .height(ModelSwitchChipHeight)
-                // 按压反馈接在底材之前：整体放大 + 提亮覆盖文字与箭头（玻璃模式为
-                // pressScale Q 弹，否则 pressFeedback，封装见 effect/HazeGlass + motion）
+                // 按压反馈接在底材之前：整体放大 + 提亮覆盖文字与箭头（三材质共用
+                // pressScale Q 弹，封装见 effect/HazeGlass + motion）
                 .glassPressFeedback(
                     interactionSource = pressInteraction,
                     shape = pillShape,
-                    state = glassState,
                     liquid = liquid,
                     enabled = enabled,
                 )

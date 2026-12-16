@@ -198,22 +198,26 @@ fun ExampleCard(
   `currentMaterialMode()` 含 API 31+ 门控（低版本一律 `Plain`），`activeMaterialMode(state)`
   在无采样状态时回落 `Plain`。组件与宿主自定义表面按两条线判断：
   `有效材质 != Plain` 管材质底材、形状（`glassPillShape`：玻璃 / 磨砂用 `HazeGlassPillShape`，
-  普通用 `PillShape`）、染色、内容色、投影档与采样源门控；`有效材质 == Glass` 才管玻璃专属
-  光学与动效（`isGlassStyleEnabled()` 即 `currentMaterialMode() == Glass`）。`Glass` 与
+  普通用 `PillShape`）、染色、内容色、投影档与采样源门控；`有效材质 == Glass` 只决定
+  材质底材是否走 Haze Glass（折射 / 玻璃光学 / 玻璃卡形状跟卡补偿）。`Glass` 与
   `Frosted` 都需要 Haze 采样源，`Plain` 不挂。
-- **`glassSurface` 三态**：`Plain` 回退 `background(containerColor, fallbackShape)`；`Frosted`
+- **`glassSurface` 三态**：`Plain` 用 `background(containerColor, fallbackShape)` 实心底；`Frosted`
   用 `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`（按 `shape` 裁剪、
-  `baseColor` 垫底、同款染色，忽略边光 / 光斑 / 液态参数）；`Glass` 走原 Haze Glass +
-  自绘边光。`PopupGlassCard` 同样按有效材质选择玻璃 / 磨砂 / 白卡：玻璃必须同时有
-  `glassStyle`，磨砂用 `blurStyle`（默认 `hazeFrostedCardStyle()`：`HazeGlassCardBlurRadius` +
-  `glassTint`，保留反向缩放），普通不挂任何 Haze 节点。`glassTopEdgeLight` /
-  `glassCardEdgeLight` 只在 `Glass` 下绘制。
-- **整套液态只属于玻璃材质**：`isGlassStyleEnabled()` 关闭（磨砂 / 普通 / 低于 API 31）时，
-  `pressScale` 的 Q弹放大、`liquidGlassLayer` 的形变、`liquidGlassGesture` 的手势、
-  `glassSurface` / `HazeGlassSurface` 的光斑与边光全部不生效，宿主连
-  `rememberLiquidGlassState` 都传 `false`（状态恒为无效果值、零开销）。**非玻璃的按压反馈
-  刻意保留**：`glassPressFeedback` 回退 `pressFeedback`（`1.04` tween 缩放 + 提亮），磨砂
-  同样走这条普通按压，不算「玻璃效果」；
+  `baseColor` 垫底、同款染色）；`Glass` 走 Haze Glass 底材。三态都画同一套自绘边光与指尖
+  光斑（`glassHighlights`，Plain 画在 `fallbackShape` 上）。`PopupGlassCard` 同样按有效材质
+  选择玻璃 / 磨砂 / 白卡：玻璃必须同时有 `glassStyle`，磨砂用 `blurStyle`（默认
+  `hazeFrostedCardStyle()`：`HazeGlassCardBlurRadius` + `glassTint`，保留反向缩放），普通不挂
+  任何 Haze 节点；边光 / 指尖光斑同样三材质共用（始终挂 `HazeGlassOutline`）。
+- **边光、按压放大、液态拖拽形变回弹三材质共用**：不按材质或 `hazeState` 门控，玻璃 / 磨砂 /
+  普通（含 API < 31 的 Plain）都生效：
+  - 边光：`glassSurface` 的 `glassHighlights`、`HazeGlassOutline`、`glassTopEdgeLight`、
+    `glassCardEdgeLight` 均无条件绘制；
+  - 按压放大：`glassPressFeedback` 统一走 `pressScale`（Q弹放大 + `holdOutsideBounds` + 同一条
+    探针驱动 `liquid`），不再按材质回退 `pressFeedback`；
+  - 液态：`rememberLiquidGlassState` 不按材质传 `false`——只在组件不启用 / 退场 / 不交互时
+    关闭（如 `PopupMenuPopup` 的 `motion.shown && expanded`、`WeekPickerCardShell` 的展开态），
+    `PopupMenuCard` 的 `liquidOn` 只看 `liquid != null`；宿主采样门控只决定材质底材是否挂载，
+    不得用来关闭这些效果；
 - 两条硬上限写在形变纯函数里、不靠调用点自觉：放大 ≤ `1.03`、位移 ≤ `8dp`——弹层卡的
   投影留白只有左右上 16dp、下 48dp，超出会被宿主窗口切边；
 - 光斑 / 边光指向的取色与半径常量属 `effect`（`HazeGlass.kt` 私有）：层序不允许

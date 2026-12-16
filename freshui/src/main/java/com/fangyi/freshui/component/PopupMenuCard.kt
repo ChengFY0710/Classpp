@@ -148,13 +148,14 @@ data class PopupMenuSection(
  * `Glass` 且 [hazeState] 非空时白底之上叠 Haze 玻璃（haze-glass：折射 / rim / 边缘描边，
  * 16dp 连续圆角，染纱取 `glassTint` 令牌，见 [hazeGlassStyle]，投影 44dp）；`Frosted`
  * 走磨砂卡（跨 Popup 窗口采样宿主页面的 hazeSource，普通高斯模糊 + 同款 `glassTint`，
- * 无折射 / 边光 / 液态，投影 44dp）；`Plain`、API < 31 或 [hazeState] 为 null（如
- * @Preview）退化为不透明白卡（投影 36dp）。宿主 [com.fangyi.freshui.component.PopupMenuPopup]
+ * 不含折射等玻璃光学，投影 44dp）；`Plain`、API < 31 或 [hazeState] 为 null（如
+ * @Preview）退化为不透明白卡（投影 36dp）。边光、指尖光斑、液态形变回弹三材质共用。
+ * 宿主 [com.fangyi.freshui.component.PopupMenuPopup]
  * 退场全程保持活采样（防护约定见其 KDoc 与 PopupActionGate），玻璃 / 磨砂不中途卸载。
  *
  * 指尖（液态）参数 [liquid]：传同一个 [LiquidGlassState] 即可——卡片玻璃层的边光指向、
  * 指尖光斑、松手扩散由它驱动，手势（按下 / 拖动 / 抬起）挂在内容区、
- * 不消费任何事件；只在玻璃分支生效（磨砂 / 普通不挂手势、无形变与高光）。拖拽形变的
+ * 不消费任何事件；三材质共用（玻璃 / 磨砂 / 普通都挂手势、形变与高光）。拖拽形变的
  * 缩放同样纳入玻璃采样补偿（与外侧 `liquidGlassLayer` 同门控，退场 / 非交互期自动退回
  * 恒等），玻璃全程与真实背景 1:1。默认 null，静止态与既有观感一致。
  */
@@ -175,13 +176,12 @@ fun PopupMenuCard(
     liquid: LiquidGlassState? = null,
 ) {
     // 有效材质：无采样状态 / API < 31 时为普通；玻璃与磨砂都算有材质（卡面底材 / 投影档），
-    // 液态高光、玻璃补偿与玻璃样式只属于玻璃
+    // 玻璃样式只属于玻璃；液态高光与液态形变三材质共用
     val material = activeMaterialMode(hazeState)
     val hasMaterial = material != MaterialMode.Plain
     val glassEnabled = material == MaterialMode.Glass
-    // 液态（鼓起 / 形变 / 光斑 / 边光指向）只在玻璃分支真正有东西可画：磨砂 / 普通、
-    // 低于 API 31 或没有采样源时手势一起关掉，回退的磨砂 / 白卡上没有这套高光语义
-    val liquidOn = liquid != null && glassEnabled
+    // 液态（鼓起 / 形变 / 光斑 / 边光指向）三材质共用：有状态就挂，不再按材质开关关掉
+    val liquidOn = liquid != null
     // 液态形变采样补偿：只在交互期生效（退场 / 收起那一帧与外侧变形层同门控一起退回恒等，
     // 避免退场瞬态两边换算不同步）；圆角缩放与 PopupGlassCard 的补偿同源
     val glassLiquid = liquid?.takeIf { interactive && liquidOn }
@@ -197,7 +197,7 @@ fun PopupMenuCard(
         shadowElevation = if (hasMaterial) 44.dp else 36.dp,
         spotShadowColor = Color.Black.copy(alpha = 0.15f),
         hazeState = hazeState,
-        // 玻璃专属配方（含 API 31+ 门控）：弹层玻璃卡取更深一档模糊（10dp）；cornerScale
+        // 玻璃配方（含 API 31+ 门控）：弹层玻璃卡取更深一档模糊（10dp）；cornerScale
         // 接同一缩放值——玻璃形状跟卡补偿，圆角逐帧取 16dp × s 保持贴合。
         // 磨砂 / 普通由 PopupGlassCard 内部按有效材质解析：磨砂用默认同染色模糊配方，
         // 普通不挂 Haze 节点，这里的 glassStyle 会被忽略
