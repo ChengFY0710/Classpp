@@ -66,11 +66,17 @@ import kotlin.math.roundToInt
 
 private val BarWidth = 3.dp
 
-/** 背景图在场时的磨砂卡：卡底保留原色但只留 60% 不透明度，露出卡下模糊后的照片 */
-private const val CardFrostAlpha = 0.60f
+/**
+ * 磨砂卡半透明卡底浓度（原卡色 × 0.60）：浅色页保留半透明卡底（深色页不叠卡底、
+ * 纯亮度压暗）；位图/位置未就绪（低版本 / 烘焙首帧）时作为兜底卡底
+ */
+private const val CardFrostBaseAlpha = 0.60f
 
-/** 磨砂卡的白/黑纱浓度（叠在模糊之上，压一档照片对比） */
-private const val CardFrostTintAlpha = 0.18f
+/**
+ * 磨砂卡面亮度档（替代原 18% 白/黑纱）：在背景亮度上再乘一档
+ * （浅色页提亮 +45%、深色页压暗 −45%），纯亮度缩放卡片档位图、保留照片色彩对比
+ */
+internal const val CardFrostBrightnessDelta = 0.45f
 
 /** 背景图在场时「简约高级」教师/地点的墨色浓度：浅色 36%（轻墨，观感与 secondaryText 同档） */
 private const val CardFrostSecondaryInkAlphaLight = 0.36f
@@ -90,23 +96,31 @@ private const val CardFrostFreshMetaAlpha = 0.7f
 /**
  * 磨砂底绘制：把预模糊卡片档纹理中「卡片覆盖的那块子区域」贴进卡形裁剪区——
  * 纹理像素按「卡片窗口位置 − 背景层窗口位置」映射，换算到卡片本地坐标后只采样
- * 卡片大小的一小块（不再整屏贴图靠裁剪丢弃），采样量从整屏降到卡片级。贴图套与
- * 背景层共享的亮度滤镜实例（[ScheduleCardFrost.brightnessFilter]，亮度不变时
- * 零分配），再叠纱色。位置来自两处 onGloballyPositioned 的窗口坐标差——滚动、翻周、
+ * 卡片大小的一小块（不再整屏贴图靠裁剪丢弃），采样量从整屏降到卡片级。贴图套共享的
+ * 亮度滤镜实例（[ScheduleCardFrost.frostBrightnessFilter]，亮度不变时零分配）：
+ * 背景亮度档 × 卡面亮度档的纯亮度缩放；明快清新之后再叠课程色纱（[tint] 非空时）。
+ * 纹理不可用 / 位置未就绪（低版本、烘焙首帧）时只画 [fallbackSurface] 兜底卡底。
+ * 位置来自两处 onGloballyPositioned 的窗口坐标差——滚动、翻周、
  * 编辑转场等布局位移会随放置回调逐帧刷新；跨周跳转的纯图层位移（不触发布局）期间
  * 存在最多一帧滞后，转场时长内可忽略。翻周转场中相邻周卡片瞬时移出屏幕纹理范围，
- * 越界部分裁掉（与整屏贴图按卡片裁剪的口径一致）。纹理未就绪（低版本/烘焙中）时不画。
+ * 越界部分裁掉（与整屏贴图按卡片裁剪的口径一致）。
  */
 private fun Modifier.frostBackdrop(
     frost: ScheduleCardFrost,
     selfPosition: State<IntOffset?>,
-    tint: Color,
+    fallbackSurface: Color,
+    tint: Color? = null,
 ): Modifier = drawBehind {
-    val bitmaps = frost.blurred.value ?: return@drawBehind
-    val background = frost.backgroundPosition.value ?: return@drawBehind
-    val self = selfPosition.value ?: return@drawBehind
-    val screen = bitmaps.screenSize
-    if (screen.width <= 0 || screen.height <= 0) return@drawBehind
+    val bitmaps = frost.blurred.value
+    val background = frost.backgroundPosition.value
+    val self = selfPosition.value
+    val screen = bitmaps?.screenSize
+    if (bitmaps == null || background == null || self == null ||
+        screen == null || screen.width <= 0 || screen.height <= 0
+    ) {
+        drawRect(fallbackSurface)
+        return@drawBehind
+    }
     val bitmap = bitmaps.card
     val scaleX = bitmap.width.toFloat() / screen.width
     val scaleY = bitmap.height.toFloat() / screen.height
@@ -145,10 +159,10 @@ private fun Modifier.frostBackdrop(
             srcSize = IntSize(right - left, bottom - top),
             dstOffset = dstOffset,
             dstSize = dstSize,
-            colorFilter = frost.brightnessFilter.value,
+            colorFilter = frost.frostBrightnessFilter.value,
         )
     }
-    drawRect(tint)
+    if (tint != null) drawRect(tint)
 }
 
 /** 「明快清新」卡底混色比例：课程色 15% 预混到页面底色，预混结果为不透明色（网格线不透出） */
@@ -408,17 +422,19 @@ private fun rememberNaturalLineCount(
  * [endTime] 覆盖底部结束时间：跨节卡传末结束节次的时间，单节默认取 [slot] 的结束时间。
  *
  * [frost] 非空 = 课表页背景图在场：卡面改磨砂——绘制期按「卡片窗口位置 − 背景层窗口
- * 位置」裁剪预模糊位图（背景层已由 IO 线程烘焙好，含卡面档模糊），贴图时套与背景层
- * 共享的亮度滤镜实例（[brightnessColorFilter] 在 ScheduleScreen 派生，绘制期只读、
- * 零分配），再叠纱色，最后盖半透明卡底
- * （原卡色 ×[CardFrostAlpha]）；磨砂层在卡底之下，文字/竖条仍是实色。
+ * 位置」裁剪预模糊位图（背景层已由 IO 线程烘焙好，含卡面档模糊），贴图时套亮度滤镜
+ * （[ScheduleCardFrost.frostBrightnessFilter]：背景亮度档 × 卡面亮度档，浅色 +45%
+ * 提亮、深色 −45% 压暗——纯亮度缩放替代原 18% 白/黑纱，保留照片色彩对比）；浅色页
+ * 再叠半透明卡底（原卡色 ×[CardFrostBaseAlpha]），深色页不叠卡底、纯亮度压暗；
+ * 文字/竖条仍是实色。
  * 「简约高级」下教师/地点改取主题墨色透明度（`onSurface`，浅 [CardFrostSecondaryInkAlphaLight]
  * 轻墨、深 [CardFrostSecondaryInkAlphaDark] 近白墨）——照片明暗不可控，固定灰阶 `secondaryText`
  * 会随照片明暗失真（浅色暗部糊掉、深色整体过暗）。
- * 不再逐卡 Haze 实时采样模糊（见 ScheduleBackgroundBlur.kt）。纱色：「简约高级」沿用
- * 主题白/黑纱（18%）；「明快清新」改取课程色（有背景图时固定浅色板；置灰卡随 [barColor]
- * 变灰纱），浓度 [CardFrostCourseTintAlpha]。位图未就绪（低版本/烘焙中）时只保留
- * 半透明卡底，与旧版低版本不启用模糊的行为一致。
+ * 不再逐卡 Haze 实时采样模糊（见 ScheduleBackgroundBlur.kt）。纱色：「简约高级」不再
+ * 叠中性纱（改由卡面亮度档提亮/压暗）；「明快清新」保留课程色纱（有背景图时固定浅色板；
+ * 置灰卡随 [barColor] 变灰纱），浓度 [CardFrostCourseTintAlpha]，同样套卡面亮度档滤镜。
+ * 位图未就绪（低版本/烘焙中/位置未就绪）时只画 60% 兜底卡底（[CardFrostBaseAlpha]），
+ * 与旧版低版本不启用模糊的行为一致。
  *
  * [cornerRadius] = 卡片圆角（个性化页「课程卡片圆角」滑条，经 CourseGrid 下传）：走
  * shapes 库 [RoundedRectangle] 的连续曲率圆滑圆角（闭合、裁剪与按压反馈三处同形），
@@ -493,16 +509,19 @@ fun CourseCard(
     val primaryColor = MaterialTheme.colorScheme.primary
     // 课程备注固定用 Primary 突出；本周不上的置灰卡随整卡规则取 negative
     val noteColor = if (course.active) primaryColor else inactiveColor
-    // 磨砂卡（背景图在场）：卡底沿用原卡色但只留 CardFrostAlpha，磨砂位图从半透明卡底
-    // 下透出来；无背景图时卡底仍是原来的不透明实色。纱色：明快清新取当前板课程色
-    // （置灰卡随 barColor 变灰纱），简约高级沿用主题白/黑纱
+    // 磨砂卡（背景图在场）：浅色页保留半透明卡底并叠纯亮度档；深色页不叠卡底、纯亮度压暗。
+    // 明快清新保留课程色纱（课程色身份）；简约高级不叠纱，仅靠卡面亮度档
     val frostTint = if (freshStyle) {
         barColor.copy(alpha = CardFrostCourseTintAlpha)
     } else {
-        MaterialTheme.freshColors.hazeTint.copy(alpha = CardFrostTintAlpha)
+        null
     }
     val frostSelfPosition = remember { mutableStateOf<IntOffset?>(null) }
-    val cardSurface = if (frost != null) cardColor.copy(alpha = CardFrostAlpha) else cardColor
+    val cardSurface = when {
+        frost == null -> cardColor
+        dark -> null
+        else -> cardColor.copy(alpha = CardFrostBaseAlpha)
+    }
     val namePrefix = if (course.adjustmentId != null) {
         stringResource(R.string.course_adjusted_prefix)
     } else {
@@ -545,20 +564,25 @@ fun CourseCard(
         modifier = modifier
             .then(pressModifier)
             .clip(cardShape)
-            // 磨砂层画在卡底之下：按卡片相对背景层的位置裁剪预模糊位图，再叠半透明卡底，
-            // 于是卡面是「磨砂玻璃」、卡上文字仍是实色
+            // 磨砂层画在卡底位置：按卡片相对背景层的位置裁剪预模糊位图，纯亮度缩放、
+            // 不叠半透明卡底（纹理未就绪时才画兜底卡底），卡上文字仍是实色
             .then(
                 if (frost != null) {
                     Modifier
                         .onGloballyPositioned { coords ->
                             frostSelfPosition.value = coords.positionInWindow().round()
                         }
-                        .frostBackdrop(frost, frostSelfPosition, frostTint)
+                        .frostBackdrop(
+                            frost = frost,
+                            selfPosition = frostSelfPosition,
+                            fallbackSurface = cardColor.copy(alpha = CardFrostBaseAlpha),
+                            tint = frostTint,
+                        )
                 } else {
                     Modifier
                 },
             )
-            .background(cardSurface)
+            .then(if (cardSurface != null) Modifier.background(cardSurface) else Modifier)
             .then(clickModifier),
     ) {
         // 左侧彩色竖条：3:1 分段对单节卡与跨节卡（requiredHeight 撑出的整卡高度）都成立
@@ -799,8 +823,9 @@ internal fun addCardContentHeightDp(
  * 与 [CourseCard] 同源：长按与点击都在 clip 之内（圆角外的点击被裁掉），按压反馈共用按压源。
  *
  * [frost] 非空 = 课表页背景图在场：与 [CourseCard] 同配方磨砂——按卡片相对背景层的
- * 位置裁剪预模糊位图，半透明卡底（`surface` ×[CardFrostAlpha]）+ 主题白/黑纱
- * （[CardFrostTintAlpha]）；添加卡没有课程色，两种课表样式都用中性纱色。
+ * 位置裁剪预模糊位图，套 [ScheduleCardFrost.frostBrightnessFilter]（背景亮度 × 卡面
+ * 亮度档，浅色 +45% 提亮、深色 −45% 压暗），不叠纱；浅色页保留半透明卡底、深色页
+ * 纯亮度压暗（仅纹理未就绪时画兜底卡底）；添加卡没有课程色，两种课表样式同配方。
  *
  * [cornerRadius] 与 [CourseCard] 同源：个性化页「课程卡片圆角」滑条下传，添加卡与课程卡
  * 圆角观感一致。
@@ -831,13 +856,14 @@ fun AddCourseCard(
             onClick = onClick,
         )
     }
-    // 磨砂卡（背景图在场）：与课程卡同款位图裁剪磨砂、中性白/黑纱；无背景图时保持不透明实色
-    val frostTint = MaterialTheme.freshColors.hazeTint.copy(alpha = CardFrostTintAlpha)
+    // 磨砂卡（背景图在场）：与课程卡同款位图裁剪磨砂、卡面亮度档（不叠中性纱）；
+    // 浅色页保留半透明卡底、深色页纯亮度压暗；无背景图时保持不透明实色
+    val dark = MaterialTheme.isDarkTheme
     val frostSelfPosition = remember { mutableStateOf<IntOffset?>(null) }
-    val cardSurface = if (frost != null) {
-        MaterialTheme.colorScheme.surface.copy(alpha = CardFrostAlpha)
-    } else {
-        MaterialTheme.colorScheme.surface
+    val cardSurface = when {
+        frost == null -> MaterialTheme.colorScheme.surface
+        dark -> null
+        else -> MaterialTheme.colorScheme.surface.copy(alpha = CardFrostBaseAlpha)
     }
     BoxWithConstraints(
         modifier = modifier
@@ -853,12 +879,18 @@ fun AddCourseCard(
                         .onGloballyPositioned { coords ->
                             frostSelfPosition.value = coords.positionInWindow().round()
                         }
-                        .frostBackdrop(frost, frostSelfPosition, frostTint)
+                        .frostBackdrop(
+                            frost = frost,
+                            selfPosition = frostSelfPosition,
+                            fallbackSurface = MaterialTheme.colorScheme.surface.copy(
+                                alpha = CardFrostBaseAlpha,
+                            ),
+                        )
                 } else {
                     Modifier
                 },
             )
-            .background(cardSurface)
+            .then(if (cardSurface != null) Modifier.background(cardSurface) else Modifier)
             .then(clickModifier),
     ) {
         // 与课程卡片同一收起规则：完整内容放不下先收结束时间，再收开始时间

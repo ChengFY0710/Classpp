@@ -71,15 +71,21 @@ class ScheduleBlurredBitmaps(
 /**
  * 课程卡磨砂绘制源（背景图在场时由 ScheduleScreen 创建并下传）：
  * 卡片绘制期用「卡片窗口位置 − 背景层窗口位置」把 [blurred] 卡片档纹理的对应子区域
- * 贴进卡片裁剪区，贴图时套与背景层共享的亮度滤镜（[brightnessFilter]，ScheduleScreen
- * 按亮度派生的单一实例，绘制期只读不分配），再叠纱色——等价于旧版每卡 Haze 采样
- * 「背景图专用源」的观感。[blurred] 以 State 下传、绘制期读值：烘焙完成只失效绘制，
- * 不驱动课程卡/网格重组；纹理未就绪（低版本 / 烘焙中）时卡片只保留半透明卡底。
+ * 贴进卡片裁剪区，贴图时套共享的亮度滤镜 [frostBrightnessFilter]（绘制期只读不分配）：
+ * 背景亮度档 × 卡面亮度档（浅色 +45% 提亮、深色 −45% 压暗）——纯亮度缩放替代原
+ * 18% 白/黑纱，保留照片色彩对比；浅色页再叠 60% 半透明卡底，深色页不叠卡底、纯亮度
+ * 压暗；「明快清新」贴图后再叠 15% 课程色纱，「简约高级」与添加卡不叠纱。纹理不可用时
+ * 由卡片画 60% 兜底卡底（低版本 / 烘焙首帧）。
+ * [blurred] 以 State 下传、绘制期读值：烘焙完成只失效绘制，不驱动课程卡/网格重组。
  */
 class ScheduleCardFrost(
     /** 预模糊纹理（背景档 + 卡片档）：绘制期读取，烘焙完成不触发网格重组 */
     val blurred: State<ScheduleBlurredBitmaps?>,
-    val brightnessFilter: State<ColorFilter?>,
+    /**
+     * 卡片磨砂亮度滤镜：背景亮度档 × 卡面亮度档（浅色 +45% 提亮、深色 −45% 压暗），
+     * 所有磨砂卡（简约高级 / 明快清新 / 添加卡）共用；与背景层的背景亮度滤镜同为共享实例
+     */
+    val frostBrightnessFilter: State<ColorFilter?>,
     /** 背景图层窗口位置：背景层 onGloballyPositioned 写入（普通快照态，卡片绘制期读） */
     val backgroundPosition: State<IntOffset?>,
 )

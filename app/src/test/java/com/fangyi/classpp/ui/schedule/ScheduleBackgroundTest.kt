@@ -84,6 +84,17 @@ class ScheduleBackgroundTest {
     }
 
     @Test
+    fun `frostLocalBoostScalesBrightnessMultiplicatively`() {
+        // 卡面亮度档在背景亮度之上再乘一档：浅色 +45% → ×1.45、深色 −45% → ×0.55
+        assertEquals(1.45f, brightnessScaleFactor(0f, 0.45f), 0.0001f)
+        assertEquals(0.55f, brightnessScaleFactor(0f, -0.45f), 0.0001f)
+        assertEquals(0.8f * 1.45f, brightnessScaleFactor(-0.2f, 0.45f), 0.0001f)
+        assertEquals(0.8f * 0.55f, brightnessScaleFactor(-0.2f, -0.45f), 0.0001f)
+        // 默认局部档 0 与旧行为一致
+        assertEquals(0.8f, brightnessScaleFactor(-0.2f, 0f), 0.0001f)
+    }
+
+    @Test
     fun `defaultBlurSitsInsideSliderRange`() {
         // 默认值必须落在滑条范围内：吸附默认值的标记球按范围定位
         assertTrue(

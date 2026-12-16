@@ -203,13 +203,18 @@ internal fun resolveFollowDayImage(
  * 背景亮度 → RGB 缩放系数：亮度 0 为 1，负值按比例压暗（-20% → ×0.8）、正值按比例
  * 提亮（+20% → ×1.2），钳入 0–2。压暗与黑纱同数学（乘性），提亮是加亮而非叠白纱——
  * 基于图片自身明暗缩放，对比度随亮度等比保留，不是给整层蒙一层黑白。
+ * [localBoost] 为叠在背景亮度上的局部亮度档（如磨砂卡面）：在背景档系数上再乘
+ * (1 + localBoost)，两档各钳 0–2、乘积再钳 0–2；默认 0 与原结果逐位一致。
  */
-internal fun brightnessScaleFactor(brightness: Float): Float =
-    (1f + brightness).coerceIn(0f, 2f)
+internal fun brightnessScaleFactor(brightness: Float, localBoost: Float = 0f): Float {
+    val base = (1f + brightness).coerceIn(0f, 2f)
+    if (localBoost == 0f) return base
+    return (base * (1f + localBoost).coerceIn(0f, 2f)).coerceIn(0f, 2f)
+}
 
 /** 背景亮度滤镜：RGB 乘 [brightnessScaleFactor]（高光溢出钳白）、alpha 不变；0 返回 null 直出 */
-internal fun brightnessColorFilter(brightness: Float): ColorFilter? {
-    val factor = brightnessScaleFactor(brightness)
+internal fun brightnessColorFilter(brightness: Float, localBoost: Float = 0f): ColorFilter? {
+    val factor = brightnessScaleFactor(brightness, localBoost)
     if (factor == 1f) return null
     return ColorFilter.colorMatrix(
         ColorMatrix().apply { setToScale(factor, factor, factor, 1f) },

@@ -56,4 +56,10 @@ class ScheduleBackgroundBlurTest {
         // 课程卡磨砂的固有半径（背景模糊之上的再模糊档）
         assertEquals(8f, CardFrostBlurRadius.value, 0f)
     }
+
+    @Test
+    fun `cardFrostBrightnessDeltaReplacesNeutralTint`() {
+        // 卡面亮度档：原 18% 白/黑纱 + 60% 半透明卡底改为纯亮度 ±45%（浅色提亮 / 深色压暗）
+        assertEquals(0.45f, CardFrostBrightnessDelta, 0f)
+    }
 }

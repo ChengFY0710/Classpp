@@ -85,7 +85,6 @@ import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.HazeGlassCardBlurRadius
-import com.fangyi.freshui.effect.HazeTopBarTintAlpha
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
 import com.fangyi.freshui.effect.glassPillShape
@@ -128,8 +127,8 @@ import kotlin.math.roundToInt
 
 internal val TopBarHeight = 56.dp  //顶栏行自然高度，也是最大折叠量
 
-/** 顶栏压在背景图上时（展开态整块均匀磨砂）的染色浓度：白纱 30% 在照片上偏糊，降到 15% */
-private const val TopBarTintAlphaOverImage = 0.15f
+/** 顶栏压在背景图上时的亮度档：把原 15% 白/黑染色换成采样背景乘性亮度（浅色提亮 +15%、深色压暗 −15%） */
+private const val TopBarBrightnessOverImage = 0.15f
 
 private val WeekPillHeight = 40.dp
 /** 周数胶囊尾部箭头旋转时长：打开/关闭同值 */
@@ -384,8 +383,9 @@ internal fun collapsedPillX(
  * [hazeState] 为 null 时同样保持不透明背景。
  *
  * [overImage]（课表页有背景图）：顶栏整体压在照片上，磨砂改为**常驻**——
- * 展开态整块均匀满强度（不再是「顶部最强、向下渐弱」），染色浓度同时降到 15%
- * （[TopBarTintAlphaOverImage]，白纱 30% 在照片上偏糊），随折叠进度淡出底部强度，
+ * 展开态整块均匀满强度（不再是「顶部最强、向下渐弱」），不再叠白/黑纱，
+ * 改按 [TopBarBrightnessOverImage] 对采样背景做乘性亮度（浅色提亮 +15%、
+ * 深色压暗 −15%，保留照片色彩对比、不发灰），随折叠进度淡出底部强度，
  * 收起时正好过渡到原有的渐变磨砂；同时周数胶囊从第一帧就是收起态材质
  * （玻璃开关开着用玻璃，否则恒为 surface 白底 + 投影），不再有展开态的扁平灰底。
  * 深色页的周数选择弹窗随之把普通周数字换成课程卡教师/地点的近白墨——弹窗压在
@@ -462,6 +462,9 @@ fun ScheduleHeader(
     // 兜底色两端：展开端（进度 0）与页面底（进度 1）。简约高级 surface → background；
     // 明快清新页面底与顶栏带互换，展开端 background → 滚动端 surface。
     // 颜色在组合期取好，插值进度留到 draw 阶段读
+    val dark = MaterialTheme.isDarkTheme
+    // 背景图在场时顶栏的乘性亮度方向随主题：浅色提亮、深色压暗
+    val overImageBrightness = if (dark) -TopBarBrightnessOverImage else TopBarBrightnessOverImage
     val pageBase = style.pageBackground()
     val bandBase = if (style == ScheduleCardStyle.BrightFresh) {
         MaterialTheme.colorScheme.background
@@ -751,11 +754,7 @@ fun ScheduleHeader(
                             radius = 25.dp,
                             opacity = hazeAlpha,
                             endIntensity = hazeEndIntensity,
-                            tintAlpha = if (overImage) {
-                                TopBarTintAlphaOverImage
-                            } else {
-                                HazeTopBarTintAlpha
-                            },
+                            brightness = if (overImage) overImageBrightness else 0f,
                         ),
                         // 被采样源是滚动的课表列：Quality 关降采样等于每帧全分辨率多趟重采样，
                         // Balanced（库默认档）采样量减半、半径仍是 25dp，观感不变

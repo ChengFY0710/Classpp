@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.theme.freshColors
@@ -16,6 +18,7 @@ import dev.chrisbanes.haze.HazeSourceSelection
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
+import kotlin.math.abs
 
 /**
  * Haze 2 的采样输入：本项目每个 [HazeState] 只承载「本页 / 本浮层滚动内容」一组源。
@@ -51,7 +54,13 @@ const val HazeTopBarTintAlpha = 0.30f
  * [endIntensity] 是渐变**底部**的模糊强度：null / 0 即默认的「上实下虚」；传 1 则整块
  * 均匀满强度（课表页有背景图时展开态用，顶栏整体压在照片上、不需要向下让位）。
  * [tintAlpha] 是 tint 染色浓度：默认 [HazeTopBarTintAlpha]（30%）；课表页顶栏压在
- * 背景图上时由调用方降到 15%——展开态整块均匀磨砂，30% 白纱在照片上偏糊。
+ * 背景图上时不再叠白/黑纱，改由 [brightness] 对采样背景做乘性亮度（浅色提亮 / 深色压暗），
+ * 保留照片自身的色彩与对比、观感不发灰。
+ *
+ * [brightness] 非 0 时启用乘性亮度并忽略 [tintAlpha]：把采样到的背景 RGB 按
+ * (1 + brightness) 缩放（正值提亮、负值压暗，钳入 0–2），只作用于模糊采样输出，
+ * 不回写页面底图；非模糊兜底（API 31 以下 scrim）仍用 [tint] 以 |brightness| 为
+ * alpha 叠纱，方向应与主题 tint 一致（浅色正向提亮、深色负向压暗）。
  *
  * 2.1 起 `HazeBlurStyle { }` 按 identity 比较（2.0.1 按值比较）：每次重组新建实例会被判为
  * 「样式变了」，触发效果重解析 + 重绘；同时 Style 块可以读快照状态，变化时由效果节点
@@ -65,9 +74,21 @@ fun hazeTopBarStyle(
     opacity: State<Float>? = null,
     endIntensity: State<Float>? = null,
     tintAlpha: Float = HazeTopBarTintAlpha,
+    brightness: Float = 0f,
 ): HazeBlurStyle {
     val tint = MaterialTheme.freshColors.hazeTint
-    return remember(radius, tint, opacity, endIntensity, tintAlpha) {
+    // 乘性亮度滤镜：按 (1 + brightness) 缩放采样背景 RGB，保留色彩与对比
+    val brightnessFilter = remember(brightness) {
+        if (brightness == 0f) {
+            null
+        } else {
+            val factor = (1f + brightness).coerceIn(0f, 2f)
+            ColorFilter.colorMatrix(
+                ColorMatrix().apply { setToScale(factor, factor, factor, 1f) },
+            )
+        }
+    }
+    return remember(radius, tint, opacity, endIntensity, tintAlpha, brightness) {
         HazeBlurStyle {
             blurRadius(radius)
             progressive(
@@ -77,7 +98,15 @@ fun hazeTopBarStyle(
                     endIntensity = (endIntensity?.value ?: 0f).coerceIn(0f, 1f),
                 )
             )
-            colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = tintAlpha))))
+            if (brightnessFilter != null) {
+                colorEffects(listOf(HazeColorEffect.colorFilter(brightnessFilter)))
+                // API 31 以下无模糊走 scrim 兜底：沿用原染色语义（白纱提亮 / 黑纱压暗）
+                fallbackColorEffect(
+                    HazeColorEffect.tint(tint.copy(alpha = abs(brightness).coerceIn(0f, 1f))),
+                )
+            } else {
+                colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = tintAlpha))))
+            }
             noiseFactor(0f)
             alpha((opacity?.value ?: 1f).coerceIn(0f, 1f))
         }

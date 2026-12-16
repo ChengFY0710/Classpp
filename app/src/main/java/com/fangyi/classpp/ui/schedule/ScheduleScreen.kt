@@ -114,6 +114,7 @@ import com.fangyi.classpp.ui.note.todoAttachmentSources
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.accentSpec
+import com.fangyi.freshui.theme.isDarkTheme
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.text.SimpleDateFormat
@@ -526,11 +527,20 @@ fun ScheduleScreen(
     val backgroundBrightness = remember(scheduleBackground) {
         derivedStateOf { scheduleBackground.value.brightness }
     }
-    // 亮度滤镜：按亮度值派生一次、亮度不变时复用同一 ColorFilter 实例。背景层与所有
-    // 课程卡在绘制期共享读取（见 ScheduleBackgroundLayer / ScheduleCardFrost），滚动与
-    // 任何重绘帧不再各自新建 ColorMatrix / ColorFilter（含 native 对象）
+    // 亮度滤镜：按亮度值派生一次、亮度不变时复用同一 ColorFilter 实例。背景层与
+    // 课程卡在绘制期各读自己的共享滤镜（见 ScheduleBackgroundLayer / ScheduleCardFrost），
+    // 滚动与任何重绘帧不再各自新建 ColorMatrix / ColorFilter（含 native 对象）
     val backgroundFilter = remember(backgroundBrightness) {
         derivedStateOf { brightnessColorFilter(backgroundBrightness.value) }
+    }
+    // 磨砂卡面亮度档：去掉 18% 白/黑纱，改为纯亮度缩放位图（浅色提亮 +45%、深色压暗 −45%）；
+    // 浅色页保留 60% 半透明卡底，深色页不叠卡底
+    val dark = MaterialTheme.isDarkTheme
+    val cardFrostBoost = if (dark) -CardFrostBrightnessDelta else CardFrostBrightnessDelta
+    // 局部亮度滤镜：背景亮度档 × 卡面亮度档；与 backgroundFilter 同样派生共享实例，
+    // 所有磨砂卡（简约高级 / 明快清新 / 添加卡）在绘制期读取（亮度不变时零分配）
+    val frostBrightnessFilter = remember(backgroundBrightness, cardFrostBoost) {
+        derivedStateOf { brightnessColorFilter(backgroundBrightness.value, cardFrostBoost) }
     }
     val backgroundBlur = remember(scheduleBackground) {
         derivedStateOf { scheduleBackground.value.blur }
@@ -551,7 +561,7 @@ fun ScheduleScreen(
     // 只留半透明卡底）；实例只随设置对象变化，滚动与烘焙完成都不牵动网格重组
     val cardFrost = remember(
         blurredBackground.bitmaps,
-        backgroundFilter,
+        frostBrightnessFilter,
         backgroundLayerPosition,
     ) {
         if (!backgroundImageVisible) {
@@ -559,7 +569,7 @@ fun ScheduleScreen(
         } else {
             ScheduleCardFrost(
                 blurred = blurredBackground.bitmaps,
-                brightnessFilter = backgroundFilter,
+                frostBrightnessFilter = frostBrightnessFilter,
                 backgroundPosition = backgroundLayerPosition,
             )
         }
