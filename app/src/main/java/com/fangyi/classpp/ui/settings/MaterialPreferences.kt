@@ -11,7 +11,7 @@ object MaterialPreferences {
     // 旧键名沿用初版 GlassPreferences：新键缺失时按 true → 玻璃、false → 普通迁移
     private const val LEGACY_KEY_GLASS_STYLE = "glass_style"
 
-    /** 读取材质模式；无记录时默认玻璃（与旧开关默认开启一致） */
+    /** 读取材质模式；无新键且无旧开关记录时默认磨砂 */
     fun load(context: Context): MaterialMode {
         val prefs = UiPrefs.file(context)
         val legacy = if (prefs.contains(LEGACY_KEY_GLASS_STYLE)) {
@@ -36,7 +36,7 @@ object MaterialPreferences {
 
 /**
  * 材质偏好解析（纯函数，便于单测）：新键按枚举名解析；缺失或无法识别时回退旧布尔键
- * （true → 玻璃、false → 普通）；两者都没有则默认玻璃。
+ * （true → 玻璃、false → 普通）；两者都没有则默认磨砂。
  */
 internal fun resolveMaterialMode(
     saved: String?,
@@ -45,6 +45,7 @@ internal fun resolveMaterialMode(
     MaterialMode.entries.firstOrNull { it.name == saved }?.let { return it }
     return when (legacyGlassStyle) {
         false -> MaterialMode.Plain
-        true, null -> MaterialMode.Glass
+        true -> MaterialMode.Glass
+        null -> MaterialMode.Frosted
     }
 }

@@ -4,7 +4,7 @@ import com.fangyi.freshui.theme.MaterialMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 材质偏好解析：新键优先，旧布尔键按 true → 玻璃、false → 普通迁移。 */
+/** 材质偏好解析：新键优先，旧布尔键按 true → 玻璃、false → 普通迁移，都无记录时默认磨砂。 */
 class MaterialPreferencesTest {
 
     @Test
@@ -22,9 +22,9 @@ class MaterialPreferencesTest {
     }
 
     @Test
-    fun unknownOrMissingValuesDefaultToGlass() {
-        assertEquals(MaterialMode.Glass, resolveMaterialMode(saved = "Unknown", legacyGlassStyle = null))
-        assertEquals(MaterialMode.Glass, resolveMaterialMode(saved = null, legacyGlassStyle = null))
+    fun unknownOrMissingValuesDefaultToFrosted() {
+        assertEquals(MaterialMode.Frosted, resolveMaterialMode(saved = "Unknown", legacyGlassStyle = null))
+        assertEquals(MaterialMode.Frosted, resolveMaterialMode(saved = null, legacyGlassStyle = null))
     }
 
     @Test

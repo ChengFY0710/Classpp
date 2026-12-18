@@ -200,7 +200,7 @@ fun ExampleCard(
 - 按钮 / 胶囊不做形变（尺寸小、周围没有留白，位移会被容器裁或压到邻粒；见 PR checklist
   的「防压邻」），但边光与光斑都跟手——它们才是小控件上唯一读得出来的部分；
 - **三态材质（`theme/LocalMaterialMode.kt`）**：`MaterialMode` 为 `Glass` / `Frosted` /
-  `Plain`；组合根 `LocalMaterialMode` 默认 `Plain`（宿主偏好默认 `Glass`），
+  `Plain`；组合根 `LocalMaterialMode` 默认 `Plain`（宿主偏好默认 `Frosted`），
   `currentMaterialMode()` 含 API 31+ 门控（低版本一律 `Plain`），`activeMaterialMode(state)`
   在无采样状态时回落 `Plain`。组件与宿主自定义表面按两条线判断：
   `有效材质 != Plain` 管材质底材、染色、内容色、投影档与采样源门控；`有效材质 == Glass`

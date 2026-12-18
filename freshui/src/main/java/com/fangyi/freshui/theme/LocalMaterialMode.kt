@@ -28,7 +28,7 @@ public enum class MaterialMode {
 /**
  * 材质模式的组合本地下发：宿主在组合根部提供当前选择，任意深处的 FreshUI 组件读取。
  * 未提供（预览、Web 画廊等）时默认 [MaterialMode.Plain]——保持原无材质回退，不凭空挂
- * Haze 效果；宿主偏好层的默认值是 [MaterialMode.Glass]（见 Classpp 的 MaterialPreferences）。
+ * Haze 效果；宿主偏好层的默认值是 [MaterialMode.Frosted]（见 Classpp 的 MaterialPreferences）。
  *
  * 翻转由根部重组驱动（读 `.value` 后提供，与 themeMode 同一模式）。采样门控
  * （是否挂 `hazeSource` / 是否下发 `HazeState`）由宿主按 [currentMaterialMode] 判断，

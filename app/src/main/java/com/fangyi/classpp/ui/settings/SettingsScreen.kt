@@ -278,8 +278,8 @@ fun SettingsScreen(
     scheduleColorMode: State<ScheduleColorMode> =
         mutableStateOf(ScheduleColorMode.FollowWallpaper),
     onScheduleColorModeChange: (ScheduleColorMode) -> Unit = {},
-    // 材质模式（同 cardHeights 的透传纪律；兜底值与 MaterialPreferences 默认一致为玻璃）
-    materialMode: State<MaterialMode> = mutableStateOf(MaterialMode.Glass),
+    // 材质模式（同 cardHeights 的透传纪律；兜底值与 MaterialPreferences 默认一致为磨砂）
+    materialMode: State<MaterialMode> = mutableStateOf(MaterialMode.Frosted),
     onMaterialModeChange: (MaterialMode) -> Unit = {},
     // 待办收集箱「瀑布流视图」开关（同 cardHeights 的透传纪律）
     todoMasonry: State<Boolean> = mutableStateOf(true),

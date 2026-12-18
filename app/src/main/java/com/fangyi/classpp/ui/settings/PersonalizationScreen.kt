@@ -174,8 +174,8 @@ fun PersonalizationScreen(
         mutableStateOf(ScheduleColorMode.FollowWallpaper),
     onScheduleColorModeChange: (ScheduleColorMode) -> Unit = {},
     // 材质模式（玻璃 / 磨砂 / 普通；State 实例透传纪律同上，值只在 ColorModeSection
-    // 与选择卡叶子内读；兜底值与 MaterialPreferences 默认一致为玻璃）
-    materialMode: State<MaterialMode> = mutableStateOf(MaterialMode.Glass),
+    // 与选择卡叶子内读；兜底值与 MaterialPreferences 默认一致为磨砂）
+    materialMode: State<MaterialMode> = mutableStateOf(MaterialMode.Frosted),
     onMaterialModeChange: (MaterialMode) -> Unit = {},
     // 待办收集箱「瀑布流视图」开关（State 实例透传纪律同上，值只在 TodoSection 叶子内读）
     todoMasonry: State<Boolean> = mutableStateOf(true),
