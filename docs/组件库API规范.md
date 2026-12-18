@@ -203,14 +203,14 @@ fun ExampleCard(
   `Plain`；组合根 `LocalMaterialMode` 默认 `Plain`（宿主偏好默认 `Glass`），
   `currentMaterialMode()` 含 API 31+ 门控（低版本一律 `Plain`），`activeMaterialMode(state)`
   在无采样状态时回落 `Plain`。组件与宿主自定义表面按两条线判断：
-  `有效材质 != Plain` 管材质底材、形状（`glassPillShape`：玻璃 / 磨砂用 `HazeGlassPillShape`，
-  普通用 `PillShape`）、染色、内容色、投影档与采样源门控；`有效材质 == Glass` 只决定
-  材质底材是否走 Haze Glass（折射 / 玻璃光学 / 玻璃卡形状跟卡补偿）。`Glass` 与
-  `Frosted` 都需要 Haze 采样源，`Plain` 不挂。
+  `有效材质 != Plain` 管材质底材、染色、内容色、投影档与采样源门控；`有效材质 == Glass`
+  只决定材质底材是否走 Haze Glass（折射 / 玻璃光学 / 玻璃卡形状跟卡补偿）与形状是否用
+  Haze 自家形状（`glassPillShape`：仅玻璃用 `HazeGlassPillShape`，磨砂 / 普通用 shapes 库
+  `PillShape` 圆滑圆角）。`Glass` 与 `Frosted` 都需要 Haze 采样源，`Plain` 不挂。
 - **`glassSurface` 三态**：`Plain` 用 `background(containerColor, fallbackShape)` 实心底；`Frosted`
-  用 `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`（按 `shape` 裁剪、
-  `baseColor` 垫底、同款染色）；`Glass` 走 Haze Glass 底材。三态都画指尖光斑（`glassHighlights`，
-  Plain 画在 `fallbackShape` 上）；**边光仅 Glass / Frosted 绘制，Plain 不画**。`PopupGlassCard`
+  用 `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`（按 `fallbackShape` 裁剪、
+  `baseColor` 垫底、同款染色）；`Glass` 走 Haze Glass 底材（按 `shape` 裁剪）。三态都画指尖光斑（`glassHighlights`，
+  Plain / Frosted 画在 `fallbackShape` 上）；**边光仅 Glass / Frosted 绘制，Plain 不画**。`PopupGlassCard`
   同样按有效材质选择玻璃 / 磨砂 / 白卡：玻璃必须同时有 `glassStyle`，磨砂用 `blurStyle`（默认
   `hazeFrostedCardStyle()`：`HazeGlassCardBlurRadius` + `glassTint`，保留反向缩放），普通不挂
   任何 Haze 节点；指尖光斑同样三材质共用（始终挂 `HazeGlassOutline`），边光由

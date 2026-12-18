@@ -56,9 +56,11 @@ import kotlin.math.roundToInt
 /**
  * 全 app 唯一的材质层入口（玻璃 / 磨砂 / 普通三态，模式由 `theme/LocalMaterialMode.kt` 下发）：
  * - [activeMaterialMode] 解析某个表面的有效材质（无采样状态 / API < 31 → Plain）；
- *   `!= Plain` 管材质底材 / 形状 / 染色 / 内容色 / 投影档，`== Glass` 只决定是否走 Haze Glass
- *   材质底材（折射等玻璃光学）；边光仅 Glass / Frosted 绘制（Plain 不画），指尖光斑 / 液态形变 /
- *   Q 弹按压三材质共用，不按材质门控；
+ *   `!= Plain` 管材质底材 / 染色 / 内容色 / 投影档，`== Glass` 只决定是否走 Haze Glass
+ *   材质底材（折射等玻璃光学）——形状同样只在 Glass 下用 Haze 自家形状（[hazeGlassStyle]
+ *   的 shape / [glassPillShape] 的 [HazeGlassPillShape]），磨砂与普通走 shapes 库圆滑圆角；
+ *   边光仅 Glass / Frosted 绘制（Plain 不画），指尖光斑 / 液态形变 / Q 弹按压三材质共用，
+ *   不按材质门控；
  * - 玻璃观感参数 [hazeGlassStyle]——弹层玻璃卡、顶栏胶囊、导航胶囊、浮层按钮、搜索框 /
  *   地址栏等全部走它，改一处全局生效；
  * - 卡面组件 [HazeGlassSurface]（自带边光，缩放补偿宿主另见 [HazeGlassOutline]）；
@@ -177,11 +179,12 @@ fun hazeGlassStyle(
  * [currentMaterialMode]（含 API 31+ 门控）。
  *
  * 组件与宿主自定义表面统一用它解析三态：
- * - `activeMaterialMode(state) != Plain`：有材质（玻璃 / 磨砂）——材质底材、形状、染色、
- *   内容色、投影档、采样源门控；
+ * - `activeMaterialMode(state) != Plain`：有材质（玻璃 / 磨砂）——材质底材、染色、内容色、
+ *   投影档、采样源门控；
  * - `activeMaterialMode(state) == Glass`：只决定材质底材是否走 Haze Glass（折射 / 玻璃光学 /
- *   玻璃卡形状跟卡补偿）；指尖光斑、液态形变、Q 弹按压三材质共用，边光仅 Glass / Frosted 绘制
- *   （Plain 不画），均不受它门控。
+ *   玻璃卡形状跟卡补偿）以及形状是否用 Haze 自家形状（[glassPillShape] 仅 Glass 返回
+ *   [HazeGlassPillShape]，磨砂 / 普通走 shapes 库圆滑圆角）；指尖光斑、液态形变、Q 弹按压
+ *   三材质共用，边光仅 Glass / Frosted 绘制（Plain 不画），均不受它门控。
  * 不要再用 `hazeState != null` 当玻璃开关。
  */
 @Composable
@@ -216,20 +219,22 @@ internal val HazeGlassCornerRadius: Dp = 16.dp
  * 决定保持正圆端。
  *
  * 调用点的 clip / 描边 / 投影 / 按压提亮形状统一经 [glassPillShape] 解析：
- * 玻璃态 = 本形状，非玻璃态回退 shapes 库 [PillShape]（kyant Capsule）。
+ * 玻璃（Glass）态 = 本形状，磨砂 / 普通态回退 shapes 库 [PillShape]（kyant Capsule）。
  */
 val HazeGlassPillShape: ContinuousRoundedCornerShape = ContinuousRoundedCornerShape(percent = 50)
 
 /**
  * 胶囊形状按当前有效材质解析（与 [glassSurface] / [glassPressFeedback] 同口径）：
- * 有采样状态且材质为玻璃 / 磨砂（[activeMaterialMode] 非 [MaterialMode.Plain]）=
- * [HazeGlassPillShape]（标准胶囊，正圆端）——磨砂沿用玻璃轮廓，切换玻璃 / 磨砂时外形
- * 不跳变；否则（普通材质或无采样状态）回退 shapes 库 [PillShape]（kyant Capsule 的
- * 连续曲率全圆角）。胶囊调用点的 clip / 描边 / 投影 / 按压提亮形状统一用它。
+ * 只有玻璃材质（[MaterialMode.Glass]）= [HazeGlassPillShape]（Haze 标准胶囊，正圆端——
+ * Glass 分支的 Haze 材质只接受自家形状）；磨砂与普通（[MaterialMode.Frosted] /
+ * [MaterialMode.Plain] 或无采样状态）走 shapes 库 [PillShape]（kyant Capsule 的连续曲率
+ * 全圆角）——磨砂不经过 Haze Glass 的形状约束，与普通材质共用同一套圆滑圆角。
+ * 切换玻璃 / 磨砂时胶囊足迹不变，仅两端曲率有细微差别（正圆端 vs 连续曲率端）。
+ * 胶囊调用点的 clip / 描边 / 投影 / 按压提亮形状统一用它。
  */
 @Composable
 fun glassPillShape(state: HazeState?): Shape =
-    if (activeMaterialMode(state) != MaterialMode.Plain) HazeGlassPillShape else PillShape
+    if (activeMaterialMode(state) == MaterialMode.Glass) HazeGlassPillShape else PillShape
 
 /** 自绘边光：内缘亮线宽（外侧柔光按 [HazeGlassEdgeLightSoftWidthRatio] 加宽再叠一遍）。 */
 private val HazeGlassEdgeLightWidth = 1.dp
@@ -404,10 +409,11 @@ internal fun HazeGlassSurface(
  *   [Modifier.background]（形状用 [fallbackShape]）；
  * - [MaterialMode.Glass]：Haze Glass 出底——采样内容裁进 [shape]、表面叠染色，与
  *   [HazeGlassSurface] 同一套 [hazeGlassStyle] 配方；
- * - [MaterialMode.Frosted]：普通高斯模糊 + 同款染色——按 [shape] 裁剪，[baseColor] 垫底，
- *   再叠 `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`。
- * 三态都画同一套指尖光斑（[glassHighlights]）：Plain 画在 [fallbackShape] 上、Glass /
- * Frosted 画在 [shape] 上；边光仅 Glass / Frosted 绘制，Plain（含无采样状态）不画。
+ * - [MaterialMode.Frosted]：普通高斯模糊 + 同款染色——按 [fallbackShape] 裁剪（shapes 库
+ *   圆滑圆角，与普通材质实心底同一轮廓），[baseColor] 垫底，再叠
+ *   `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`。
+ * 三态都画同一套指尖光斑（[glassHighlights]）：Plain / Frosted 画在 [fallbackShape] 上、
+ * Glass 画在 [shape] 上；边光仅 Glass / Frosted 绘制，Plain（含无采样状态）不画。
  *
  * 染色口径（玻璃与磨砂共用）：显式 [tint] 用其自身 alpha（导航选中蓝 0.70 / 未选白
  * 0.55）；未传时 `containerColor` 取 [HazeGlassButtonTintAlpha]（0.70）——按钮的语义色
@@ -427,8 +433,10 @@ internal fun HazeGlassSurface(
  * 玻璃与磨砂都要采样源，[state] 为 null 即无材质可采——宿主采样门控用
  * [currentMaterialMode] / [activeMaterialMode]，不要在调用点按旧玻璃开关摘状态。
  *
- * 形状：[fallbackShape] 只用于普通材质的实心底；有材质（玻璃 / 磨砂）统一用 [shape]
- * （胶囊调用点传 [HazeGlassPillShape]，普通回退 [PillShape]，与 [glassPillShape] 同口径）。
+ * 形状：[shape] 只用于玻璃材质（Haze 只接受自家的 `ContinuousRoundedCornerShape`，胶囊
+ * 调用点传 [HazeGlassPillShape]）；[fallbackShape] 用于磨砂与普通材质（实心底 / 磨砂裁剪 /
+ * 高光轮廓）——胶囊调用点传 shapes 库 [PillShape]，圆角卡传对应的 kyant 形状（如 AI 输入卡
+ * 传 [com.fangyi.freshui.theme.SheetCardShape]），与 [glassPillShape] 同口径。
  *
  * 指尖（液态）参数三材质共用、绘制阶段才求值，null 即既有观感：[lightOrigin] 同时
  * 决定边光渐变轴近端与光斑中心，[spotStrength] 为光斑强度 0..1，[spotSpread] 为松手
@@ -480,15 +488,15 @@ fun Modifier.glassSurface(
             tint = resolvedTint,
         )
         return this
-            .clip(shape)
-            .background(baseColor, shape)
+            .clip(fallbackShape)
+            .background(baseColor, fallbackShape)
             .hazeBlur(
                 input = hazeSources(state),
                 style = frostedStyle,
                 performanceMode = HazePerformanceMode.Balanced,
             )
             .glassHighlights(
-                shape = shape,
+                shape = fallbackShape,
                 edgeLightColor = scaledEdgeColor,
                 lightOrigin = lightOrigin,
                 spotStrength = spotStrength,

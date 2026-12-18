@@ -285,6 +285,9 @@ fun AiChatInputBar(
                     // 玻璃开关开启时由 Haze Glass 出底；无采样状态 / 开关关闭回退实心 surface
                     .glassSurface(
                         shape = SheetCardGlassShape,
+                        // 磨砂 / 普通回退外层裁剪同一轮廓（shapes 库 20dp 圆滑圆角）；
+                        // 只有玻璃底材走 Haze 自家形状
+                        fallbackShape = SheetCardShape,
                         containerColor = MaterialTheme.colorScheme.surface,
                         state = hazeState,
                         // 聚焦时玻璃边光淡尽：边光画在内容之后（加色 Plus），

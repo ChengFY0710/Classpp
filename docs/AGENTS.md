@@ -30,8 +30,10 @@
   染色 / 玻璃光学）、`Frosted`（普通高斯模糊 + 同款染色）、`Plain`（无材质底材，库内浮层
   顶栏模糊与选择卡底面模糊也关闭）。组件与宿主自定义表面统一用 `effect/HazeGlass.kt` 的
   `activeMaterialMode(state)` 解析有效材质（无采样状态 / API<31 即 `Plain`）：`!= Plain` 管
-  材质底材、形状、染色、内容色、投影档与采样门控；`== Glass` 只决定材质底材是否走 Haze Glass
-  （折射 / 玻璃光学 / 玻璃卡形状跟卡补偿）。禁止再拿 `hazeState != null` 当玻璃开关。
+  材质底材、染色、内容色、投影档与采样门控；`== Glass` 只决定材质底材是否走 Haze Glass
+  （折射 / 玻璃光学 / 玻璃卡形状跟卡补偿）与形状是否用 Haze 自家形状（`glassPillShape`：仅
+  Glass 用 `HazeGlassPillShape`，磨砂 / 普通用 shapes 库 `PillShape`）。禁止再拿
+  `hazeState != null` 当玻璃开关。
 - 玻璃 / 磨砂都需要采样源，`Plain` 不挂；宿主采样源挂载与 `hazeState` 下发按有效材质门控，
   门控收在材质层。`Frosted` 复用玻璃的 `glassTint` / 模糊半径 / `onPrimaryGlass` / 投影档，
   样式经 `HazeBlurStyles.kt` 的 `hazeFrostedStyle` / `hazeFrostedCardStyle` 构造并 remember。
