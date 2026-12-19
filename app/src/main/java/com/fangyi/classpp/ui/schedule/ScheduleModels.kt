@@ -1,6 +1,8 @@
 package com.fangyi.classpp.ui.schedule
 
 import androidx.compose.runtime.Immutable
+import com.fangyi.classpp.data.model.CourseColor as DataCourseColor
+import com.fangyi.classpp.data.model.COURSE_COLOR_PALETTE
 import com.fangyi.classpp.data.model.DEFAULT_SLOT_DURATION_MINUTES
 import com.fangyi.classpp.data.model.TimeText
 import java.util.Calendar
@@ -95,13 +97,58 @@ internal fun List<TimeSlot>.referenceDurationMinutes(occupiedSlotIds: Set<Int>):
 }
 
 /**
- * 课程卡片配色；映射到 Color 收在 CourseCard.kt，模型只依赖 Compose 的 @Immutable
- * 注解（无颜色/绘制依赖）。
- * 声明顺序即编辑面板色板的排列顺序（颜色选集 18 色，自上而下）。
+ * 课程卡片配色：18 档预设（[DataCourseColor]）或自定义种子色（[customArgb]）。
+ * 预设的浅/深映射与自定义色两档派生收在 CourseCard.kt 的 `barColor`，模型只依赖
+ * Compose 的 @Immutable 注解（无颜色/绘制依赖）。
+ * 预设声明顺序即编辑面板色板的排列顺序（颜色选集 18 色，自上而下）。
  */
-enum class CourseColor {
-    Pink, Lilac, Purple, Blue, SkyBlue, SteelBlue, IceBlue, Aqua, Teal,
-    Green, BrightGreen, Mint, Greentwo, Olive, Lemon, Yellow, Orange, Coral,
+@Immutable
+@ConsistentCopyVisibility
+data class CourseColor private constructor(
+    /** 预设档位；自定义色为 null */
+    val preset: DataCourseColor?,
+    /** 自定义种子色（无符号 0xAARRGGBB）；预设为 null */
+    val customArgb: Long?,
+) {
+    /** 是否自定义色 */
+    val isCustom: Boolean get() = customArgb != null
+
+    companion object {
+        val Pink = ofPreset(DataCourseColor.Pink)
+        val Lilac = ofPreset(DataCourseColor.Lilac)
+        val Purple = ofPreset(DataCourseColor.Purple)
+        val Blue = ofPreset(DataCourseColor.Blue)
+        val SkyBlue = ofPreset(DataCourseColor.SkyBlue)
+        val SteelBlue = ofPreset(DataCourseColor.SteelBlue)
+        val IceBlue = ofPreset(DataCourseColor.IceBlue)
+        val Aqua = ofPreset(DataCourseColor.Aqua)
+        val Teal = ofPreset(DataCourseColor.Teal)
+        val Green = ofPreset(DataCourseColor.Green)
+        val BrightGreen = ofPreset(DataCourseColor.BrightGreen)
+        val Greentwo = ofPreset(DataCourseColor.Greentwo)
+        val Olive = ofPreset(DataCourseColor.Olive)
+        val Lemon = ofPreset(DataCourseColor.Lemon)
+        val Yellow = ofPreset(DataCourseColor.Yellow)
+        val Orange = ofPreset(DataCourseColor.Orange)
+        val Coral = ofPreset(DataCourseColor.Coral)
+
+        /** 17 档预设（编辑面板色板顺序，已剔除与 BrightGreen 重复的 Mint） */
+        val entries: List<CourseColor> = COURSE_COLOR_PALETTE.map(::ofPreset)
+
+        /** 预设档位 → 渲染配色；旧数据里的 Mint 与 BrightGreen 视觉重复，统一按 BrightGreen 展示 */
+        fun ofPreset(preset: DataCourseColor): CourseColor = CourseColor(
+            preset = if (preset == DataCourseColor.Mint) DataCourseColor.BrightGreen else preset,
+            customArgb = null,
+        )
+
+        /** 自定义色：强制不透明（防御带 alpha 的外部输入） */
+        fun custom(argb: Long): CourseColor =
+            CourseColor(preset = null, customArgb = (argb and 0xFFFFFFFFL) or 0xFF000000L)
+
+        /** 数据条目 → 渲染配色：有自定义色用自定义色，否则用预设档 */
+        fun from(preset: DataCourseColor, customColorArgb: Long?): CourseColor =
+            customColorArgb?.let(::custom) ?: ofPreset(preset)
+    }
 }
 
 /**

@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
+import com.fangyi.classpp.data.model.COURSE_COLOR_PALETTE
+import com.fangyi.classpp.data.model.CourseColor as DataCourseColor
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -227,61 +229,134 @@ internal fun resolveCardVisibility(
     showEndTime = cardHeightDp >= fullContentDp,
 )
 
-/** [CourseColor] 到卡片竖条/时间文字颜色的浅色映射（浅色主题用，马卡龙原色；深色见 [barColorDark]）。
- *  「明快清新」下同一色板还用于卡底混色与次级文字。分支顺序与枚举声明一致（颜色选集 18 色） */
-private val CourseColor.barColorLight: Color
+/** [DataCourseColor] 到卡片竖条/时间文字颜色的浅色映射（浅色主题用，马卡龙原色；深色见 [barColorDark]）。
+ *  「明快清新」下同一色板还用于卡底混色与次级文字。分支顺序与枚举声明一致（色板 17 色，Mint 仅兼容旧数据） */
+private val DataCourseColor.barColorLight: Color
     get() = when (this) {
-        CourseColor.Pink -> Color(0xFFEDB5C9)
-        CourseColor.Lilac -> Color(0xFFE2B5E9)
-        CourseColor.Purple -> Color(0xFFCBBCF0)
-        CourseColor.Blue -> Color(0xFFB1C4EE)
-        CourseColor.SkyBlue -> Color(0xFFA2C8E8)
-        CourseColor.SteelBlue -> Color(0xFFA9C8E2)
-        CourseColor.IceBlue -> Color(0xFF90CCE7)
-        CourseColor.Aqua -> Color(0xFF6ED4D4)
-        CourseColor.Teal -> Color(0xFF7CD3D0)
-        CourseColor.Green -> Color(0xFF81D689)
-        CourseColor.BrightGreen -> Color(0xFF72DB64)
-        CourseColor.Mint -> Color(0xFF73DB5C)
-        CourseColor.Greentwo -> Color(0xFF98D651)
-        CourseColor.Olive -> Color(0xFFB5CE69)
-        CourseColor.Lemon -> Color(0xFFD1C815)
-        CourseColor.Yellow -> Color(0xFFE3C160)
-        CourseColor.Orange -> Color(0xFFEBB8A7)
-        CourseColor.Coral -> Color(0xFFEEB6B6)
+        DataCourseColor.Pink -> Color(0xFFEDB5C9)
+        DataCourseColor.Lilac -> Color(0xFFE2B5E9)
+        DataCourseColor.Purple -> Color(0xFFCBBCF0)
+        DataCourseColor.Blue -> Color(0xFFB1C4EE)
+        DataCourseColor.SkyBlue -> Color(0xFFA2C8E8)
+        DataCourseColor.SteelBlue -> Color(0xFFA9C8E2)
+        DataCourseColor.IceBlue -> Color(0xFF90CCE7)
+        DataCourseColor.Aqua -> Color(0xFF6ED4D4)
+        DataCourseColor.Teal -> Color(0xFF7CD3D0)
+        DataCourseColor.Green -> Color(0xFF81D689)
+        DataCourseColor.BrightGreen -> Color(0xFF72DB64)
+        DataCourseColor.Mint -> Color(0xFF73DB5C)
+        DataCourseColor.Greentwo -> Color(0xFF98D651)
+        DataCourseColor.Olive -> Color(0xFFB5CE69)
+        DataCourseColor.Lemon -> Color(0xFFD1C815)
+        DataCourseColor.Yellow -> Color(0xFFE3C160)
+        DataCourseColor.Orange -> Color(0xFFEBB8A7)
+        DataCourseColor.Coral -> Color(0xFFEEB6B6)
     }
 
 /**
- * [CourseColor] 的深色映射（DarkSurface 深卡底）：降明度降饱和策略——明度、饱和度
+ * [DataCourseColor] 的深色映射（DarkSurface 深卡底）：降明度降饱和策略——明度、饱和度
  * 同比降至浅色的 75%（明度保底 0.44，仅本来就偏暗的 Lemon 触底），色相不变，
  * 呈深卡上的低饱和沉稳同色系；卡上时间文字对比 3.6–6.0，与深色 secondaryText 相当。
  * 经 [barColor] 取用。
  */
-private val CourseColor.barColorDark: Color
+private val DataCourseColor.barColorDark: Color
     get() = when (this) {
-        CourseColor.Pink -> Color(0xFFCA7090)
-        CourseColor.Lilac -> Color(0xFFB973C4)
-        CourseColor.Purple -> Color(0xFF8D74CD)
-        CourseColor.Blue -> Color(0xFF6C8ACB)
-        CourseColor.SkyBlue -> Color(0xFF6398C4)
-        CourseColor.SteelBlue -> Color(0xFF6C98BC)
-        CourseColor.IceBlue -> Color(0xFF55A2C4)
-        CourseColor.Aqua -> Color(0xFF48AAAA)
-        CourseColor.Teal -> Color(0xFF4FACA9)
-        CourseColor.Green -> Color(0xFF50B159)
-        CourseColor.BrightGreen -> Color(0xFF4DB040)
-        CourseColor.Mint -> Color(0xFF51AC3D)
-        CourseColor.Greentwo -> Color(0xFF74A43C)
-        CourseColor.Olive -> Color(0xFF8BA148)
-        CourseColor.Lemon -> Color(0xFFB5AE2B)
-        CourseColor.Yellow -> Color(0xFFB99839)
-        CourseColor.Orange -> Color(0xFFC87E66)
-        CourseColor.Coral -> Color(0xFFCB7070)
+        DataCourseColor.Pink -> Color(0xFFCA7090)
+        DataCourseColor.Lilac -> Color(0xFFB973C4)
+        DataCourseColor.Purple -> Color(0xFF8D74CD)
+        DataCourseColor.Blue -> Color(0xFF6C8ACB)
+        DataCourseColor.SkyBlue -> Color(0xFF6398C4)
+        DataCourseColor.SteelBlue -> Color(0xFF6C98BC)
+        DataCourseColor.IceBlue -> Color(0xFF55A2C4)
+        DataCourseColor.Aqua -> Color(0xFF48AAAA)
+        DataCourseColor.Teal -> Color(0xFF4FACA9)
+        DataCourseColor.Green -> Color(0xFF50B159)
+        DataCourseColor.BrightGreen -> Color(0xFF4DB040)
+        DataCourseColor.Mint -> Color(0xFF51AC3D)
+        DataCourseColor.Greentwo -> Color(0xFF74A43C)
+        DataCourseColor.Olive -> Color(0xFF8BA148)
+        DataCourseColor.Lemon -> Color(0xFFB5AE2B)
+        DataCourseColor.Yellow -> Color(0xFFB99839)
+        DataCourseColor.Orange -> Color(0xFFC87E66)
+        DataCourseColor.Coral -> Color(0xFFCB7070)
     }
 
-/** 按当前主题取课程配色（[dark] = MaterialTheme.isDarkTheme，设置页手动覆盖时同源）；编辑弹窗的色块同源 */
-internal fun CourseColor.barColor(dark: Boolean): Color =
-    if (dark) barColorDark else barColorLight
+/** 自定义课程色浅色档：H 取种子色相，S = 种子饱和度 × 0.8（上限 66%），L 固定 78%（马卡龙感） */
+private const val CustomBarSaturationScale = 0.8f
+private const val CustomBarSaturationMax = 0.66f
+private const val CustomBarLightnessLight = 0.78f
+
+/** 自定义课程色深色档与 18 档预设同规则：明度、饱和度同比降至浅色档的 75%，明度保底 0.44 */
+private const val CustomBarDarkFactor = 0.75f
+private const val CustomBarDarkMinLightness = 0.44f
+
+/**
+ * 自定义种子色 → 浅/深两档课程色：
+ * - 浅色档：H 取种子色相，S = 种子饱和度 × [CustomBarSaturationScale]（上限
+ *   [CustomBarSaturationMax]，近灰种子保持低饱和），L 固定 [CustomBarLightnessLight]；
+ * - 深色档：与 18 档预设同一套降明度降饱和规则（明度、饱和度同比降至浅色档的
+ *   [CustomBarDarkFactor]，明度保底 [CustomBarDarkMinLightness]）。
+ */
+internal fun customCourseBarColor(seedArgb: Long, dark: Boolean): Color {
+    val seed = Color(seedArgb.toInt())
+    val max = maxOf(seed.red, seed.green, seed.blue)
+    val min = minOf(seed.red, seed.green, seed.blue)
+    val delta = max - min
+    val seedLightness = (max + min) / 2f
+    val seedSaturation = if (delta == 0f) {
+        0f
+    } else {
+        delta / (1f - kotlin.math.abs(2f * seedLightness - 1f))
+    }
+    val rawHue = when {
+        delta == 0f -> 0f
+        max == seed.red -> 60f * (((seed.green - seed.blue) / delta) % 6f)
+        max == seed.green -> 60f * ((seed.blue - seed.red) / delta + 2f)
+        else -> 60f * ((seed.red - seed.green) / delta + 4f)
+    }
+    val hue = if (rawHue < 0f) rawHue + 360f else rawHue
+    val lightSaturation = (seedSaturation * CustomBarSaturationScale)
+        .coerceAtMost(CustomBarSaturationMax)
+    return if (dark) {
+        Color.hsl(
+            hue = hue,
+            saturation = lightSaturation * CustomBarDarkFactor,
+            lightness = maxOf(
+                CustomBarLightnessLight * CustomBarDarkFactor,
+                CustomBarDarkMinLightness,
+            ),
+        )
+    } else {
+        Color.hsl(hue = hue, saturation = lightSaturation, lightness = CustomBarLightnessLight)
+    }
+}
+
+/**
+ * 自定义种子色最接近的预设档位（按浅色档 RGB 欧氏距离）：写入 [CourseEntry.color]
+ * 作旧版本降级回退——旧版本忽略 customColorArgb 时仍能显示相近的预设配色。
+ */
+internal fun nearestCoursePreset(seedArgb: Long): DataCourseColor {
+    val seed = Color(seedArgb.toInt())
+    return COURSE_COLOR_PALETTE.minBy { preset ->
+        val light = preset.barColorLight
+        val dr = seed.red - light.red
+        val dg = seed.green - light.green
+        val db = seed.blue - light.blue
+        dr * dr + dg * dg + db * db
+    }
+}
+
+/**
+ * 按当前主题取课程配色（[dark] = MaterialTheme.isDarkTheme，设置页手动覆盖时同源）：
+ * 预设档走 18 色浅/深双表，自定义色按种子自动派生两档（见 [customCourseBarColor]）。
+ * 编辑弹窗的色块同源。
+ */
+internal fun CourseColor.barColor(dark: Boolean): Color {
+    val custom = customArgb
+    if (custom != null) return customCourseBarColor(custom, dark)
+    val preset = preset ?: return Color.Transparent
+    return if (dark) preset.barColorDark else preset.barColorLight
+}
 
 /** 卡内文本行数分配结果：[name] 课程名、[location] 地点、[note] 课程备注（可选，最低优先级；教师恒 1 行） */
 internal data class CardLines(val name: Int, val location: Int, val note: Int = 0)

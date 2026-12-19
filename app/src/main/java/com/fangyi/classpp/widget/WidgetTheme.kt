@@ -67,17 +67,18 @@ internal data class WidgetColors(
     /** 主题强调色：随快照保留（当前节的竖条 / 倒计时已改用课程色）。 */
     val primary: Color,
 ) {
-    /** 课程竖条：课程 18 色与课表 / 日程同源（浅深映射由 barColor 统一给出）。 */
-    fun courseBar(color: CourseColor): Color =
-        UiCourseColor.valueOf(color.name).barColor(dark)
+    /** 课程竖条：课程 18 色与课表 / 日程同源（自定义色同走 barColor 派生）。 */
+    fun courseBar(color: CourseColor, customColorArgb: Long? = null): Color =
+        UiCourseColor.from(color, customColorArgb).barColor(dark)
 
     /**
      * 课程行卡底：明快清新 = 当前板课程色 [ScheduleCardTintAlpha] 预混到页面底 surface
      * （同课表页课程卡，不透明）；简约高级 = surface 白卡。
      */
-    fun courseCard(color: CourseColor): Color =
+    fun courseCard(color: CourseColor, customColorArgb: Long? = null): Color =
         if (brightFresh) {
-            courseBar(color).copy(alpha = ScheduleCardTintAlpha).compositeOver(surface)
+            courseBar(color, customColorArgb).copy(alpha = ScheduleCardTintAlpha)
+                .compositeOver(surface)
         } else {
             surface
         }
@@ -86,9 +87,9 @@ internal data class WidgetColors(
      * 课程名：明快清新 = 反板课程色（浅色主题用深色板、深色主题用浅色板）再同比压暗一档
      * （同课表页课程卡标题）；简约高级 = onSurface。
      */
-    fun courseTitle(color: CourseColor): Color =
+    fun courseTitle(color: CourseColor, customColorArgb: Long? = null): Color =
         if (brightFresh) {
-            UiCourseColor.valueOf(color.name).barColor(dark = !dark)
+            UiCourseColor.from(color, customColorArgb).barColor(dark = !dark)
                 .darkened(ScheduleCardTitleDim)
         } else {
             onSurface
@@ -98,8 +99,8 @@ internal data class WidgetColors(
      * 时间 · 地点：明快清新 = 当前板课程色（同课表页教师 / 地点 / 起止时间）；简约高级 =
      * secondaryText。
      */
-    fun courseMeta(color: CourseColor): Color =
-        if (brightFresh) courseBar(color) else secondaryText
+    fun courseMeta(color: CourseColor, customColorArgb: Long? = null): Color =
+        if (brightFresh) courseBar(color, customColorArgb) else secondaryText
 }
 
 /** widget 用到的静态文字样式：标题 / 空态沿用 App token，课程行文字逐行按课程色构造。 */

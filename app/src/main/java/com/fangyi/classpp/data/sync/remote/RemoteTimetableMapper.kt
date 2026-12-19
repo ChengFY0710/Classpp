@@ -2,6 +2,7 @@ package com.fangyi.classpp.data.sync.remote
 
 import com.fangyi.classpp.data.ScheduleJson
 import com.fangyi.classpp.data.ScheduleValidator.MAX_SPAN
+import com.fangyi.classpp.data.model.COURSE_COLOR_PALETTE
 import com.fangyi.classpp.data.model.CourseColor
 import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.classpp.data.model.IsoDate
@@ -265,7 +266,7 @@ internal object RemoteTimetableMapper {
             if (end < start) return@flatMap emptyList()
             val weeks = weeksFromBitmap(row.weeksRaw) ?: return@flatMap emptyList()
             val color = colorByName.getOrPut(row.name) {
-                val colors = CourseColor.entries
+                val colors = COURSE_COLOR_PALETTE
                 colors[nextColor++ % colors.size]
             }
             buildList {

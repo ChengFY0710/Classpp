@@ -41,7 +41,7 @@ internal fun CourseEntry.toUiCourse(
     note = note,
     dayOfWeek = dayOfWeek,
     slotId = slotId,
-    color = CourseColor.valueOf(color.name),
+    color = CourseColor.from(color, customColorArgb),
     active = active,
     span = span,
     id = id,
@@ -88,7 +88,9 @@ internal fun List<CourseOccurrence>.toWeekCards(showInactive: Boolean): List<Cou
  */
 internal fun Schedule.courseTagColors(darkTheme: Boolean): Map<String, Color> =
     courses.distinctBy { it.name }
-        .associate { it.name to CourseColor.valueOf(it.color.name).barColor(dark = !darkTheme) }
+        .associate {
+            it.name to CourseColor.from(it.color, it.customColorArgb).barColor(dark = !darkTheme)
+        }
 
 /**
  * 编辑态草稿路径：与仓库路径共用同一套解析（编辑态一律显示全部课，不受显示开关影响）。

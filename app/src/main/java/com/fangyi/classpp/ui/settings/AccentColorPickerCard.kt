@@ -1,9 +1,6 @@
 package com.fangyi.classpp.ui.settings
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,14 +20,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
+import com.fangyi.classpp.ui.components.HsvSquare
+import com.fangyi.classpp.ui.components.HueBar
+import com.fangyi.classpp.ui.components.toHsv
 import com.fangyi.freshui.component.ActionRowCard
 import com.fangyi.freshui.component.BottomSelectSheet
 import com.fangyi.freshui.component.CardSection
@@ -48,7 +44,6 @@ import dev.chrisbanes.haze.HazeState
 private val PickerSquareHeight = 150.dp
 private val HueBarHeight = 22.dp
 private val PreviewFramePadding = 12.dp
-private val ThumbRadius = 9.dp
 
 /**
  * 自定义主题色选色卡（[BottomSelectSheet] 变体，本页私有）：HSV 色板（饱和/明度二维）
@@ -132,114 +127,6 @@ internal fun AccentColorPickerCard(
     }
 }
 
-/** 饱和/明度二维选色板：横向白→纯色相、纵向透明→黑，白色描边圆点标记当前值 */
-@Composable
-private fun HsvSquare(
-    hue: Float,
-    saturation: Float,
-    value: Float,
-    onPick: (saturation: Float, value: Float) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(
-        modifier = modifier
-            .clip(RowShape)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    fun pick(position: Offset) {
-                        onPick(
-                            (position.x / size.width).coerceIn(0f, 1f),
-                            (1f - position.y / size.height).coerceIn(0f, 1f),
-                        )
-                    }
-                    val down = awaitFirstDown()
-                    pick(down.position)
-                    down.consume()
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        pick(change.position)
-                        change.consume()
-                    }
-                }
-            },
-    ) {
-        drawRect(Brush.horizontalGradient(listOf(Color.White, Color.hsv(hue, 1f, 1f))))
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
-        val radius = ThumbRadius.toPx()
-        // 圆点贴边时向内收半径，避免被圆角裁剪成半圆
-        val center = Offset(
-            x = (saturation * size.width).coerceIn(radius, size.width - radius),
-            y = ((1f - value) * size.height).coerceIn(radius, size.height - radius),
-        )
-        drawCircle(
-            color = Color.Black.copy(alpha = 0.25f),
-            radius = radius + 1.dp.toPx(),
-            center = center,
-            style = Stroke(width = 1.dp.toPx()),
-        )
-        drawCircle(
-            color = Color.White,
-            radius = radius,
-            center = center,
-            style = Stroke(width = 2.dp.toPx()),
-        )
-    }
-}
-
-/** 色相条：0–360° 横向渐变，白描边圆点标记当前色相 */
-@Composable
-private fun HueBar(
-    hue: Float,
-    onPick: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(
-        modifier = modifier
-            .clip(RowShape)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    fun pick(position: Offset) {
-                        onPick((position.x / size.width).coerceIn(0f, 1f) * 360f)
-                    }
-                    val down = awaitFirstDown()
-                    pick(down.position)
-                    down.consume()
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        pick(change.position)
-                        change.consume()
-                    }
-                }
-            },
-    ) {
-        drawRect(Brush.horizontalGradient(hueGradientColors()))
-        val radius = size.height / 2f - 2.dp.toPx()
-        val center = Offset(
-            x = (hue / 360f * size.width).coerceIn(radius, size.width - radius),
-            y = size.height / 2f,
-        )
-        drawCircle(
-            color = Color.Black.copy(alpha = 0.25f),
-            radius = radius + 1.dp.toPx(),
-            center = center,
-            style = Stroke(width = 1.dp.toPx()),
-        )
-        drawCircle(
-            color = Color.White,
-            radius = radius,
-            center = center,
-            style = Stroke(width = 2.dp.toPx()),
-        )
-    }
-}
-
-private fun hueGradientColors(): List<Color> =
-    List(7) { index -> Color.hsv((index * 60f) % 360f, 1f, 1f) }
-
 /**
  * 派生效果预览：按草稿种子构建与全局同源的深浅色板，展示页面底、卡片面、
  * primary/onPrimary 与次级说明文字的实际取色。
@@ -301,21 +188,3 @@ private fun AccentPreview(seed: Color, darkTheme: Boolean) {
 
 /** 预览按钮样张文字：仅作字形/配色载体，不含业务语义 */
 private const val PreviewPillText = "Aa"
-
-/** sRGB → HSV（0..360, 0..1, 0..1）；选色卡打开时把当前种子还原成草稿初值 */
-private fun Color.toHsv(): FloatArray {
-    val max = maxOf(red, green, blue)
-    val min = minOf(red, green, blue)
-    val delta = max - min
-    val rawHue = when {
-        delta == 0f -> 0f
-        max == red -> 60f * (((green - blue) / delta) % 6f)
-        max == green -> 60f * ((blue - red) / delta + 2f)
-        else -> 60f * ((red - green) / delta + 4f)
-    }
-    return floatArrayOf(
-        if (rawHue < 0f) rawHue + 360f else rawHue,
-        if (max == 0f) 0f else delta / max,
-        max,
-    )
-}

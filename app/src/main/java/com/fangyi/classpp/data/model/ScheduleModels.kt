@@ -100,12 +100,19 @@ data class TimeScheme(
     val slotDurationMinutes: Int = DEFAULT_SLOT_DURATION_MINUTES,
 )
 
-/** 课程卡片配色；条目名与 ui.schedule.CourseColor 完全一致（颜色选集 18 色），后续 UI 映射可直接 valueOf() */
+/**
+ * 课程卡片配色；条目名与 ui.schedule.CourseColor 完全一致，后续 UI 映射可直接 valueOf()。
+ * [Mint] 与 [BrightGreen] 视觉重复（#73DB5C / #72DB64），已移出色板、仅保留枚举值兼容旧数据
+ * （旧数据按 BrightGreen 展示，新写入不再产生 Mint）；可选用色顺序见 [COURSE_COLOR_PALETTE]。
+ */
 @Serializable
 enum class CourseColor {
     Pink, Lilac, Purple, Blue, SkyBlue, SteelBlue, IceBlue, Aqua, Teal,
     Green, BrightGreen, Mint, Greentwo, Olive, Lemon, Yellow, Orange, Coral,
 }
+
+/** 编辑面板色板与新导入自动分配的配色顺序（17 色，已剔除与 BrightGreen 重复的 Mint） */
+val COURSE_COLOR_PALETTE: List<CourseColor> = CourseColor.entries.filterNot { it == CourseColor.Mint }
 
 /**
  * 一门课在课表中的一次占位。
@@ -125,6 +132,12 @@ data class CourseEntry(
     val span: Int = 1,
     val weeks: WeekPattern,
     val color: CourseColor,
+    /**
+     * 自定义课程色（无符号 0xAARRGGBB）；非空时展示取它，[color] 仅作旧版本降级回退
+     * （写入时取与种子最接近的预设档）。默认 null：旧文件缺该字段照常反序列化，
+     * 旧版本 app 读新文件由 ignoreUnknownKeys 忽略（退回 [color] 预设），无版本号变更
+     */
+    val customColorArgb: Long? = null,
     // 课程备注（课程详情浮层可编辑，关闭浮层时落盘）；默认空串，旧文件缺该字段照常
     // 反序列化，旧版本 app 读新文件由 ignoreUnknownKeys 忽略，无版本号变更
     val note: String = "",

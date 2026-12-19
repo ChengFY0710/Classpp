@@ -20,6 +20,7 @@ fun buildCourseEntry(
     span: Int,
     weeks: WeekPattern,
     color: CourseColor,
+    customColorArgb: Long? = null,
 ): CourseEntry = CourseEntry(
     // 编辑态沿用原 id（写回时按 id 覆盖），添加态生成新 id
     id = existing?.id ?: newUuid(),
@@ -31,6 +32,7 @@ fun buildCourseEntry(
     span = span,
     weeks = weeks,
     color = color,
+    customColorArgb = customColorArgb,
     // 面板不编辑备注：原条目的备注原样保留（新建时为空串）
     note = existing?.note.orEmpty(),
 )

@@ -428,6 +428,7 @@ fun DataManagementScreen(
                         manifest.counts.aiMessages,
                         manifest.counts.attachments,
                         manifest.counts.savedAccentColors,
+                        manifest.counts.savedCourseColors,
                     )
                 } else {
                     ""

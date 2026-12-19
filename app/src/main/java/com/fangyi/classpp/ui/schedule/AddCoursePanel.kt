@@ -16,7 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -40,10 +42,15 @@ import com.fangyi.classpp.data.model.overlappingCourses
 import com.fangyi.classpp.data.model.prunedForCourse
 import com.fangyi.classpp.data.model.weeksFromSelection
 import com.fangyi.classpp.data.model.weeksTakenByOthers
+import com.fangyi.classpp.ui.components.CustomColorSwatch
+import com.fangyi.freshui.component.BottomTextFieldCard
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.BackHandlerHidesKeyboard
 import com.fangyi.freshui.component.ColorSwatchCard
 import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.PopupMenuItem
+import com.fangyi.freshui.component.PopupMenuPopup
+import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.component.RowChoiceCard
 import com.fangyi.freshui.component.SelectionGrid
 import com.fangyi.freshui.component.SettingsCard
@@ -54,10 +61,12 @@ import com.fangyi.freshui.component.SheetTextField
 import com.fangyi.freshui.component.SheetTextFieldGroup
 import com.fangyi.freshui.component.SheetTextFieldItem
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.component.rememberPopupActionGate
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 
 /**
@@ -155,17 +164,21 @@ fun AddCoursePanel(
             },
         )
     }
-    // 色块用渲染层枚举，落库时按 name 桥接（同 ScheduleAdapters）。
-    // 新建交替课时取组内没用过的首个配色：与当周课同色的话，上下两段色条分辨不出来
-    var color by rememberSaveable {
+    // 配色草稿（预设或自定义色）：存可序列化的规格串，进程重建后照常恢复。
+    // 新建交替课时取组内没用过的首个预设配色：与当周课同色的话，上下两段色条分辨不出来
+    var colorSpec by rememberSaveable {
         mutableStateOf(
             when {
-                existing != null -> CourseColor.valueOf(existing.color.name)
-                alternateFrom != null -> draftCourses.firstUnusedColor(day, startSlotId, endSlotId)
-                else -> CourseColor.entries.first()
+                existing != null ->
+                    CourseColor.from(existing.color, existing.customColorArgb).toSpec()
+                alternateFrom != null -> CourseColor.ofPreset(
+                    draftCourses.firstUnusedColor(day, startSlotId, endSlotId),
+                ).toSpec()
+                else -> CourseColor.entries.first().toSpec()
             },
         )
     }
+    val color = remember(colorSpec) { courseColorFromSpec(colorSpec) }
     var error by remember { mutableStateOf<String?>(null) }
 
     // 新建交替课的"组"：与源课 span 相交的同天课程（含源课自己）
@@ -260,6 +273,25 @@ fun AddCoursePanel(
     val keyboard = LocalSoftwareKeyboardController.current
     val context = LocalContext.current
 
+    // 已保存自定义课程色（全局色库，与主题色已保存色同构）：排在 18 档预设之后、末位自定义球之前
+    var savedCourseColors by remember {
+        mutableStateOf(SavedCourseColorsPreferences.load(context))
+    }
+    var colorPickerMounted by remember { mutableStateOf(false) }
+    var colorPickerVisible by remember { mutableStateOf(false) }
+    // 待应用的种子色（选色卡确认 / 命名保存成功后记下，等对应弹卡退场播完才写入课程配色）
+    var pendingApplyArgb by remember { mutableStateOf<Long?>(null) }
+    var namingMounted by remember { mutableStateOf(false) }
+    var namingVisible by remember { mutableStateOf(false) }
+    var namingIntent by remember { mutableStateOf<CourseColorNamingIntent?>(null) }
+    var namingDraft by remember { mutableStateOf("") }
+    // 已保存自定义色球的长按菜单（重命名 / 删除）：锚点取被长按球的窗口坐标，退场播完才清。
+    // 删除会重写被采样的本浮层色板结构，落库经 gate 延后到菜单退场播完
+    val savedColorMenuGate = rememberPopupActionGate()
+    var savedColorMenuIndex by remember { mutableStateOf<Int?>(null) }
+    var savedColorMenuAnchor by remember { mutableStateOf(Rect.Zero) }
+    var savedColorMenuExpanded by remember { mutableStateOf(false) }
+
     // 校验失败 = 系统 Toast（不占版面）+ error 状态（驱动课程名红框）。
     // 同一条出口会刷新上一条，连点确认不会排队刷屏（见 AppToasts）
     fun fail(message: String) {
@@ -293,6 +325,8 @@ fun AddCoursePanel(
             start,
             minOf(schedule.slotCount, start + ScheduleValidator.MAX_SPAN - 1),
         )
+        val selectedColor = courseColorFromSpec(colorSpec)
+        val customArgb = selectedColor.customArgb
         val entry = buildCourseEntry(
             existing = existing,
             name = name,
@@ -302,8 +336,11 @@ fun AddCoursePanel(
             startSlot = start,
             span = end - start + 1,
             weeks = weeks,
-            // 色块用的是渲染层的 CourseColor（同包、自带配色），落库时按 name 桥接（同 ScheduleAdapters）
-            color = DataCourseColor.valueOf(color.name),
+            // 自定义色优先；自定义时 [color] 取最接近预设作旧版本降级回退
+            color = customArgb?.let(::nearestCoursePreset)
+                ?: selectedColor.preset
+                ?: DataCourseColor.entries.first(),
+            customColorArgb = customArgb,
         )
         // 校验集合排除被编辑的课自己：草稿里它还是旧内容，不排除会跟新内容自相冲突
         val others = draftCourses.filterNot { it.id == existing?.id }
@@ -380,6 +417,30 @@ fun AddCoursePanel(
             selected == odd -> 1
             selected == even -> 2
             else -> null
+        }
+    }
+
+    val darkTheme = MaterialTheme.isDarkTheme
+    // 色板：18 档预设 + 已保存自定义课程色（随主题取当前深浅档）+ 末位自定义渐变球
+    val presetSwatches = remember(darkTheme) {
+        CourseColor.entries.map { it.barColor(darkTheme) }
+    }
+    val savedSwatches = remember(savedCourseColors, darkTheme) {
+        savedCourseColors.map { CourseColor.custom(it.argb).barColor(darkTheme) }
+    }
+    val swatchColors = remember(presetSwatches, savedSwatches) {
+        presetSwatches + savedSwatches
+    }
+    // 高亮球：预设按档位；自定义色命中已保存色时高亮对应色球，否则高亮末位自定义渐变球
+    val selectedSwatchIndex = when {
+        !color.isCustom -> CourseColor.entries.indexOf(color)
+        else -> {
+            val savedIndex = savedCourseColors.indexOfFirst { it.argb == color.customArgb }
+            if (savedIndex >= 0) {
+                CourseColor.entries.size + savedIndex
+            } else {
+                CourseColor.entries.size + savedCourseColors.size
+            }
         }
     }
 
@@ -567,17 +628,229 @@ fun AddCoursePanel(
 
             CardSection(title = stringResource(R.string.edit_course_color)) {
                 ColorSwatchCard(
-                    // 色板随主题取深浅取值：所见即卡片竖条的实际颜色
-                    colors = CourseColor.entries.map { it.barColor(MaterialTheme.isDarkTheme) },
-                    selectedIndex = CourseColor.entries.indexOf(color),
+                    // 色板随主题取深浅取值：所见即卡片竖条的实际颜色；末位为自定义入口
+                    colors = swatchColors,
+                    selectedIndex = selectedSwatchIndex,
                     onSelect = { index ->
-                        CourseColor.entries.getOrNull(index)?.let { color = it }
-                        error = null
+                        when {
+                            index < CourseColor.entries.size ->
+                                colorSpec = CourseColor.entries[index].toSpec()
+                            index < CourseColor.entries.size + savedCourseColors.size ->
+                                colorSpec = CourseColor.custom(
+                                    savedCourseColors[index - CourseColor.entries.size].argb,
+                                ).toSpec()
+                            else -> {
+                                colorPickerMounted = true
+                                colorPickerVisible = true
+                            }
+                        }
+                        if (index < CourseColor.entries.size + savedCourseColors.size) error = null
+                    },
+                    extraSwatch = { CustomColorSwatch() },
+                    // 已保存自定义色球支持长按菜单（预设与末位渐变球不挂长按）
+                    onLongSelect = { index, anchor ->
+                        val savedIndex = index - CourseColor.entries.size
+                        if (savedIndex in savedCourseColors.indices) {
+                            savedColorMenuAnchor = anchor
+                            savedColorMenuIndex = savedIndex
+                            savedColorMenuExpanded = true
+                        }
+                    },
+                    longSelectable = { index ->
+                        (index - CourseColor.entries.size) in savedCourseColors.indices
                     },
                 )
             }
         }
     }
+
+    // 自定义课程色选色卡：确认才把种子色交回（应用延迟到退场播完，弹卡不会在退场途中先变色）
+    if (colorPickerMounted) {
+        CourseColorPickerCard(
+            visible = colorPickerVisible,
+            initialColor = color.customArgb?.let { Color(it.toInt()) }
+                ?: color.barColor(false),
+            darkTheme = darkTheme,
+            onDismiss = { colorPickerVisible = false },
+            onDismissed = {
+                colorPickerMounted = false
+                pendingApplyArgb?.let { argb ->
+                    pendingApplyArgb = null
+                    colorSpec = CourseColor.custom(argb).toSpec()
+                    error = null
+                }
+                // 保存请求：选色卡退场播完后，命名输入卡再出现（两张弹卡不叠同一帧）
+                if (namingIntent is CourseColorNamingIntent.Save) {
+                    namingDraft = ""
+                    namingMounted = true
+                    namingVisible = true
+                }
+            },
+            hazeState = sheetHazeState,
+            onConfirm = { seed ->
+                pendingApplyArgb = seed.toArgb().toLong() and 0xFFFFFFFFL
+                colorPickerVisible = false
+            },
+            onSaveRequested = { seed ->
+                namingIntent = CourseColorNamingIntent.Save(
+                    seed.toArgb().toLong() and 0xFFFFFFFFL,
+                )
+                colorPickerVisible = false
+            },
+        )
+    }
+    // 颜色命名输入弹卡：保存新色（命名确认后落库并应用到当前课程）与重命名已保存色共用
+    if (namingMounted) {
+        BottomTextFieldCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
+            visible = namingVisible,
+            onDismiss = { namingVisible = false },
+            onDismissed = {
+                namingMounted = false
+                namingIntent = null
+                pendingApplyArgb?.let { argb ->
+                    pendingApplyArgb = null
+                    colorSpec = CourseColor.custom(argb).toSpec()
+                    error = null
+                }
+            },
+            title = stringResource(R.string.appearance_accent_naming_title),
+            placeholder = stringResource(R.string.appearance_accent_naming_hint),
+            value = namingDraft,
+            onValueChange = { namingDraft = it },
+            confirmEnabled = namingDraft.trim().isNotEmpty(),
+            hazeState = sheetHazeState,
+            onConfirm = {
+                namingVisible = false
+                val name = namingDraft.trim()
+                val intent = namingIntent
+                namingIntent = null
+                if (intent != null && name.isNotEmpty()) {
+                    when (intent) {
+                        is CourseColorNamingIntent.Save -> {
+                            SavedCourseColorsPreferences.add(
+                                context,
+                                SavedCourseColor(name, intent.argb),
+                            )
+                            savedCourseColors = SavedCourseColorsPreferences.load(context)
+                            AppToasts.show(
+                                context,
+                                context.getString(R.string.appearance_accent_saved_toast, name),
+                            )
+                            pendingApplyArgb = intent.argb
+                        }
+                        is CourseColorNamingIntent.Rename -> {
+                            val updated = savedCourseColors.toMutableList()
+                            val target = updated.getOrNull(intent.index)
+                            if (target != null) {
+                                updated[intent.index] = target.copy(name = name)
+                                SavedCourseColorsPreferences.save(context, updated)
+                                savedCourseColors = updated
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    }
+    // 已保存色球的长按菜单：锚点保留到退场播完；删除经 gate 延后到菜单退场播完（Haze 活采样期间源结构不可重写）
+    if (savedColorMenuIndex != null) {
+        SavedCourseColorMenuPopup(
+            anchor = savedColorMenuAnchor,
+            expanded = savedColorMenuExpanded,
+            hazeState = sheetHazeState,
+            onDismiss = { savedColorMenuExpanded = false },
+            onRename = {
+                val index = savedColorMenuIndex
+                val target = index?.let { savedCourseColors.getOrNull(it) }
+                if (index != null && target != null) {
+                    namingDraft = target.name
+                    namingIntent = CourseColorNamingIntent.Rename(index)
+                    namingMounted = true
+                    namingVisible = true
+                }
+                savedColorMenuExpanded = false
+            },
+            onDelete = {
+                val index = savedColorMenuIndex
+                if (index != null) {
+                    savedColorMenuGate.defer {
+                        if (index in savedCourseColors.indices) {
+                            val updated = savedCourseColors.toMutableList()
+                                .apply { removeAt(index) }
+                            SavedCourseColorsPreferences.save(context, updated)
+                            savedCourseColors = updated
+                        }
+                    }
+                }
+                savedColorMenuExpanded = false
+            },
+            onExitFinished = {
+                savedColorMenuGate.flush()
+                savedColorMenuIndex = null
+            },
+        )
+    }
+}
+
+/** 颜色命名输入卡的用途：保存新色（确认后保存并应用到当前课程）或重命名已保存色 */
+private sealed interface CourseColorNamingIntent {
+    data class Save(val argb: Long) : CourseColorNamingIntent
+    data class Rename(val index: Int) : CourseColorNamingIntent
+}
+
+/** 已保存自定义课程色球的长按菜单：重命名 + 删除（与主题色已保存色球菜单同构） */
+@Composable
+private fun SavedCourseColorMenuPopup(
+    anchor: Rect,
+    expanded: Boolean,
+    hazeState: HazeState?,
+    onDismiss: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onExitFinished: () -> Unit,
+) {
+    PopupMenuPopup(
+        expanded = expanded,
+        onDismiss = onDismiss,
+        sections = listOf(
+            PopupMenuSection(
+                items = listOf(
+                    PopupMenuItem(
+                        label = stringResource(R.string.edit_rename),
+                        icon = FreshIcons.Rename,
+                        onClick = onRename,
+                    ),
+                    PopupMenuItem(
+                        label = stringResource(R.string.edit_delete),
+                        icon = FreshIcons.Delete,
+                        destructive = true,
+                        onClick = onDelete,
+                    ),
+                ),
+            ),
+        ),
+        anchor = anchor,
+        hazeState = hazeState,
+        onExitFinished = onExitFinished,
+    )
+}
+
+private const val CustomColorSpecPrefix = "custom:"
+
+/** 配色草稿规格串：预设存枚举名，自定义存 `custom:<无符号 ARGB 十六进制>`（可 rememberSaveable） */
+private fun CourseColor.toSpec(): String =
+    preset?.name ?: CustomColorSpecPrefix + (customArgb ?: 0L).toString(16)
+
+private fun courseColorFromSpec(spec: String): CourseColor {
+    if (spec.startsWith(CustomColorSpecPrefix)) {
+        val argb = spec.removePrefix(CustomColorSpecPrefix).toLongOrNull(16)
+        if (argb != null) return CourseColor.custom(argb)
+    }
+    val preset = DataCourseColor.entries.firstOrNull { it.name == spec }
+        ?: DataCourseColor.entries.first()
+    return CourseColor.ofPreset(preset)
 }
 
 /**

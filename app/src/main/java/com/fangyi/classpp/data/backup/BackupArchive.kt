@@ -29,6 +29,7 @@ class BackupArchiveException(message: String) : Exception(message)
  * data/day_images.json           日程背景图图库元数据（BackupDayImages）
  * data/schedule_background.json  课表页背景设置（BackupScheduleBackground，v3 起）
  * data/saved_accent_colors.json  已保存自定义主题色（BackupSavedAccentColors，v4 起）
+ * data/saved_course_colors.json  已保存自定义课程色（BackupSavedCourseColors，v5 起）
  * images/<name>.jpg              日程背景图原文件（逐张流式写入，不攒内存）
  * schedule_images/<name>.jpg     课表自定义背景图原文件（至多一张，v3 起）
  * attachments/<id>/<name>        待办附件原文件（逐条流式写入，不攒内存）
@@ -47,6 +48,7 @@ object BackupArchive {
     const val ENTRY_DAY_IMAGES = "data/day_images.json"
     const val ENTRY_SCHEDULE_BACKGROUND = "data/schedule_background.json"
     const val ENTRY_SAVED_ACCENT_COLORS = "data/saved_accent_colors.json"
+    const val ENTRY_SAVED_COURSE_COLORS = "data/saved_course_colors.json"
     const val IMAGE_ENTRY_PREFIX = "images/"
     const val SCHEDULE_IMAGE_ENTRY_PREFIX = "schedule_images/"
     const val ATTACHMENT_ENTRY_PREFIX = "attachments/"
@@ -69,6 +71,7 @@ object BackupArchive {
         ENTRY_DAY_IMAGES,
         ENTRY_SCHEDULE_BACKGROUND,
         ENTRY_SAVED_ACCENT_COLORS,
+        ENTRY_SAVED_COURSE_COLORS,
     )
 
     /** 备份内的一个待办附件：附件 id 即目录名，[fileName] 是私有目录内的安全文件名 */
@@ -94,6 +97,8 @@ object BackupArchive {
         val scheduleBackgroundJson: String,
         /** 已保存自定义主题色（v4；始终写出，空列表也写空 colors） */
         val savedAccentColorsJson: String,
+        /** 已保存自定义课程色（v5；始终写出，空列表也写空 colors） */
+        val savedCourseColorsJson: String,
         /** 课表自定义背景图副本目录；[scheduleImageNames] 为空时可为 null */
         val scheduleImageDir: File? = null,
         val scheduleImageNames: List<String> = emptyList(),
@@ -135,6 +140,10 @@ object BackupArchive {
 
             zip.putNextEntry(ZipEntry(ENTRY_SAVED_ACCENT_COLORS))
             zip.writeText(payload.savedAccentColorsJson)
+            zip.closeEntry()
+
+            zip.putNextEntry(ZipEntry(ENTRY_SAVED_COURSE_COLORS))
+            zip.writeText(payload.savedCourseColorsJson)
             zip.closeEntry()
 
             // 图片逐张流转：内存里始终只有一块缓冲区。清单里声明了却读不到的文件

@@ -54,7 +54,8 @@ internal fun CourseInfoCard(
     detail: String,
     modifier: Modifier = Modifier,
 ) {
-    val barColor = CourseColor.valueOf(course.color.name).barColor(MaterialTheme.isDarkTheme)
+    val barColor = CourseColor.from(course.color, course.customColorArgb)
+        .barColor(MaterialTheme.isDarkTheme)
     // IntrinsicSize.Min：让色条的 fillMaxHeight 拿到文字块的自然高度（同 DayCourseAlert）
     SheetCard(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Box(

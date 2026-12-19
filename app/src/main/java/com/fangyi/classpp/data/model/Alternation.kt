@@ -41,7 +41,7 @@ fun List<CourseEntry>.weeksTakenByOthers(
 }
 
 /**
- * 组内没被用过的首个配色（按 [CourseColor.entries] 顺序）。
+ * 组内没被用过的首个配色（按 [COURSE_COLOR_PALETTE] 顺序，17 色不含已移除的 Mint）。
  * 新建交替课时用它做默认值，避免与已有课同色——同色时卡片上下两段色条分辨不出来。
  * 全被占用时回退首个配色。
  */
@@ -51,5 +51,5 @@ fun List<CourseEntry>.firstUnusedColor(
     endSlot: Int,
 ): CourseColor {
     val used = overlappingCourses(dayOfWeek, startSlot, endSlot).mapTo(mutableSetOf()) { it.color }
-    return CourseColor.entries.firstOrNull { it !in used } ?: CourseColor.entries.first()
+    return COURSE_COLOR_PALETTE.firstOrNull { it !in used } ?: COURSE_COLOR_PALETTE.first()
 }

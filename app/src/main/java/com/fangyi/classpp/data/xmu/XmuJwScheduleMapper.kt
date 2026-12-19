@@ -1,6 +1,7 @@
 package com.fangyi.classpp.data.xmu
 
 import com.fangyi.classpp.data.ScheduleValidator.MAX_SPAN
+import com.fangyi.classpp.data.model.COURSE_COLOR_PALETTE
 import com.fangyi.classpp.data.model.CourseColor
 import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.classpp.data.model.IsoDate
@@ -58,9 +59,9 @@ internal object XmuJwScheduleMapper {
         val colorByName = mutableMapOf<String, CourseColor>()
         val courses = mergeSameSessions(raw.courses).mapNotNull { row ->
             toEntriesOrNull(row, slotIndex) { name ->
-                // 同名课共用一色，按首次出现顺序在 18 色里轮询
+                // 同名课共用一色，按首次出现顺序在 17 色色板里轮询
                 colorByName.getOrPut(name) {
-                    val colors = CourseColor.entries
+                    val colors = COURSE_COLOR_PALETTE
                     colors[nextColorIndex++ % colors.size]
                 }
             }

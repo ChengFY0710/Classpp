@@ -305,7 +305,7 @@
     <string name="data_management_import">导入备份</string>
     <string name="data_management_import_desc">从备份文件恢复，将覆盖当前全部用户数据</string>
     <string name="data_management_import_confirm_title">导入备份？</string>
-    <string name="data_management_import_confirm_message">将用备份覆盖当前全部数据：课表 %1$d 个、待办 %2$d 条、标签 %3$d 个、日程背景图 %4$d 张、课表背景图 %5$d 张、AI 对话 %6$d 条、附件 %7$d 个、自定义主题色 %8$d 个，此操作不可撤销</string>
+    <string name="data_management_import_confirm_message">将用备份覆盖当前全部数据：课表 %1$d 个、待办 %2$d 条、标签 %3$d 个、日程背景图 %4$d 张、课表背景图 %5$d 张、AI 对话 %6$d 条、附件 %7$d 个、自定义主题色 %8$d 个、自定义课程色 %9$d 个，此操作不可撤销</string>
     <string name="data_management_import_confirm_action">覆盖导入</string>
     <string name="data_management_import_done">导入完成</string>
     <string name="data_management_import_failed">导入失败，当前数据未改动</string>
@@ -533,6 +533,10 @@
     <string name="appearance_accent_naming_title">颜色命名</string>
     <string name="appearance_accent_naming_hint">输入颜色名称</string>
     <string name="appearance_accent_saved_toast">已保存「%1$s」</string>
+    <string name="course_color_custom_title">自定义课程颜色</string>
+    <string name="course_color_custom_preview_name">示例课程</string>
+    <string name="course_color_custom_preview_meta">教师 · 地点</string>
+    <string name="course_color_custom_preview_time">8:00</string>
     <string name="material_style">材质</string>
     <string name="material_glass">玻璃</string>
     <string name="material_frosted">磨砂</string>

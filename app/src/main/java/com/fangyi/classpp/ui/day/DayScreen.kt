@@ -2393,7 +2393,7 @@ private fun DayTodayCourseAlert(
         courseName = courseAlert.course?.name.orEmpty(),
         startTime = courseAlert.startTimeText,
         endTime = courseAlert.endTimeText,
-        color = courseAlert.course?.let { CourseColor.valueOf(it.color.name) }
+        color = courseAlert.course?.let { CourseColor.from(it.color, it.customColorArgb) }
             ?: CourseColor.Blue,
         teacher = courseAlert.course?.teacher,
         location = courseAlert.course?.location,
@@ -2820,8 +2820,8 @@ private fun dayTasks(
                     teacher = course.teacher.takeIf { it.isNotBlank() },
                     location = course.location.takeIf { it.isNotBlank() },
                     note = course.note.takeIf { it.isNotBlank() },
-                    // 存储枚举（data.model）→ UI 枚举（ui.schedule）同名映射，barColor 取色同源
-                    color = CourseColor.valueOf(course.color.name),
+                    // 存储枚举（data.model）+ 自定义色 → UI 配色，barColor 取色同源
+                    color = CourseColor.from(course.color, course.customColorArgb),
                     startMinute = startMinute,
                     endMinute = endMinute,
                     // 调课卡点进详情带调课 id：位置胶囊显示目标时间而非原课次

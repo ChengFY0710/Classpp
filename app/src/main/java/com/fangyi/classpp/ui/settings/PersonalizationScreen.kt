@@ -69,6 +69,7 @@ import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
+import com.fangyi.classpp.ui.components.CustomColorSwatch
 import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
 import com.fangyi.classpp.ui.schedule.CourseCardCornerPreferences
@@ -497,7 +498,7 @@ fun PersonalizationScreen(
                     }
                 }
             },
-            extraSwatch = { CustomAccentSwatch() },
+            extraSwatch = { CustomColorSwatch() },
             onExtraSwatch = {
                 pendingOpenCustomPicker = true
                 accentPickerVisible = false
@@ -714,22 +715,6 @@ private fun SavedColorMenuPopup(
 private sealed interface AccentNamingIntent {
     data class Save(val seed: Color) : AccentNamingIntent
     data class Rename(val index: Int) : AccentNamingIntent
-}
-
-/** 自定义主题色入口的彩虹渐变球：排在八档预设与已保存色球之后（选中环由色球卡统一绘制） */
-@Composable
-internal fun CustomAccentSwatch() {
-    val brush = remember {
-        Brush.sweepGradient(
-            (0..6).map { index -> Color.hsv((index * 60f) % 360f, 0.85f, 1f) },
-        )
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clip(CircleShape)
-            .background(brush),
-    )
 }
 
 /**

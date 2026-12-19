@@ -17,6 +17,8 @@ data class DayAgendaEntry(
     val name: String,
     val location: String,
     val color: CourseColor,
+    /** 自定义课程色（无符号 0xAARRGGBB）；非空时展示取它，[color] 仅作降级回退 */
+    val customColorArgb: Long? = null,
     /** 首节开始分钟（0..1439） */
     val startMinute: Int,
     /** 末节结束分钟（0..1439） */
@@ -38,6 +40,7 @@ fun Schedule.agendaOn(date: IsoDate): List<DayAgendaEntry> =
             name = occurrence.course.name,
             location = occurrence.location,
             color = occurrence.course.color,
+            customColorArgb = occurrence.course.customColorArgb,
             startMinute = startMinute,
             endMinute = endMinute,
         )
