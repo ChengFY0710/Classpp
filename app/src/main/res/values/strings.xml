@@ -526,18 +526,18 @@
          与自定义选色卡的标题 -->
     <string name="appearance_theme_mode">颜色模式</string>
     <string name="appearance_theme_accent">主题色</string>
-    <string name="appearance_accent_custom_title">自定义</string>
+    <string name="appearance_accent_custom_title">自定义颜色</string>
     <string name="appearance_accent_custom_hint_title">推荐使用明度低一些的颜色</string>
     <string name="appearance_accent_custom_hint_desc">颜色过浅会影响文字可读性</string>
     <string name="appearance_accent_save_action">保存自定义颜色</string>
     <string name="appearance_accent_naming_title">颜色命名</string>
     <string name="appearance_accent_naming_hint">输入颜色名称</string>
     <string name="appearance_accent_saved_toast">已保存「%1$s」</string>
-    <string name="course_color_custom_title">自定义课程颜色</string>
+    <string name="course_color_custom_title">自定义颜色</string>
     <string name="course_color_custom_preview_name">示例课程</string>
     <string name="course_color_custom_preview_meta">教师 · 地点</string>
     <string name="course_color_custom_preview_time">8:00</string>
-    <string name="tag_color_custom_title">自定义标签颜色</string>
+    <string name="tag_color_custom_title">自定义颜色</string>
     <string name="tag_color_custom_preview_label">标签</string>
     <string name="tag_color_custom_preview_selected">已选</string>
     <string name="material_style">材质</string>
@@ -545,11 +545,11 @@
     <string name="material_frosted">磨砂</string>
     <string name="material_plain">普通</string>
     <string name="liquid_softness_label">拖拽软硬</string>
-    <string name="liquid_softness_desc">拖动菜单与周数选择卡时的形变与回弹力度，往左更硬、往右更软</string>
+    <string name="liquid_softness_desc">拖拽弹出菜单的形变回弹力度，左硬右软</string>
     <string name="liquid_softness_default">标准</string>
     <string name="liquid_softness_value">%1$d%%</string>
     <string name="overlay_topbar_blur">浮层顶栏模糊</string>
-    <string name="overlay_topbar_blur_desc">浮层顶栏渐变模糊效果，仅在玻璃与磨砂材质下生效，较耗性能，低端设备建议关闭</string>
+    <string name="overlay_topbar_blur_desc">浮层顶栏的渐变模糊，仅玻璃与磨砂材质生效，较耗性能，低端机建议关闭</string>
     <string name="section_days">每周上课天数</string>
     <string name="section_slots">节数与时间</string>
     <string name="section_display">显示</string>

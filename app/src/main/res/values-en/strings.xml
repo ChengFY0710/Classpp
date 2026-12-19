@@ -401,18 +401,18 @@
          live in :freshui; only the settings group titles stay here -->
     <string name="appearance_theme_mode">Color mode</string>
     <string name="appearance_theme_accent">Accent color</string>
-    <string name="appearance_accent_custom_title">Custom</string>
+    <string name="appearance_accent_custom_title">Custom color</string>
     <string name="appearance_accent_custom_hint_title">Darker colors are recommended</string>
     <string name="appearance_accent_custom_hint_desc">Very light colors hurt text contrast</string>
     <string name="appearance_accent_save_action">Save custom color</string>
     <string name="appearance_accent_naming_title">Name color</string>
     <string name="appearance_accent_naming_hint">Enter a color name</string>
     <string name="appearance_accent_saved_toast">Saved “%1$s”</string>
-    <string name="course_color_custom_title">Custom course color</string>
+    <string name="course_color_custom_title">Custom color</string>
     <string name="course_color_custom_preview_name">Sample course</string>
     <string name="course_color_custom_preview_meta">Teacher · Room</string>
     <string name="course_color_custom_preview_time">8:00</string>
-    <string name="tag_color_custom_title">Custom tag color</string>
+    <string name="tag_color_custom_title">Custom color</string>
     <string name="tag_color_custom_preview_label">Tag</string>
     <string name="tag_color_custom_preview_selected">Selected</string>
     <string name="material_style">Material</string>
@@ -420,11 +420,11 @@
     <string name="material_frosted">Frosted</string>
     <string name="material_plain">Plain</string>
     <string name="liquid_softness_label">Drag softness</string>
-    <string name="liquid_softness_desc">Deformation and rebound strength when dragging menus and the week picker, harder to the left and softer to the right</string>
+    <string name="liquid_softness_desc">Drag deformation and rebound for popup menus, stiffer left, softer right</string>
     <string name="liquid_softness_default">Standard</string>
     <string name="liquid_softness_value">%1$d%%</string>
     <string name="overlay_topbar_blur">Overlay top bar blur</string>
-    <string name="overlay_topbar_blur_desc">Gradient blur for overlay sheet top bars, effective only with Glass and Frosted materials. Uses more performance, best off on low-end devices</string>
+    <string name="overlay_topbar_blur_desc">Gradient blur for overlay top bars, Glass and Frosted only, heavier on performance, best off on low-end devices</string>
     <string name="section_days">Days per week</string>
     <string name="section_slots">Slots and times</string>
     <string name="section_display">Display</string>
