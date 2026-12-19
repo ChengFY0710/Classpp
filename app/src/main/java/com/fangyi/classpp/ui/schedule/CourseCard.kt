@@ -281,10 +281,15 @@ private val DataCourseColor.barColorDark: Color
         DataCourseColor.Coral -> Color(0xFFCB7070)
     }
 
-/** 自定义课程色浅色档：H 取种子色相，S = 种子饱和度 × 0.8（上限 66%），L 固定 78%（马卡龙感） */
-private const val CustomBarSaturationScale = 0.8f
-private const val CustomBarSaturationMax = 0.66f
-private const val CustomBarLightnessLight = 0.78f
+/**
+ * 自定义课程色浅色档：H 取种子色相，S = 种子饱和度 × 0.9（上限 82%），
+ * L 取种子明度并收口到 46%..82%——尽量保留种子本身的浓淡与明暗，
+ * 不把所有种子色压成同一档浅粉彩（近灰种子仍保持低饱和）
+ */
+private const val CustomBarSaturationScale = 0.9f
+private const val CustomBarSaturationMax = 0.82f
+private const val CustomBarLightnessMin = 0.46f
+private const val CustomBarLightnessMax = 0.82f
 
 /** 自定义课程色深色档与 18 档预设同规则：明度、饱和度同比降至浅色档的 75%，明度保底 0.44 */
 private const val CustomBarDarkFactor = 0.75f
@@ -293,7 +298,7 @@ private const val CustomBarDarkMinLightness = 0.44f
 /**
  * 自定义种子色 → 浅/深两档课程色：
  * - 浅色档：H 取种子色相，S = 种子饱和度 × [CustomBarSaturationScale]（上限
- *   [CustomBarSaturationMax]，近灰种子保持低饱和），L 固定 [CustomBarLightnessLight]；
+ *   [CustomBarSaturationMax]），L 取种子明度收口到 [CustomBarLightnessMin]..[CustomBarLightnessMax]；
  * - 深色档：与 18 档预设同一套降明度降饱和规则（明度、饱和度同比降至浅色档的
  *   [CustomBarDarkFactor]，明度保底 [CustomBarDarkMinLightness]）。
  */
@@ -317,17 +322,19 @@ internal fun customCourseBarColor(seedArgb: Long, dark: Boolean): Color {
     val hue = if (rawHue < 0f) rawHue + 360f else rawHue
     val lightSaturation = (seedSaturation * CustomBarSaturationScale)
         .coerceAtMost(CustomBarSaturationMax)
+    val lightLightness = seedLightness
+        .coerceIn(CustomBarLightnessMin, CustomBarLightnessMax)
     return if (dark) {
         Color.hsl(
             hue = hue,
             saturation = lightSaturation * CustomBarDarkFactor,
             lightness = maxOf(
-                CustomBarLightnessLight * CustomBarDarkFactor,
+                lightLightness * CustomBarDarkFactor,
                 CustomBarDarkMinLightness,
             ),
         )
     } else {
-        Color.hsl(hue = hue, saturation = lightSaturation, lightness = CustomBarLightnessLight)
+        Color.hsl(hue = hue, saturation = lightSaturation, lightness = lightLightness)
     }
 }
 
