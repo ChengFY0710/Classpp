@@ -120,7 +120,7 @@ import kotlin.math.roundToInt
  * 5 天 / 7 天模式各存一份，由 [repository] 激活课表的天数决定当前编辑哪份）
  * 与课程卡片圆角滑条（[cardCornerRadius] / [onCardCornerRadiusChange]，0–16dp、
  * 默认 6dp，走 shapes 库连续曲率圆滑圆角，见 [ScheduleSection]）
- * 与课程卡片字号滑条（[cardTextScale] / [onCardTextScaleChange]，80%–150%、默认 100%，
+ * 与课程卡片字号滑条（[cardTextScale] / [onCardTextScaleChange]，80%–150%、默认 105%，
  * 课程标题 12sp 与地点/教师/备注 11sp 同倍率缩放、比例不变，见 [ScheduleSection]）
  * 及「显示教师」开关（[showTeacher] / [onShowTeacherChange]，控制课程卡片上教师行的显隐）
  * 与「显示课程备注」开关（[showCourseNote] / [onShowCourseNoteChange]，默认开启，
@@ -780,7 +780,7 @@ private fun GeneralSection(
  * （[daysPerWeek] 决定当前编辑哪份），切换模式互不覆盖。圆角滑条（[cardCornerRadius] /
  * [onCardCornerRadiusChange]）为全局单值 0–16dp、默认 6dp，以 1dp 为步进，右上显示
  * 「6dp」形式的当前值；课程卡与编辑态添加卡共用同一圆角（shapes 库连续曲率）。
- * 字号滑条（[cardTextScale] / [onCardTextScaleChange]）为全局单值 80%–150%、默认 100%，
+ * 字号滑条（[cardTextScale] / [onCardTextScaleChange]）为全局单值 80%–150%、默认 105%，
  * 以 1% 为步进，右上显示「默认」或百分比；课程标题与地点/教师/备注共用倍率、保持 12:11
  * 比例，起止时间不参与；字号放大后卡片高度滑条下限与网格最小行高同步上抬。
  * 开关控制课程卡片上教师行的显隐
@@ -864,6 +864,7 @@ internal fun ScheduleSection(
     )
     val percent = (scale * 100).roundToInt()
     val textPercent = (textScaleOnCard * 100).roundToInt()
+    val defaultTextPercent = (CourseCardTextScalePreferences.DefaultScale * 100).roundToInt()
     CardSection(title = title) {
         SettingsCard(
             items = listOf(
@@ -914,7 +915,7 @@ internal fun ScheduleSection(
                     defaultValue = CourseCardCornerPreferences.DefaultRadius,
                     valueRange = CourseCardCornerPreferences.Range,
                 ),
-                // 课程卡片字号：80%–150%（默认 100%），按 1% 步进；课程名 12sp 与
+                // 课程卡片字号：80%–150%（默认 105%），按 1% 步进；课程名 12sp 与
                 // 地点/教师/备注 11sp 共用同一倍率、比例保持 12:11，拖动即时生效
                 SettingsCardItem.Slider(
                     label = stringResource(R.string.card_text_size_label),
@@ -929,7 +930,7 @@ internal fun ScheduleSection(
                             ),
                         )
                     },
-                    valueText = if (textPercent == 100) {
+                    valueText = if (textPercent == defaultTextPercent) {
                         stringResource(R.string.card_text_size_default)
                     } else {
                         stringResource(R.string.card_text_size_value, textPercent)

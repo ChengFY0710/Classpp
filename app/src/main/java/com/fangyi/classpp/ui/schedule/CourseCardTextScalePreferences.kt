@@ -12,8 +12,8 @@ import com.fangyi.classpp.data.preferences.UiPrefs
 object CourseCardTextScalePreferences {
     private const val KEY_TEXT_SCALE = "card_text_scale"
 
-    /** 默认倍率：100%，与接入滑条前的标准字号一致 */
-    const val DefaultScale = 1f
+    /** 默认倍率：105%（标准字号 100% 为标题 12sp / 地点·教师·备注 11sp，默认放大 5%） */
+    const val DefaultScale = 1.05f
 
     /** 可调范围：80%–150%（缩小到 80%，放大到 150%） */
     val Range = 0.8f..1.5f

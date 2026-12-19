@@ -7,18 +7,39 @@ import org.junit.Test
 
 /**
  * 课程卡片文字大小倍率：
- * - 偏好归一化钳入 80%–150%，默认 100%；
+ * - 偏好归一化钳入 80%–150%，应用默认 105%；
  * - 课程名 12sp 与地点/教师/备注 11sp 共用同一倍率，字号比例保持 12:11，行高同比缩放；
- * - 行高预算、最小行高与卡片高度区间随倍率联动，默认 1f 时保持既有数值。
+ * - 行高预算、最小行高与卡片高度区间随倍率联动，100%（1f）基准保持既有数值。
  */
 class CourseCardTextScaleTest {
 
     @Test
     fun `normalize clamps to configured range`() {
-        assertEquals(1f, normalizeCardTextScale(CourseCardTextScalePreferences.DefaultScale), 0.0001f)
+        assertEquals(1.05f, normalizeCardTextScale(CourseCardTextScalePreferences.DefaultScale), 0.0001f)
         assertEquals(0.8f, normalizeCardTextScale(0.5f), 0.0001f)
         assertEquals(1.5f, normalizeCardTextScale(2f), 0.0001f)
         assertEquals(1.2f, normalizeCardTextScale(1.2f), 0.0001f)
+    }
+
+    @Test
+    fun `app default is 105 percent`() {
+        assertEquals(1.05f, CourseCardTextScalePreferences.DefaultScale, 0.0001f)
+        val title = FreshTextTokens.compactCardTitleScaled(
+            CourseCardTextScalePreferences.DefaultScale,
+        )
+        val secondary = FreshTextTokens.courseCardLocationScaled(
+            CourseCardTextScalePreferences.DefaultScale,
+        )
+        assertEquals(12.6f, title.fontSize.value, 0.0001f)
+        assertEquals(11.55f, secondary.fontSize.value, 0.0001f)
+        assertEquals(16.8f, title.lineHeight.value, 0.0001f)
+        assertEquals(16.8f, secondary.lineHeight.value, 0.0001f)
+        assertEquals(90.4f, cardContentHeightDp(1f, true, true, true, textScale = 1.05f), 0.001f)
+        assertEquals(
+            63.4f,
+            minCardRowHeight(showTeacher = true, fontScale = 1f, textScale = 1.05f).value,
+            0.001f,
+        )
     }
 
     @Test
@@ -37,7 +58,7 @@ class CourseCardTextScaleTest {
     }
 
     @Test
-    fun `default scale keeps existing content heights`() {
+    fun `standard scale keeps existing content heights`() {
         assertEquals(88f, cardContentHeightDp(1f, true, true, true), 0.001f)
         assertEquals(71f, cardContentHeightDp(1f, false, true, true), 0.001f)
         assertEquals(61f, minCardRowHeight(showTeacher = true, fontScale = 1f).value, 0.001f)

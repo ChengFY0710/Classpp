@@ -124,7 +124,7 @@ internal fun minCardRowHeight(
     showTeacher: Boolean,
     fontScale: Float,
     showGridLines: Boolean = true,
-    textScale: Float = CourseCardTextScalePreferences.DefaultScale,
+    textScale: Float = 1f,
 ): Dp {
     val paddings = cellPaddings(showGridLines)
     return (cardContentHeightDp(
@@ -159,7 +159,7 @@ internal fun cardHeightBounds(
     fontScale: Float,
     showTeacher: Boolean,
     showGridLines: Boolean = true,
-    textScale: Float = CourseCardTextScalePreferences.DefaultScale,
+    textScale: Float = 1f,
 ): CardHeightBounds {
     val duration = referenceDurationMinutes.coerceAtLeast(1)
     val minRowDp = minCardRowHeight(showTeacher, fontScale, showGridLines, textScale).value
