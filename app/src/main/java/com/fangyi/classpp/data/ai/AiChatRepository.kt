@@ -2600,7 +2600,7 @@ class AiChatRepository internal constructor(
     }
 
     /**
-     * 缓冲 → 一次 assistant 消息更新：一轮流式最多约 30 次 StateFlow 发射 / checkpoint 判定。
+     * 缓冲 → 一次 assistant 消息更新：一轮流式最多约 20 次 StateFlow 发射 / checkpoint 判定。
      *
      * **取走缓冲与写回消息必须在同一临界区**：flush 有三个并发入口（调度协程、
      * checkpoint 的 [flushAllStreams]、流协程的工具轮边界/收尾），都跑在多线程的
@@ -3492,8 +3492,12 @@ class AiChatRepository internal constructor(
          */
         const val MAX_USER_TEXT_CHARS = 32_000
 
-        /** 流式期间半截 checkpoint 的节流间隔（进程被杀时尽量少丢内容；写放大下降 2.5 倍） */
-        const val CHECKPOINT_INTERVAL_MILLIS = 5_000L
+        /**
+         * 流式期间半截 checkpoint 的节流间隔：整库（全部对话 + 工具结果）可达 MB 级，
+         * 每 5 秒整体序列化一次会加重后台 GC；放宽到 15 秒，最终回复/管理操作仍有
+         * durable 落盘兜底，进程被杀最多丢最近 15 秒的半截文本。
+         */
+        const val CHECKPOINT_INTERVAL_MILLIS = 15_000L
 
         /** 流式增量合并窗口：约 20 次/秒 StateFlow 更新（60Hz 屏上每三帧一次） */
         const val STREAM_FLUSH_INTERVAL_MILLIS = 50L

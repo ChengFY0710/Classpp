@@ -479,6 +479,8 @@ internal fun AiChatThinkingBlock(
     // 与自动收合差一帧（正文已出现、思考仍展开），气泡先冲高再缩回，读感是上下抖一下。
     val shownExpanded = if (userToggled) expanded else thinkingInProgress
     val tint = MaterialTheme.freshColors.secondaryText
+    // 思考正文按原文记忆化 trim：流式期间每批 reasoning 都会换实例，但只在真变化时裁剪一次
+    val displayReasoning = remember(reasoning) { reasoning.trim() }
     val scrollState = rememberScrollState()
     // 粘底状态：流式消息默认跟随；用户上滑置 false，回到底部（或松手停在底部）恢复
     var autoFollow by remember { mutableStateOf(streamingTail) }
@@ -573,7 +575,7 @@ internal fun AiChatThinkingBlock(
                         .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
                 ) {
                     Text(
-                        text = reasoning.trim(),
+                        text = displayReasoning,
                         style = FreshTextTokens.secondaryTextSmall,
                         color = tint,
                     )

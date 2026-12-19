@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxColors
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -92,6 +93,9 @@ private val FlagIconSize = 25.dp
 
 /** 已删除样式的撤回按钮：图标 24dp，按压反馈视觉盒与勾选框同规格（36dp，见卡片右侧；交互命中区 48dp 在外层） */
 private val RestoreIconSize = 24.dp
+
+/** 勾选框/撤回按钮的按压反馈与裁剪形状（6dp 小圆角，≤6dp 直接用 RoundedRectangle）：文件级复用，避免每次重组新建 */
+private val NoteCardActionShape = RoundedRectangle(6.dp)
 
 /** 标签胶囊底 **/
 private val TagChipShape = PillShape
@@ -657,6 +661,7 @@ fun NoteCard(
                         Spacer(Modifier.size(36.dp))
                     } else {
                         // M3 Checkbox 占位（后续按设计稿自绘）：颜色先取主题 primary——未选 = 蓝描边框，已选，蓝底白勾。
+                        // 配色经 noteCardCheckboxColors() 独立小组合按主题色缓存（见该函数注释）。
                         // 按压源由 pressFeedback 与 toggleable 共用（indication 置 null，涟漪由按压反馈取代）；
                         // 编辑选中形态（selected 非 null）转纯展示——不挂按压反馈与 toggleable，
                         // 点击穿透给整卡（单击任意位置切换选中），勾选框只保留完成态视觉。
@@ -667,8 +672,8 @@ fun NoteCard(
                                 .then(
                                     if (selected == null) {
                                         Modifier
-                                            .pressFeedback(checkboxPress, RoundedRectangle(6.dp))
-                                            .clip(RoundedRectangle(6.dp))
+                                            .pressFeedback(checkboxPress, NoteCardActionShape)
+                                            .clip(NoteCardActionShape)
                                     } else {
                                         Modifier
                                     },
@@ -681,11 +686,7 @@ fun NoteCard(
                             Checkbox(
                                 checked = completed,
                                 onCheckedChange = null, // 事件交给外层，这里固定null
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = MaterialTheme.colorScheme.primary,
-                                    uncheckedColor = MaterialTheme.colorScheme.primary,
-                                    checkmarkColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
+                                colors = noteCardCheckboxColors(),
                             )
                         }
                     }
@@ -712,8 +713,8 @@ fun NoteCard(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .pressFeedback(restorePress, RoundedRectangle(6.dp))
-                                .clip(RoundedRectangle(6.dp)),
+                                .pressFeedback(restorePress, NoteCardActionShape)
+                                .clip(NoteCardActionShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -754,4 +755,20 @@ fun NoteCard(
             }
         }
     }
+}
+
+/**
+ * 勾选框配色（未选 = 主题 primary 蓝描边，已选 = primary 蓝底白勾）：`CheckboxDefaults.colors`
+ * 是 @Composable 且每次调用都 copy 一个新的 [CheckboxColors]，不能直接放进 `remember`。
+ * 独立成无参小组合后，卡片自身因完成态/标题等重组时可整体跳过，只在主题色变化时重建配色。
+ */
+@Composable
+private fun noteCardCheckboxColors(): CheckboxColors {
+    val primary = MaterialTheme.colorScheme.primary
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    return CheckboxDefaults.colors(
+        checkedColor = primary,
+        uncheckedColor = primary,
+        checkmarkColor = onPrimary,
+    )
 }

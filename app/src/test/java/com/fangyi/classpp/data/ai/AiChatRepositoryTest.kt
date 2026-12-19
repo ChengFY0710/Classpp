@@ -1395,8 +1395,8 @@ class AiChatRepositoryTest {
         val repo = repository(
             store = store,
             transport = FakeAiTransport(response),
-            // 6s 步进：checkpoint 间隔已提到 5s，首个增量后的 flush 即触发半截落盘
-            nowMillis = { tick += 6_000; tick },
+            // 16s 步进：checkpoint 间隔为 15s，首个增量后的 flush 即触发半截落盘
+            nowMillis = { tick += 16_000; tick },
         )
 
         repo.sendInBackground("hi")
@@ -1418,7 +1418,7 @@ class AiChatRepositoryTest {
         val repo = repository(
             store = store,
             transport = FakeAiTransport(response),
-            nowMillis = { tick += 6_000; tick },
+            nowMillis = { tick += 16_000; tick },
         )
         val durableBefore = store.saveCount
 
@@ -1564,8 +1564,8 @@ class AiChatRepositoryTest {
             changeWriter = FakeTodoChangeWriter(),
             imageStore = testImageStore(),
             clock = Clock { IsoDate.of(2026, 11, 1) },
-            // 6s 步进：checkpoint 间隔 5s，第二个增量后的 flush 触发半截落盘
-            nowMillis = { tick += 6_000; tick },
+            // 16s 步进：checkpoint 间隔 15s，首个增量后的 flush 触发半截落盘
+            nowMillis = { tick += 16_000; tick },
         )
         repo.bootstrap()
 

@@ -840,32 +840,32 @@ fun TodoScreen(
             }
         }
     }
-    // 编辑顶栏「置顶」：逐条写回（重复待办整系列生效，同侧滑置顶语义），成功 Toast
-    // 已置顶、任一失败 Toast 保存失败；置顶后卡片移入「已置顶」组，选中保持
+    // 编辑顶栏「置顶」：批量写回（重复待办整系列生效，同侧滑置顶语义；仓库单次 commit，
+    // 列表只重排一次），成功 Toast 已置顶、失败 Toast 保存失败；置顶后卡片移入「已置顶」组，选中保持
     val onPinSelected: () -> Unit = {
         val ids = selectedTodoIds.toList()
         if (ids.isNotEmpty()) {
             scope.launch {
-                var failed = false
-                for (id in ids) {
-                    if (repository.setPinned(id, true) is TodoOpResult.Err) failed = true
-                }
-                AppToasts.show(context, if (failed) groupSaveFailedMessage else todoPinnedMessage)
+                val result = repository.setPinned(ids, true)
+                AppToasts.show(
+                    context,
+                    if (result is TodoOpResult.Err) groupSaveFailedMessage else todoPinnedMessage,
+                )
             }
         }
     }
-    // 编辑顶栏「取消」（只选中已置顶待办时出现，同一块按钮切换文案/图标）：逐条写回
-    // 取消置顶，成功 Toast 已取消置顶、任一失败 Toast 保存失败；卡片移出「已置顶」组，
-    // 选中保持
+    // 编辑顶栏「取消」（只选中已置顶待办时出现，同一块按钮切换文案/图标）：批量写回
+    // 取消置顶（单次 commit），成功 Toast 已取消置顶、失败 Toast 保存失败；卡片移出
+    // 「已置顶」组，选中保持
     val onUnpinSelected: () -> Unit = {
         val ids = selectedTodoIds.toList()
         if (ids.isNotEmpty()) {
             scope.launch {
-                var failed = false
-                for (id in ids) {
-                    if (repository.setPinned(id, false) is TodoOpResult.Err) failed = true
-                }
-                AppToasts.show(context, if (failed) groupSaveFailedMessage else todoUnpinnedMessage)
+                val result = repository.setPinned(ids, false)
+                AppToasts.show(
+                    context,
+                    if (result is TodoOpResult.Err) groupSaveFailedMessage else todoUnpinnedMessage,
+                )
             }
         }
     }
@@ -895,15 +895,12 @@ fun TodoScreen(
         val movable = rawTodos.filter { it.id in selectedTodoIds && it.group != target }
         if (movable.isNotEmpty()) {
             scope.launch {
-                var failed = false
-                for (todo in movable) {
-                    if (repository.updateTodo(todo.copy(group = target)) is TodoOpResult.Err) failed = true
-                }
-                if (failed) {
-                    AppToasts.show(context, groupSaveFailedMessage)
-                } else {
-                    selectedTodoIds = emptySet()
-                    AppToasts.show(context, todoMovedMessage)
+                when (repository.moveTodos(movable.map { it.id }, target)) {
+                    TodoOpResult.Ok -> {
+                        selectedTodoIds = emptySet()
+                        AppToasts.show(context, todoMovedMessage)
+                    }
+                    is TodoOpResult.Err -> AppToasts.show(context, groupSaveFailedMessage)
                 }
             }
         }

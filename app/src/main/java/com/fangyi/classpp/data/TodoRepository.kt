@@ -830,6 +830,53 @@ class TodoRepository internal constructor(
     }
 
     /**
+     * 批量置顶/取消置顶（单次 commit）：只改活跃条目的 [Todo.pinned]（逐条归一化，同
+     * [setPinned]），未知 / 已删除 / 已归档 id 宽容忽略，置顶态本已一致的条目原样保留；
+     * 全部无变化时不写盘。编辑顶栏整批置顶因此只重排一次列表、只落盘一次。
+     */
+    suspend fun setPinned(ids: Collection<String>, pinned: Boolean): TodoOpResult = mutex.withLock {
+        val targets = ids.toSet()
+        if (targets.isEmpty()) return@withLock TodoOpResult.Ok
+        var changed = false
+        val todos = fileState.value.todos.map { todo ->
+            if (todo.id in targets && !todo.isDeleted && !todo.isArchived && todo.pinned != pinned) {
+                changed = true
+                normalize(todo.copy(pinned = pinned))
+            } else {
+                todo
+            }
+        }
+        if (!changed) return@withLock TodoOpResult.Ok
+        commit(fileState.value.copy(todos = todos))
+    }
+
+    /**
+     * 批量移动分组（单次 commit）：只改活跃条目的 [Todo.group]，其余字段原样（不做全量
+     * [normalize]，避免顺带触发重复待办的逾期结算等无关副作用，同 [applyGroupAssignments]）。
+     * 目标组名 trim 后按现有分组表校验，空名或不在表内回落未分组（同 [normalize] 的引用
+     * 完整性规则）；未知 / 已删除 / 已归档 id 与目标组相同的条目宽容忽略，全部无变化时
+     * 不写盘。编辑顶栏整批移动因此只重排一次列表、只落盘一次。
+     */
+    suspend fun moveTodos(ids: Collection<String>, group: String?): TodoOpResult = mutex.withLock {
+        val targets = ids.toSet()
+        if (targets.isEmpty()) return@withLock TodoOpResult.Ok
+        val current = fileState.value
+        val groupNames = current.groups.mapTo(mutableSetOf()) { it.name }
+        val target = group?.trim()?.takeIf { it.isNotEmpty() && it in groupNames }
+        var changed = false
+        val todos = current.todos.map { todo ->
+            if (todo.id in targets && !todo.isDeleted && !todo.isArchived && todo.group != target) {
+                changed = true
+                todo.copy(group = target)
+            } else {
+                todo
+            }
+        }
+        if (!changed) return@withLock TodoOpResult.Ok
+        commit(current.copy(todos = todos))
+    }
+
+    /**
      * 开关倒计时（待办列表卡在截止时间左侧显示剩余天数）；其余字段不动。
      * 无截止日期时开启会被 [normalize] 的倒计时不变式归一化回 false（调用侧本就不该发这种请求）。
      */

@@ -4,6 +4,8 @@ import com.fangyi.classpp.data.ScheduleJson
 import com.fangyi.classpp.data.model.TODO_FORMAT_VERSION
 import com.fangyi.classpp.data.model.TodoFile
 import java.io.File
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.encodeToStream
 
 /**
  * 待办整库持久化。实现为阻塞 I/O，由仓库包到 Dispatchers.IO。
@@ -73,18 +75,15 @@ class FileTodoStore(private val dir: File) : TodoStore {
         return if (bakParsed.formatVersion <= TODO_FORMAT_VERSION) bakParsed else null
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
     override fun save(file: TodoFile): StoreResult {
         if (!dir.exists()) dir.mkdirs()
-        val text = try {
-            ScheduleJson.encodeStorageLean(file)
-        } catch (e: Exception) {
-            return StoreResult.Failed("serialize failed: ${e.message}")
-        }
-
-        // 1. tmp 落盘
+        // 1. tmp 落盘：直接流式编码写入（encodeToStream），不再先 encodeToString 再 toByteArray——
+        // 大文件少一份整库 String 与 byte[] 的驻留拷贝
         try {
             tmp.outputStream().use { out ->
-                out.write(text.toByteArray(Charsets.UTF_8))
+                ScheduleJson.storageLean.encodeToStream(TodoFile.serializer(), file, out)
+                out.flush()
                 out.fd.sync()
             }
         } catch (e: Exception) {

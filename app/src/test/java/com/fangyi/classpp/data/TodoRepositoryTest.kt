@@ -363,6 +363,61 @@ class TodoRepositoryTest {
     }
 
     @Test
+    fun `batch setPinned commits once and ignores unknown or archived ids`() = runBlocking {
+        val store = CountingTodoStore(com.fangyi.classpp.data.store.FileTodoStore(folder.root))
+        val r = repo(store)
+        val a = r.addTodo(testTodo(name = "A")).okId()
+        val b = r.addTodo(testTodo(name = "B")).okId()
+        val archived = r.addTodo(testTodo(name = "C")).okId()
+        r.archiveTodo(archived).assertOk()
+        r.flush()
+        val savesBefore = store.saves
+
+        r.setPinned(listOf(a, b, archived, "不存在"), true).assertOk()
+
+        assertTrue(r.todos.value.single { it.id == a }.pinned)
+        assertTrue(r.todos.value.single { it.id == b }.pinned)
+        assertFalse("已归档条目不参与批量置顶", r.archivedTodos.value.single().pinned)
+        r.flush()
+        assertEquals("批量置顶只落盘一次", savesBefore + 1, store.saves)
+
+        // 置顶态已一致：无变化不写盘
+        r.setPinned(listOf(a, b), true).assertOk()
+        r.flush()
+        assertEquals(savesBefore + 1, store.saves)
+    }
+
+    @Test
+    fun `batch moveTodos commits once and validates target group`() = runBlocking {
+        val store = CountingTodoStore(com.fangyi.classpp.data.store.FileTodoStore(folder.root))
+        val r = repo(store)
+        r.setGroups(listOf(TodoGroup("作业"), TodoGroup("生活"))).assertOk()
+        val a = r.addTodo(testTodo(name = "A")).okId()
+        val b = r.addTodo(testTodo(name = "B", group = "生活")).okId()
+        val c = r.addTodo(testTodo(name = "C")).okId()
+        r.flush()
+        val savesBefore = store.saves
+
+        r.moveTodos(listOf(a, b, c, "不存在"), "作业").assertOk()
+
+        assertEquals("作业", r.todos.value.single { it.id == a }.group)
+        assertEquals("作业", r.todos.value.single { it.id == b }.group)
+        assertEquals("作业", r.todos.value.single { it.id == c }.group)
+        r.flush()
+        assertEquals("批量移动只落盘一次", savesBefore + 1, store.saves)
+
+        // 目标组不在分组表：回落未分组（同 normalize 的引用完整性规则）
+        r.moveTodos(listOf(a), "不存在的组").assertOk()
+        assertNull(r.todos.value.single { it.id == a }.group)
+        r.flush()
+        val savesAfterMove = store.saves
+        // 目标组已一致：无变化不写盘
+        r.moveTodos(listOf(a), null).assertOk()
+        r.flush()
+        assertEquals("目标组无变化不落盘", savesAfterMove, store.saves)
+    }
+
+    @Test
     fun `soft deleted todos persist and stay out of the live flow`() = runBlocking {
         val r = repo()
         val id = r.addTodo(testTodo(name = "A")).okId()

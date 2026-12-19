@@ -7,6 +7,7 @@ import java.io.File
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.encodeToStream
 
 /**
  * 对话历史整库信封：ai_chat.json 的内容（system prompt 每次现拼，不入文件）。
@@ -106,21 +107,19 @@ class FileAiChatStore(private val dir: File) : AiChatStore {
 
     /**
      * @param durable true = 最终/管理落盘：tmp fsync + 复制 bak；false = 流式 checkpoint：
-     *   只写 tmp 并 rename（文件仍是原子替换，崩溃最多丢最近 5s 的半截文本），
+     *   只写 tmp 并 rename（文件仍是原子替换，崩溃最多丢最近 15s 的半截文本），
      *   不承担整库 bak 的写放大与 fsync 等待。
      */
+    @OptIn(ExperimentalSerializationApi::class)
     private fun saveInternal(file: AiChatFile, durable: Boolean): StoreResult {
         if (!dir.exists()) dir.mkdirs()
-        val text = try {
-            AiJson.storageLean.encodeToString(AiChatFile.serializer(), file)
-        } catch (e: Exception) {
-            return StoreResult.Failed("serialize failed: ${e.message}")
-        }
-
-        // 1. tmp 落盘（checkpoint 不 fsync：写合并阶段允许掉电丢最后一小段）
+        // 1. tmp 落盘（checkpoint 不 fsync：写合并阶段允许掉电丢最后一小段）。
+        // 直接流式编码写入（encodeToStream）：整库可达 MB 级，不再先 encodeToString 再
+        // toByteArray，少一份 String 与 byte[] 的驻留拷贝
         try {
             tmp.outputStream().use { out ->
-                out.write(text.toByteArray(Charsets.UTF_8))
+                AiJson.storageLean.encodeToStream(AiChatFile.serializer(), file, out)
+                out.flush()
                 if (durable) out.fd.sync()
             }
         } catch (e: Exception) {
