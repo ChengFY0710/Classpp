@@ -50,7 +50,7 @@ internal fun LiquidGlassShowcase() {
     ShowcaseSection(title = "形变量级") {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DeformSample(label = "静止", pressProgress = 0f)
-            DeformSample(label = "按住（+4.4%）", pressProgress = 1f)
+            DeformSample(label = "按住（+3.9%）", pressProgress = 1f)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DeformSample(

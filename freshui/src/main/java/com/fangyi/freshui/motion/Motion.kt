@@ -486,69 +486,69 @@ object Motion {
 
     // ---- 玻璃面液态拖拽（LiquidGlassInteraction）----
     //
-    // 这一族只服务「按住鼓起 + 拖动拉伸 + 松手回弹」：幅度取面板档（鼓起 4dp、
-    // 拉伸 4.5%、位移阻尼 0.08），比小控件档大一档以上；放大 / 位移按 tanh 渐近曲线
-    // 收向渐近上限（1.08 / 24dp）——小位移段与原始增量同斜率、拖远后越涨越慢但始终
+    // 这一族只服务「按住鼓起 + 拖动拉伸 + 松手回弹」：幅度取面板档（鼓起 3.5dp、
+    // 拉伸 3.8%、位移阻尼 0.07），比小控件档大一档以上；放大 / 位移按 tanh 渐近曲线
+    // 收向渐近上限（1.07 / 20dp）——小位移段与原始增量同斜率、拖远后越涨越慢但始终
     // 在动，没有硬钳位或拐点。上限仍受投影留白约束——变形层外面还有左右上 64dp、
     // 下 96dp 的柔影留白，超出就会被宿主窗口切边。全部数值在绘制阶段读，不引入布局动画。
     //
     // 下方这组是「标准手感」（软硬值 [LiquidSoftnessDefault] = 0.5）：宿主可经
     // LocalLiquidSoftness 下发 0（最硬）～1（最软）的软硬值，两端档位见 LiquidHard* /
     // LiquidSoft*，中间线性插值（映射见 LiquidGlassInteraction 的 liquidTuning）。
-    // 软端（1.10 / 28dp）仍在 64dp 留白余量内。
+    // 软端（1.09 / 24dp）仍在 64dp 留白余量内。
 
     /**
      * 按住不动时的鼓起量（dp）：换算成参考高度（[LiquidPressReferenceMin]～
-     * [LiquidPressReferenceMax]）上的约 1.6%～4.4% 放大——200dp 高的卡约 +2%，
-     * 45dp 的矮控件按 80dp 参考高度向上取约 +4.4%，读作被手指按鼓起来。
+     * [LiquidPressReferenceMax]）上的约 1.5%～3.9% 放大——200dp 高的卡约 +1.7%，
+     * 45dp 的矮控件按 80dp 参考高度向上取约 +3.9%，读作被手指按鼓起来。
      */
-    const val LiquidPressLiftDp = 4f
+    const val LiquidPressLiftDp = 3.5f
 
-    /** 鼓起换算的高度下限：比它矮的控件（45dp 胶囊）按此向上取，鼓起上限约 4.4%。 */
+    /** 鼓起换算的高度下限：比它矮的控件（45dp 胶囊）按此向上取，鼓起上限约 3.9%。 */
     val LiquidPressReferenceMin: Dp = 80.dp
 
-    /** 鼓起换算的高度上限：比它高的卡按此向下取，鼓起仍看得见（约 1.6%）而不被摊薄。 */
+    /** 鼓起换算的高度上限：比它高的卡按此向下取，鼓起仍看得见（约 1.5%）而不被摊薄。 */
     val LiquidPressReferenceMax: Dp = 240.dp
 
     /**
-     * 拖动拉伸比：轴向位移每满一个短边，该轴原始增量 4.5%（再乘方向投影与长宽比惩罚）；
+     * 拖动拉伸比：轴向位移每满一个短边，该轴原始增量 3.8%（再乘方向投影与长宽比惩罚）；
      * 纵向参考长度随拖拽比例收缩到短边的 60%，纵向拖起来更明显。
      */
-    const val LiquidStretchRatio = 0.045f
+    const val LiquidStretchRatio = 0.038f
 
     /**
      * 位移阻尼（局部斜率）：位移按 `渐近上限 × tanh(阻尼 × 轴向位移 / 渐近上限)` 走，
      * 小位移段近似线性跟手（斜率即本值），拖远后平滑收向 [LiquidMaxTranslationDp]。
      */
-    const val LiquidTranslationDamping = 0.08f
+    const val LiquidTranslationDamping = 0.07f
 
     /**
      * 放大渐近上限：鼓起 + 拉伸的总放大增量按 `上限增量 × tanh(原始增量 / 上限增量)`
      * 收敛——小位移段与原始增量同斜率、拖得越远涨得越慢，但不会被截停（没有硬钳位
      * 或拐点）。上限值受投影留白约束（放大 + 位移不能把卡缘推出留白、被宿主窗口切掉）。
      */
-    const val LiquidMaxScale = 1.08f
+    const val LiquidMaxScale = 1.07f
 
     /** 位移渐近上限（dp）：同 [LiquidMaxScale]，同为投影留白约束，tanh 渐近逼近。 */
-    const val LiquidMaxTranslationDp = 24f
+    const val LiquidMaxTranslationDp = 20f
 
     /** 软硬滑杆默认位置：0 = 最硬、1 = 最软，0.5 即上面这组标准手感（面板档参数）。 */
     const val LiquidSoftnessDefault = 0.5f
 
     /** 硬端（软硬值 0）：按压鼓起量（dp）。 */
-    const val LiquidHardPressLiftDp = 3f
+    const val LiquidHardPressLiftDp = 2.5f
 
     /** 硬端：拖动拉伸比。 */
-    const val LiquidHardStretchRatio = 0.030f
+    const val LiquidHardStretchRatio = 0.026f
 
     /** 硬端：位移阻尼（局部斜率，跟手更收敛）。 */
-    const val LiquidHardTranslationDamping = 0.070f
+    const val LiquidHardTranslationDamping = 0.060f
 
     /** 硬端：位移渐近上限（dp，更早拉满）。 */
-    const val LiquidHardMaxTranslationDp = 16f
+    const val LiquidHardMaxTranslationDp = 14f
 
     /** 硬端：放大的渐近上限（更早拉满）。 */
-    const val LiquidHardMaxScale = 1.06f
+    const val LiquidHardMaxScale = 1.05f
 
     /** 硬端：回弹弹簧阻尼比（过冲约 5%，利落收住）。 */
     const val LiquidHardSettleDampingRatio = 0.72f
@@ -557,19 +557,19 @@ object Motion {
     const val LiquidHardSettleStiffness = 330f
 
     /** 软端（软硬值 1）：按压鼓起量（dp）。 */
-    const val LiquidSoftPressLiftDp = 5f
+    const val LiquidSoftPressLiftDp = 4.5f
 
     /** 软端：拖动拉伸比。 */
-    const val LiquidSoftStretchRatio = 0.055f
+    const val LiquidSoftStretchRatio = 0.047f
 
     /** 软端：位移阻尼（局部斜率，跟手更软）。 */
-    const val LiquidSoftTranslationDamping = 0.090f
+    const val LiquidSoftTranslationDamping = 0.080f
 
     /** 软端：位移渐近上限（dp，跟得更远）。 */
-    const val LiquidSoftMaxTranslationDp = 28f
+    const val LiquidSoftMaxTranslationDp = 24f
 
     /** 软端：放大的渐近上限（拉伸持续更久）。 */
-    const val LiquidSoftMaxScale = 1.10f
+    const val LiquidSoftMaxScale = 1.09f
 
     /** 软端：回弹弹簧阻尼比（过冲约 28%，更弹）。 */
     const val LiquidSoftSettleDampingRatio = 0.38f
@@ -613,7 +613,7 @@ object Motion {
 
     /**
      * 标准手感回弹弹簧（软硬值 [LiquidSoftnessDefault] 时使用）：欠阻尼（ζ = 0.5）中刚度，
-     * 约 16% 过冲——位移渐近上限 24dp 时反向多弹约 3~4dp，「Q弹」的来源，单调收束就没有
+     * 约 16% 过冲——位移渐近上限 20dp 时反向多弹约 2~3dp，「Q弹」的来源，单调收束就没有
      * 回弹感。**不能复用 [Settle]**：那是无过冲的收敛，语义正好相反。驱动的是回位进度
      * （0→1，位移按 `位移 × (1 − 进度)` 折算），所以只要标量版；阈值 0.001 让末帧吸附在
      * 位移上不可见。软硬滑杆非标准档的回弹弹簧由 [LiquidSettleDampingRatio] /

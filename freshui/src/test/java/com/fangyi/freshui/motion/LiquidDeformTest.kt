@@ -16,20 +16,20 @@ import kotlin.math.abs
  *
  * - 零输入恒等：不按不拖 → 两轴 1f、位移 0；
  * - 各向异性：拖哪一轴胀哪一轴，正交分量严格不动；
- * - 量级：拖满短边横向约 +4.0%（乘长宽比惩罚 0.97 后再经 tanh 渐近略收），纵向因参考
- *   长度收到 60% 而放大到约 +5.8%；
+ * - 量级：拖满短边横向约 +3.4%（乘长宽比惩罚 0.97 后再经 tanh 渐近略收），纵向因参考
+ *   长度收到 60% 而放大到约 +4.9%；
  * - tanh 渐近：位移 / 放大随拖距持续增长，越接近渐近上限涨得越慢但始终在动，
  *   任何输入下都不越过 [Motion.LiquidMaxScale] / [Motion.LiquidMaxTranslationDp]；
  * - 长条控件（[liquidDeform] 的 `aspectPenalty = 1f`）不被 0.97 压掉纵向拉伸；
  * - 对称性：正反向拖动只有位移反号，缩放完全相同；
  * - 鼓起分母：卡高夹在 [Motion.LiquidPressReferenceMin]～[Motion.LiquidPressReferenceMax]
- *   之间，矮控件鼓起约 +4.4%、整屏高卡约 +1.6%。
+ *   之间，矮控件鼓起约 +3.9%、整屏高卡约 +1.4%。
  *
  * 断言里的数字都是「观感规格」而不是实现细节：改 token 必须同步这里，改动即被审。
  */
 class LiquidDeformTest {
 
-    /** 1dp = 1px，位移渐近上限 = 24px、参考高度 = 80..240px，数字最好读 */
+    /** 1dp = 1px，位移渐近上限 = 20px、参考高度 = 80..240px，数字最好读 */
     private val unitDensity = Density(1f)
 
     private fun deform(
@@ -63,31 +63,31 @@ class LiquidDeformTest {
     }
 
     /**
-     * 横向拖满短边：原始 `0.045 × 200 / 200 × 0.97` = +4.365%，经 tanh 渐近后约 +3.98%。
+     * 横向拖满短边：原始 `0.038 × 200 / 200 × 0.97` = +3.686%，经 tanh 渐近后约 +3.38%。
      * 纵向正交分量为 0，严格 1f。
      */
     @Test
     fun horizontalDragStretchesOnlyTheHorizontalAxis() {
         val deform = deform(Size(200f, 200f), drag = Offset(200f, 0f))
-        assertEquals(1.03978f, deform.scaleX, 1e-4f)
+        assertEquals(1.0338f, deform.scaleX, 1e-4f)
         assertEquals(1f, deform.scaleY, 0f)
         assertEquals(0f, deform.translationY, 0f)
     }
 
     /**
      * 纵向拖满短边：参考长度随拖拽比例收到 `0.6 × 短边`，原始
-     * `0.045 / 0.6 × 0.97` ≈ +7.28%，经 tanh 渐近后约 +5.77%——仍比横向明显一档。
+     * `0.038 / 0.6 × 0.97` ≈ +6.14%，经 tanh 渐近后约 +4.94%——仍比横向明显一档。
      */
     @Test
     fun verticalDragAmplifiesAgainstTheShrunkReference() {
         val deform = deform(Size(200f, 200f), drag = Offset(0f, 200f))
-        assertEquals(1.05767f, deform.scaleY, 1e-4f)
+        assertEquals(1.0494f, deform.scaleY, 1e-4f)
         assertEquals(1f, deform.scaleX, 0f)
         assertEquals(0f, deform.translationX, 0f)
     }
 
     /**
-     * 位移走 `24 × tanh(0.08 × d / 24)`：拖满短边约 13.99px，拖两倍短边约 20.88px
+     * 位移走 `20 × tanh(0.07 × d / 20)`：拖满短边约 12.09px，拖两倍短边约 17.71px
      * ——持续增长但涨得越来越慢，不会在某个距离突然停住。
      */
     @Test
@@ -98,16 +98,16 @@ class LiquidDeformTest {
             "一倍短边 ${oneShortSide.translationX}px、两倍 ${twoShortSides.translationX}px",
             twoShortSides.translationX < 2f * oneShortSide.translationX,
         )
-        assertEquals(13.987f, oneShortSide.translationX, 0.01f)
+        assertEquals(12.087f, oneShortSide.translationX, 0.01f)
         assertTrue(twoShortSides.translationX > oneShortSide.translationX)
         assertTrue(twoShortSides.translationX <= Motion.LiquidMaxTranslationDp)
     }
 
-    /** 拖十倍短边也不会把卡拖走：位移渐近贴住 24dp 上限但不越过。 */
+    /** 拖十倍短边也不会把卡拖走：位移渐近贴住 20dp 上限但不越过。 */
     @Test
     fun translationStaysWithinTheSoftCeiling() {
         val deform = deform(Size(200f, 200f), drag = Offset(2000f, 0f))
-        assertEquals(24f, deform.translationX, 0.01f)
+        assertEquals(20f, deform.translationX, 0.01f)
         assertTrue(deform.translationX <= Motion.LiquidMaxTranslationDp)
         assertTrue(deform.translationX < 200f * 0.15f)
     }
@@ -119,24 +119,24 @@ class LiquidDeformTest {
         val oneAndHalfSides = deform(Size(200f, 200f), drag = Offset(300f, 0f))
         val far = deform(Size(200f, 200f), drag = Offset(2000f, 0f))
         assertTrue(oneAndHalfSides.scaleX > oneSide.scaleX)
-        assertEquals(1.0539f, oneAndHalfSides.scaleX, 1e-3f)
+        assertEquals(1.0461f, oneAndHalfSides.scaleX, 1e-3f)
         assertTrue(far.scaleX <= Motion.LiquidMaxScale)
         assertEquals(Motion.LiquidMaxScale, far.scaleX, 1e-3f)
     }
 
     /**
-     * 长条控件（200×45 胶囊）：默认被长宽比惩罚压到 0.225，纵向拖满只有约 +1.7%——
-     * 传 `aspectPenalty = 1f` 关掉惩罚后回到约 +5.9%。
+     * 长条控件（200×45 胶囊）：默认被长宽比惩罚压到 0.225，纵向拖满只有约 +1.4%——
+     * 传 `aspectPenalty = 1f` 关掉惩罚后回到约 +5.0%。
      */
     @Test
     fun aspectPenaltyFloorRestoresTheVerticalStretch() {
         val capsule = Size(200f, 45f)
         val dragged = Offset(0f, 45f)
-        assertEquals(1.0166f, deform(capsule, drag = dragged).scaleY, 1e-3f)
-        assertEquals(1.0587f, deform(capsule, drag = dragged, aspectPenalty = 1f).scaleY, 1e-3f)
+        assertEquals(1.0141f, deform(capsule, drag = dragged).scaleY, 1e-3f)
+        assertEquals(1.0503f, deform(capsule, drag = dragged, aspectPenalty = 1f).scaleY, 1e-3f)
     }
 
-    /** 任何输入下：放大 ≤ 1.08、位移绝对值 ≤ 24dp。 */
+    /** 任何输入下：放大 ≤ 1.07、位移绝对值 ≤ 20dp。 */
     @Test
     fun scaleAndTranslationNeverLeaveTheSlack() {
         val cases = listOf(
@@ -178,27 +178,27 @@ class LiquidDeformTest {
 
     /**
      * 鼓起分母：200dp 高的卡（density 2 → 400px）按实际高度取，
-     * 4dp 鼓起 = `8 / 400` = +2%，经 tanh 渐近约 +1.96%。
+     * 3.5dp 鼓起 = `7 / 400` = +1.75%，经 tanh 渐近约 +1.71%。
      */
     @Test
     fun pressLiftUsesTheCardHeightOnMidSizeCards() {
         val deform = deform(Size(400f, 400f), pressProgress = 1f, density = Density(2f))
-        assertEquals(1.0196f, deform.scaleX, 1e-4f)
-        assertEquals(1.0196f, deform.scaleY, 1e-4f)
+        assertEquals(1.0171f, deform.scaleX, 1e-4f)
+        assertEquals(1.0171f, deform.scaleY, 1e-4f)
     }
 
-    /** 整屏高的卡：参考高度封顶 240dp，鼓起仍有约 +1.6%，不被摊薄到看不见。 */
+    /** 整屏高的卡：参考高度封顶 240dp，鼓起仍有约 +1.4%，不被摊薄到看不见。 */
     @Test
     fun pressLiftKeepsAVisibleFloorOnTallCards() {
         val deform = deform(Size(400f, 1000f), pressProgress = 1f)
-        assertEquals(1.0164f, deform.scaleX, 1e-4f)
+        assertEquals(1.0144f, deform.scaleX, 1e-4f)
     }
 
-    /** 45dp 的胶囊：参考高度按 80dp 起算，原始鼓起 +5%，经 tanh 渐近约 +4.4%。 */
+    /** 45dp 的胶囊：参考高度按 80dp 起算，原始鼓起 +4.375%，经 tanh 渐近约 +3.88%。 */
     @Test
     fun pressLiftIsCappedOnShortControls() {
         val deform = deform(Size(200f, 45f), pressProgress = 1f)
-        assertEquals(1.0444f, deform.scaleX, 1e-4f)
+        assertEquals(1.0388f, deform.scaleX, 1e-4f)
     }
 
     /** 按压与拖动叠加：鼓起作为两轴共同的底数，横向拉伸落在它之上，一起受渐近上限约束。 */
@@ -207,7 +207,7 @@ class LiquidDeformTest {
         val pressed = deform(Size(200f, 200f), pressProgress = 1f)
         val pressedAndDragged = deform(Size(200f, 200f), drag = Offset(200f, 0f), pressProgress = 1f)
         assertEquals(pressed.scaleY, pressedAndDragged.scaleY, 1e-6f)
-        assertEquals(1.0529f, pressedAndDragged.scaleX, 1e-4f)
+        assertEquals(1.0456f, pressedAndDragged.scaleX, 1e-4f)
         assertTrue(pressedAndDragged.scaleX > pressed.scaleX)
     }
 

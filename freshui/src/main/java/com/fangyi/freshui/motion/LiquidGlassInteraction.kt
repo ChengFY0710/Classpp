@@ -426,7 +426,7 @@ fun Modifier.liquidGlassLayer(
  * **整个按住期间都不回弹**：内容列开始滚动、指尖滑出卡面和留白，都不中断这一轮——
  * 形状一直「被指尖扯着」，只有真正抬起（`!change.pressed`）才走回弹。中途收回（旧的
  * 「被滚动接管即收／硬归零」）会读作「手指还在，卡自己弹回去了」。
- * 位移与放大仍由 [liquidDeform] 的 tanh 渐近曲线收住（渐近 ≤ 24dp、≤ 1.08），扯再远也不会把卡拖走。
+ * 位移与放大仍由 [liquidDeform] 的 tanh 渐近曲线收住（标准档渐近 ≤ 20dp、≤ 1.07），扯再远也不会把卡拖走。
  *
  * [deform] 传 false 时只跟手、不记位移；按钮 / 胶囊由 [pressScale] 的探针统一驱动
  * （同一条 `pointerInput`，见 [glassPressFeedback]），不必再挂本手势。
@@ -584,13 +584,13 @@ private fun lerp(start: Float, stop: Float, fraction: Float): Float =
  * 三段量级（按住 / 拖满一个短边时的典型量）：
  * - **鼓起**：`pressLiftDp / 参考高度 × 按压进度`，参考高度是把卡高夹到
  *   [Motion.LiquidPressReferenceMin]～[Motion.LiquidPressReferenceMax]——200dp 高的卡
- *   约 +2%，45dp 的矮控件约 +4.4%（明显但不到按钮按压的 1.15）；
+ *   约 +1.7%，45dp 的矮控件约 +3.9%（明显但不到按钮按压的 1.15）；
  * - **拉伸**：`[Motion.LiquidStretchRatio] × 轴向位移 / 短边 × 长宽比惩罚`，拖满一个
- *   短边横向原始 +4.5%、纵向因参考长度收到 60% 更强；`cos` / `sin` 取的是拖动方向
+ *   短边横向原始 +3.8%、纵向因参考长度收到 60% 更强；`cos` / `sin` 取的是拖动方向
  *   上的投影，所以只有被拖的那一轴会胀；
  * - **位移**：`[Motion.LiquidMaxTranslationDp] × tanh([Motion.LiquidTranslationDamping]
  *   × 轴向位移 / [Motion.LiquidMaxTranslationDp])`——小位移段近似线性跟手（斜率即阻尼），
- *   短边拖满约 14dp，继续拖还会缓增、渐近趋近 24dp 上限，绝不会突然停住。
+ *   短边拖满约 12dp，继续拖还会缓增、渐近趋近 20dp 上限，绝不会突然停住。
  *
  * 两项修正：
  * - **纵向参考长度随拖拽比例收缩到短边的 60%**（`1 − 0.4 × 拖拽比例`）：纵向拖起来
