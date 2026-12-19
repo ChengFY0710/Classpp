@@ -178,7 +178,7 @@
     <string name="data_management_import">Import backup</string>
     <string name="data_management_import_desc">Restore from a backup file; replaces all current user data</string>
     <string name="data_management_import_confirm_title">Import backup?</string>
-    <string name="data_management_import_confirm_message">This will replace all current data with the backup: %1$d schedules, %2$d todos, %3$d tags, %4$d agenda wallpapers, %5$d timetable wallpapers, %6$d AI messages, %7$d attachments, %8$d saved accent colors, %9$d saved course colors. This cannot be undone.</string>
+    <string name="data_management_import_confirm_message">This will replace all current data with the backup: %1$d schedules, %2$d todos, %3$d tags, %4$d agenda wallpapers, %5$d timetable wallpapers, %6$d AI messages, %7$d attachments, %8$d saved accent colors, %9$d saved course colors, %10$d saved tag colors. This cannot be undone.</string>
     <string name="data_management_import_confirm_action">Replace &amp; import</string>
     <string name="data_management_import_done">Import complete</string>
     <string name="data_management_import_failed">Import failed; current data is unchanged</string>
@@ -412,6 +412,9 @@
     <string name="course_color_custom_preview_name">Sample course</string>
     <string name="course_color_custom_preview_meta">Teacher · Room</string>
     <string name="course_color_custom_preview_time">8:00</string>
+    <string name="tag_color_custom_title">Custom tag color</string>
+    <string name="tag_color_custom_preview_label">Tag</string>
+    <string name="tag_color_custom_preview_selected">Selected</string>
     <string name="material_style">Material</string>
     <string name="material_glass">Glass</string>
     <string name="material_frosted">Frosted</string>

@@ -26,6 +26,8 @@ import com.fangyi.classpp.data.store.TagStore
 import com.fangyi.classpp.data.store.TodoAttachmentStore
 import com.fangyi.classpp.data.store.TodoStore
 import com.fangyi.classpp.ui.day.DayImageStore
+import com.fangyi.classpp.ui.note.SavedTagColor
+import com.fangyi.classpp.ui.note.SavedTagColorsPreferences
 import com.fangyi.classpp.ui.schedule.SavedCourseColor
 import com.fangyi.classpp.ui.schedule.SavedCourseColorsPreferences
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
@@ -70,7 +72,7 @@ enum class BackupError {
  * 保留原 ID，AI 对话里的 `todoIds` 与 XMU 同步映射的引用因此不会断。
  *
  * 备份范围 = 课表（含时间方案）、待办（含回收站/归档/分组/步骤/附件）、标签、日程背景图
- * 及图库元数据、课表页背景图及设置、已保存自定义主题色、已保存自定义课程色、AI 对话记录。**不含**任何账号凭据、WebView 数据、
+ * 及图库元数据、课表页背景图及设置、已保存自定义主题色、已保存自定义课程色、已保存自定义标签色、AI 对话记录。**不含**任何账号凭据、WebView 数据、
  * XMU 同步状态、其它应用偏好设置与可再下载的脚本缓存（见 [StorageUsage] 的口径说明）。
  * 待办附件文件随 `attachments/` entry 一并打包（元数据在 `todos.json` 里）；导出时收集
  * 仍存在的附件文件，缺失的本机附件元数据会从**备份内**的待办中剔除，避免生成打不开的
@@ -181,6 +183,13 @@ class BackupManager(private val context: Context) {
                 BackupSavedCourseColor(name = saved.name, argb = saved.argb)
             },
         )
+        // 已保存自定义标签色：名称 + 不透明 ARGB（无符号 32 位）
+        val savedTagColors = SavedTagColorsPreferences.load(context)
+        val backupSavedTagColors = BackupSavedTagColors(
+            colors = savedTagColors.map { saved ->
+                BackupSavedTagColor(name = saved.name, argb = saved.argb)
+            },
+        )
         val manifest = BackupManifest(
             appVersionName = appVersionName(context),
             exportedAtMillis = System.currentTimeMillis(),
@@ -196,6 +205,7 @@ class BackupManager(private val context: Context) {
                 scheduleBackgroundImages = if (scheduleImageName != null) 1 else 0,
                 savedAccentColors = savedAccentColors.size,
                 savedCourseColors = savedCourseColors.size,
+                savedTagColors = savedTagColors.size,
             ),
         )
         val payload = BackupArchive.Payload(
@@ -210,6 +220,7 @@ class BackupManager(private val context: Context) {
             scheduleBackgroundJson = ScheduleJson.encodeStorage(backupScheduleBackground),
             savedAccentColorsJson = ScheduleJson.encodeStorage(backupSavedAccentColors),
             savedCourseColorsJson = ScheduleJson.encodeStorage(backupSavedCourseColors),
+            savedTagColorsJson = ScheduleJson.encodeStorage(backupSavedTagColors),
             scheduleImageDir = ScheduleBackgroundStore.imageDir(context),
             scheduleImageNames = listOfNotNull(scheduleImageName),
             attachmentDir = attachmentDir,
@@ -287,6 +298,19 @@ class BackupManager(private val context: Context) {
                 null
             }
 
+            // 已保存自定义标签色是 v6 新增成员：旧备份（v5 及更早）没有该 entry，
+            // 保持本机现状不动；entry 在但解析失败按损坏处理（同已保存主题色 / 课程色）
+            val savedTagColors = if (
+                File(staging, BackupArchive.ENTRY_SAVED_TAG_COLORS).isFile
+            ) {
+                readEntry<BackupSavedTagColors>(
+                    staging,
+                    BackupArchive.ENTRY_SAVED_TAG_COLORS,
+                ) ?: return@withContext BackupResult.Err(BackupError.InvalidArchive)
+            } else {
+                null
+            }
+
             val unsupported = schedules.formatVersion > SCHEDULE_FORMAT_VERSION ||
                 todos.formatVersion > TODO_FORMAT_VERSION ||
                 tags.formatVersion > TAG_FORMAT_VERSION ||
@@ -297,7 +321,9 @@ class BackupManager(private val context: Context) {
                 (savedAccentColors != null &&
                     savedAccentColors.formatVersion > BACKUP_FORMAT_VERSION) ||
                 (savedCourseColors != null &&
-                    savedCourseColors.formatVersion > BACKUP_FORMAT_VERSION)
+                    savedCourseColors.formatVersion > BACKUP_FORMAT_VERSION) ||
+                (savedTagColors != null &&
+                    savedTagColors.formatVersion > BACKUP_FORMAT_VERSION)
             if (unsupported) {
                 return@withContext BackupResult.Err(BackupError.UnsupportedVersion)
             }
@@ -444,6 +470,21 @@ class BackupManager(private val context: Context) {
                             null
                         } else {
                             SavedCourseColor(name = name, argb = saved.argb)
+                        }
+                    },
+                )
+            }
+            // 已保存自定义标签色：边界输入逐条校验（空名 / 越界色值跳过），
+            // 旧备份没有该成员时保持本机现状（见上面的读取分支）
+            if (savedTagColors != null) {
+                SavedTagColorsPreferences.save(
+                    context,
+                    savedTagColors.colors.mapNotNull { saved ->
+                        val name = saved.name.trim()
+                        if (name.isEmpty() || saved.argb !in 1L..0xFFFFFFFFL) {
+                            null
+                        } else {
+                            SavedTagColor(name = name, argb = saved.argb)
                         }
                     },
                 )

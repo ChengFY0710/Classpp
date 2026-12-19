@@ -429,6 +429,7 @@ fun DataManagementScreen(
                         manifest.counts.attachments,
                         manifest.counts.savedAccentColors,
                         manifest.counts.savedCourseColors,
+                        manifest.counts.savedTagColors,
                     )
                 } else {
                     ""

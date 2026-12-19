@@ -67,6 +67,7 @@ class BackupArchiveTest {
                     scheduleBackgroundImages = scheduleImageNames.size,
                     savedAccentColors = 1,
                     savedCourseColors = 1,
+                    savedTagColors = 1,
                 ),
             ),
             schedulesJson = ScheduleJson.encodeStorage(
@@ -142,6 +143,13 @@ class BackupArchiveTest {
                     ),
                 ),
             ),
+            savedTagColorsJson = ScheduleJson.encodeStorage(
+                BackupSavedTagColors(
+                    colors = listOf(
+                        BackupSavedTagColor(name = "薄荷绿", argb = 0xFF5AB949L),
+                    ),
+                ),
+            ),
             scheduleImageDir = scheduleImageDir,
             scheduleImageNames = scheduleImageNames,
             attachmentDir = attachmentDir,
@@ -212,6 +220,12 @@ class BackupArchiveTest {
         assertEquals("海盐蓝", savedCourseColors.colors.single().name)
         assertEquals(0xFF5A8FB9L, savedCourseColors.colors.single().argb)
 
+        val savedTagColors = ScheduleJson.decodeStorage<BackupSavedTagColors>(
+            File(target, BackupArchive.ENTRY_SAVED_TAG_COLORS).readText(),
+        )
+        assertEquals("薄荷绿", savedTagColors.colors.single().name)
+        assertEquals(0xFF5AB949L, savedTagColors.colors.single().argb)
+
         names.forEach { name ->
             assertArrayEquals(
                 byteArrayOf(0x11, 0x22, 0x33),
@@ -240,6 +254,7 @@ class BackupArchiveTest {
         assertEquals(1, manifest?.counts?.attachments)
         assertEquals(1, manifest?.counts?.savedAccentColors)
         assertEquals(1, manifest?.counts?.savedCourseColors)
+        assertEquals(1, manifest?.counts?.savedTagColors)
         assertTrue(manifest!!.isSupported())
     }
 

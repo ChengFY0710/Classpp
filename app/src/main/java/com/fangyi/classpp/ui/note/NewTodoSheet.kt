@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +49,7 @@ import com.fangyi.freshui.component.BottomTextFieldCard
 import com.fangyi.freshui.component.BottomTimeSelectCard
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.ConfirmDialogCard
+import com.fangyi.classpp.ui.components.CustomColorSwatch
 import com.fangyi.classpp.ui.components.DateSelection
 import com.fangyi.classpp.ui.components.DateSelectionCard
 import com.fangyi.freshui.component.DialogPillButton
@@ -55,6 +57,9 @@ import com.fangyi.freshui.component.FadeOverlayDialog
 import com.fangyi.freshui.component.GroupCard
 import com.fangyi.freshui.component.GroupCardItem
 import com.fangyi.freshui.component.OverlaySheet
+import com.fangyi.freshui.component.PopupMenuItem
+import com.fangyi.freshui.component.PopupMenuPopup
+import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.component.RowChoiceCard
 import com.fangyi.freshui.component.SettingsCardwithIcon
 import com.fangyi.freshui.component.SettingsCardwithIconItem
@@ -63,6 +68,7 @@ import com.fangyi.freshui.component.SheetTextArea
 import com.fangyi.freshui.component.SheetTextField
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.component.TagChoosingCard
+import com.fangyi.freshui.component.rememberPopupActionGate
 import com.fangyi.freshui.component.TagItem
 import com.fangyi.classpp.ui.components.TimeRangeSlider
 import com.fangyi.classpp.ui.components.UrgentFlagCard
@@ -71,6 +77,7 @@ import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -246,6 +253,32 @@ internal fun NewTodoSheet(
     // 让本浮层缩小后退
     var colorPickVisible by remember { mutableStateOf(false) }
     var colorPickMounted by remember { mutableStateOf(false) }
+    // 已保存自定义标签色（全局色库，与主题色 / 课程色已保存色同构）：排在默认 Primary 与
+    // 8 色候选之后、末位自定义球之前；打开色球卡与保存成功后刷新
+    var savedTagColors by remember {
+        mutableStateOf(SavedTagColorsPreferences.load(context))
+    }
+    // 自定义标签色选色卡（色球卡末位「自定义」进入）：两段式挂载/可见，声明在 OverlaySheet
+    // 之前——在场时经 covered 让本浮层缩小后退
+    var customColorPickVisible by remember { mutableStateOf(false) }
+    var customColorPickMounted by remember { mutableStateOf(false) }
+    // 色球卡点「自定义」→ 等色球卡退场播完再开选色卡，两张弹卡不叠在同一帧
+    var pendingOpenCustomColorPick by remember { mutableStateOf(false) }
+    // 待应用的标签色（选色卡确认 / 命名保存成功后记下，等对应弹卡退场播完才回写草稿）
+    var pendingTagColorArgb by remember { mutableStateOf<Long?>(null) }
+    // 命名输入卡的用途：保存新色（选色卡先退场，确认后保存并自动应用）/ 重命名已保存色
+    var tagColorNamingIntent by remember { mutableStateOf<TagColorNamingIntent?>(null) }
+    var tagColorNamingMounted by remember { mutableStateOf(false) }
+    var tagColorNamingVisible by remember { mutableStateOf(false) }
+    var tagColorNamingDraft by remember { mutableStateOf("") }
+    // 已保存色球的长按菜单（重命名 / 删除）：锚点取被长按球的窗口坐标，退场播完才清。
+    // 菜单的模糊采样源 = 色球卡内容（独立于表单源：菜单盖在色球卡上，被采样的是色球卡自身）；
+    // 删除会重写该源，落库经 gate 延后到菜单退场播完（Haze 活采样期间源结构不可重写）
+    val swatchMenuHazeState = rememberHazeState()
+    val savedColorMenuGate = rememberPopupActionGate()
+    var savedColorMenuIndex by remember { mutableStateOf<Int?>(null) }
+    var savedColorMenuAnchor by remember { mutableStateOf(Rect.Zero) }
+    var savedColorMenuExpanded by remember { mutableStateOf(false) }
 
     // 待办分组选择：selectedGroupName 为 null = 未分组，编辑模式从 existing.group 回填、
     // 新建模式取 [initialGroup]（宿主随页面身份传入），确认时随 Todo 组装落库（引用完整性
@@ -347,7 +380,8 @@ internal fun NewTodoSheet(
         // 删除确认框是整屏压暗的 FadeOverlayDialog：层级由遮罩表达，不并入 covered
         //（项目规范：FadeOverlayDialog 永不触发 OverlaySheet 缩小后退）
         covered = deadlineSheetVisible || customDateVisible || rangeTimeVisible ||
-            groupPickVisible || repeatVisible || colorPickVisible,
+            groupPickVisible || repeatVisible || colorPickVisible ||
+            customColorPickVisible || tagColorNamingVisible,
         onDismissed = onDismissed,
         imeBehavior = SheetImeBehavior.ContentScroll,
         // 共享采样源：叠在本浮层上的滚轮弹窗拿它做卡片磨砂背景模糊（见 sheetHazeState 声明处）
@@ -506,6 +540,8 @@ internal fun NewTodoSheet(
                     // 输入行颜色球上报：挂载选色弹卡（画在本浮层之后，同自定义日期轮）
                     newTagColorArgb = newTagColorArgb,
                     onPickColor = {
+                        // 每次打开都重读已保存色：保存/备份恢复后色球即时对齐
+                        savedTagColors = SavedTagColorsPreferences.load(context)
                         colorPickMounted = true
                         colorPickVisible = true
                     },
@@ -632,23 +668,204 @@ internal fun NewTodoSheet(
 
     // 标签选色弹卡：确认把选中色回写颜色草稿（存无符号 0xAARRGGBB，TagEntry.colorArgb
     // 同约定）；取消/遮罩/返回只请求关闭，播完退场才卸载（两段式，同自定义日期轮）。
-    // 色板 = 默认 Primary 打头 + 硬编码候选色（NewTagColorPalette）
+    // 色板 = 默认 Primary 打头 + 硬编码候选色（NewTagColorPalette）+ 已保存自定义标签色
+    // （实色球）+ 末位「自定义」渐变球（再进 HSV 选色卡）
     if (colorPickMounted) {
         val tagColorPalette = listOf(primaryColor) + NewTagColorPalette
+        val savedSwatches = savedTagColors.map { Color(it.argb) }
+        val allSwatches = tagColorPalette + savedSwatches
         BottomColorSelectCard(
             cancelLabel = stringResource(R.string.settings_cancel),
             confirmLabel = stringResource(R.string.edit_confirm),
             visible = colorPickVisible,
             onDismiss = { colorPickVisible = false },
-            onDismissed = { colorPickMounted = false },
-            colors = tagColorPalette,
+            onDismissed = {
+                colorPickMounted = false
+                if (pendingOpenCustomColorPick) {
+                    pendingOpenCustomColorPick = false
+                    customColorPickMounted = true
+                    customColorPickVisible = true
+                }
+                // 重命名：色球卡退场播完后，命名输入卡再出现（两张弹卡不叠同一帧）
+                if (tagColorNamingIntent is TagColorNamingIntent.Rename) {
+                    tagColorNamingMounted = true
+                    tagColorNamingVisible = true
+                }
+            },
+            colors = allSwatches,
             hazeState = sheetHazeState,
-            selectedIndex = newTagColorArgb
-                ?.let { argb -> tagColorPalette.indexOf(Color(argb)) }
-                ?: -1,
-            onConfirm = { index ->
-                newTagColorArgb = tagColorPalette[index].toArgb().toLong() and 0xFFFFFFFFL
+            selectedIndex = newTagColorArgb?.let { argb ->
+                val color = Color(argb)
+                val paletteIndex = tagColorPalette.indexOf(color)
+                when {
+                    paletteIndex >= 0 -> paletteIndex
+                    else -> {
+                        // 命中已保存色则高亮对应色球，否则高亮末位「自定义」渐变球
+                        val savedIndex = savedSwatches.indexOf(color)
+                        if (savedIndex >= 0) tagColorPalette.size + savedIndex
+                        else allSwatches.size
+                    }
+                }
+            } ?: -1,
+            extraSwatch = { CustomColorSwatch() },
+            onExtraSwatch = {
+                pendingOpenCustomColorPick = true
                 colorPickVisible = false
+            },
+            // 已保存色球支持长按菜单（预设与末位渐变球不挂长按）
+            onLongSelect = { index, anchor ->
+                val savedIndex = index - tagColorPalette.size
+                if (savedIndex in savedTagColors.indices) {
+                    savedColorMenuAnchor = anchor
+                    savedColorMenuIndex = savedIndex
+                    savedColorMenuExpanded = true
+                }
+            },
+            longSelectable = { index ->
+                (index - tagColorPalette.size) in savedTagColors.indices
+            },
+            // 色球内容作为长按菜单的磨砂采样源（与卡片自身的表单磨砂分开）
+            contentHazeState = swatchMenuHazeState,
+            onConfirm = { index ->
+                colorPickVisible = false
+                when {
+                    index < tagColorPalette.size ->
+                        newTagColorArgb =
+                            tagColorPalette[index].toArgb().toLong() and 0xFFFFFFFFL
+                    index < allSwatches.size ->
+                        newTagColorArgb = savedTagColors[index - tagColorPalette.size].argb
+                    // 末位「自定义」球只经 onExtraSwatch 打开选色卡，确认不会带出该索引
+                }
+            },
+        )
+    }
+    // 自定义标签色选色卡：确认才把种子色回写（回写延迟到退场播完，弹卡不会在退场途中先变色）
+    if (customColorPickMounted) {
+        TagColorPickerCard(
+            visible = customColorPickVisible,
+            initialColor = newTagColorArgb?.let { Color(it) } ?: primaryColor,
+            onDismiss = { customColorPickVisible = false },
+            onDismissed = {
+                customColorPickMounted = false
+                pendingTagColorArgb?.let { argb ->
+                    pendingTagColorArgb = null
+                    newTagColorArgb = argb
+                }
+                // 保存请求：选色卡退场播完后，命名输入卡再出现（两张弹卡不叠同一帧）
+                if (tagColorNamingIntent is TagColorNamingIntent.Save) {
+                    tagColorNamingDraft = ""
+                    tagColorNamingMounted = true
+                    tagColorNamingVisible = true
+                }
+            },
+            hazeState = sheetHazeState,
+            onConfirm = { seed ->
+                pendingTagColorArgb = seed.toArgb().toLong() and 0xFFFFFFFFL
+                customColorPickVisible = false
+            },
+            onSaveRequested = { seed ->
+                tagColorNamingIntent = TagColorNamingIntent.Save(
+                    seed.toArgb().toLong() and 0xFFFFFFFFL,
+                )
+                customColorPickVisible = false
+            },
+        )
+    }
+    // 颜色命名输入弹卡：保存自定义标签色（选色卡退场后）与重命名已保存色（色球卡退场后）
+    // 共用；保存/重命名确认后都自动应用该颜色（应用延迟到本卡退场播完）
+    if (tagColorNamingMounted) {
+        BottomTextFieldCard(
+            cancelLabel = stringResource(R.string.settings_cancel),
+            confirmLabel = stringResource(R.string.edit_confirm),
+            visible = tagColorNamingVisible,
+            onDismiss = { tagColorNamingVisible = false },
+            onDismissed = {
+                tagColorNamingMounted = false
+                tagColorNamingIntent = null
+                pendingTagColorArgb?.let { argb ->
+                    pendingTagColorArgb = null
+                    newTagColorArgb = argb
+                }
+            },
+            title = stringResource(R.string.appearance_accent_naming_title),
+            placeholder = stringResource(R.string.appearance_accent_naming_hint),
+            value = tagColorNamingDraft,
+            onValueChange = { tagColorNamingDraft = it },
+            confirmEnabled = tagColorNamingDraft.trim().isNotEmpty(),
+            hazeState = sheetHazeState,
+            onConfirm = {
+                tagColorNamingVisible = false
+                val name = tagColorNamingDraft.trim()
+                val intent = tagColorNamingIntent
+                tagColorNamingIntent = null
+                if (intent != null && name.isNotEmpty()) {
+                    when (intent) {
+                        is TagColorNamingIntent.Save -> {
+                            SavedTagColorsPreferences.add(
+                                context,
+                                SavedTagColor(name, intent.argb),
+                            )
+                            savedTagColors = SavedTagColorsPreferences.load(context)
+                            AppToasts.show(
+                                context,
+                                context.getString(R.string.appearance_accent_saved_toast, name),
+                            )
+                            pendingTagColorArgb = intent.argb
+                        }
+                        is TagColorNamingIntent.Rename -> {
+                            val updated = savedTagColors.toMutableList()
+                            val target = updated.getOrNull(intent.index)
+                            if (target != null) {
+                                updated[intent.index] = target.copy(name = name)
+                                SavedTagColorsPreferences.save(context, updated)
+                                savedTagColors = updated
+                                // 重命名确认后自动切换为该颜色（应用延迟到输入卡退场播完）
+                                pendingTagColorArgb = target.argb
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    }
+    // 已保存色球的长按菜单：锚点保留到退场播完（项目既有两态生命周期约定）；
+    // 重命名等菜单退场再开命名输入卡，删除经 gate 延后到菜单退场播完
+    if (savedColorMenuIndex != null) {
+        SavedTagColorMenuPopup(
+            anchor = savedColorMenuAnchor,
+            expanded = savedColorMenuExpanded,
+            // 采样色球卡内容（表单源隔着不透明弹卡，采出来不是菜单背后的画面）
+            hazeState = swatchMenuHazeState,
+            onDismiss = { savedColorMenuExpanded = false },
+            onRename = {
+                val index = savedColorMenuIndex
+                val target = index?.let { savedTagColors.getOrNull(it) }
+                if (index != null && target != null) {
+                    tagColorNamingDraft = target.name
+                    tagColorNamingIntent = TagColorNamingIntent.Rename(index)
+                    // 色球卡先退场，退场播完再开命名输入卡（见色球卡 onDismissed）
+                    colorPickVisible = false
+                }
+                savedColorMenuExpanded = false
+            },
+            onDelete = {
+                // 删除 = 同帧重写被采样的色球卡内容：落库经 gate 延后到菜单退场播完
+                val index = savedColorMenuIndex
+                if (index != null) {
+                    savedColorMenuGate.defer {
+                        if (index in savedTagColors.indices) {
+                            val updated = savedTagColors.toMutableList()
+                                .apply { removeAt(index) }
+                            SavedTagColorsPreferences.save(context, updated)
+                            savedTagColors = updated
+                        }
+                    }
+                }
+                savedColorMenuExpanded = false
+            },
+            onExitFinished = {
+                savedColorMenuGate.flush()
+                savedColorMenuIndex = null
             },
         )
     }
@@ -690,6 +907,53 @@ internal fun NewTodoSheet(
             },
         )
     }
+}
+
+/**
+ * 已保存自定义标签色球的长按菜单：重命名 + 删除。删除项 `destructive`（error 色 +
+ * 自动前补分割线，项目一贯的危险项处理）；材质走 [PopupMenuPopup] 共享宿主，
+ * [hazeState] 传色球卡内容采样源。
+ */
+@Composable
+private fun SavedTagColorMenuPopup(
+    anchor: Rect,
+    expanded: Boolean,
+    hazeState: HazeState?,
+    onDismiss: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    onExitFinished: () -> Unit,
+) {
+    PopupMenuPopup(
+        expanded = expanded,
+        onDismiss = onDismiss,
+        sections = listOf(
+            PopupMenuSection(
+                items = listOf(
+                    PopupMenuItem(
+                        label = stringResource(R.string.edit_rename),
+                        icon = FreshIcons.Rename,
+                        onClick = onRename,
+                    ),
+                    PopupMenuItem(
+                        label = stringResource(R.string.edit_delete),
+                        icon = FreshIcons.Delete,
+                        destructive = true,
+                        onClick = onDelete,
+                    ),
+                ),
+            ),
+        ),
+        anchor = anchor,
+        hazeState = hazeState,
+        onExitFinished = onExitFinished,
+    )
+}
+
+/** 颜色命名输入卡的用途：保存新色（确认后保存并自动应用该颜色）或重命名已保存色 */
+private sealed interface TagColorNamingIntent {
+    data class Save(val argb: Long) : TagColorNamingIntent
+    data class Rename(val index: Int) : TagColorNamingIntent
 }
 
 /** 标签库条目 → 选择卡条目：无自定义色时跟随主题 Primary（TagEntry 同约定） */
