@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -1031,14 +1033,34 @@ fun AiChatOverlay(
             val scrimColor = MaterialTheme.colorScheme.background
             val scrimExtendPx = with(density) { BottomScrimExtend.toPx() }
             val scrimStops = remember(scrimColor) { bottomScrimStops(scrimColor) }
+            // 思考期间（光场出现）底部渐隐遮罩淡出、思考结束后淡回：与光场进场 / 退场
+            // 共用同一套时长与缓动，两者同帧衔接；系统关闭动画时直接切换
+            val thinking = visible && sending
+            val scrimAlpha by animateFloatAsState(
+                targetValue = if (thinking) 0f else 1f,
+                animationSpec = if (animationsEnabled) {
+                    tween(
+                        durationMillis = if (thinking) {
+                            Motion.AiAuroraEnterMillis
+                        } else {
+                            Motion.AiAuroraExitMillis
+                        },
+                        easing = if (thinking) Motion.Decelerate else Motion.Accelerate,
+                    )
+                } else {
+                    snap()
+                },
+                label = "aiBottomScrimAlpha",
+            )
             // 钉底输入栏：光场在整卡背景层，这里只负责底部渐隐 + 输入栏/模型胶囊。
             // inset 消费顺序：底部导航栏让位先吃掉小白条，imePadding 补键盘高出
             // 导航栏的部分；整个槽随键盘上移。
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // 消息向输入栏后方淡出：平滑渐隐，最底部叠 60% 底色
+                    // 消息向输入栏后方淡出：平滑渐隐，最底部叠 60% 底色；思考时整段淡出
                     .drawBehind {
+                        if (scrimAlpha <= 0f) return@drawBehind
                         drawRect(
                             brush = Brush.verticalGradient(
                                 colorStops = scrimStops,
@@ -1047,6 +1069,7 @@ fun AiChatOverlay(
                             ),
                             topLeft = Offset(0f, -scrimExtendPx),
                             size = Size(size.width, size.height + scrimExtendPx),
+                            alpha = scrimAlpha,
                         )
                     },
             ) {
