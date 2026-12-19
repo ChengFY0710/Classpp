@@ -173,7 +173,7 @@ fun ExampleCard(
   liquid)` 组合（外层缩放 × 形变两轴均值），两侧必须同源同门控；形变层尺寸 / 密度由
   `liquidGlassLayer` 记入 `LiquidGlassState`，玻璃补偿按同一份 `liquidDeform` 复算（勿另写
   一份形变公式）。形变的位移不补偿：均匀平移下局部像素与屏幕像素仍 1:1；
-- 弹层玻璃卡性能档固定 `HazePerformanceMode.Quality`（`PopupGlassCard` 的玻璃子层）：
+- 弹层卡性能档固定 `HazePerformanceMode.Quality`（`PopupGlassCard` 的玻璃子层与磨砂子层）：
   Balanced 把输入采样降到约 0.79x，且宽模糊走「降采样副本」链（源缩小约 5 倍模糊再放大
   叠回），而形状跟卡补偿会逐帧改玻璃节点几何，采样相位每帧漂移，文字等高频背景在进出场
   与拖拽动画里会闪；Quality 为全分辨率输入 + 平台全分辨率模糊链。不要改回 Balanced（要

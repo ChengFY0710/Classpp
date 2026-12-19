@@ -419,6 +419,7 @@ fun Modifier.popupMotionScale(
  * 玻璃子层逐帧重测量、Haze 效果随尺寸逐帧重解析。边光（rim / specular / ambient）常亮。
  * 玻璃子层固定 `HazePerformanceMode.Quality`：Balanced 的 0.79x 输入采样与降采样模糊
  * 副本在几何逐帧变化时采样相位每帧漂移，文字等高频背景会在动画里闪（见 [HazeGlassSurface]）。
+ * 磨砂子层（`Frosted` / 玻璃缺配方回退）同样固定 `HazePerformanceMode.Quality`。
  *
  * [propagateMinConstraints]：卡被外部 modifier 撑宽时内容至少跟着撑满（Surface 同款
  * 行为），玻璃模式菜单卡依赖它，换壳时不能丢。
@@ -498,7 +499,9 @@ fun PopupGlassCard(
                     .hazeBlur(
                         input = hazeSources(hazeState),
                         style = blurStyle,
-                        performanceMode = HazePerformanceMode.Balanced,
+                        // 与玻璃子层同档：磨砂卡同走反向缩放，Balanced 的 0.79x 输入采样与
+                        // 降采样模糊副本在缩放动画里会让高频背景闪
+                        performanceMode = HazePerformanceMode.Quality,
                     ),
             )
         }
