@@ -667,29 +667,33 @@ fun ProvideOverscroll(content: @Composable () -> Unit) {
  * 时不向 overscroll 派发任何 delta（Scrollable.kt 的 shouldDispatchOverscroll 门槛），
  * 短页面/短浮层因此拉不出橡皮筋。
  *
- * 放宽方式：仅在「上下都不可滚」时追加一层兜底——
+ * 放宽方式：在 verticalScroll 内层保留一层零消费手势兜底，并**始终保持同一条修饰符链**——
  * - 手势层在 verticalScroll 之内（更内层）：[ScrollableState] 不消费任何滚动量、
  *   [FlingBehavior] 把速度原速放行，拖拽 delta 与松手速度全部进入环境 OverscrollEffect
  *   （[ProvideOverscroll] 作用域内即 iOS 式橡皮筋），由它完成「拉出 → 软着陆回弹」以及
  *   速度正比的甩动拉出。若用默认 spline 惯性衰减，速度会被一场「无位移的惯性动画」
- *   吃光，甩动拉出就不会发生，所以必须放行；
- * - 效果渲染节点（[Modifier.overscroll]）则在 verticalScroll 之外（更外层）：滚动布局
- *   以「高度无穷」测量内层内容，节点在里层会把阻尼曲线的容器尺寸取成 Int.MAX_VALUE，
- *   32 位浮点下渲染位移被量化成上百像素的台阶（一顿一顿）；外层拿真实视口尺寸，
- *   阻尼与连续性才正确。外层平移的整组内容里自带滚动裁剪，视觉与正常路径一致；
+ *   吃光，甩动拉出就不会发生，所以必须放行；内容可滚时该层仅以 `enabled = false`
+ *   留在链上（不参与手势与嵌套滚动派发），滚动路径与原版一致；
+ * - 效果渲染节点由 `verticalScroll(overscrollEffect = effect)` 挂在滚动布局之外（其
+ *   scrollableArea 节点测量到的就是真实视口尺寸）：滚动布局给内层内容的测量约束是
+ *   高度无穷（Constraints.Infinity = Int.MAX_VALUE），节点若在里层会把阻尼曲线的
+ *   容器尺寸取成约 21 亿像素——p ≈ 拖动量 / 21亿 ≈ 1e-8，32 位浮点下 e^(−1e-8) 直接
+ *   舍入成 1.0，渲染位移被量化成上百像素一级的台阶（拖动一顿一顿）。挂在外层拿到
+ *   真实视口尺寸，阻尼饱和与连续性才正确；
  * - 手势接管：兜底层位于 verticalScroll 手势检测器的内层（Main pass 冒泡派发、内层
  *   先于外层），slop 触发后由它接管拖拽，外层检测器因 change 已被消费而退出；
- * - 内容一旦变得可滚（如浮层内键盘弹出使内容超高），canScroll 翻转、兜底层自动摘除，
- *   滚动路径回到与原版完全一致的状态。canScrollForward/Backward 本身是 derivedStateOf
- *   推导，滚动过程中只在进出边缘的瞬间翻转一次，不产生逐帧重组。
+ * - **修饰符链不随可滚性翻转增删节点**：内容在「可滚 ↔ 不可滚」之间翻转（浮层内键盘
+ *   弹起/收起使尾部余量伸缩、内容长过或短过一屏）时只更新内层 `scrollable` 的 `enabled`
+ *   参数。本容器常包在 Haze 采样源内（OverlaySheet 内容列等），翻转时增删修饰符节点会
+ *   同帧重写采样源子树、构建自引用 RenderNode（RenderThread prepareTreeImpl 栈溢出，
+ *   2026-11-12 菜单磨砂崩溃与 AI 对话发送后键盘收起崩溃同源）。canScrollForward/Backward
+ *   本身是 derivedStateOf 推导，只在进出边缘的瞬间翻转一次，不产生逐帧重组。
  *
  * 效果实例经 [rememberOverscrollEffect] 从环境工厂取（注入作用域内即
- * [OffsetOverscrollEffect] 的独立实例，与 verticalScroll 自建实例互不复用）；
- * 未注入任何工厂时退回系统 stretch，本修饰符仍可用。
+ * [OffsetOverscrollEffect] 的独立实例）；未注入任何工厂时退回系统 stretch，本修饰符仍可用。
  *
- * [overscrollEffect] 非空时整条滚动路径改用该实例：内容可滚时直接交给
- * `verticalScroll(overscrollEffect = ...)`（由它同时负责渲染与派发），内容不足一屏时
- * 作为兜底 scrollable 的效果；null = 环境工厂实例，原行为。宿主需要读取过滚动偏移
+ * [overscrollEffect] 非空时整条滚动路径改用该实例（渲染与派发共用）；
+ * null = 环境工厂实例，原行为。宿主需要读取过滚动偏移
  * [OffsetOverscrollEffect.currentOffset]（如设置页标题把过滚动算进内容位移）时传入
  * 自己 remember 的实例。
  */
@@ -698,42 +702,35 @@ fun Modifier.rubberBandVerticalScroll(
     state: ScrollState,
     overscrollEffect: OffsetOverscrollEffect? = null,
 ): Modifier {
-    // 环境实例始终取：保持组合结构稳定；宿主传入实例时两段路径都换用该实例
+    // 环境实例始终取：保持组合结构稳定；宿主传入实例时整条链换用该实例
     val environmentEffect = rememberOverscrollEffect()
     val effect = overscrollEffect ?: environmentEffect
     val unscrollable = !state.canScrollForward && !state.canScrollBackward
-    return if (effect != null && unscrollable) {
-        // 不消费任何滚动量的状态：canScrollForward/Backward 默认恒为 true，恰好绕过
-        // foundation 的派发门槛，让全部 delta 进入 overscroll
-        val passthroughState = remember { ScrollableState { 0f } }
-        // 原速放行 fling：不产生任何惯性位移，速度原样交还效果实例（见上）
-        val passthroughFling = remember {
-            object : FlingBehavior {
-                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
-                    initialVelocity
-            }
-        }
-        this
-            // 效果渲染节点必须挂在 verticalScroll 的滚动布局之外（更外层）：滚动布局给
-            // 内层内容的测量约束是高度无穷（Constraints.Infinity = Int.MAX_VALUE），节点
-            // 若在里层会把「容器尺寸」取成约 21 亿像素——阻尼曲线 f(p) = 1 − e^(−p·k) 中
-            // p ≈ 拖动量 / 21亿 ≈ 1e-8，32 位浮点下 e^(−1e-8) 直接舍入成 1.0，渲染位移
-            // 被量化成上百像素一级的台阶（拖动一顿一顿）。挂在外层拿到真实视口尺寸，
-            // 阻尼饱和与连续性都正确——层级与 scrollableArea 自挂效果节点的位置一致
-            .overscroll(effect)
-            .verticalScroll(state)
-            .scrollable(
-                state = passthroughState,
-                orientation = Orientation.Vertical,
-                overscrollEffect = effect,
-                flingBehavior = passthroughFling,
-            )
-    } else if (overscrollEffect != null) {
-        // 可滚页面：页面自有实例同时负责渲染与派发，宿主才能读到边缘过滚动
-        this.verticalScroll(state, overscrollEffect = overscrollEffect)
-    } else {
-        this.verticalScroll(state)
+    if (effect == null) {
+        // 无过滚动效果可用（ProvideOverscroll 作用域外且未显式传入）：退回原版滚动容器
+        return this.verticalScroll(state)
     }
+    // 不消费任何滚动量的状态：canScrollForward/Backward 默认恒为 true，恰好绕过
+    // foundation 的派发门槛，让全部 delta 进入 overscroll
+    val passthroughState = remember { ScrollableState { 0f } }
+    // 原速放行 fling：不产生任何惯性位移，速度原样交还效果实例（见上）
+    val passthroughFling = remember {
+        object : FlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
+                initialVelocity
+        }
+    }
+    // 修饰符链恒定：可滚性翻转只切换 passthrough scrollable 的 enabled（参数更新、不增删
+    // 节点），避免同帧重写 Haze 采样源子树（见 KDoc）
+    return this
+        .verticalScroll(state, overscrollEffect = effect)
+        .scrollable(
+            state = passthroughState,
+            orientation = Orientation.Vertical,
+            overscrollEffect = effect,
+            enabled = unscrollable,
+            flingBehavior = passthroughFling,
+        )
 }
 
 /**
@@ -889,31 +886,29 @@ private class ContainedFlingBehavior(
 fun Modifier.rubberBandHorizontalScroll(state: ScrollState): Modifier {
     val effect = rememberOverscrollEffect()
     val unscrollable = !state.canScrollForward && !state.canScrollBackward
-    return if (effect != null && unscrollable) {
-        // 与 vertical 兜底同一套构件：零消费状态（canScroll 默认 true，绕过派发门槛）
-        val passthroughState = remember { ScrollableState { 0f } }
-        // 原速放行 fling：不产生任何惯性位移，速度原样交还效果实例
-        val passthroughFling = remember {
-            object : FlingBehavior {
-                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
-                    initialVelocity
-            }
+    if (effect == null) return this.horizontalScroll(state)
+    // 与 vertical 兜底同一套构件：零消费状态（canScroll 默认 true，绕过派发门槛）
+    val passthroughState = remember { ScrollableState { 0f } }
+    // 原速放行 fling：不产生任何惯性位移，速度原样交还效果实例
+    val passthroughFling = remember {
+        object : FlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
+                initialVelocity
         }
-        this
-            // 效果渲染节点在 horizontalScroll 之外（更外层）：滚动布局以「宽度无穷」测量
-            // 内层内容，节点在里层会把「容器尺寸」取成 Int.MAX_VALUE，阻尼渲染位移被
-            // 量化成台阶；外层拿真实视口尺寸，阻尼与连续性才正确
-            .overscroll(effect)
-            .horizontalScroll(state)
-            .scrollable(
-                state = passthroughState,
-                orientation = Orientation.Horizontal,
-                overscrollEffect = effect,
-                flingBehavior = passthroughFling,
-            )
-    } else {
-        this.horizontalScroll(state)
     }
+    // 同 rubberBandVerticalScroll：修饰符链恒定，可滚性翻转只切换 enabled 参数，
+    // 不增删修饰符节点（避免在 Haze 采样源内同帧重写结构）
+    return this
+        // 效果渲染节点由 horizontalScroll(overscrollEffect = effect) 挂在滚动布局之外
+        //（其 scrollableArea 节点拿到真实视口宽度，不落入「宽度无穷」的量化台阶）
+        .horizontalScroll(state, overscrollEffect = effect)
+        .scrollable(
+            state = passthroughState,
+            orientation = Orientation.Horizontal,
+            overscrollEffect = effect,
+            enabled = unscrollable,
+            flingBehavior = passthroughFling,
+        )
 }
 
 /**

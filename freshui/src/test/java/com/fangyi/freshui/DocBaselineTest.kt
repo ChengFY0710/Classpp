@@ -172,8 +172,11 @@ class DocBaselineTest {
             "`CardShadowPadding`",
             "`CardShadowBottomPadding`",
         )
+        // AGENTS.md 现行放在仓库根（历史位置 docs/AGENTS.md）：两处任取其一
+        val agentsDoc = File(repoRoot, "AGENTS.md").takeIf { it.isFile }
+            ?: File(repoRoot, "docs/AGENTS.md")
         assertDocContains(
-            File(repoRoot, "docs/AGENTS.md"),
+            agentsDoc,
             "标题↔首卡 8dp",
         )
     }

@@ -299,11 +299,12 @@ internal class MenuScrollSignal {
         get() = versionState
 
     /**
-     * 是否有菜单弹层在场（含退场）。宿主据此**暂缓会改写采样源结构的动画**：
-     * 典型是浮层尾部余量的回落——回落尾段把内容从「可滚」翻成「不可滚」，
-     * `rubberBandVerticalScroll` 随之切换修饰符分支；菜单毛玻璃效果节点正活采样
-     * 内容列时同帧改写采样源结构，即构建自引用 RenderNode 的崩溃配方（Haze 2，
-     * RenderThread 在 prepareTreeImpl 递归到栈溢出）。见 [PopupMenuPopup] 的崩溃史。
+     * 是否有菜单弹层在场（含退场）。宿主据此**暂缓浮层尾部余量的回落**（回落尾段内容从
+     * 「可滚」翻成「不可滚」）：`rubberBandVerticalScroll` 早先会随之切换修饰符分支，
+     * 菜单毛玻璃效果节点正活采样内容列时同帧改写采样源结构，即构建自引用 RenderNode 的
+     * 崩溃配方（Haze 2，RenderThread 在 prepareTreeImpl 递归到栈溢出，见 [PopupMenuPopup]
+     * 的崩溃史）；修饰符链现已恒定（见 Overscroll.kt），暂缓回落保留为菜单打开期间
+     * 内容不滚回、锚点不漂移的保障。
      */
     val menuShown: Boolean
         get() = menuOwners.isNotEmpty()

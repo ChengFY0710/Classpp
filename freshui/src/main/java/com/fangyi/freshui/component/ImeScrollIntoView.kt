@@ -203,12 +203,13 @@ internal class SheetViewportState {
  *   键盘早已消失、卡片/余量却还在半空慢慢落——这就是「降落拖尾」的根因。
  *
  * [holdCollapse] = true 时收起支挂起（余量保持当前值）：宿主有弹层菜单在场（含退场）
- * 时传。回落会收缩滚动上限、让内容在动画尾段从「可滚」翻成「不可滚」，
- * `rubberBandVerticalScroll` 随即切换修饰符分支——菜单毛玻璃效果节点正活采样内容列，
+ * 时传。回落会收缩滚动上限、让内容在动画尾段从「可滚」翻成「不可滚」——早先
+ * `rubberBandVerticalScroll` 会随之切换修饰符分支，菜单毛玻璃效果节点正活采样内容列时
  * 同帧改写采样源结构即构建自引用 RenderNode，RenderThread 在 prepareTreeImpl 递归到
  * 栈溢出（2026-11-12 AI 配置方案「切到服务商预设 → 唤起键盘 → 点服务商弹卡」真机崩溃：
- * 崩溃帧正好是 300ms 回落动画把短内容翻回不可滚的那一帧）。菜单卸载后回落从头播完，
- * 效果节点已不在场，结构改写安全。
+ * 崩溃帧正好是 300ms 回落动画把短内容翻回不可滚的那一帧）。该修饰符链现已改为恒定
+ * （可滚性翻转只切 enabled 参数，不再增删节点，见 Overscroll.kt），这里保留暂缓是为
+ * 菜单打开期间内容不滚回、锚点不漂移；菜单卸载后回落从头播完。
  */
 @Composable
 internal fun rememberTailReserveState(
