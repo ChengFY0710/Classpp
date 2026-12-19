@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -397,11 +398,13 @@ internal fun NoteCardSwipeLayer(
     }
 
     // 协调器联动：他卡展开（activeKey 变为他卡）或系统返回（置 null）时自动收起；
-    // 动作执行中（executing）不介入，由执行流程自管收场
-    val activeKey = swipe.coordinator.activeKey
-    LaunchedEffect(activeKey) {
-        if (activeKey != swipe.key && !executing && abs(offset.value) > 0.5f) {
-            offset.animateTo(0f, Motion.Settle)
+    // 动作执行中（executing）不介入，由执行流程自管收场。读取收进 effect 的 snapshotFlow：
+    // 组合期不再订阅 activeKey，侧滑起手/收起不会让所有可见卡片跟着重组
+    LaunchedEffect(swipe.coordinator, swipe.key) {
+        snapshotFlow { swipe.coordinator.activeKey }.collect { activeKey ->
+            if (activeKey != swipe.key && !executing && abs(offset.value) > 0.5f) {
+                offset.animateTo(0f, Motion.Settle)
+            }
         }
     }
 }

@@ -267,9 +267,7 @@ fun TodoScreen(
     val swipeCoordinator = remember { SwipeCoordinator() }
     // 卡片展开态下系统返回 = 收起卡片而非退出；各浮层自己的 BackHandler 注册在后、
     // 优先级更高，互不干扰（同课表页编辑态返回拦截的模式）
-    BackHandler(enabled = swipeCoordinator.activeKey != null) {
-        swipeCoordinator.activeKey = null
-    }
+    SwipeCollapseBackHandler(swipeCoordinator)
     // 待办编辑态：长按列表卡片进入（仅常规分组/标签页可用，特殊分组页与最近删除无入口），
     // 选中集与编辑标记都 rememberSaveable（旋转/进程重建不丢）。删除/置顶即点即落库
     // （与课表编辑的草稿会话不同），「确认」只负责退出——不设取消，系统返回同语义
@@ -1051,16 +1049,23 @@ fun TodoScreen(
                     modifier = Modifier.matchParentSize(),
                 ) { pageKey ->
                     val page = pageKey.toTodoPageIdentity()
-                    val pageTodos = when {
-                        page.special == TodoSpecialSection.Trash ->
-                            deletedTodos.sortedByDescending { it.deletedAtMillis ?: 0L }
-                        page.special == TodoSpecialSection.Archived ->
-                            // 已归档条目不在活跃列表里（仓库单列 archivedTodos 流），按归档时刻
-                            // 倒序（最近归档的在最前），与「最近归档」的时间语义一致
-                            archivedTodos.sortedByDescending { it.archivedAtMillis ?: 0L }
-                        page.special != null -> filterTodosBySpecial(displayTodos, page.special, today, nowMinute)
-                        page.tag != null -> filterTodosByTag(displayTodos, page.tag)
-                        else -> filterTodosByGroup(displayTodos, page.groupIndex, groups)
+                    // 过滤与排序按输入记忆化：非「全部」页原先每次重组都生成新 List，
+                    // 让下游 buildTodoSections / LazyColumn 内容 lambda 全部无法跳过
+                    val pageTodos = remember(
+                        pageKey, displayTodos, deletedTodos, archivedTodos, groups, today, nowMinute,
+                    ) {
+                        when {
+                            page.special == TodoSpecialSection.Trash ->
+                                deletedTodos.sortedByDescending { it.deletedAtMillis ?: 0L }
+                            page.special == TodoSpecialSection.Archived ->
+                                // 已归档条目不在活跃列表里（仓库单列 archivedTodos 流），按归档时刻
+                                // 倒序（最近归档的在最前），与「最近归档」的时间语义一致
+                                archivedTodos.sortedByDescending { it.archivedAtMillis ?: 0L }
+                            page.special != null ->
+                                filterTodosBySpecial(displayTodos, page.special, today, nowMinute)
+                            page.tag != null -> filterTodosByTag(displayTodos, page.tag)
+                            else -> filterTodosByGroup(displayTodos, page.groupIndex, groups)
+                        }
                     }
                     // 本页排序规则从页面身份解析（退场中的旧页继续用自己的规则渲染）：
                     // 常规分组页取该分组的规则、没设置回落全局；特殊分组页/标签页恒用全局。
@@ -2005,6 +2010,17 @@ fun TodoScreen(
     // （anyOverlayMounted 的计算提前到了页面布局之前，底部渐变遮罩同读这一份）
     LaunchedEffect(anyOverlayMounted, todoEditing) {
         onOverlayOverNavBarChange(anyOverlayMounted || todoEditing)
+    }
+}
+
+/**
+ * 侧滑展开态的系统返回拦截：读取 [SwipeCoordinator.activeKey] 收进独立的小组合作用域，
+ * 任何一张卡起滑/收起只重组本节点，不再牵动整个 TodoScreen 与列表。
+ */
+@Composable
+private fun SwipeCollapseBackHandler(coordinator: SwipeCoordinator) {
+    BackHandler(enabled = coordinator.activeKey != null) {
+        coordinator.activeKey = null
     }
 }
 

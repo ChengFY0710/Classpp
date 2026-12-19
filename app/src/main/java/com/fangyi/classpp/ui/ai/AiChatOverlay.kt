@@ -73,6 +73,7 @@ import com.fangyi.classpp.data.ai.AiConversation
 import com.fangyi.classpp.data.ai.AiException
 import com.fangyi.classpp.data.ai.AiImageStore
 import com.fangyi.classpp.data.ai.AiProviderPresets
+import com.fangyi.classpp.data.ai.AiTodoChange
 import com.fangyi.classpp.data.ai.SendAcceptance
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.TagEntry
@@ -252,7 +253,7 @@ fun AiChatOverlay(
     val addToAlarm = rememberAddToAlarm()
 
     // 收集为 State 实例而非直接解包：根组合只读 derived 后的 hasMessages/scrollSignal，
-    // 流式增量（每 33ms 一批）不再让整个浮层根函数重组
+    // 流式增量（每 50ms 一批）不再让整个浮层根函数重组
     val messagesState: State<List<AiChatMessage>> =
         aiChatRepository?.messages?.collectAsState()
             ?: remember { mutableStateOf(emptyList<AiChatMessage>()) }
@@ -297,9 +298,12 @@ fun AiChatOverlay(
     // 正在撤销归档/恢复记录的消息 id
     val lifecycleUndoingMessageId by aiChatRepository?.todoLifecycleUndoingMessageId?.collectAsState()
         ?: remember { mutableStateOf<String?>(null) }
-    val groups by todoRepository?.groups?.collectAsState()
+    // 分组与待办流只保留 State 实例、不在根作用域解包：值下放到真正需要它的叶子
+    // （消息里的待办卡、详情/编辑宿主）读取，任意一条待办变化不再让整个浮层根函数重组
+    val groupsState: State<List<TodoGroup>> = todoRepository?.groups?.collectAsState()
         ?: remember { mutableStateOf(emptyList<TodoGroup>()) }
-    val todos by todoRepository?.todos?.collectAsState() ?: remember { mutableStateOf(emptyList<Todo>()) }
+    val todosState: State<List<Todo>> = todoRepository?.todos?.collectAsState()
+        ?: remember { mutableStateOf(emptyList<Todo>()) }
     val tags by tagRepository?.tags?.collectAsState()
         ?: remember { mutableStateOf(emptyList<TagEntry>()) }
 
@@ -328,7 +332,6 @@ fun AiChatOverlay(
     val tagColors = remember(tags, primaryColor, courseTagColorMap) {
         tags.associate { it.name to (it.colorArgb?.let(::Color) ?: primaryColor) } + courseTagColorMap
     }
-    val todosById = remember(todos) { todos.associateBy { it.id } }
 
     // 输入草稿由仓库进程内持有（不落盘）：收起浮层再打开仍在，应用被彻底关闭才清空。
     // 初值只在浮层挂载时从仓库取一次，键入与分享草稿都经 setInputText 同步回仓库。
@@ -546,7 +549,7 @@ fun AiChatOverlay(
     }
 
     // 删除对话的落库回流落定：重写帧仍在 deleteHazeRetreat 的退让窗口内，此处只推迟挂回。
-    // snapshotFlow 只观察对话 id 序列：流式增量只改消息内容，不该每 33ms 重启一次
+    // snapshotFlow 只观察对话 id 序列：流式增量只改消息内容，不该每 50ms 重启一次
     LaunchedEffect(deleteHazeRetreat, conversationsState) {
         snapshotFlow { conversationsState.value.map { it.id } }
             .distinctUntilChanged()
@@ -1115,7 +1118,7 @@ fun AiChatOverlay(
                 sending = sending,
                 sendEntrance = sendEntrance,
                 lastError = lastError,
-                todosById = todosById,
+                todosState = todosState,
                 tagColors = tagColors,
                 imageStore = imageStore,
                 swipeCoordinator = swipeCoordinator,
@@ -1199,7 +1202,17 @@ fun AiChatOverlay(
     }
 
     // ——— 待办详情浮层：点击 AI 创建的卡片唤起，接线同待办页 ———
-    val detailEntry = todos.firstOrNull { it.id == detailTodoId }
+    // 目标只按 id 投影：未打开（空目标）恒为 null，任意待办变化都不触发根重组；
+    // 打开后只有这条待办自身变化（或被删除）才让根函数重组
+    val detailEntry by remember(detailTodoId, todosState) {
+        derivedStateOf {
+            if (detailTodoId.isEmpty()) {
+                null
+            } else {
+                todosState.value.firstOrNull { it.id == detailTodoId }
+            }
+        }
+    }
     if (detailEntry != null) detailMounted = detailEntry
     detailMounted?.let { detail ->
         val repository = todoRepository
@@ -1344,47 +1357,91 @@ fun AiChatOverlay(
     }
 
     // ——— 待办编辑浮层：预填的 NewTodoSheet，叠在详情/对话之上 ———
-    val editEntry = todos.firstOrNull { it.id == editTodoId }
-    editMounted?.let { initial ->
-        key(initial.id) {
-            NewTodoSheet(
-                // 主浮层收起时编辑浮层一并退场（同详情浮层）
-                visible = visible && editEntry != null,
-                onDismissed = { editMounted = null },
-                onDismiss = { editTodoId = "" },
-                tagRepository = tagRepository,
-                scheduleRepository = scheduleRepository,
-                groups = groups,
-                todos = todos,
-                onGroupsChange = commitGroups,
-                existing = initial,
-                onConfirm = { todo ->
-                    val repository = todoRepository
-                    if (repository != null) {
-                        scope.launch {
-                            when (repository.updateTodo(todo)) {
-                                TodoOpResult.Ok -> editTodoId = ""
-                                is TodoOpResult.Err -> AppToasts.show(context, saveFailedMessage)
-                            }
-                        }
+    // 全量待办/分组在宿主叶子内读取（编辑浮层关闭时零订阅），不牵动对话浮层根作用域
+    AiChatTodoEditHost(
+        visible = visible,
+        editTodoId = editTodoId,
+        editMounted = editMounted,
+        todosState = todosState,
+        groupsState = groupsState,
+        tagRepository = tagRepository,
+        scheduleRepository = scheduleRepository,
+        onGroupsChange = commitGroups,
+        onDismiss = { editTodoId = "" },
+        onDismissed = { editMounted = null },
+        onConfirm = { todo ->
+            val repository = todoRepository
+            if (repository != null) {
+                scope.launch {
+                    when (repository.updateTodo(todo)) {
+                        TodoOpResult.Ok -> editTodoId = ""
+                        is TodoOpResult.Err -> AppToasts.show(context, saveFailedMessage)
                     }
-                },
-                onDelete = {
-                    val repository = todoRepository
-                    if (repository != null) {
-                        scope.launch {
-                            when (repository.removeTodo(initial.id)) {
-                                TodoOpResult.Ok -> {
-                                    editTodoId = ""
-                                    detailTodoId = ""
-                                }
-                                is TodoOpResult.Err -> AppToasts.show(context, saveFailedMessage)
-                            }
+                }
+            }
+        },
+        onDelete = { todo ->
+            val repository = todoRepository
+            if (repository != null) {
+                scope.launch {
+                    when (repository.removeTodo(todo.id)) {
+                        TodoOpResult.Ok -> {
+                            editTodoId = ""
+                            detailTodoId = ""
                         }
+                        is TodoOpResult.Err -> AppToasts.show(context, saveFailedMessage)
                     }
-                },
-            )
+                }
+            }
+        },
+    )
+}
+
+/**
+ * 待办编辑浮层宿主：NewTodoSheet 需要全量待办与分组（编辑器里的分组浮层 / 冲突校验），
+ * 读取收在本叶子——待办流变化只重组编辑浮层，不牵动对话浮层根作用域；未打开时零订阅。
+ */
+@Composable
+private fun AiChatTodoEditHost(
+    visible: Boolean,
+    editTodoId: String,
+    editMounted: Todo?,
+    todosState: State<List<Todo>>,
+    groupsState: State<List<TodoGroup>>,
+    tagRepository: TagRepository?,
+    scheduleRepository: ScheduleRepository?,
+    onGroupsChange: (List<TodoGroup>, Map<String, String>) -> Unit,
+    onConfirm: (Todo) -> Unit,
+    onDelete: (Todo) -> Unit,
+    onDismiss: () -> Unit,
+    onDismissed: () -> Unit,
+) {
+    val initial = editMounted ?: return
+    // 编辑目标只按 id 投影：其它待办变化不重组本浮层
+    val editEntry by remember(editTodoId, todosState) {
+        derivedStateOf {
+            if (editTodoId.isEmpty()) {
+                null
+            } else {
+                todosState.value.firstOrNull { it.id == editTodoId }
+            }
         }
+    }
+    key(initial.id) {
+        NewTodoSheet(
+            // 主浮层收起时编辑浮层一并退场（同详情浮层）
+            visible = visible && editEntry != null,
+            onDismissed = onDismissed,
+            onDismiss = onDismiss,
+            tagRepository = tagRepository,
+            scheduleRepository = scheduleRepository,
+            groups = groupsState.value,
+            todos = todosState.value,
+            onGroupsChange = onGroupsChange,
+            existing = initial,
+            onConfirm = onConfirm,
+            onDelete = { onDelete(initial) },
+        )
     }
 }
 
@@ -1392,8 +1449,9 @@ fun AiChatOverlay(
  * AI 消息列：自己读 [messagesState]，流式增量只重组本列，不失效 AiChatOverlay 根作用域。
  * 非懒加载 Column（OverlaySheet 的 verticalScroll 契约与本文件 Haze 采样约束见上方注释）：
  * 每批合并只有尾部一条消息换了实例，其余消息按下标槽位跳过重组——**前提是卡片段的
- * 入参也保持稳定**，所以待办卡的反查列表与撤销/应用回调都在各自 `if` 里用 remember 固定
- * （见下方注释）。列本身仍会随每批重组（它要读新内容），这是「批发布」的固有成本。
+ * 入参也保持稳定**，所以待办卡的反查在各自的小叶子里按待办流投影（只有本条消息引用的
+ * 待办真的变化才重组该叶），撤销/应用回调在各自 `if` 里用 remember 固定（见下方注释）。
+ * 列本身仍会随每批重组（它要读新内容），这是「批发布」的固有成本。
  *
  * 为把这份固有成本从「历史长度」里解耦，本列在挂载时只组合最近 [MessageWindowInitial] 条
  * 消息，顶部一行「更早消息」按 [MessageWindowStep] 逐批向前展开。窗口起点挂载后不再移动：
@@ -1416,7 +1474,8 @@ private fun AiChatMessageList(
     sending: Boolean,
     sendEntrance: SendEntrance?,
     lastError: AiException?,
-    todosById: Map<String, Todo>,
+    /** 活跃待办流（State 实例，不在根作用域解包）：待办卡叶子按各自引用的 id 投影 */
+    todosState: State<List<Todo>>,
     tagColors: Map<String, Color>,
     imageStore: AiImageStore?,
     swipeCoordinator: SwipeCoordinator,
@@ -1505,16 +1564,15 @@ private fun AiChatMessageList(
                     AiChatTodoSaveFailedHint()
                 }
                 // 已创建待办：按落盘的 id 顺序从活跃待办流反查（被删除/归档的自然消失）。
-                // 反查结果与回调都用 remember 固定：否则每批流式都会生成新 List / 新 lambda，
-                // 让这张卡（以及带卡的尾部消息）在正文增长期间白重组。
+                // 反查收在 AiChatCreatedTodoSection 叶子内：任意待办变化不会让整列重组，
+                // 只有本条消息引用的待办真的变了才重组这一小段；回调实例来自根参数，
+                // 根不随待办变化重组，流式批次期间它们保持稳定。
                 // 解析完成时卡片在运行期出现：BlurReveal 模糊浮现；打开历史 / 切对话的
                 // 首帧直接落位（BlurReveal「首次组合只是出现不是变化」）
                 BlurReveal(visible = message.todoIds.isNotEmpty()) {
-                    val created = remember(message.todoIds, todosById) {
-                        message.todoIds.mapNotNull(todosById::get)
-                    }
-                    AiChatCreatedTodoList(
-                        todos = created,
+                    AiChatCreatedTodoSection(
+                        todoIds = message.todoIds,
+                        todosState = todosState,
                         tagColors = tagColors,
                         swipeCoordinator = swipeCoordinator,
                         onOpen = onOpenTodo,
@@ -1549,9 +1607,9 @@ private fun AiChatMessageList(
                 BlurReveal(visible = message.todoChanges.isNotEmpty()) {
                     val onApply = remember(onApplyChanges) { { onApplyChanges(message.id) } }
                     val onDismiss = remember(onDismissChanges) { { onDismissChanges(message.id) } }
-                    AiChatTodoChangeCard(
+                    AiChatTodoChangeSection(
                         changes = message.todoChanges,
-                        todosById = todosById,
+                        todosState = todosState,
                         applying = changesApplyingMessageId == message.id,
                         onApply = onApply,
                         onDismiss = onDismiss,
@@ -1573,6 +1631,64 @@ private fun AiChatMessageList(
             )
         }
     }
+}
+
+/**
+ * 已创建待办卡的待办流投影叶子：按 [todoIds] 顺序从活跃待办流里只取本消息引用的那几条。
+ * 待办流变化（AI 写待办、用户在别处勾选）只在本条投影结果真的变了时才重组本叶，
+ * 不牵动消息列与浮层根作用域。
+ */
+@Composable
+private fun AiChatCreatedTodoSection(
+    todoIds: List<String>,
+    todosState: State<List<Todo>>,
+    tagColors: Map<String, Color>,
+    swipeCoordinator: SwipeCoordinator,
+    onOpen: (Todo) -> Unit,
+    onDelete: (Todo) -> Unit,
+    onCheckedChange: (Todo, Boolean) -> Unit,
+) {
+    val created by remember(todoIds, todosState) {
+        derivedStateOf {
+            val byId = todosState.value.associateBy { it.id }
+            todoIds.mapNotNull(byId::get)
+        }
+    }
+    AiChatCreatedTodoList(
+        todos = created,
+        tagColors = tagColors,
+        swipeCoordinator = swipeCoordinator,
+        onOpen = onOpen,
+        onDelete = onDelete,
+        onCheckedChange = onCheckedChange,
+    )
+}
+
+/**
+ * 待确认变更卡的待办流投影叶子：只投影 [changes] 涉及的待办 id（判断目标是否仍存在、
+ * 是否为学校同步待办），其它待办变化不重组本叶。
+ */
+@Composable
+private fun AiChatTodoChangeSection(
+    changes: List<AiTodoChange>,
+    todosState: State<List<Todo>>,
+    applying: Boolean,
+    onApply: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val todosById by remember(changes, todosState) {
+        derivedStateOf {
+            val wanted = changes.mapTo(HashSet()) { it.todoId }
+            todosState.value.filter { it.id in wanted }.associateBy { it.id }
+        }
+    }
+    AiChatTodoChangeCard(
+        changes = changes,
+        todosById = todosById,
+        applying = applying,
+        onApply = onApply,
+        onDismiss = onDismiss,
+    )
 }
 
 /**
@@ -1724,12 +1840,13 @@ private class StreamFollowState {
 /**
  * 消息列首屏渲染的消息条数：更早的历史按 [MessageWindowStep] 手动展开（见
  * [AiChatEarlierMessagesHint]）。非 lazy 列里这是把「历史长度」从成本公式里拿掉的
- * 关键参数——默认 60 条足够覆盖当前对话轮次与待办卡，长会话的打开/滚动成本因此有界。
+ * 关键参数——默认 20 条足够覆盖当前对话轮次与待办卡，长会话的打开/滚动/流式每批的
+ * 遍历、放置与采样重录成本因此有界（更早的历史由顶部入口按批展开）。
  */
-private const val MessageWindowInitial = 60
+private const val MessageWindowInitial = 20
 
 /** 「更早消息」每次展开的条数 */
-private const val MessageWindowStep = 60
+private const val MessageWindowStep = 30
 
 /** 判定「在底部」的容差：与列表末尾差这么多以内都算在底部，照常缓动接住。 */
 private val SendAtBottomSlop = 8.dp

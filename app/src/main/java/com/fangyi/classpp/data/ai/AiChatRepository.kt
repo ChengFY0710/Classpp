@@ -180,7 +180,7 @@ sealed interface AiProfileKeySource {
 
 /**
  * AI 对话仓库：内存真源（StateFlow）+ 磁盘持久化（[AiChatStore]），与 TodoRepository
- * 同构；流式增量按 33ms 合并后写入消息流（UI 约 30 次/秒刷新）。
+ * 同构；流式增量按 50ms 合并后写入消息流（UI 约 20 次/秒刷新）。
  *
  * **多对话模型**：真源是 [_conversations]（每场对话各自的消息），[_activeConversationId]
  * 指向当前活跃对话；公开的 [messages] 是活跃对话消息的同步镜像（见 [updateConversation]）。
@@ -3495,8 +3495,8 @@ class AiChatRepository internal constructor(
         /** 流式期间半截 checkpoint 的节流间隔（进程被杀时尽量少丢内容；写放大下降 2.5 倍） */
         const val CHECKPOINT_INTERVAL_MILLIS = 5_000L
 
-        /** 流式增量合并窗口：约 30 次/秒 StateFlow 更新（60Hz 屏上每两帧一次） */
-        const val STREAM_FLUSH_INTERVAL_MILLIS = 33L
+        /** 流式增量合并窗口：约 20 次/秒 StateFlow 更新（60Hz 屏上每三帧一次） */
+        const val STREAM_FLUSH_INTERVAL_MILLIS = 50L
 
         /** 应用侧装配入口（AppContainer）；测试直接构造注入 fake store / fake client / fake writer */
         suspend fun create(

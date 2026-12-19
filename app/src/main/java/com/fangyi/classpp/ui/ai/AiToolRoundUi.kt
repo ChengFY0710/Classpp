@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -249,7 +250,8 @@ private fun toolDescription(call: AiToolCall, result: AiToolResult?): String {
         AiToolRegistry.GET_WEEK_SCHEDULE -> true
         // 多天查询结果自身带天数，避免「日期 3 天 · 3 天」
         AiToolRegistry.GET_DAY_PLAN ->
-            parseObject(call.argumentsJson)?.containsKey("dates") == true
+            remember(call.argumentsJson) { parseObject(call.argumentsJson) }
+                ?.containsKey("dates") == true
         in AiToolWriteNames -> true
         else -> false
     }
@@ -279,7 +281,8 @@ private fun toolDisplayName(name: String): String = when (name) {
 
 @Composable
 private fun toolParamSummary(call: AiToolCall): String {
-    val args = parseObject(call.argumentsJson) ?: return ""
+    // 参数 JSON 可能很大（长批次写操作），按源串记忆化：重组时不再重复解析
+    val args = remember(call.argumentsJson) { parseObject(call.argumentsJson) } ?: return ""
     return when (call.name) {
         AiToolRegistry.GET_DAY_PLAN -> {
             val dates = args["dates"] as? JsonArray
@@ -350,7 +353,8 @@ private fun organizerNamesSummary(args: JsonObject, key: String): String {
 @Composable
 private fun toolResultSummary(name: String, result: AiToolResult?): String {
     if (result == null) return ""
-    val obj = parseObject(result.contentJson) ?: return ""
+    // 工具结果单轮可达十几万字符：按源串记忆化，重组时不再重复解析
+    val obj = remember(result.contentJson) { parseObject(result.contentJson) } ?: return ""
     if (obj["ok"].textOrNull() == "false") {
         // 折叠态只显示稳定错误码；详细原因（可能含原始参数）留在展开区
         val code = ((obj["error"] as? JsonObject)?.get("code")).textOrNull().orEmpty()
@@ -483,7 +487,8 @@ private fun toolResultSummary(name: String, result: AiToolResult?): String {
 @Composable
 private fun toolResultDetails(name: String, result: AiToolResult?): List<String> {
     if (result == null) return emptyList()
-    val obj = parseObject(result.contentJson) ?: return emptyList()
+    // 同 [toolResultSummary]：大结果 JSON 按源串记忆化
+    val obj = remember(result.contentJson) { parseObject(result.contentJson) } ?: return emptyList()
     if (obj["ok"].textOrNull() == "false") {
         return listOfNotNull((obj["error"] as? JsonObject)?.get("message").textOrNull())
     }

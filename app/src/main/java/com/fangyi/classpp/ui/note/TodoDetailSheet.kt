@@ -224,9 +224,7 @@ internal fun TodoDetailSheet(
     // 出口之后（后注册者优先，同项目分层出口约定）——展开态下系统返回先收起卡片，
     // 无展开卡才轮到关浮层
     val stepSwipeCoordinator = remember { SwipeCoordinator() }
-    BackHandler(enabled = stepSwipeCoordinator.activeKey != null) {
-        stepSwipeCoordinator.activeKey = null
-    }
+    SwipeCollapseBackHandler(stepSwipeCoordinator)
     // 点「编辑」先收键盘：详情还挂在编辑浮层下层，焦点不清会把键盘带进编辑表单
     val focusManager = LocalFocusManager.current
 
@@ -579,6 +577,18 @@ internal fun TodoDetailSheet(
             onDismiss = { completionRequested = false },
             onDismissed = { completionMounted = false },
         )
+    }
+}
+
+/**
+ * 步骤侧滑展开态的系统返回拦截：读取 [SwipeCoordinator.activeKey] 收进独立的小组合作用域，
+ * 任一卡片起滑/收起只重组本节点，不再牵动整个详情浮层（同 TodoScreen 的
+ * SwipeCollapseBackHandler）。
+ */
+@Composable
+private fun SwipeCollapseBackHandler(coordinator: SwipeCoordinator) {
+    BackHandler(enabled = coordinator.activeKey != null) {
+        coordinator.activeKey = null
     }
 }
 
