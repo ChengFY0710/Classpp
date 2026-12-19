@@ -140,6 +140,38 @@ object FreshTextTokens {
     val courseCardTeacher = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = FreshSans, lineHeight = 16.sp, letterSpacing = 0.sp)
     /** 课表课程卡地点行：11sp Medium，与教师行同档。 */
     val courseCardLocation = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = FreshSans, lineHeight = 16.sp, letterSpacing = 0.sp)
+
+    /**
+     * [compactCardTitle] 的等比缩放形态：字号与行高同乘 [scale]，供课表课程卡片按用户
+     * 设置的「课程卡片字号」缩放课程名使用；[scale] = 1f 时直接返回原 token。
+     *
+     * 派生只发生在本文件，字号数值仍以 token 为唯一事实源；业务代码只传倍率，不碰裸字号。
+     */
+    fun compactCardTitleScaled(scale: Float): TextStyle =
+        if (scale == 1f) {
+            compactCardTitle
+        } else {
+            compactCardTitle.copy(
+                fontSize = compactCardTitle.fontSize * scale,
+                lineHeight = compactCardTitle.lineHeight * scale,
+            )
+        }
+
+    /**
+     * [courseCardLocation] 的等比缩放形态：字号与行高同乘 [scale]，供课表课程卡片的
+     * 地点、教师、备注三行共用（三行同属 11sp 次级文字档）；[scale] = 1f 时直接返回原 token。
+     *
+     * 派生只发生在本文件，字号数值仍以 token 为唯一事实源；业务代码只传倍率，不碰裸字号。
+     */
+    fun courseCardLocationScaled(scale: Float): TextStyle =
+        if (scale == 1f) {
+            courseCardLocation
+        } else {
+            courseCardLocation.copy(
+                fontSize = courseCardLocation.fontSize * scale,
+                lineHeight = courseCardLocation.lineHeight * scale,
+            )
+        }
     /** 备忘标签 chip：12sp Normal。 */
     val tagChip = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal, fontFamily = FreshSans)
     /** 胶囊按钮：16sp SemiBold。 */

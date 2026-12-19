@@ -124,6 +124,7 @@ internal fun minCardRowHeight(
     showTeacher: Boolean,
     fontScale: Float,
     showGridLines: Boolean = true,
+    textScale: Float = CourseCardTextScalePreferences.DefaultScale,
 ): Dp {
     val paddings = cellPaddings(showGridLines)
     return (cardContentHeightDp(
@@ -131,6 +132,7 @@ internal fun minCardRowHeight(
         showTeacher = showTeacher,
         showStartTime = false,
         showEndTime = false,
+        textScale = textScale,
     ) + (paddings.top + paddings.bottom).value).dp
 }
 
@@ -157,9 +159,10 @@ internal fun cardHeightBounds(
     fontScale: Float,
     showTeacher: Boolean,
     showGridLines: Boolean = true,
+    textScale: Float = CourseCardTextScalePreferences.DefaultScale,
 ): CardHeightBounds {
     val duration = referenceDurationMinutes.coerceAtLeast(1)
-    val minRowDp = minCardRowHeight(showTeacher, fontScale, showGridLines).value
+    val minRowDp = minCardRowHeight(showTeacher, fontScale, showGridLines, textScale).value
     val baseRowDp = gridRowHeight(daysPerWeek).value * duration / BaseSlotMinutes
     // 向上取整到 0.01：保证参考行在下限处 >= 行高下限；减极小量避免整除时浮点误差多进一档
     val steppedMin = ceil(minRowDp / baseRowDp * 100f - 1e-3f) / 100f
@@ -346,6 +349,9 @@ fun CourseGrid(
     // 课程卡片圆角（个性化页滑条，State 实例传递纪律同上）：值在下方读取一次为 Dp，
     // 经 WeekPage/GridRow 传给各课程卡片与添加卡
     cardCornerRadius: State<Float> = mutableStateOf(CourseCardCornerPreferences.DefaultRadius),
+    // 课程卡片文字大小倍率（个性化页滑条，State 实例传递纪律同上）：值在下方读取一次，
+    // 经 WeekPage/GridRow 传给各课程卡片；同时参与行高下限与高度区间推导
+    cardTextScale: State<Float> = mutableStateOf(CourseCardTextScalePreferences.DefaultScale),
     // 课表页背景图是否在场：在场时网格底与退场层让出底色、日期带不再垫页面底、
     // 网格线改取 onPrimaryContainer，露出根层的背景图（见 background 槽）；
     // 课程卡另按 cardFrost 走位图裁剪磨砂
@@ -382,12 +388,14 @@ fun CourseGrid(
     // 卡片圆角：同 showTeacher 在本组件读取一次，向下传纯 Dp（圆角只影响卡片自身绘制，
     // 不参与行高/页高推导）
     val cornerRadius = cardCornerRadius.value.dp
+    // 卡片文字大小倍率：同 showTeacher 读取一次，向下传纯 Float（参与行高/页高推导）
+    val textScale = cardTextScale.value
     // 页面底：简约高级 background、明快清新 surface（与展开态顶栏带互换）
     val pageBackground = cardStyleOnCard.pageBackground()
-    // 内容下限随教师开关、系统字号与网格线开关变；页高/跨节卡高度自动跟随
+    // 内容下限随教师开关、系统字号、文字大小倍率与网格线开关变；页高/跨节卡高度自动跟随
     val fontScale = LocalDensity.current.fontScale
-    val minRowHeight = remember(showTeacherOnCard, showGridLinesOnGrid, fontScale) {
-        minCardRowHeight(showTeacherOnCard, fontScale, showGridLinesOnGrid)
+    val minRowHeight = remember(showTeacherOnCard, showGridLinesOnGrid, fontScale, textScale) {
+        minCardRowHeight(showTeacherOnCard, fontScale, showGridLinesOnGrid, textScale)
     }
     // 倍率区间：下限由参考节（有课节次最长节）推导，短节在行高下限处单独钳制；
     // 常规上限 2.0，极短课表自适应上抬保证区间不塌缩。滑条与本网格共用同一 bounds
@@ -397,6 +405,7 @@ fun CourseGrid(
         fontScale,
         showTeacherOnCard,
         showGridLinesOnGrid,
+        textScale,
     ) {
         cardHeightBounds(
             referenceDurationMinutes = referenceDurationMinutes,
@@ -404,6 +413,7 @@ fun CourseGrid(
             fontScale = fontScale,
             showTeacher = showTeacherOnCard,
             showGridLines = showGridLinesOnGrid,
+            textScale = textScale,
         )
     }
     val scale = bounds.clamp(if (days > 5) scales.seven else scales.five)
@@ -470,6 +480,7 @@ fun CourseGrid(
                 showGridLines = showGridLinesOnGrid,
                 cardStyle = cardStyleOnCard,
                 cardCornerRadius = cornerRadius,
+                cardTextScale = textScale,
                 backgroundImageVisible = backgroundImageVisible,
                 cardFrost = cardFrost,
                 showDates = showDates,
@@ -524,6 +535,7 @@ fun CourseGrid(
                         showGridLines = showGridLinesOnGrid,
                         cardStyle = cardStyleOnCard,
                         cardCornerRadius = cornerRadius,
+                        cardTextScale = textScale,
                         backgroundImageVisible = backgroundImageVisible,
                         cardFrost = cardFrost,
                         seamVisible = seamVisible,
@@ -600,6 +612,7 @@ private fun WeekExitLayer(
     showGridLines: Boolean,
     cardStyle: ScheduleCardStyle,
     cardCornerRadius: Dp,
+    cardTextScale: Float,
     backgroundImageVisible: Boolean,
     // 课程卡磨砂绘制源：无背景图时为 null（卡保持不透明）
     cardFrost: ScheduleCardFrost?,
@@ -671,6 +684,7 @@ private fun WeekExitLayer(
                     showGridLines = showGridLines,
                     cardStyle = cardStyle,
                     cardCornerRadius = cardCornerRadius,
+                    cardTextScale = cardTextScale,
                     backgroundImageVisible = backgroundImageVisible,
                     cardFrost = cardFrost,
                     seamVisible = seamVisible,
@@ -726,6 +740,8 @@ private fun WeekPage(
     cardStyle: ScheduleCardStyle,
     // 课程卡与添加卡的圆角（个性化页滑条，[CourseGrid] 读取后下传）
     cardCornerRadius: Dp,
+    // 课程卡片文字大小倍率（个性化页滑条，[CourseGrid] 读取后下传）
+    cardTextScale: Float,
     // 背景图在场：日期带不再垫页面底（图片整幅透出），网格线改取 onPrimaryContainer
     backgroundImageVisible: Boolean,
     // 课程卡磨砂绘制源（预模糊位图）；null = 无背景图，卡保持不透明
@@ -799,6 +815,7 @@ private fun WeekPage(
                     showCourseNote = showCourseNote,
                     showGridLines = showGridLines,
                     cardCornerRadius = cardCornerRadius,
+                    cardTextScale = cardTextScale,
                     backgroundImageVisible = backgroundImageVisible,
                     cardFrost = cardFrost,
                     cardStyle = cardStyle,
@@ -852,6 +869,7 @@ private fun WeekPage(
                                     style = cardStyle,
                                     endTime = timeSlots[lastIdx].endTime,
                                     cornerRadius = cardCornerRadius,
+                                    textScale = cardTextScale,
                                     // 背景图在场：跨节卡与单节卡同样磨砂
                                     frost = cardFrost,
                                     // 必须 required：单元格内容区最高只有一行（行高 − 内边距），
@@ -1053,6 +1071,8 @@ private fun GridRow(
     showGridLines: Boolean,
     // 课程卡与添加卡的圆角（个性化页滑条，WeekPage 下传）
     cardCornerRadius: Dp,
+    // 课程卡片文字大小倍率（个性化页滑条，WeekPage 下传）
+    cardTextScale: Float,
     // 背景图在场：网格线改取 onPrimaryContainer（照片上更稳）
     backgroundImageVisible: Boolean,
     // 课程卡磨砂绘制源（预模糊位图）；null = 无背景图，卡保持不透明
@@ -1142,6 +1162,7 @@ private fun GridRow(
                         showCourseNote = showCourseNote,
                         style = cardStyle,
                         cornerRadius = cardCornerRadius,
+                        textScale = cardTextScale,
                         // 背景图在场：单节卡磨砂（与跨节卡、日期带下的卡同一处理）
                         frost = cardFrost,
                         modifier = Modifier

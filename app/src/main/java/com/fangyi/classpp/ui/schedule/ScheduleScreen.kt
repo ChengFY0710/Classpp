@@ -203,6 +203,9 @@ fun ScheduleScreen(
     // 课程卡片圆角（MainActivity 持有、个性化页 / 课表外观浮层滑条写入）：State 实例
     // 透传纪律同上，值只在 CourseGrid 与外观浮层叶子内读取（两边同读一份实时状态）
     cardCornerRadius: State<Float> = mutableStateOf(CourseCardCornerPreferences.DefaultRadius),
+    // 课程卡片文字大小倍率（MainActivity 持有、个性化页 / 课表外观浮层滑条写入）：
+    // State 实例透传纪律同上，值只在 CourseGrid 与外观浮层叶子内读取
+    cardTextScale: State<Float> = mutableStateOf(CourseCardTextScalePreferences.DefaultScale),
     // 课表页背景图设置（MainActivity 持有、个性化页写入）：背景是整页离散切换，
     // 模式/图片变化时本屏随整体重组一次，值在组合期读取
     scheduleBackground: State<ScheduleBackgroundSettings> =
@@ -212,6 +215,7 @@ fun ScheduleScreen(
     // 变化经这些回调写回状态并在 MainActivity 内即时落盘，与个性化页零分叉
     onCardHeightsChange: (CardHeightScales) -> Unit = {},
     onCardCornerRadiusChange: (Float) -> Unit = {},
+    onCardTextScaleChange: (Float) -> Unit = {},
     onShowTeacherChange: (Boolean) -> Unit = {},
     onShowCourseNoteChange: (Boolean) -> Unit = {},
     onShowGridLinesChange: (Boolean) -> Unit = {},
@@ -1206,6 +1210,7 @@ fun ScheduleScreen(
                     showGridLines = showGridLines,
                     cardStyle = cardStyle,
                     cardCornerRadius = cardCornerRadius,
+                    cardTextScale = cardTextScale,
                     // 背景图在场：网格底/日期带让出底色，根层画背景图（与网格同处
                     // 本组件的 Haze 采样节点，折叠顶栏模糊能采到图片）
                     backgroundImageVisible = backgroundImageVisible,
@@ -1927,6 +1932,8 @@ fun ScheduleScreen(
                         onCardHeightsChange = onCardHeightsChange,
                         cardCornerRadius = cardCornerRadius,
                         onCardCornerRadiusChange = onCardCornerRadiusChange,
+                        cardTextScale = cardTextScale,
+                        onCardTextScaleChange = onCardTextScaleChange,
                         showTeacher = showTeacher,
                         onShowTeacherChange = onShowTeacherChange,
                         showCourseNote = showCourseNote,

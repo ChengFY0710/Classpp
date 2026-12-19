@@ -16,7 +16,7 @@ import dev.chrisbanes.haze.rememberHazeState
 
 /**
  * 「课表外观」浮层（课表页顶栏「更多」菜单打开）：个性化子页「课表」分组整体迁入——
- * 课程卡片高度 / 圆角滑条、「显示教师」「显示课程备注」「显示网格线」开关、
+ * 课程卡片高度 / 圆角 / 字号滑条、「显示教师」「显示课程备注」「显示网格线」开关、
  * 课表样式选择行与课表背景图
  * （背景模式 / 换图 / 颜色模式 / 顶栏模糊样式 / 模糊 / 亮度）。个性化子页保留同一份设置（两处共用
  * [ScheduleSection]，接线与文案零分叉）；改动即改即生效，无确认/取消语义。
@@ -26,7 +26,7 @@ import dev.chrisbanes.haze.rememberHazeState
  * （[BackHandlerHidesKeyboard]，本浮层无输入框，等价于普通返回关闭）。
  *
  * 状态纪律与个性化页一致：滑条与课表网格同读一份实时状态（[cardHeights] /
- * [cardCornerRadius]）——浮层半屏时课表就在眼前，滑杆滑到哪课表就实时呈现到哪；
+ * [cardCornerRadius] / [cardTextScale]）——浮层半屏时课表就在眼前，滑杆滑到哪课表就实时呈现到哪；
  * 每一档变化都经回调即时写回并落盘（开关/选择行/背景设置同样即改即存）。浮层的
  * haze 采样源挂在自身内容列上：顶栏磨砂（开关开启时）与卡内选择行的弹出菜单都从
  * 它采样，不跨到课表页取源。
@@ -39,6 +39,8 @@ internal fun ScheduleAppearanceSheet(
     onCardHeightsChange: (CardHeightScales) -> Unit,
     cardCornerRadius: State<Float>,
     onCardCornerRadiusChange: (Float) -> Unit,
+    cardTextScale: State<Float>,
+    onCardTextScaleChange: (Float) -> Unit,
     showTeacher: State<Boolean>,
     onShowTeacherChange: (Boolean) -> Unit,
     showCourseNote: State<Boolean>,
@@ -92,6 +94,8 @@ internal fun ScheduleAppearanceSheet(
             onCardHeightsChange = onCardHeightsChange,
             cardCornerRadius = cardCornerRadius,
             onCardCornerRadiusChange = onCardCornerRadiusChange,
+            cardTextScale = cardTextScale,
+            onCardTextScaleChange = onCardTextScaleChange,
             showTeacher = showTeacher,
             onShowTeacherChange = onShowTeacherChange,
             showCourseNote = showCourseNote,

@@ -522,6 +522,10 @@
     <string name="card_corner_label">Course card corner radius</string>
     <string name="card_corner_desc">Larger values look rounder</string>
     <string name="card_corner_value">%1$d dp</string>
+    <string name="card_text_size_label">Course card text size</string>
+    <string name="card_text_size_desc">Scales title, location, teacher and note together</string>
+    <string name="card_text_size_default">Default</string>
+    <string name="card_text_size_value">%1$d%%</string>
     <string name="show_teacher">Show teacher</string>
     <string name="show_course_note">Show course notes</string>
     <string name="show_course_note_desc">Hidden when space runs out, up to two lines</string>

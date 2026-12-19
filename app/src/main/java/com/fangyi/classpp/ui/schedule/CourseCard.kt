@@ -186,6 +186,9 @@ private val CardLineGap = 1.dp
  * 可见行（起止时间、教师按需）对应的内容高度：与行预算的固定开销同源——
  * 上下内边距 3dp × 2 + 1dp 间距/安全余量 + 教师行存在时的 1dp 教师↔地点间距，
  * 加上各可见文本行的 lineHeight × fontScale。
+ * 起止时间行取未缩放的 [FreshTextTokens.courseCardMeta]；课程名与地点/教师行取
+ * [textScale] 缩放后的行高（课程名 12sp、地点/教师 11sp 同倍率缩放，见
+ * [FreshTextTokens.compactCardTitleScaled] / [FreshTextTokens.courseCardLocationScaled]）。
  * 默认字号下：完整 88dp（显示教师）/ 71dp（关闭教师），去掉结束时间 72/55，
  * 只剩课程名/教师/地点 56/39。可选课程备注不参与此高度（只在剩余预算里显示，
  * 不影响起止时间收起阈值、最小行高与卡片高度区间）。
@@ -195,13 +198,13 @@ internal fun cardContentHeightDp(
     showTeacher: Boolean,
     showStartTime: Boolean,
     showEndTime: Boolean,
+    textScale: Float = 1f,
 ): Float {
     val meta = FreshTextTokens.courseCardMeta.lineHeight.value
-    val title = FreshTextTokens.compactCardTitle.lineHeight.value
-    val teacher = FreshTextTokens.courseCardTeacher.lineHeight.value
-    val location = FreshTextTokens.courseCardLocation.lineHeight.value
-    val lines = (if (showStartTime) meta else 0f) + title + location +
-        (if (showTeacher) teacher else 0f) + (if (showEndTime) meta else 0f)
+    val title = FreshTextTokens.compactCardTitleScaled(textScale).lineHeight.value
+    val secondary = FreshTextTokens.courseCardLocationScaled(textScale).lineHeight.value
+    val lines = (if (showStartTime) meta else 0f) + title + secondary +
+        (if (showTeacher) secondary else 0f) + (if (showEndTime) meta else 0f)
     // 课程名↔教师的 1dp 已计入安全余量；教师行显示时再多教师↔地点的 1dp
     val teacherLocationGap = if (showTeacher) CardLineGap.value else 0f
     return (CardPaddingVertical * 2 + CardBudgetSafety).value + teacherLocationGap +
@@ -439,6 +442,10 @@ private fun rememberNaturalLineCount(
  * [cornerRadius] = 卡片圆角（个性化页「课程卡片圆角」滑条，经 CourseGrid 下传）：走
  * shapes 库 [RoundedRectangle] 的连续曲率圆滑圆角（闭合、裁剪与按压反馈三处同形），
  * 默认 [CourseCardCornerPreferences.DefaultRadius] 与接入滑条前的 6dp 观感一致。
+ *
+ * [textScale] = 课程卡片文字大小倍率（个性化页「课程卡片字号」滑条，经 CourseGrid 下传）：
+ * 课程名（12sp）与地点/教师/备注（11sp）共用同一倍率，字号与行高同比缩放、比例保持
+ * 12:11；起止时间行不参与缩放。行预算与收起阈值同源使用缩放后的行高。
  */
 @Composable
 fun CourseCard(
@@ -452,10 +459,18 @@ fun CourseCard(
     onLongClick: (() -> Unit)? = null,
     endTime: String = slot.endTime,
     cornerRadius: Dp = CourseCardCornerPreferences.DefaultRadius.dp,
+    textScale: Float = CourseCardTextScalePreferences.DefaultScale,
     frost: ScheduleCardFrost? = null,
 ) {
     // shapes 库连续曲率形状：equals 稳定，半径不变时重组恒得同一实例
     val cardShape = remember(cornerRadius) { RoundedRectangle(cornerRadius) }
+    // 文字样式随倍率派生：课程名 12sp、地点/教师/备注 11sp，同一倍率保持 12:11 比例
+    val titleStyle = remember(textScale) {
+        FreshTextTokens.compactCardTitleScaled(textScale)
+    }
+    val secondaryStyle = remember(textScale) {
+        FreshTextTokens.courseCardLocationScaled(textScale)
+    }
     val inactiveColor = MaterialTheme.freshColors.negative
     val dark = MaterialTheme.isDarkTheme
     val freshStyle = style == ScheduleCardStyle.BrightFresh
@@ -620,32 +635,43 @@ fun CourseCard(
             val hasTeacher = showTeacher && course.teacher.isNotBlank()
             // 课程备注可选：开关开启且有内容才参与剩余预算；不参与起止时间收起阈值与最小行高
             val hasNote = showCourseNote && course.note.isNotBlank()
-            // 备注字体规格与教师/地点完全一致（11sp Medium、行高 16sp、字距 0，同款 token），
+            // 备注字体规格与教师/地点完全一致（11sp Medium 同款 token、随 textScale 同比缩放），
             // 测量自然行数与渲染共用这一份 style
-            val noteStyle = FreshTextTokens.courseCardLocation
+            val noteStyle = secondaryStyle
             val plan = if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
                 CardPlan(CardRowVisibility(true, true), CardLines(3, 3))
             } else {
                 val localDensity = LocalDensity.current
                 val fontScale = localDensity.fontScale
                 val spPx = { sp: Float -> sp * fontScale * localDensity.density }
-                val nameStyle = FreshTextTokens.compactCardTitle
-                val locationStyle = FreshTextTokens.courseCardLocation
                 // 卡高不足时先收结束时间、再收开始时间；阈值 = 各可见行组合的内容高度
                 val visibility = resolveCardVisibility(
                     cardHeightDp = maxHeight.value,
-                    fullContentDp = cardContentHeightDp(fontScale, hasTeacher, true, true),
-                    withoutEndContentDp = cardContentHeightDp(fontScale, hasTeacher, true, false),
+                    fullContentDp = cardContentHeightDp(
+                        fontScale,
+                        hasTeacher,
+                        true,
+                        true,
+                        textScale = textScale,
+                    ),
+                    withoutEndContentDp = cardContentHeightDp(
+                        fontScale,
+                        hasTeacher,
+                        true,
+                        false,
+                        textScale = textScale,
+                    ),
                 )
                 // 预算只扣当前可见的时间行：隐藏一行时间，16sp 让给课程名/地点
-                val nameLinePx = spPx(nameStyle.lineHeight.value)
-                val locationLinePx = spPx(locationStyle.lineHeight.value)
+                val nameLinePx = spPx(titleStyle.lineHeight.value)
+                val locationLinePx = spPx(secondaryStyle.lineHeight.value)
                 val visibleContentPx = with(localDensity) {
                     cardContentHeightDp(
                         fontScale = fontScale,
                         showTeacher = hasTeacher,
                         showStartTime = visibility.showStartTime,
                         showEndTime = visibility.showEndTime,
+                        textScale = textScale,
                     ).dp.toPx()
                 }
                 val fixedPx = visibleContentPx - nameLinePx - locationLinePx
@@ -657,10 +683,10 @@ fun CourseCard(
                         budgetPx = constraints.maxHeight - fixedPx,
                         nameLinePx = nameLinePx,
                         locationLinePx = locationLinePx,
-                        wantedName = rememberNaturalLineCount(courseName, nameStyle, textWidthPx),
+                        wantedName = rememberNaturalLineCount(courseName, titleStyle, textWidthPx),
                         wantedLocation = rememberNaturalLineCount(
                             AnnotatedString(course.location),
-                            locationStyle,
+                            secondaryStyle,
                             textWidthPx,
                         ),
                         wantedNote = if (hasNote) {
@@ -708,7 +734,7 @@ fun CourseCard(
                     Column() {
                         Text(
                             text = courseName,
-                            style = FreshTextTokens.compactCardTitle,
+                            style = titleStyle,
                             color = nameColor,
                             maxLines = plan.lines.name,
                             overflow = TextOverflow.Ellipsis,
@@ -723,7 +749,7 @@ fun CourseCard(
                         if (hasTeacher) {
                             Text(
                                 text = course.teacher,
-                                style = FreshTextTokens.courseCardTeacher,
+                                style = secondaryStyle,
                                 color = secondaryColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -734,7 +760,7 @@ fun CourseCard(
                         // 上课地点：档位封顶之外还受实测自然行数约束（见 allocateCardLines）
                         Text(
                             text = course.location,
-                            style = FreshTextTokens.courseCardLocation,
+                            style = secondaryStyle,
                             color = secondaryColor,
                             textAlign = TextAlign.Start,
                             maxLines = plan.lines.location,

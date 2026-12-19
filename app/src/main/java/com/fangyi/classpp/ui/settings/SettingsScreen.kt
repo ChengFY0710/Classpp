@@ -59,6 +59,7 @@ import com.fangyi.freshui.motion.rememberPageOverlayTransitionState
 import com.fangyi.freshui.motion.rubberBandVerticalScroll
 import com.fangyi.classpp.ui.schedule.CardHeightScales
 import com.fangyi.classpp.ui.schedule.CourseCardCornerPreferences
+import com.fangyi.classpp.ui.schedule.CourseCardTextScalePreferences
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
 import com.fangyi.classpp.ui.schedule.ScheduleCardStyle
 import com.fangyi.classpp.ui.schedule.ScheduleColorMode
@@ -258,6 +259,9 @@ fun SettingsScreen(
     // 课程卡片圆角（dp；同 cardHeights 的透传纪律）
     cardCornerRadius: State<Float> = mutableStateOf(CourseCardCornerPreferences.DefaultRadius),
     onCardCornerRadiusChange: (Float) -> Unit = {},
+    // 课程卡片文字大小倍率（同 cardHeights 的透传纪律）
+    cardTextScale: State<Float> = mutableStateOf(CourseCardTextScalePreferences.DefaultScale),
+    onCardTextScaleChange: (Float) -> Unit = {},
     // 课程卡片「显示教师」开关（同 cardHeights 的透传纪律）
     showTeacher: State<Boolean> = mutableStateOf(true),
     onShowTeacherChange: (Boolean) -> Unit = {},
@@ -658,6 +662,8 @@ fun SettingsScreen(
                                                 onCardHeightsChange = onCardHeightsChange,
                                                 cardCornerRadius = cardCornerRadius,
                                                 onCardCornerRadiusChange = onCardCornerRadiusChange,
+                                                cardTextScale = cardTextScale,
+                                                onCardTextScaleChange = onCardTextScaleChange,
                                                 showTeacher = showTeacher,
                                                 onShowTeacherChange = onShowTeacherChange,
                                                 showCourseNote = showCourseNote,

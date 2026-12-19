@@ -72,6 +72,7 @@ import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
 import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
 import com.fangyi.classpp.ui.schedule.CourseCardCornerPreferences
+import com.fangyi.classpp.ui.schedule.CourseCardTextScalePreferences
 import com.fangyi.classpp.ui.schedule.DefaultTimeSlots
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundMode
 import com.fangyi.classpp.ui.schedule.ScheduleBackgroundSettings
@@ -118,6 +119,8 @@ import kotlin.math.roundToInt
  * 5 天 / 7 天模式各存一份，由 [repository] 激活课表的天数决定当前编辑哪份）
  * 与课程卡片圆角滑条（[cardCornerRadius] / [onCardCornerRadiusChange]，0–16dp、
  * 默认 6dp，走 shapes 库连续曲率圆滑圆角，见 [ScheduleSection]）
+ * 与课程卡片字号滑条（[cardTextScale] / [onCardTextScaleChange]，80%–150%、默认 100%，
+ * 课程标题 12sp 与地点/教师/备注 11sp 同倍率缩放、比例不变，见 [ScheduleSection]）
  * 及「显示教师」开关（[showTeacher] / [onShowTeacherChange]，控制课程卡片上教师行的显隐）
  * 与「显示课程备注」开关（[showCourseNote] / [onShowCourseNoteChange]，默认开启，
  * 备注作为最低优先级内容只在卡片有剩余空间时显示，描述中注明局限）；
@@ -152,6 +155,9 @@ fun PersonalizationScreen(
     // 课程卡片圆角（dp；State 实例透传纪律同上，值只在 ScheduleSection 叶子内读）
     cardCornerRadius: State<Float> = mutableStateOf(CourseCardCornerPreferences.DefaultRadius),
     onCardCornerRadiusChange: (Float) -> Unit = {},
+    // 课程卡片文字大小倍率（State 实例透传纪律同上，值只在 ScheduleSection 叶子内读）
+    cardTextScale: State<Float> = mutableStateOf(CourseCardTextScalePreferences.DefaultScale),
+    onCardTextScaleChange: (Float) -> Unit = {},
     // 课程卡片「显示教师」开关（State 实例透传纪律同上）
     showTeacher: State<Boolean> = mutableStateOf(true),
     onShowTeacherChange: (Boolean) -> Unit = {},
@@ -297,6 +303,7 @@ fun PersonalizationScreen(
                         inputs = listOf(
                             cardHeights.value,
                             cardCornerRadius.value,
+                            cardTextScale.value,
                             showTeacher.value,
                             showCourseNote.value,
                             showGridLines.value,
@@ -362,6 +369,8 @@ fun PersonalizationScreen(
                     onCardHeightsChange = onCardHeightsChange,
                     cardCornerRadius = cardCornerRadius,
                     onCardCornerRadiusChange = onCardCornerRadiusChange,
+                    cardTextScale = cardTextScale,
+                    onCardTextScaleChange = onCardTextScaleChange,
                     showTeacher = showTeacher,
                     onShowTeacherChange = onShowTeacherChange,
                     showCourseNote = showCourseNote,
@@ -768,8 +777,9 @@ private fun GeneralSection(
 }
 
 /**
- * 「课表」分组：课程卡片高度滑条 + 课程卡片圆角滑条 + 「显示教师」「显示网格线」双开关
- * + 课表样式选择行，两条滑条同卡（「卡片外观」），开关卡与样式卡各占一张独立卡片
+ * 「课表」分组：课程卡片高度滑条 + 课程卡片圆角滑条 + 课程卡片字号滑条
+ * + 「显示教师」「显示网格线」双开关 + 课表样式选择行，三条滑条同卡（「卡片外观」），
+ * 开关卡与样式卡各占一张独立卡片
  * （CardSection 卡间距分隔）。本分组同时是个性化子页与课表页「课表外观」浮层
  * （[com.fangyi.classpp.ui.schedule.ScheduleAppearanceSheet]）的共用内容：浮层内
  * [title] 传 null（浮层顶栏已有标题，不再重复分组标题），个性化页传「课表」。
@@ -785,6 +795,9 @@ private fun GeneralSection(
  * （[daysPerWeek] 决定当前编辑哪份），切换模式互不覆盖。圆角滑条（[cardCornerRadius] /
  * [onCardCornerRadiusChange]）为全局单值 0–16dp、默认 6dp，以 1dp 为步进，右上显示
  * 「6dp」形式的当前值；课程卡与编辑态添加卡共用同一圆角（shapes 库连续曲率）。
+ * 字号滑条（[cardTextScale] / [onCardTextScaleChange]）为全局单值 80%–150%、默认 100%，
+ * 以 1% 为步进，右上显示「默认」或百分比；课程标题与地点/教师/备注共用倍率、保持 12:11
+ * 比例，起止时间不参与；字号放大后卡片高度滑条下限与网格最小行高同步上抬。
  * 开关控制课程卡片上教师行的显隐
  * （[TeacherDisplayPreferences]），关闭后地点行上移、行高预算自动归还课程名/地点，
  * 最低高度（60→44dp）与滑条下限同步降低。「显示课程备注」开关（[CourseNoteDisplayPreferences]）
@@ -814,6 +827,8 @@ internal fun ScheduleSection(
     onCardHeightsChange: (CardHeightScales) -> Unit,
     cardCornerRadius: State<Float>,
     onCardCornerRadiusChange: (Float) -> Unit,
+    cardTextScale: State<Float>,
+    onCardTextScaleChange: (Float) -> Unit,
     showTeacher: State<Boolean>,
     onShowTeacherChange: (Boolean) -> Unit,
     showCourseNote: State<Boolean>,
@@ -832,6 +847,7 @@ internal fun ScheduleSection(
     val sevenDay = daysPerWeek > 5
     // 与课表页网格 / 外观浮层同读一份实时状态：滑到哪都即时呈现、即时落盘
     val cornerRadiusDp = cardCornerRadius.value
+    val textScaleOnCard = cardTextScale.value
     val showTeacherOnCard = showTeacher.value
     val showCourseNoteOnCard = showCourseNote.value
     val showGridLinesOnGrid = showGridLines.value
@@ -845,6 +861,7 @@ internal fun ScheduleSection(
         fontScale,
         showTeacherOnCard,
         showGridLinesOnGrid,
+        textScaleOnCard,
     ) {
         cardHeightBounds(
             referenceDurationMinutes = referenceDurationMinutes,
@@ -852,6 +869,7 @@ internal fun ScheduleSection(
             fontScale = fontScale,
             showTeacher = showTeacherOnCard,
             showGridLines = showGridLinesOnGrid,
+            textScale = textScaleOnCard,
         )
     }
     val valueRange = bounds.minScale..bounds.maxScale
@@ -860,6 +878,7 @@ internal fun ScheduleSection(
         if (sevenDay) cardHeights.value.seven else cardHeights.value.five,
     )
     val percent = (scale * 100).roundToInt()
+    val textPercent = (textScaleOnCard * 100).roundToInt()
     CardSection(title = title) {
         SettingsCard(
             items = listOf(
@@ -909,6 +928,29 @@ internal fun ScheduleSection(
                     ),
                     defaultValue = CourseCardCornerPreferences.DefaultRadius,
                     valueRange = CourseCardCornerPreferences.Range,
+                ),
+                // 课程卡片字号：80%–150%（默认 100%），按 1% 步进；课程名 12sp 与
+                // 地点/教师/备注 11sp 共用同一倍率、比例保持 12:11，拖动即时生效
+                SettingsCardItem.Slider(
+                    label = stringResource(R.string.card_text_size_label),
+                    description = stringResource(R.string.card_text_size_desc),
+                    value = textScaleOnCard,
+                    onValueChange = { value ->
+                        val rounded = (value * 100).roundToInt() / 100f
+                        onCardTextScaleChange(
+                            rounded.coerceIn(
+                                CourseCardTextScalePreferences.Range.start,
+                                CourseCardTextScalePreferences.Range.endInclusive,
+                            ),
+                        )
+                    },
+                    valueText = if (textPercent == 100) {
+                        stringResource(R.string.card_text_size_default)
+                    } else {
+                        stringResource(R.string.card_text_size_value, textPercent)
+                    },
+                    defaultValue = CourseCardTextScalePreferences.DefaultScale,
+                    valueRange = CourseCardTextScalePreferences.Range,
                 ),
             ),
         )

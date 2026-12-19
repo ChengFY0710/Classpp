@@ -94,6 +94,7 @@ import com.fangyi.classpp.ui.note.TodoScreen
 import com.fangyi.classpp.ui.schedule.CardHeightPreferences
 import com.fangyi.classpp.ui.schedule.CardHeightScales
 import com.fangyi.classpp.ui.schedule.CourseCardCornerPreferences
+import com.fangyi.classpp.ui.schedule.CourseCardTextScalePreferences
 import com.fangyi.classpp.ui.schedule.CourseNoteDisplayPreferences
 import com.fangyi.classpp.ui.schedule.DayImageSnapshot
 import com.fangyi.classpp.ui.schedule.GridLinePreferences
@@ -332,6 +333,8 @@ class MainActivity : ComponentActivity() {
         val savedCardScales = CardHeightPreferences.load(this)
         // 课程卡片圆角半径（dp）：同为 SharedPreferences 真源，冷启动读一次（load 内钳范围）
         val savedCardCornerRadius = CourseCardCornerPreferences.load(this)
+        // 课程卡片文字大小倍率：同为 SharedPreferences 真源，冷启动读一次（load 内钳范围）
+        val savedCardTextScale = CourseCardTextScalePreferences.load(this)
         // 课程卡片「显示教师」开关：同为 SharedPreferences 真源，冷启动读一次
         val savedShowTeacher = TeacherDisplayPreferences.load(this)
         // 课程卡片「显示课程备注」开关：同为 SharedPreferences 真源，冷启动读一次
@@ -429,6 +432,8 @@ class MainActivity : ComponentActivity() {
             // 课程卡片圆角状态：prefs 真源、重建时重读；与高度同一条实时纪律——
             // 单份状态同时喂滑条、外观浮层与课表网格，逐档变化即时落盘
             val cardCornerRadiusState = remember { mutableStateOf(savedCardCornerRadius) }
+            // 课程卡片文字大小倍率状态：同 cardCornerRadius（单份状态喂滑条、浮层与网格）
+            val cardTextScaleState = remember { mutableStateOf(savedCardTextScale) }
             // 「显示教师」开关状态：prefs 真源、重建时重读；布尔翻转无连续变化，
             // 落盘在回调里即时完成（同 themeMode），无需去抖
             val showTeacherState = remember { mutableStateOf(savedShowTeacher) }
@@ -729,6 +734,13 @@ class MainActivity : ComponentActivity() {
                         { radius: Float ->
                             cardCornerRadiusState.value = radius
                             CourseCardCornerPreferences.save(this@MainActivity, radius)
+                        }
+                    }
+                    // 实时落盘：同 onSettingsCardCornerRadiusChange
+                    val onSettingsCardTextScaleChange = remember {
+                        { scale: Float ->
+                            cardTextScaleState.value = scale
+                            CourseCardTextScalePreferences.save(this@MainActivity, scale)
                         }
                     }
                     val onSettingsShowTeacherChange = remember {
@@ -1227,6 +1239,8 @@ class MainActivity : ComponentActivity() {
                                                         cardStyle = scheduleCardStyleState,
                                                         // 课程卡片圆角（同上，实时跟手）
                                                         cardCornerRadius = cardCornerRadiusState,
+                                                        // 课程卡片文字大小倍率（同上，实时跟手）
+                                                        cardTextScale = cardTextScaleState,
                                                         // 课表页背景图（个性化页「课表背景图」写入）
                                                         scheduleBackground = scheduleBackgroundState,
                                                         // 课表外观浮层（顶栏「更多」→「课表外观」）：
@@ -1234,6 +1248,8 @@ class MainActivity : ComponentActivity() {
                                                         onCardHeightsChange = onSettingsCardHeightsChange,
                                                         onCardCornerRadiusChange =
                                                             onSettingsCardCornerRadiusChange,
+                                                        onCardTextScaleChange =
+                                                            onSettingsCardTextScaleChange,
                                                         onShowTeacherChange = onSettingsShowTeacherChange,
                                                         onShowCourseNoteChange = onSettingsShowCourseNoteChange,
                                                         onShowGridLinesChange = onSettingsShowGridLinesChange,
@@ -1411,6 +1427,9 @@ class MainActivity : ComponentActivity() {
                                 cardCornerRadius = cardCornerRadiusState,
                                 // 逐档写回即落盘（同上）
                                 onCardCornerRadiusChange = onSettingsCardCornerRadiusChange,
+                                cardTextScale = cardTextScaleState,
+                                // 逐档写回即落盘（同上）
+                                onCardTextScaleChange = onSettingsCardTextScaleChange,
                                 showTeacher = showTeacherState,
                                 // 只改内存即时生效 + 即时落盘（布尔翻转无连续变化，无需去抖）
                                 onShowTeacherChange = onSettingsShowTeacherChange,
