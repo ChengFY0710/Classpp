@@ -9,7 +9,8 @@ import org.junit.Test
 /**
  * 进场果冻曲线的守卫（直接采样 [popupEnterJelly] 的 keyframes）：
  * - 从起始缩放 0.3 出发，先穿过目标 1.0，再冲过峰值（约 1.05），最后精确落回 1.0；
- * - 峰值幅度 ≈ 1.05（`PopupJellyPeakScale`，毛玻璃快照扩采按它推算——过冲变大必须同步常量）；
+ * - 峰值幅度 ≈ 1.05（`PopupJellyPeakScale`，毛玻璃快照扩采按它推算——过冲变大必须同步常量，
+ *   并保证 1 + 2 × 扩采 ≥ 峰值 × 液态形变软端上限）；
  * - 默认时间轴（全部玻璃弹层共用）：峰值 200ms、回程 240ms（总 440ms）；
  * - 回程拉长不影响峰值：同一 peakMillis 下改 returnMillis，峰值时刻与峰值幅度都不动；
  * - 峰值之后单调回落（无二次下冲），落点精确 1.0。
@@ -60,6 +61,18 @@ class PopupEnterCurveTest {
     fun overshootMatchesTheSnapshotOverscanConstant() {
         val peak = valueAt(peakAt())
         assertEquals(1.05f, peak, 0.02f)
+    }
+
+    /**
+     * 磨砂快照扩采的覆盖不变量：快照中心对齐后覆盖 `1 + 2 × overscan` 倍卡面，必须
+     * ≥ 进场果冻峰值 × 液态形变软端上限（两者可叠加），否则拖拽与回弹同帧时卡缘会漏白底。
+     */
+    @Test
+    fun snapshotCoverageCoversJellyPeakTimesLiquidSoftMaxScale() {
+        assertTrue(
+            "coverage=$BlurSnapshotCoverageScale peak=$PopupCompensationPeakScale",
+            BlurSnapshotCoverageScale >= PopupCompensationPeakScale,
+        )
     }
 
     @Test

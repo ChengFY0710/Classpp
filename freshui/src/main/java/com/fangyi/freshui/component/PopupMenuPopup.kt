@@ -661,8 +661,8 @@ fun PopupMenuPopup(
                     // 退场全程活采样毛玻璃（WeekPicker 同款）：纯收起与延后/退让过的重写动作
                     // 不构成「活引用 × 源重写」同帧，防护约定见上方 KDoc 与 PopupActionGate
                     hazeState = hazeState,
-                    // 投影随缩放渐入（果冻回弹段恒满强度）；毛玻璃子层绕同一生长锚点反向
-                    // 缩放，生长/回弹全程与真实背景 1:1 对位——联动进度均在 draw 阶段读值
+                    // 投影随缩放渐入（果冻回弹段恒满强度）；玻璃 / 磨砂子层按合成缩放
+                    // 反向缩放，生长/回弹/拖拽全程与真实背景 1:1 对位——联动进度均在 draw 阶段读值
                     blurProgress = motion::blurProgress,
                     contentAlpha = { motion.contentAlpha.value },
                     blurScale = motion::blurScale,

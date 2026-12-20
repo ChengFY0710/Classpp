@@ -166,13 +166,15 @@ fun ExampleCard(
   spotStrength / spotSpread)`（`effect`，只收纯 lambda）；
 - 两个宿主已接：`PopupMenuCard`（菜单卡）与周数选择弹窗的 `WeekPickerCardShell`
   （app 侧，手势挂周数网格、变形层在投影留白之外，`contentOffset` = 左右 / 顶部留白）；
-- 拖拽形变采样补偿：玻璃卡的「形状跟卡」补偿除弹层进出场缩放外还要叠液态形变两轴缩放——
-  形变层是卡外 graphicsLayer，不补偿时已渲染的玻璃层会被每帧缩放 / 平移重采样（模糊闪烁、
-  背景不钉屏）。`PopupGlassCard` 传与 `liquidGlassLayer` 同一个门控过的 `liquid`（退场 /
-  非交互期传 null），`hazeGlassStyle` 的 `cornerScale` 用 `rememberGlassCornerScale(blurScale,
-  liquid)` 组合（外层缩放 × 形变两轴均值），两侧必须同源同门控；形变层尺寸 / 密度由
-  `liquidGlassLayer` 记入 `LiquidGlassState`，玻璃补偿按同一份 `liquidDeform` 复算（勿另写
-  一份形变公式）。形变的位移不补偿：均匀平移下局部像素与屏幕像素仍 1:1；
+- 拖拽形变采样补偿：弹层卡（玻璃与磨砂）的采样补偿除弹层进出场缩放外还要叠液态形变两轴
+  缩放——形变层是卡外 graphicsLayer，不补偿时已渲染的材质层会被每帧缩放（模糊闪烁、背景
+  不钉屏）。`PopupGlassCard` 传与 `liquidGlassLayer` 同一个门控过的 `liquid`（退场 /
+  非交互期传 null），玻璃（形状跟卡）与磨砂（快照反向缩放 + 扩采）都按
+  `glassCompensationScale`（外层缩放 × 形变两轴）反向抵消；玻璃分支 `hazeGlassStyle` 的
+  `cornerScale` 用 `rememberGlassCornerScale(blurScale, liquid)` 组合（外层缩放 × 形变两轴
+  均值），两侧必须同源同门控；形变层尺寸 / 密度由 `liquidGlassLayer` 记入
+  `LiquidGlassState`，补偿按同一份 `liquidDeform` 复算（勿另写一份形变公式）。形变的位移
+  不补偿：均匀平移下局部像素与屏幕像素仍 1:1；
 - 弹层卡性能档固定 `HazePerformanceMode.Quality`（`PopupGlassCard` 的玻璃子层与磨砂子层）：
   Balanced 把输入采样降到约 0.79x，且宽模糊走「降采样副本」链（源缩小约 5 倍模糊再放大
   叠回），而形状跟卡补偿会逐帧改玻璃节点几何，采样相位每帧漂移，文字等高频背景在进出场
@@ -212,9 +214,9 @@ fun ExampleCard(
   `baseColor` 垫底、同款染色）；`Glass` 走 Haze Glass 底材（按 `shape` 裁剪）。三态都画指尖光斑（`glassHighlights`，
   Plain / Frosted 画在 `fallbackShape` 上）；**边光仅 Glass / Frosted 绘制，Plain 不画**。`PopupGlassCard`
   同样按有效材质选择玻璃 / 磨砂 / 白卡：玻璃必须同时有 `glassStyle`，磨砂用 `blurStyle`（默认
-  `hazeFrostedCardStyle()`：`HazeGlassCardBlurRadius` + `glassTint`，保留反向缩放），普通不挂
-  任何 Haze 节点；指尖光斑同样三材质共用（始终挂 `HazeGlassOutline`），边光由
-  `edgeLightEnabled = material != Plain` 开关。
+  `hazeFrostedCardStyle()`：`HazeGlassCardBlurRadius` + `glassTint`，保留与玻璃同口径的
+  反向缩放与扩采、含液态形变两轴），普通不挂任何 Haze 节点；指尖光斑同样三材质共用（始终挂
+  `HazeGlassOutline`），边光由 `edgeLightEnabled = material != Plain` 开关。
 - **边光仅玻璃 / 磨砂；按压放大、液态拖拽形变回弹三材质共用**：
   - 边光：`glassSurface` 的 `glassHighlights(edgeLightEnabled = …)`、`HazeGlassOutline`
     （`PopupGlassCard` 按有效材质传 `edgeLightEnabled`）、`glassTopEdgeLight`、

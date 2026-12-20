@@ -141,8 +141,9 @@ data class PopupMenuSection(
  * （整卡的首尾淡入淡出由宿主缩放层统一做，见
  * [com.fangyi.freshui.motion.Motion.PopupCardFadeMillis]）；[blurScale] 供毛玻璃子层
  * 反向缩放、玻璃形状跟卡补偿（圆角 × s，并叠液态形变缩放），动画全程与真实背景 1:1
- * 对位；[blurOrigin] 是生长锚点在卡面坐标系下的比例点
- * （反向缩放绕同一点，两层相乘为恒等）。
+ * 对位；[blurOrigin] 是生长锚点在卡面坐标系下的比例点（缩放 ≤1 段的反向缩放绕同一点，
+ * 两层相乘为恒等；>1 的回弹 / 拖拽变形段改以卡面中心对齐，见
+ * [com.fangyi.freshui.motion.PopupGlassCard]）。
  *
  * 材质：按有效材质三态（[com.fangyi.freshui.effect.activeMaterialMode]）——
  * `Glass` 且 [hazeState] 非空时白底之上叠 Haze 玻璃（haze-glass：折射 / rim / 边缘描边，
@@ -157,8 +158,8 @@ data class PopupMenuSection(
  * 指尖（液态）参数 [liquid]：传同一个 [LiquidGlassState] 即可——卡片玻璃层的边光指向、
  * 指尖光斑、松手扩散由它驱动，手势（按下 / 拖动 / 抬起）挂在内容区、
  * 不消费任何事件；三材质共用（玻璃 / 磨砂 / 普通都挂手势、形变与指尖光斑；边光仅玻璃 / 磨砂）。拖拽形变的
- * 缩放同样纳入玻璃采样补偿（与外侧 `liquidGlassLayer` 同门控，退场 / 非交互期自动退回
- * 恒等），玻璃全程与真实背景 1:1。默认 null，静止态与既有观感一致。
+ * 缩放同样纳入玻璃与磨砂的采样补偿（与外侧 `liquidGlassLayer` 同门控，退场 / 非交互期
+ * 自动退回恒等），玻璃 / 磨砂全程与真实背景 1:1。默认 null，静止态与既有观感一致。
  */
 @Composable
 fun PopupMenuCard(

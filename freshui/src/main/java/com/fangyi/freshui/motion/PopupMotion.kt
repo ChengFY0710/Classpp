@@ -58,23 +58,40 @@ private const val PopupExitTailFadeScaleSpan = 0.05f
 
 /**
  * 果冻回弹的峰值缩放（≈1.05）：进场 spring 的过冲量由 [popupEnterJelly] 的阻尼比决定，
- * 本常量只服务毛玻璃快照的扩采边距（[BlurSnapshotOverscan]）——两者必须保持同一量级，
- * 调 spring 参数导致过冲变化时同步这里（扩采不足会让回弹越过快照、露出卡壳白底）。
+ * 本常量只服务毛玻璃快照的扩采边距（[BlurSnapshotOverscan]）——与液态形变软端上限
+ * [Motion.LiquidSoftMaxScale] 的乘积决定合成峰值，调 spring 参数或形变上限时同步检查
+ * 扩采覆盖（1 + 2 × [BlurSnapshotOverscan]）。
  */
 private const val PopupJellyPeakScale = 1.05f
 
 /**
- * 毛玻璃快照四周的扩采边距（占卡面尺寸的比例）：快照经反向缩放恒等映射回卡面**静止
- * 位置**，果冻回弹（峰值 [PopupJellyPeakScale]）越过 1 时可见卡面会大于静止位置，超出
- * 部分没有模糊、露出卡壳自己的不透明底色。每边按 (峰值 − 1) × [BlurSnapshotOverscanFactor]
- * 扩采（默认 10%），系数 2 是为锚点在卡面外（如周数弹窗锚在胶囊中心）的最远边留的余量
- * （锚点外移不超过一个卡面尺寸时足够）；扩出卡面的部分平时由卡壳 clip 裁掉，回弹放大
- * 时恰好补上——「按峰值静态扩采、动画中动态显形」，无需逐帧改布局。
+ * 毛玻璃快照四周的扩采边距（占卡面尺寸的比例）：扩出卡面的部分平时由卡壳 clip 裁掉，
+ * 缩放 >1（果冻回弹 / 液态拖拽形变）时快照以卡面中心对齐，可见卡面超出静止位置的部分
+ * 由扩采段补上——「按峰值静态扩采、动画中动态显形」，无需逐帧改布局。
+ * 每边按 (峰值 − 1) × [BlurSnapshotOverscanFactor] 扩采（默认 10%）：快照共覆盖
+ * 1 + 2 × 0.1 = 1.2 倍卡面，足够容纳进场果冻峰值 × 液态形变软端上限
+ * （[PopupJellyPeakScale] × [Motion.LiquidSoftMaxScale] = 1.1445）；缩放 ≤1 段仍按
+ * blurOrigin 对齐，扩采也负责锚点在卡面外（如周数弹窗锚在胶囊上方）时的溢出。
  */
 private const val BlurSnapshotOverscanFactor = 2f
 
 /** 见 [BlurSnapshotOverscanFactor]：每边扩采边距 = (峰值 − 1) × 该系数。 */
 private val BlurSnapshotOverscan = (PopupJellyPeakScale - 1f) * BlurSnapshotOverscanFactor
+
+/**
+ * 毛玻璃快照覆盖的最大卡面缩放（两侧扩采合计 `1 + 2 × [BlurSnapshotOverscan]`）：
+ * 快照在缩放 >1 段以卡面中心对齐，只需 `(s − 1)/2` 的扩采余量。与
+ * [PopupCompensationPeakScale] 的不变量由 `PopupEnterCurveTest` 锁住。
+ */
+internal val BlurSnapshotCoverageScale: Float = 1f + 2f * BlurSnapshotOverscan
+
+/**
+ * 弹层卡采样补偿的最大合成缩放：进场果冻峰值 [PopupJellyPeakScale] × 液态形变软端上限
+ * [Motion.LiquidSoftMaxScale]（两者可叠加）。必须不超过 [BlurSnapshotCoverageScale]，
+ * 否则磨砂快照在拖拽 + 回弹同帧时会从卡缘露出白底。
+ */
+internal val PopupCompensationPeakScale: Float =
+    PopupJellyPeakScale * Motion.LiquidSoftMaxScale
 
 /** 进场上升段的阻尼比：0.64 → 过冲约 7% 步长（峰值 ≈1.05，与 [PopupJellyPeakScale] 对齐） */
 internal const val PopupEnterDampingRatio = 0.64f
@@ -382,23 +399,27 @@ fun Modifier.popupMotionScale(
  *   （[Motion.PopupCardFadeMillis]，中段恒满强度）由宿主缩放层（[popupMotionScale]）
  *   统一淡入淡出；组件内只淡 [contentAlpha]（内容）与 [blurProgress]（投影），
  *   均在 draw 阶段读值、零重组；
- * - 毛玻璃是独立子层，并按 [blurScale] 绕 [blurOrigin] **反向缩放**——外层生长缩放会把
+ * - 毛玻璃是独立子层，按「外层弹层缩放 × 液态形变两轴」的合成缩放
+ *   （[glassCompensationScale]，与玻璃分支同口径）**反向缩放**——外层缩放 / 拖拽形变会把
  *   按最终位置画好的采样内容一起变换，动画中除锚点外处处与真实背景错位；反向缩放后
  *   两层相乘为恒等，毛玻璃全程 1:1 钉在真实背景上（模糊半径也不被放大），卡形状/白底/
  *   投影/内容照常随缩放生长，超出卡面的部分由壳 clip 兜住。快照的布局范围另按
- *   [BlurSnapshotOverscan] 四周扩采（[blurSnapshotOverscan]）：恒等映射使快照恒落在卡面
- *   静止位置，回弹越过 1 时卡面大于静止位置，扩采段补上差值、卡底色不从边缘漏出。
+ *   [BlurSnapshotOverscan] 四周扩采（[blurSnapshotOverscan]）：反向缩放后快照窗口尺寸
+ *   不变，缩放 ≤1 时以 [blurOrigin] 对齐（快照落在卡面静止位置，卡片向内缩进），
+ *   缩放 >1（果冻过冲 / 液态拖拽形变）改以卡面中心对齐——伸出量只剩 (s − 1)/2，
+ *   扩采的 1.2 倍足以覆盖合成峰值（1.05 × 1.09 = 1.1445），卡底色不从边缘漏出。
  *
- * [blurOrigin] 是反向缩放的锚点，**卡面坐标**下的比例点（卡面 = 本子层扣除四周扩采
- * 边距；本组件内部完成到扩采层坐标的换算）；锚点可在卡面外（负值/大于 1，如「从宿主
- * 胶囊中心长出」）。恒等变换要求它与宿主缩放图层（[popupMotionScale] 的 origin，
- * 图层坐标 = 卡面 + 四周留白）指向同一个物理点：两边锚点相差一圈 padding 平移。
+ * [blurOrigin] 是缩放 ≤1 段（进场生长 / 退场收缩）反向缩放的锚点，**卡面坐标**下的比例点
+ * （卡面 = 本子层扣除四周扩采边距；本组件内部完成到扩采层坐标的换算）；锚点可在卡面外
+ * （负值/大于 1，如「从宿主胶囊中心长出」）。恒等变换要求它与宿主缩放图层
+ * （[popupMotionScale] 的 origin，图层坐标 = 卡面 + 四周留白）指向同一个物理点：两边锚点
+ * 相差一圈 padding 平移；缩放 >1 段改用卡面中心（见上）。
  *
  * 材质按 `activeMaterialMode(hazeState)` 三态解析（[glassStyle] 只在 `Glass` 下使用）：
  * - `Glass` 且 [glassStyle] 非空：走玻璃分支（下述采样补偿）；玻璃缺配方时退化为
  *   白卡模糊；
- * - `Frosted`：走白卡模糊分支（现有反向缩放 + 扩采），默认
- *   [hazeFrostedCardStyle]（卡玻璃模糊半径 + `glassTint` 同染色）；
+ * - `Frosted`：走白卡模糊分支（与玻璃分支同口径的反向缩放 + 扩采，含液态形变两轴），
+ *   默认 [hazeFrostedCardStyle]（卡玻璃模糊半径 + `glassTint` 同染色）；
  * - `Plain`（含 API < 31 / 无采样状态）：不挂任何 Haze 节点，[glassStyle] 与 [hazeState]
  *   都被忽略，只留不透明白卡。
  * 指尖光斑三材质共用（边光仅 Glass / Frosted 绘制，普通关闭）：无论哪一态都挂
@@ -431,9 +452,10 @@ fun Modifier.popupMotionScale(
  * （卡面 px）、`spotStrength` 光斑强度 0..1、`spotSpread` 松手扩散进度 0..1。
  * 三者默认 null，静止态与既有观感一致。
  *
- * [liquid] 传与宿主 `liquidGlassLayer` 同一个 [LiquidGlassState]：采样补偿据此复算液态
- * 形变缩放并按轴反向抵消（静止 / 非交互期传 null，与外侧变形层的 `enabled` 同门控）；
- * 必须与 `hazeGlassStyle` 的 `cornerScale`（[rememberGlassCornerScale]）同源同门控。
+ * [liquid] 传与宿主 `liquidGlassLayer` 同一个 [LiquidGlassState]：玻璃与磨砂两个采样补偿
+ * 分支都据此复算液态形变缩放并按轴反向抵消（静止 / 非交互期传 null，与外侧变形层的
+ * `enabled` 同门控）；玻璃分支还必须与 `hazeGlassStyle` 的 `cornerScale`
+ * （[rememberGlassCornerScale]）同源同门控。
  */
 @Composable
 fun PopupGlassCard(
@@ -474,26 +496,36 @@ fun PopupGlassCard(
         val glassOn = hazeState != null && resolvedGlassStyle != null
         if (hazeState != null && material != MaterialMode.Plain && !glassOn) {
             // 白卡毛玻璃（跨 Popup 窗口采样宿主页面 hazeSource）。独立子层 + 反向缩放
-            // （理由见上方 KDoc）：锚点由 [blurOrigin] 给出，须与宿主缩放图层指向同一
-            // 物理点。生长/果冻回弹都会短暂偏离 1，反向缩放对任意 s 成立，故恒生效。
-            // [blurSnapshotOverscan] 把快照四周扩采一圈：回弹越过 1 时可见卡面大于快照
+            // （理由见上方 KDoc）：合成缩放与玻璃分支同口径（外层弹层缩放 × 液态形变
+            // 两轴，见 [glassCompensationScale]）——拖拽变形时模糊同样 1:1 钉住真实背景。
+            // [blurSnapshotOverscan] 把快照四周扩采一圈：缩放越过 1 时可见卡面大于快照
             // 静止位置，扩采段补上差值，卡壳自己的白底不从边缘漏出
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .blurSnapshotOverscan()
                     .graphicsLayer {
-                        val s = blurScale().coerceAtLeast(0.1f)
-                        scaleX = 1f / s
-                        scaleY = 1f / s
+                        val inv = 1f + 2f * BlurSnapshotOverscan
+                        val cardSize = Size(size.width / inv, size.height / inv)
+                        val s = glassCompensationScale(
+                            outerScale = blurScale(),
+                            deform = liquid?.currentDeform() ?: LiquidDeform.Identity,
+                        )
+                        scaleX = 1f / s.x
+                        scaleY = 1f / s.y
                         // blurOrigin 给的是卡面坐标的比例点；本层已含四周扩边
                         // （每边占卡面 [BlurSnapshotOverscan]），换算到扩边层坐标：
-                        // (f + c) / (1 + 2c)——物理锚点不变，恒等变换不被破坏
-                        val inv = 1f + 2f * BlurSnapshotOverscan
-                        val origin = blurOrigin(Size(size.width / inv, size.height / inv))
+                        // (f + c) / (1 + 2c)——物理锚点不变，恒等变换不被破坏。
+                        // 缩放 >1（果冻过冲 / 液态拖拽形变）时改以卡面中心对齐：反向缩放后
+                        // 快照窗口尺寸不变，中心对齐只需 (s − 1)/2 的扩采余量（1.2 倍覆盖
+                        // 1.05 × 1.09 = 1.1445），按 blurOrigin 对齐则远端伸出 (s − 1) ×
+                        // 锚点距离、拖拽与回弹时会从卡缘漏出白底
+                        val origin = blurOrigin(cardSize)
+                        val originX = if (s.x > 1f) 0.5f else origin.pivotFractionX
+                        val originY = if (s.y > 1f) 0.5f else origin.pivotFractionY
                         transformOrigin = TransformOrigin(
-                            (origin.pivotFractionX + BlurSnapshotOverscan) / inv,
-                            (origin.pivotFractionY + BlurSnapshotOverscan) / inv,
+                            (originX + BlurSnapshotOverscan) / inv,
+                            (originY + BlurSnapshotOverscan) / inv,
                         )
                     }
                     .hazeBlur(
