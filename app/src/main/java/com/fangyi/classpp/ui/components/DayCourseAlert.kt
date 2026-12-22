@@ -445,7 +445,7 @@ private val TagPaddingVertical = 0.dp
 
 // ---------- 预览 ----------
 
-/** 设计稿同款课程色（Blue 的马卡龙竖条浅蓝） */
+/** 设计稿同款课程色（Blue 竖条浅蓝） */
 private val PreviewCourseColor = CourseColor.Blue
 
 /** 设计稿同款课程信息 */

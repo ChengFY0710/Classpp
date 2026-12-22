@@ -1303,7 +1303,7 @@ private fun CompactTaskTitle(title: String, completed: Boolean, modifier: Modifi
 }
 
 /** 「上课/待办」标签：底色 accent [backgroundAlpha] 透明；[dimText] = 文字相对 accent
- *  降明度（课程色为马卡龙浅色需要压深，深浅各一套系数）——待办标签的 accent 取截止时间色
+ *  降明度（课程色偏亮需要压深，深浅各一套系数）——待办标签的 accent 取截止时间色
  *  （无截止回落 Primary），传 false 直接用原色 */
 @Composable
 private fun TaskTagBox(

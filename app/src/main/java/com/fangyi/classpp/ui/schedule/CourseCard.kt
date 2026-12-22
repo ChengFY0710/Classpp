@@ -229,56 +229,56 @@ internal fun resolveCardVisibility(
     showEndTime = cardHeightDp >= fullContentDp,
 )
 
-/** [DataCourseColor] 到卡片竖条/时间文字颜色的浅色映射（浅色主题用，马卡龙原色；深色见 [barColorDark]）。
+/** [DataCourseColor] 到卡片竖条/时间文字颜色的浅色映射（浅色主题用，清透柔和浅色板；深色见 [barColorDark]）。
  *  「明快清新」下同一色板还用于卡底混色与次级文字。分支顺序与枚举声明一致（色板 17 色，Mint 仅兼容旧数据） */
 private val DataCourseColor.barColorLight: Color
     get() = when (this) {
-        DataCourseColor.Pink -> Color(0xFFEDB5C9)
-        DataCourseColor.Lilac -> Color(0xFFE2B5E9)
-        DataCourseColor.Purple -> Color(0xFFCBBCF0)
-        DataCourseColor.Blue -> Color(0xFFB1C4EE)
-        DataCourseColor.SkyBlue -> Color(0xFFA2C8E8)
-        DataCourseColor.SteelBlue -> Color(0xFFA9C8E2)
-        DataCourseColor.IceBlue -> Color(0xFF90CCE7)
-        DataCourseColor.Aqua -> Color(0xFF6ED4D4)
-        DataCourseColor.Teal -> Color(0xFF7CD3D0)
-        DataCourseColor.Green -> Color(0xFF81D689)
-        DataCourseColor.BrightGreen -> Color(0xFF72DB64)
-        DataCourseColor.Mint -> Color(0xFF73DB5C)
-        DataCourseColor.Greentwo -> Color(0xFF98D651)
-        DataCourseColor.Olive -> Color(0xFFB5CE69)
-        DataCourseColor.Lemon -> Color(0xFFD1C815)
-        DataCourseColor.Yellow -> Color(0xFFE3C160)
-        DataCourseColor.Orange -> Color(0xFFEBB8A7)
-        DataCourseColor.Coral -> Color(0xFFEEB6B6)
+        DataCourseColor.Pink -> Color(0xFFF5A6C1)
+        DataCourseColor.Lilac -> Color(0xFFE8A9F3)
+        DataCourseColor.Purple -> Color(0xFFC6AFF9)
+        DataCourseColor.Blue -> Color(0xFFA2BCF6)
+        DataCourseColor.SkyBlue -> Color(0xFF8DC7F3)
+        DataCourseColor.SteelBlue -> Color(0xFF9ABDE6)
+        DataCourseColor.IceBlue -> Color(0xFF83D4EF)
+        DataCourseColor.Aqua -> Color(0xFF6CDFDF)
+        DataCourseColor.Teal -> Color(0xFF69D2C5)
+        DataCourseColor.Green -> Color(0xFF72D880)
+        DataCourseColor.BrightGreen -> Color(0xFF6EDD5D)
+        DataCourseColor.Mint -> Color(0xFF6EDD5D)
+        DataCourseColor.Greentwo -> Color(0xFF9CE04F)
+        DataCourseColor.Olive -> Color(0xFFBBD55E)
+        DataCourseColor.Lemon -> Color(0xFFE2D51C)
+        DataCourseColor.Yellow -> Color(0xFFEEC453)
+        DataCourseColor.Orange -> Color(0xFFF5AF87)
+        DataCourseColor.Coral -> Color(0xFFF6A49E)
     }
 
 /**
- * [DataCourseColor] 的深色映射（DarkSurface 深卡底）：降明度降饱和策略——明度、饱和度
- * 同比降至浅色的 75%（明度保底 0.44，仅本来就偏暗的 Lemon 触底），色相不变，
- * 呈深卡上的低饱和沉稳同色系；卡上时间文字对比 3.6–6.0，与深色 secondaryText 相当。
- * 经 [barColor] 取用。
+ * [DataCourseColor] 的深色映射（DarkSurface 深卡底）：与浅色板同色相族的手工配对色，
+ * 饱和度较旧版略提但保持柔和；卡上时间文字对比约 3.9–5.9（深底 #292D32），
+ * 明快清新浅色卡的反板压暗标题（深板 ×0.85）在 15% 浅卡底上对比 ≥ 3.0，
+ * 深色卡标题（浅板压暗 0.85）对比约 4.1–5.0。经 [barColor] 取用。
  */
 private val DataCourseColor.barColorDark: Color
     get() = when (this) {
-        DataCourseColor.Pink -> Color(0xFFCA7090)
-        DataCourseColor.Lilac -> Color(0xFFB973C4)
-        DataCourseColor.Purple -> Color(0xFF8D74CD)
-        DataCourseColor.Blue -> Color(0xFF6C8ACB)
-        DataCourseColor.SkyBlue -> Color(0xFF6398C4)
-        DataCourseColor.SteelBlue -> Color(0xFF6C98BC)
-        DataCourseColor.IceBlue -> Color(0xFF55A2C4)
-        DataCourseColor.Aqua -> Color(0xFF48AAAA)
-        DataCourseColor.Teal -> Color(0xFF4FACA9)
-        DataCourseColor.Green -> Color(0xFF50B159)
-        DataCourseColor.BrightGreen -> Color(0xFF4DB040)
-        DataCourseColor.Mint -> Color(0xFF51AC3D)
-        DataCourseColor.Greentwo -> Color(0xFF74A43C)
-        DataCourseColor.Olive -> Color(0xFF8BA148)
-        DataCourseColor.Lemon -> Color(0xFFB5AE2B)
-        DataCourseColor.Yellow -> Color(0xFFB99839)
-        DataCourseColor.Orange -> Color(0xFFC87E66)
-        DataCourseColor.Coral -> Color(0xFFCB7070)
+        DataCourseColor.Pink -> Color(0xFFD86C91)
+        DataCourseColor.Lilac -> Color(0xFFC16FD1)
+        DataCourseColor.Purple -> Color(0xFF9676E0)
+        DataCourseColor.Blue -> Color(0xFF6A8BD9)
+        DataCourseColor.SkyBlue -> Color(0xFF5B9AC9)
+        DataCourseColor.SteelBlue -> Color(0xFF6B96C6)
+        DataCourseColor.IceBlue -> Color(0xFF4EA6C3)
+        DataCourseColor.Aqua -> Color(0xFF44ABAB)
+        DataCourseColor.Teal -> Color(0xFF47ACA1)
+        DataCourseColor.Green -> Color(0xFF49B257)
+        DataCourseColor.BrightGreen -> Color(0xFF4DB13E)
+        DataCourseColor.Mint -> Color(0xFF4DB13E)
+        DataCourseColor.Greentwo -> Color(0xFF75A939)
+        DataCourseColor.Olive -> Color(0xFF8EA443)
+        DataCourseColor.Lemon -> Color(0xFFB5AC29)
+        DataCourseColor.Yellow -> Color(0xFFBC9734)
+        DataCourseColor.Orange -> Color(0xFFCC865D)
+        DataCourseColor.Coral -> Color(0xFFD5736C)
     }
 
 /**
@@ -291,7 +291,7 @@ private const val CustomBarSaturationMax = 0.82f
 private const val CustomBarLightnessMin = 0.46f
 private const val CustomBarLightnessMax = 0.82f
 
-/** 自定义课程色深色档与 18 档预设同规则：明度、饱和度同比降至浅色档的 75%，明度保底 0.44 */
+/** 自定义课程色深色档系数：明度、饱和度同比降至自定义浅色档的 75%，明度保底 0.44 */
 private const val CustomBarDarkFactor = 0.75f
 private const val CustomBarDarkMinLightness = 0.44f
 
@@ -299,8 +299,8 @@ private const val CustomBarDarkMinLightness = 0.44f
  * 自定义种子色 → 浅/深两档课程色：
  * - 浅色档：H 取种子色相，S = 种子饱和度 × [CustomBarSaturationScale]（上限
  *   [CustomBarSaturationMax]），L 取种子明度收口到 [CustomBarLightnessMin]..[CustomBarLightnessMax]；
- * - 深色档：与 18 档预设同一套降明度降饱和规则（明度、饱和度同比降至浅色档的
- *   [CustomBarDarkFactor]，明度保底 [CustomBarDarkMinLightness]）。
+ * - 深色档：自定义浅色档明度、饱和度同比降至 [CustomBarDarkFactor]
+ *   （明度保底 [CustomBarDarkMinLightness]，色相不变）。
  */
 internal fun customCourseBarColor(seedArgb: Long, dark: Boolean): Color {
     val seed = Color(seedArgb.toInt())

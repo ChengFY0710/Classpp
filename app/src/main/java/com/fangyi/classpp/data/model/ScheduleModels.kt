@@ -102,7 +102,7 @@ data class TimeScheme(
 
 /**
  * 课程卡片配色；条目名与 ui.schedule.CourseColor 完全一致，后续 UI 映射可直接 valueOf()。
- * [Mint] 与 [BrightGreen] 视觉重复（#73DB5C / #72DB64），已移出色板、仅保留枚举值兼容旧数据
+ * [Mint] 与 [BrightGreen] 同色重复，已移出色板、仅保留枚举值兼容旧数据
  * （旧数据按 BrightGreen 展示，新写入不再产生 Mint）；可选用色顺序见 [COURSE_COLOR_PALETTE]。
  */
 @Serializable

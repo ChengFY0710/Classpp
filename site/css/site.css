@@ -38,8 +38,8 @@
   --glow-2: light-dark(#5FE4CC, #2C7A6B);
   --glow-3: light-dark(#AC9BFF, #544D9C);
 
-  --course-blue: light-dark(#B1C4EE, #6C8ACB);
-  --course-aqua: light-dark(#6ED4D4, #48AAAA);
+  --course-blue: light-dark(#A2BCF6, #6A8BD9);
+  --course-aqua: light-dark(#6CDFDF, #44ABAB);
 
   /* ===== 字体与字号：正文 400、次要 300、标题 450 ===== */
   --font: "MiSans", "MiSans VF", system-ui, -apple-system, "Segoe UI Variable Display", "Segoe UI",

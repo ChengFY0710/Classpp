@@ -355,7 +355,7 @@ fun TodoScreen(
         activeSchedule?.courses?.distinctBy { it.name }?.map { it.name }.orEmpty()
     }
     // 课程标签配色（课程名 → 课程卡配色）：取与主题相反的课程卡配色——浅色主题用深色卡
-    // 配色（马卡龙原色作标签文字对比不足），深色主题用浅色卡配色（深卡配色在深底上过闷）
+    // 配色（浅色板偏亮作标签文字对比不足），深色主题用浅色卡配色（深卡配色在深底上过闷）
     val dark = MaterialTheme.isDarkTheme
     val courseTagColorMap = remember(activeSchedule, dark) {
         activeSchedule?.courseTagColors(dark) ?: emptyMap()
