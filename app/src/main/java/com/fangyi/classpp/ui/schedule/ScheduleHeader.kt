@@ -892,9 +892,8 @@ private fun WeekPill(
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         var menuExpanded by remember { mutableStateOf(false) }
-        // 点选周后不立刻换周：换周会驱动 Pager 换页 / 整页换入并重写 Haze 采样源结构，
-        // 这一大帧会把 120ms 的退场动画整段吞掉。统一先把目标周记下来，退场播完再换周
-        // （与 PopupActionGate「退场后再执行重写动作」同一原则），相邻周与非相邻周手感一致。
+        // 点选周后不立刻换周：换周会驱动 Pager 换页 / 整页换入，这一大帧会把 120ms 的
+        // 退场动画整段吞掉。统一先把目标周记下来，退场播完再换周，相邻周与非相邻周手感一致。
         var pendingJumpWeek by remember { mutableStateOf<Int?>(null) }
         val latestOnWeekSelected by rememberUpdatedState(onWeekSelected)
         // 换周时胶囊宽度的目标：按与 Text 相同的 style / maxLines 实测新文字宽度（px）。

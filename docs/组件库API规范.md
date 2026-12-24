@@ -113,7 +113,7 @@ fun ExampleCard(
 - 规则：每个 `public` 组件至少在一页中出现一次，浅色 / 深色各渲染一遍；预览可用
   `remember`、假数据、裸色值（不在守卫扫描面内）；
 - 行为型 API 无视觉，不配预览：`BackHandlerHidesKeyboard`、`Modifier.menuOutsideTapDismiss`、
-  `rememberImeVisible`、`rememberPopupActionGate`；
+  `rememberImeVisible`；
 - `PopupMenuPopup` 是 `Popup` 窗口，静态预览不渲染窗口内容，视觉由库内 `PopupMenuContent` 代表；
 - 以上规则由 `ShowcaseCoverageTest` 守住：`component/` 下每个 public `@Composable` 都必须
   出现在 `src/debug` 的代码里（注释先剥掉，KDoc 里提一句不算），白名单只放上面登记的行为型

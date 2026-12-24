@@ -58,7 +58,6 @@ import com.fangyi.freshui.component.PopupMenuItem
 import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.component.SettingsCard
-import com.fangyi.freshui.component.rememberPopupActionGate
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SettingsInfoHeaderCard
 import com.fangyi.freshui.component.SheetBottomSlack
@@ -257,10 +256,8 @@ fun PersonalizationScreen(
     var namingVisible by rememberSaveable { mutableStateOf(false) }
     var namingDraft by remember { mutableStateOf("") }
     // 已保存色球的长按菜单（重命名 / 删除）：锚点取被长按球的窗口坐标，退场播完才清。
-    // 菜单的模糊采样源 = 色球卡内容（独立于页面源：菜单盖在弹卡上，被采样的是弹卡自身）；
-    // 删除会重写该源，落库经 gate 延后到菜单退场播完（Haze 活采样期间源结构不可重写）
+    // 菜单的模糊采样源 = 色球卡内容（独立于页面源：菜单盖在弹卡上，被采样的是弹卡自身）
     val swatchMenuHazeState = rememberHazeState()
-    val savedColorMenuGate = rememberPopupActionGate()
     var savedColorMenuIndex by remember { mutableStateOf<Int?>(null) }
     var savedColorMenuAnchor by remember { mutableStateOf(Rect.Zero) }
     var savedColorMenuExpanded by remember { mutableStateOf(false) }
@@ -648,24 +645,17 @@ fun PersonalizationScreen(
                 savedColorMenuExpanded = false
             },
             onDelete = {
-                // 删除 = 同帧重写被采样的色球卡内容：落库经 gate 延后到菜单退场播完
+                // 删除在点选帧直接落库并改写色球卡内容
                 val index = savedColorMenuIndex
-                if (index != null) {
-                    savedColorMenuGate.defer {
-                        if (index in savedAccentColors.indices) {
-                            val updated = savedAccentColors.toMutableList()
-                                .apply { removeAt(index) }
-                            SavedAccentColorsPreferences.save(context, updated)
-                            savedAccentColors = updated
-                        }
-                    }
+                if (index != null && index in savedAccentColors.indices) {
+                    val updated = savedAccentColors.toMutableList()
+                        .apply { removeAt(index) }
+                    SavedAccentColorsPreferences.save(context, updated)
+                    savedAccentColors = updated
                 }
                 savedColorMenuExpanded = false
             },
-            onExitFinished = {
-                savedColorMenuGate.flush()
-                savedColorMenuIndex = null
-            },
+            onExitFinished = { savedColorMenuIndex = null },
         )
     }
 }

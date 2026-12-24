@@ -68,7 +68,6 @@ import com.fangyi.freshui.component.SheetTextArea
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.component.SwipeAction
 import com.fangyi.freshui.component.SwipeCoordinator
-import com.fangyi.freshui.component.rememberPopupActionGate
 import com.fangyi.classpp.ui.components.customRuleText
 import com.fangyi.classpp.ui.components.endConditionText
 import com.fangyi.classpp.ui.components.flagColor
@@ -513,11 +512,9 @@ internal fun TodoDetailSheet(
             }
         }
     }
-    // 附件长按菜单：锚定为被长按的行，删除是破坏性动作。删除会重写本浮层内容列
-    //（被采样源），与标题「更多」菜单同规——经 PopupActionGate 延后到退场播完再执行，
-    // 弹层退场期间保持活采样毛玻璃
+    // 附件长按菜单：锚定为被长按的行，删除是破坏性动作。点选帧立即执行删除，
+    // 锚点保留到退场播完再清；弹层退场期间保持活采样毛玻璃
     attachmentMenuTarget?.let { target ->
-        val rewriteGate = rememberPopupActionGate()
         PopupMenuPopup(
             expanded = attachmentMenuVisible,
             onDismiss = { attachmentMenuVisible = false },
@@ -530,7 +527,7 @@ internal fun TodoDetailSheet(
                             destructive = true,
                             onClick = {
                                 attachmentMenuVisible = false
-                                rewriteGate.defer { onAttachmentDelete(target.attachment.id) }
+                                onAttachmentDelete(target.attachment.id)
                             },
                         ),
                     ),
@@ -539,10 +536,7 @@ internal fun TodoDetailSheet(
             placement = MenuPlacement(gravity = MenuGravity.BottomStart, gap = 8.dp),
             anchor = target.anchor,
             hazeState = sheetHazeState,
-            onExitFinished = {
-                rewriteGate.flush()
-                attachmentMenuTarget = null
-            },
+            onExitFinished = { attachmentMenuTarget = null },
         )
     }
     // 新增步骤弹卡（[BottomTextFieldCard]）：组合在浮层之后（画到浮层之上），返回键/遮罩/
@@ -627,18 +621,14 @@ private fun TitleMoreMenu(
     onCountdownToggle: (Boolean) -> Unit,
     onArchive: () -> Unit,
 ) {
-    // 置顶/日历/倒计时/归档四项动作都随落库重写本浮层采样源（置顶让列表卡片移入/移出
+    // 置顶/日历/倒计时/归档四项动作随落库改写本浮层内容（置顶让列表卡片移入/移出
     //「已置顶」组并改写菜单文案、日历事件落待办、倒计时标签显隐、归档让详情与列表条目
-    // 消失），菜单退场活采样期间不可撞：延后到退场播完（PopupActionGate，机制见
-    // PopupMenuPopup KDoc）。「添加到闹钟」只拉起外部时钟应用、不改写采样源，收起菜单后
-    // 直接执行
-    val rewriteGate = rememberPopupActionGate()
+    // 消失），均在点选帧直接回调；菜单卡背景模糊与本浮层顶栏磨砂同源
     PopupMenuPopup(
         expanded = expanded,
         onDismiss = onDismiss,
         // 菜单卡的背景模糊与本浮层的顶栏磨砂同源（见 sheetHazeState 声明处）
         hazeState = hazeState,
-        onExitFinished = { rewriteGate.flush() },
         sections = listOf(
             PopupMenuSection(
                 items = listOf(
@@ -649,12 +639,11 @@ private fun TitleMoreMenu(
                         enabled = calendarEnabled,
                         onClick = {
                             onDismiss()
-                            rewriteGate.defer(onAddToCalendar)
+                            onAddToCalendar()
                         },
                     ),
                     // 添加到闹钟：按截止时刻（优先）或待办开始时刻写入系统时钟的一次性
-                    // 闹钟；无时刻或已完成时置灰。拉起外部时钟应用不改写本浮层采样源，
-                    // 收起菜单后直接执行，不走 rewriteGate
+                    // 闹钟；无时刻或已完成时置灰
                     PopupMenuItem(
                         label = stringResource(R.string.todo_menu_add_to_alarm),
                         icon = FreshIcons.ClockAlarm,
@@ -680,7 +669,7 @@ private fun TitleMoreMenu(
                         onClick = {
                             onDismiss()
                             // 交宿主落库（列表卡移入/移出「已置顶」组）；本层文案随回流切换
-                            rewriteGate.defer { onPinToggle(!pinned) }
+                            onPinToggle(!pinned)
                         },
                     ),
                     PopupMenuItem(
@@ -698,7 +687,7 @@ private fun TitleMoreMenu(
                         onClick = {
                             onDismiss()
                             // 交宿主落库（列表卡随即显示/收起剩余天数）；本层文案随回流切换
-                            rewriteGate.defer { onCountdownToggle(!countdownOn) }
+                            onCountdownToggle(!countdownOn)
                         },
                     ),
                     // 归档：把待办移入「已归档」特殊分组页（纯标记隐藏，详情随宿主反查落空
@@ -711,7 +700,7 @@ private fun TitleMoreMenu(
                         destructive = true,
                         onClick = {
                             onDismiss()
-                            rewriteGate.defer(onArchive)
+                            onArchive()
                         },
                     ),
                 ),

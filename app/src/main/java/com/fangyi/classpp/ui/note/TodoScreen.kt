@@ -115,7 +115,6 @@ import com.fangyi.classpp.ui.components.labelText
 import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.icon.FreshIcons
-import com.fangyi.freshui.component.rememberPopupActionGate
 import com.fangyi.freshui.motion.CrossPages
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.OffsetOverscrollEffect
@@ -323,8 +322,6 @@ fun TodoScreen(
     // 分组），菜单开着持续活采样——包 forRewrite 源侧退让两帧，重写帧内采样源卸载、
     // 顶栏磨砂与菜单的活采样效果节点零源可引（机制见 PopupMenuPopup KDoc）
     val categoryRetreat = rememberHazeRetreat()
-    // 排序 / 视图菜单「点选即收 + 同帧重写列表」：重写延后到退场播完（PopupActionGate）
-    val menuRewriteGate = rememberPopupActionGate()
     // 顶栏胶囊的玻璃：与整条顶栏的磨砂同一采样源（下面的 hazeSource 内容节点）——
     // 列表从顶栏下滚过，玻璃才有东西可折射；顶栏胶囊在采样节点之外，玻璃不会照见自己。
     // 材质开关（含 API 31+）在下发胶囊状态时门控（关闭传 null，内容色才能回退）
@@ -1505,15 +1502,11 @@ fun TodoScreen(
                                     PopupMenuItem(
                                         label = stringResource(R.string.sort_created),
                                         checked = activeSortRule.sort == TodoSort.Created,
-                                        // 点选即收 + 重写延后：排序改动同帧结构重排被采样源
-                                        // （待办列表），延后到退场播完（menuRewriteGate）
                                         onClick = {
                                             sortMenuExpanded = false
-                                            menuRewriteGate.defer {
-                                                applyActiveSortRule(
-                                                    activeSortRule.copy(sort = TodoSort.Created),
-                                                )
-                                            }
+                                            applyActiveSortRule(
+                                                activeSortRule.copy(sort = TodoSort.Created),
+                                            )
                                         },
                                     ),
                                     PopupMenuItem(
@@ -1521,11 +1514,9 @@ fun TodoScreen(
                                         checked = activeSortRule.sort == TodoSort.Deadline,
                                         onClick = {
                                             sortMenuExpanded = false
-                                            menuRewriteGate.defer {
-                                                applyActiveSortRule(
-                                                    activeSortRule.copy(sort = TodoSort.Deadline),
-                                                )
-                                            }
+                                            applyActiveSortRule(
+                                                activeSortRule.copy(sort = TodoSort.Deadline),
+                                            )
                                         },
                                     ),
                                     PopupMenuItem(
@@ -1533,11 +1524,9 @@ fun TodoScreen(
                                         checked = activeSortRule.sort == TodoSort.Urgency,
                                         onClick = {
                                             sortMenuExpanded = false
-                                            menuRewriteGate.defer {
-                                                applyActiveSortRule(
-                                                    activeSortRule.copy(sort = TodoSort.Urgency),
-                                                )
-                                            }
+                                            applyActiveSortRule(
+                                                activeSortRule.copy(sort = TodoSort.Urgency),
+                                            )
                                         },
                                     ),
                                     PopupMenuItem(
@@ -1545,11 +1534,9 @@ fun TodoScreen(
                                         checked = activeSortRule.sort == TodoSort.Name,
                                         onClick = {
                                             sortMenuExpanded = false
-                                            menuRewriteGate.defer {
-                                                applyActiveSortRule(
-                                                    activeSortRule.copy(sort = TodoSort.Name),
-                                                )
-                                            }
+                                            applyActiveSortRule(
+                                                activeSortRule.copy(sort = TodoSort.Name),
+                                            )
                                         },
                                     ),
                                 ),
@@ -1562,11 +1549,9 @@ fun TodoScreen(
                                         checked = !activeSortRule.descending,
                                         onClick = {
                                             sortMenuExpanded = false
-                                            menuRewriteGate.defer {
-                                                applyActiveSortRule(
-                                                    activeSortRule.copy(descending = false),
-                                                )
-                                            }
+                                            applyActiveSortRule(
+                                                activeSortRule.copy(descending = false),
+                                            )
                                         },
                                     ),
                                     PopupMenuItem(
@@ -1574,11 +1559,9 @@ fun TodoScreen(
                                         checked = activeSortRule.descending,
                                         onClick = {
                                             sortMenuExpanded = false
-                                            menuRewriteGate.defer {
-                                                applyActiveSortRule(
-                                                    activeSortRule.copy(descending = true),
-                                                )
-                                            }
+                                            applyActiveSortRule(
+                                                activeSortRule.copy(descending = true),
+                                            )
                                         },
                                     ),
                                 ),
@@ -1598,11 +1581,9 @@ fun TodoScreen(
                                     PopupMenuItem(
                                         label = stringResource(R.string.todo_view_list),
                                         checked = !inboxView,
-                                        // 点选即收 + 重写延后：列表/收集箱切换同帧结构重写
-                                        // 被采样源（视图菜单 KDoc 同 sortMenuSections）
                                         onClick = {
                                             viewMenuExpanded = false
-                                            menuRewriteGate.defer { inboxView = false }
+                                            inboxView = false
                                         },
                                     ),
                                     PopupMenuItem(
@@ -1610,7 +1591,7 @@ fun TodoScreen(
                                         checked = inboxView,
                                         onClick = {
                                             viewMenuExpanded = false
-                                            menuRewriteGate.defer { inboxView = true }
+                                            inboxView = true
                                         },
                                     ),
                                 ),
@@ -1629,8 +1610,6 @@ fun TodoScreen(
                             null
                         },
                         tabTransition = tabTransition,
-                        // 菜单退场播完冲刷延后的排序/视图重写（分类开关走 forRewrite 不经此门）
-                        onMenuExitFinished = { menuRewriteGate.flush() },
                     )
                 } else {
                     TodoEditBar(

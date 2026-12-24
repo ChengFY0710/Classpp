@@ -3,7 +3,7 @@
 > **模块**：`:freshui`（目录 `freshui/`，namespace `com.fangyi.freshui`，Android Library）
 > **消费方**：`:app` 是唯一业务宿主；`:consumer-check` 是公开 API 的传递性编译探针
 > **展示画廊**：子模块 `:freshui:web`（目录 `web/`，Compose Multiplatform / Wasm，独立构建、不进 Android AAR），见 [web/README.md](web/README.md)
-> **基线**：2026-12-16 —— `component/` 下 53 个源文件、53 个 public `@Composable` 声明（含 `Modifier` 扩展）、114 个图标、45 组中英文文案、32 个测试类 / 233 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
+> **基线**：2026-12-16 —— `component/` 下 53 个源文件、52 个 public `@Composable` 声明（含 `Modifier` 扩展）、114 个图标、45 组中英文文案、32 个测试类 / 233 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
 > **规范**：[组件库 API 规范](../docs/组件库API规范.md)是公开 API 的唯一约束；颜色 / 字体 / 间距分别见 [颜色使用规范](../docs/颜色使用规范.md)、[字体使用规范](../docs/字体使用规范.md)、[间距使用规范](../docs/间距使用规范.md)
 
 ---
@@ -115,7 +115,7 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 | 表单与行卡 | `SheetTextField` / `SheetTextFieldGroup`、`SheetTextArea`、`PinnedSheetSearchField`、`WebAddressBar`、`SettingsCard`(+`SettingsCardwithIcon` / `SettingsInfoHeaderCard` / `SettingsRowText`)、`SelectCard`、`RowChoiceCard`、`TagChoosingCard`、`GroupCard`、`ChecklistCard` |
 | 浮层与弹卡 | `OverlaySheet`（拖拽关闭 / 半屏 / 钉底槽 / lazy 内容）、`BottomSelectSheet` 及 `BottomSelectCard` / `BottomNumberSelectCard` / `BottomTimeSelectCard` / `BottomDateSelectCard` / `BottomColorSelectCard` / `BottomTextFieldCard`、`FadeOverlayDialog`、`ConfirmDialogCard`、`PopupMenuCard` / `PopupMenuPopup` |
 | 容器与展示 | `CardSection` / `CardSectionTitle`、`SheetCard`、`SheetInfoCard` / `SheetInfoBanner` / `SheetInfoPillRow`、`NoteCard`、`NoteCardSectionHeader`、`ActionRowCard`、`AiChatInputBar`、`BottomNavBar`(+`NavTabItem`) |
-| 行为型扩展 | `Modifier.menuOutsideTapDismiss`、`BackHandlerHidesKeyboard`、`groupInAlphabetOrder`、`rememberImeVisible`、`rememberPopupActionGate` |
+| 行为型扩展 | `Modifier.menuOutsideTapDismiss`、`BackHandlerHidesKeyboard`、`groupInAlphabetOrder`、`rememberImeVisible` |
 
 组件统一遵循 API 十条：**`modifier` 是第一个可选参数、状态由宿主持有、不收 `@DrawableRes`、不收业务模型、字号走 token、public 带 KDoc、有预览、命名 `Fresh` 前缀只留给门面与图标集、共用文案参数化、动效走 motion token**。例外的登记见 [组件库 API 规范 §2](../docs/组件库API规范.md)。
 

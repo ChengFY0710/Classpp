@@ -153,7 +153,7 @@ data class PopupMenuSection(
  * @Preview）退化为不透明白卡（投影 36dp）。指尖光斑、液态形变回弹三材质共用（边光仅
  * Glass / Frosted）。
  * 宿主 [com.fangyi.freshui.component.PopupMenuPopup]
- * 退场全程保持活采样（防护约定见其 KDoc 与 PopupActionGate），玻璃 / 磨砂不中途卸载。
+ * 退场全程保持活采样（约定见 [PopupMenuPopup] KDoc），玻璃 / 磨砂不中途卸载。
  *
  * 指尖（液态）参数 [liquid]：传同一个 [LiquidGlassState] 即可——卡片玻璃层的边光指向、
  * 指尖光斑、松手扩散由它驱动，手势（按下 / 拖动 / 抬起）挂在内容区、

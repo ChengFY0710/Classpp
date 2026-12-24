@@ -591,12 +591,8 @@ fun Chevron() {
  * 行点击靠 [MenuReopenGuardMillis] 忽略收起后那一下，表现为「再点行收起（退场动画
  * 完整播完）、再点一次打开」，而不是收起动画播到一半又反向进场。
  *
- * 点选即收 + [SettingsCardItem.Select.onPick] 常随选值重写宿主内容列（被采样源：
- * 服务商预设回填 / 调课参数行增删 / 重复规则行显隐等）：重写统一延后到退场播完
- * （[PopupActionGate]，机制见 [PopupMenuPopup] KDoc）——防护内建于本组件，
- * 各宿主（AiProfileSheet / AdjustCourseSheet / RepeatSettingsSheet / NotificationScreen
- * 等）零接线；宿主自有的源侧退让（如 AiProfileSheet 的 hazeSuspended）照常生效，
- * 只是随动作延后到退场播完才进入窗口。
+ * 点选即收：菜单项 [PopupMenuItem.onClick] 先收起菜单再执行 `onPick`，由宿主按选值
+ * 回写自身状态（服务商预设回填 / 调课参数行增删 / 重复规则行显隐等）。
  */
 @Composable
 private fun SelectMenu(
@@ -608,7 +604,6 @@ private fun SelectMenu(
 ) {
     val density = LocalDensity.current
     val topAlignLiftPx = with(density) { MenuTopAlignLift.roundToPx() }
-    val rewriteGate = rememberPopupActionGate()
     Box {
         Icon(
             imageVector = FreshIcons.ChevronUpDown,
@@ -619,7 +614,6 @@ private fun SelectMenu(
         PopupMenuPopup(
             expanded = expanded,
             onDismiss = onDismiss,
-            onExitFinished = { rewriteGate.flush() },
             sections = listOf(
                 PopupMenuSection(
                     items = item.items.map { (id, label) ->
@@ -628,7 +622,7 @@ private fun SelectMenu(
                             checked = id == item.selectedId,
                             onClick = {
                                 onDismiss()
-                                if (id != item.selectedId) rewriteGate.defer { onPick(id) }
+                                if (id != item.selectedId) onPick(id)
                             },
                         )
                     },

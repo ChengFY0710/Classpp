@@ -84,7 +84,6 @@ import com.fangyi.freshui.component.PopupMenuItem
 import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.component.imeFieldTracking
-import com.fangyi.freshui.component.rememberPopupActionGate
 
 /** 标签选择卡里的一项：名字 + 颜色。
  *  用户自定义标签的颜色来自颜色选择器（未挑色时跟随主题 Primary）；课程标签的颜色
@@ -169,9 +168,6 @@ fun TagChoosingCard(
     // 记待删标签与长按时刻的窗口坐标，收起/删除只翻 deleteVisible，锚点保留到退场播完清
     var deleteTarget by remember { mutableStateOf<DeleteTarget?>(null) }
     var deleteVisible by remember { mutableStateOf(false) }
-    // 删标签 = 同帧重写标签列表（被采样源），菜单退场活采样期间不可撞：
-    // 落库延后到退场播完（PopupActionGate，机制见 PopupMenuPopup KDoc）
-    val deleteGate = rememberPopupActionGate()
     // B5：标签横滑行滚动时收起删除菜单（非 focusable 弹层的锚点是长按快照，
     // 滚动后菜单会与标签脱节）。只在用户手势滚动时触发，程序化滚动不误收。
     val dismissDeleteMenuOnScroll = remember {
@@ -446,7 +442,7 @@ fun TagChoosingCard(
         }
 
         // 长按删除菜单挂在 Box 内（不随胶囊挂载）：宿主级挂载，锚点生命周期与胶囊无关
-        // （同 DayImageSheet）；删标签的重写延后到退场播完，退场期间列表保持原样
+        // （同 DayImageSheet）；锚点保留到退场播完再清
         deleteTarget?.let { target ->
             TagDeleteMenu(
                 anchor = target.anchor,
@@ -455,13 +451,10 @@ fun TagChoosingCard(
                 onDismiss = { deleteVisible = false },
                 onDelete = {
                     deleteVisible = false
-                    deleteGate.defer { onDeleteTag(target.name) }
+                    onDeleteTag(target.name)
                 },
                 hazeState = hazeState,
-                onExitFinished = {
-                    deleteTarget = null
-                    deleteGate.flush()
-                },
+                onExitFinished = { deleteTarget = null },
             )
         }
     }

@@ -61,7 +61,6 @@ import com.fangyi.freshui.component.SheetTextField
 import com.fangyi.freshui.component.SheetTextFieldGroup
 import com.fangyi.freshui.component.SheetTextFieldItem
 import com.fangyi.freshui.component.SheetTopAction
-import com.fangyi.freshui.component.rememberPopupActionGate
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.freshColors
@@ -285,9 +284,7 @@ fun AddCoursePanel(
     var namingVisible by remember { mutableStateOf(false) }
     var namingIntent by remember { mutableStateOf<CourseColorNamingIntent?>(null) }
     var namingDraft by remember { mutableStateOf("") }
-    // 已保存自定义色球的长按菜单（重命名 / 删除）：锚点取被长按球的窗口坐标，退场播完才清。
-    // 删除会重写被采样的本浮层色板结构，落库经 gate 延后到菜单退场播完
-    val savedColorMenuGate = rememberPopupActionGate()
+    // 已保存自定义色球的长按菜单（重命名 / 删除）：锚点取被长按球的窗口坐标，退场播完才清
     var savedColorMenuIndex by remember { mutableStateOf<Int?>(null) }
     var savedColorMenuAnchor by remember { mutableStateOf(Rect.Zero) }
     var savedColorMenuExpanded by remember { mutableStateOf(false) }
@@ -754,7 +751,7 @@ fun AddCoursePanel(
             },
         )
     }
-    // 已保存色球的长按菜单：锚点保留到退场播完；删除经 gate 延后到菜单退场播完（Haze 活采样期间源结构不可重写）
+    // 已保存色球的长按菜单：锚点保留到退场播完
     if (savedColorMenuIndex != null) {
         SavedCourseColorMenuPopup(
             anchor = savedColorMenuAnchor,
@@ -774,22 +771,15 @@ fun AddCoursePanel(
             },
             onDelete = {
                 val index = savedColorMenuIndex
-                if (index != null) {
-                    savedColorMenuGate.defer {
-                        if (index in savedCourseColors.indices) {
-                            val updated = savedCourseColors.toMutableList()
-                                .apply { removeAt(index) }
-                            SavedCourseColorsPreferences.save(context, updated)
-                            savedCourseColors = updated
-                        }
-                    }
+                if (index != null && index in savedCourseColors.indices) {
+                    val updated = savedCourseColors.toMutableList()
+                        .apply { removeAt(index) }
+                    SavedCourseColorsPreferences.save(context, updated)
+                    savedCourseColors = updated
                 }
                 savedColorMenuExpanded = false
             },
-            onExitFinished = {
-                savedColorMenuGate.flush()
-                savedColorMenuIndex = null
-            },
+            onExitFinished = { savedColorMenuIndex = null },
         )
     }
 }

@@ -95,7 +95,6 @@ import com.fangyi.freshui.component.EmptyStateActionButton
 import com.fangyi.freshui.component.LoadingOverlay
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.rememberHazeRetreat
-import com.fangyi.freshui.component.rememberPopupActionGate
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.TabTransitionState
@@ -750,9 +749,6 @@ fun ScheduleScreen(
             var pasteAnchor by remember { mutableStateOf<SlotMenuAnchor?>(null) }
             // 可见性同 menuVisible：收起只翻它，锚点保留到退场播完
             var pasteVisible by remember { mutableStateOf(false) }
-            // 粘贴 = 同帧往课表网格（被采样源）加课的结构重写，菜单退场活采样期间不可撞：
-            // 动作延后到退场播完（PopupActionGate，机制见 PopupMenuPopup KDoc）
-            val pasteGate = rememberPopupActionGate()
             // 切换/导入浮层开关与全屏网页转场已上提到页面顶层（统一切换路径与页面末尾的
             // 导入宿主共用），此处照旧读写
             // 视差期间顶栏冻结要读最近一层覆盖层状态：AI/教务网页任一在场时用其转场，
@@ -2134,29 +2130,24 @@ fun ScheduleScreen(
                     expanded = pasteVisible,
                     onDismiss = { pasteVisible = false },
                     hazeState = hazeState,
-                    // 锚点保留到退场播完，同上方 menuAnchor；顺带冲刷延后的粘贴动作
-                    onExitFinished = {
-                        pasteAnchor = null
-                        pasteGate.flush()
-                    },
+                    // 锚点保留到退场播完，同上方 menuAnchor
+                    onExitFinished = { pasteAnchor = null },
                     onPaste = {
                         pasteVisible = false
-                        // 会话与剪贴板快照在点选帧读取（与原即时语义一致），落格延后
+                        // 会话与剪贴板快照在点选帧读取，随后直接落格
                         val session = editSession
                         val source = copiedEntry
-                        pasteGate.defer {
-                            if (session != null && source != null) {
-                                val entry = source.pastedAt(anchor.day, anchor.slotId)
-                                // 跨节粘贴会覆盖下方格子：整份预检兜住同格冲突 / 末节越界 /
-                                // 跨课表粘贴的周次越界；只拦与这门新课相关的错误，草稿里无关的旧错误不误伤
-                                val blocking = ScheduleValidator
-                                    .validateCourses(schedule.copy(courses = session.courses + entry))
-                                    .firstOrNull { it.involvesCourse(entry.id) }
-                                if (blocking != null) {
-                                    AppToasts.show(context, blocking.toPasteMessage(context, entry.span))
-                                } else {
-                                    session.add(entry)
-                                }
+                        if (session != null && source != null) {
+                            val entry = source.pastedAt(anchor.day, anchor.slotId)
+                            // 跨节粘贴会覆盖下方格子：整份预检兜住同格冲突 / 末节越界 /
+                            // 跨课表粘贴的周次越界；只拦与这门新课相关的错误，草稿里无关的旧错误不误伤
+                            val blocking = ScheduleValidator
+                                .validateCourses(schedule.copy(courses = session.courses + entry))
+                                .firstOrNull { it.involvesCourse(entry.id) }
+                            if (blocking != null) {
+                                AppToasts.show(context, blocking.toPasteMessage(context, entry.span))
+                            } else {
+                                session.add(entry)
                             }
                         }
                     },

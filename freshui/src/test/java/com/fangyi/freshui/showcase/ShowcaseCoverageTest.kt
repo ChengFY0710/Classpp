@@ -35,7 +35,6 @@ class ShowcaseCoverageTest {
         "BackHandlerHidesKeyboard" to "只注册返回键拦截，无视觉",
         "rememberImeVisible" to "IME 可见态读取，无视觉",
         "Modifier.menuOutsideTapDismiss" to "菜单外点收起 modifier，无视觉",
-        "rememberPopupActionGate" to "弹层重写闸 remember，无视觉",
         "PopupMenuPopup" to "锚点 Popup 窗口，静态预览不渲染，视觉由 PopupMenuContent 代表",
     )
 

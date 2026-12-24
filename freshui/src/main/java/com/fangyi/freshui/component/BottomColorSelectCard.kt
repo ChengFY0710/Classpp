@@ -43,9 +43,8 @@ import com.fangyi.freshui.component.ColorSwatchCard
  *
  * [contentHazeState] 是叠在本卡之上的弹层（长按菜单等）的模糊采样源标记：色球内容
  * 挂上该状态后，菜单卡才能对色球卡自身做磨砂。必须与卡片自身的 [hazeState] 分开
- * （同一状态在采样源与效果层同时读写会形成反馈环）；删除色球等结构重写需由宿主经
- * `rememberPopupActionGate` 延后到菜单退场播完（Haze 活采样期间源结构不可重写）。
- * null = 不挂采样标记（本卡没有叠层弹窗时零开销）。
+ * （同一状态在采样源与效果层同时读写会形成反馈环）。null = 不挂采样标记
+ * （本卡没有叠层弹窗时零开销）。
  */
 @Composable
 fun BottomColorSelectCard(

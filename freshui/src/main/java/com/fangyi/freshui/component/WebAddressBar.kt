@@ -65,7 +65,6 @@ import com.fangyi.freshui.component.PopupMenuItem
 import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.component.imeFieldTracking
-import com.fangyi.freshui.component.rememberPopupActionGate
 
 /** 地址栏自然高度：上下 14dp 内距 + 24dp 图标（与 [SheetSearchField] 同规格） */
 val WebAddressBarHeight = 52.dp
@@ -131,9 +130,8 @@ internal fun resolveWebAddressBarAction(
  * 边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边保持普通描边的
  * 手感——边光加色画在内容之后、会罩在描边上，不淡掉就读成「玻璃描边」。
  *
- * 菜单与 Haze：菜单打开时把 [hazeState] 透传给 PopupMenuCard 做毛玻璃。切换 UA 会触发
- * 网页重载（采样源结构重写），因此菜单项的 [onDesktopModeChange] 经
- * [rememberPopupActionGate] 延后到弹层退场播完再执行，避免活采样期间同帧重写。
+ * 菜单与 Haze：菜单打开时把 [hazeState] 透传给 PopupMenuCard 做毛玻璃；切换 UA 的
+ * [onDesktopModeChange] 在菜单项点选帧直接回调。
  *
  * 只读 / 状态形态：[statusText] 非空或 [readOnly] 为 true 时锁定编辑（网页冻结、读取 /
  * 识别期间）——不挂整条点击热区、不显示聚焦描边，输入区改为同字阶的只读 Text
@@ -182,7 +180,6 @@ fun WebAddressBar(
     val actionInteraction = remember { MutableInteractionSource() }
     var inputFocused by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
-    val menuActionGate = rememberPopupActionGate()
 
     // 已聚焦时再点文本区：Compose 不会重新拉起键盘，键盘一旦被收起就唤不回（上机踩过）；
     // 文本区以外的行内区域由下面的整行热区兜住
@@ -441,8 +438,6 @@ fun WebAddressBar(
         PopupMenuPopup(
             expanded = menuExpanded,
             onDismiss = { menuExpanded = false },
-            // 退场播完再执行切 UA（会触发网页重载，属 Haze 采样源的结构重写）
-            onExitFinished = { menuActionGate.flush() },
             sections = listOf(
                 PopupMenuSection(
                     items = listOf(
@@ -452,7 +447,7 @@ fun WebAddressBar(
                             onClick = {
                                 menuExpanded = false
                                 if (!desktopMode) {
-                                    menuActionGate.defer { onDesktopModeChange(true) }
+                                    onDesktopModeChange(true)
                                 }
                             },
                         ),
@@ -462,7 +457,7 @@ fun WebAddressBar(
                             onClick = {
                                 menuExpanded = false
                                 if (desktopMode) {
-                                    menuActionGate.defer { onDesktopModeChange(false) }
+                                    onDesktopModeChange(false)
                                 }
                             },
                         ),

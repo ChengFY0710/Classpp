@@ -299,12 +299,8 @@ internal class MenuScrollSignal {
         get() = versionState
 
     /**
-     * 是否有菜单弹层在场（含退场）。宿主据此**暂缓浮层尾部余量的回落**（回落尾段内容从
-     * 「可滚」翻成「不可滚」）：`rubberBandVerticalScroll` 早先会随之切换修饰符分支，
-     * 菜单毛玻璃效果节点正活采样内容列时同帧改写采样源结构，即构建自引用 RenderNode 的
-     * 崩溃配方（Haze 2，RenderThread 在 prepareTreeImpl 递归到栈溢出，见 [PopupMenuPopup]
-     * 的崩溃史）；修饰符链现已恒定（见 Overscroll.kt），暂缓回落保留为菜单打开期间
-     * 内容不滚回、锚点不漂移的保障。
+     * 是否有菜单弹层在场（含退场）。宿主据此**暂缓浮层尾部余量的回落**：修饰符链现已
+     * 恒定（见 Overscroll.kt），暂缓回落保留为菜单打开期间内容不滚回、锚点不漂移的保障。
      */
     val menuShown: Boolean
         get() = menuOwners.isNotEmpty()
@@ -375,7 +371,7 @@ internal fun Modifier.menuScrollDismiss(signal: MenuScrollSignal): Modifier {
  * 尺寸（B2）：内容上限 [MenuMaxWidth] 宽、窗口高 × [MenuMaxHeightFraction]，超出转内部滚动。
  *
  * 退场锁（A2）：收起后（[expanded] = false、退场动画还在播）行立即置为不可点，
- * 同时内容列停止滚动——双击 / 误触不会把同一个动作交给 [PopupActionGate] 执行两次。
+ * 同时内容列停止滚动——双击 / 误触不会把同一个动作执行两次。
  *
  * 动画（分层，见 [PopupMenuCard] 与 [rememberPopupMotion]）：进场 scale 走果冻一体
  * 曲线——生长冲过 1 顺势回缩定住（enterStartScale → 1.05 → 1）+ 整卡开头淡入
@@ -425,19 +421,11 @@ internal fun Modifier.menuScrollDismiss(signal: MenuScrollSignal): Modifier {
  * [dismissOnScroll] 默认 true：宿主经 [LocalMenuScrollSignal] / [menuScrollDismiss] 接线后，
  * 打开期间一旦宿主动手滚动就收起（见 [MenuScrollSignal]）。无信号时无副作用。
  *
- * 退场活采样与崩溃防护（3e4d4dc 曾以「退场首帧卸掉毛玻璃」防护，退场退化白卡，已回退；
+ * 退场活采样（3e4d4dc 曾以「退场首帧卸掉毛玻璃」防护，退场退化白卡，已回退；
  * 尝试过的「退场冻结采样」（输入换空源态靠 KeepLastFrame 保留帧）真机证伪——保留帧只
- * 覆盖同一 state 内源短暂不可用，换输入态不触发）：崩溃 = 效果节点对源子树**活采样引用**
- * × 源子树**结构重写**同帧。不变量为「弹层在场（含退场）期间，被采样源不发生结构重写」，
- * 由宿主侧两类接线承担：
- * - 收起类重写动作（排序 / 调课 / 删除等，点选即收菜单）：经 [PopupActionGate] 延后到
- *   退场播完执行（[rememberPopupMotion] 的 onExitFinished）——重写帧弹层已卸载，零效果
- *   节点可撞（3e4d4dc 崩溃史的原始强不变量）；
- * - 开关类重写动作（菜单点选不收起，如待办分组显隐）：包 [com.fangyi.freshui.effect.HazeRetreatState.forRewrite]
- *   源侧退让——重写帧内 hazeSource 卸载两帧，活采样效果节点零源可引（防护方向同
- *   8038c0a 的设备验证），效果节点以保留帧或短暂白闪度过该窗口；
- * - 浮层内部非菜单触发的重写沿用既有 HazeRetreat 接线，不在本组件职责内。
- * 周数弹窗（WeekPicker）与分类菜单的长期在线表现佐证：纯收起 / 开关类不卸载亦未崩。
+ * 覆盖同一 state 内源短暂不可用，换输入态不触发）：退场全程保持活采样毛玻璃，
+ * 玻璃 / 磨砂不中途卸载；菜单项的点击动作在点选帧直接执行，不再延后到退场播完
+ * （采样源重写安全由 Haze 断链采样兜底，调用点无需再按退场规避）。
  */
 @Composable
 fun PopupMenuPopup(
@@ -583,10 +571,8 @@ fun PopupMenuPopup(
             onDismiss()
         }
     }
-    // 在场上报（含退场，直到弹层卸载）：宿主据此暂缓会改写采样源结构的动画
-    // （浮层尾部余量回落 → 可滚性翻转 → 橡皮筋修饰符换分支）。菜单毛玻璃活采样宿主
-    // 内容列期间，这类同帧结构改写会构建自引用 RenderNode（崩溃史见 MenuScrollSignal
-    // 与 PopupActionGate 的 KDoc）。
+    // 在场上报（含退场，直到弹层卸载）：宿主据此暂缓浮层尾部余量的回落，
+    // 保证菜单打开期间内容不滚回、锚点不漂移（见 MenuScrollSignal）。
     if (scrollSignal != null) {
         val presenceOwner = remember { Any() }
         DisposableEffect(scrollSignal, motion.shown) {
@@ -658,8 +644,7 @@ fun PopupMenuPopup(
                 }
                 PopupMenuCard(
                     sections = sections,
-                    // 退场全程活采样毛玻璃（WeekPicker 同款）：纯收起与延后/退让过的重写动作
-                    // 不构成「活引用 × 源重写」同帧，防护约定见上方 KDoc 与 PopupActionGate
+                    // 退场全程活采样毛玻璃（WeekPicker 同款），不中途卸载
                     hazeState = hazeState,
                     // 投影随缩放渐入（果冻回弹段恒满强度）；玻璃 / 磨砂子层按合成缩放
                     // 反向缩放，生长/回弹/拖拽全程与真实背景 1:1 对位——联动进度均在 draw 阶段读值
@@ -737,34 +722,3 @@ internal fun MenuBackHandler(enabled: Boolean, onBack: () -> Unit) {
     }
 }
 
-/**
- * 重写类菜单动作的退场门：菜单项 onClick 立即收起弹层、把动作交给 [defer]；
- * 退场播完（[rememberPopupMotion] 的 onExitFinished）调 [flush] 执行。动作按到达顺序
- * 排队（退场约 120ms 内连点两行不丢动作）。
- *
- * 弹层带 Haze 毛玻璃时退场全程活采样宿主源子树（[PopupMenuPopup] KDoc），同帧结构
- * 重写采样源会构建自引用 RenderNode（3e4d4dc 崩溃史）：排序 / 调课 / 删除等会增删宿主
- * 内容的动作一律过此门；打开选择器、纯文本草稿更新等无结构重写的动作不必。
- * 前提 [PopupMenuPopup] 的 animateExit = true（默认）：无退场即无 onExitFinished，
- * 延后动作不会执行。
- */
-@Stable
-class PopupActionGate internal constructor() {
-    private val pending = ArrayDeque<() -> Unit>()
-
-    /** 菜单项 onClick 内调用：收起弹层由宿主负责，重写动作延后到退场播完 */
-    fun defer(action: () -> Unit) {
-        pending.add(action)
-    }
-
-    /** 退场播完回调内调用：按序执行并清空延后动作；可与锚点清理等其他回调同帧 */
-    fun flush() {
-        while (pending.isNotEmpty()) {
-            pending.removeFirst().invoke()
-        }
-    }
-}
-
-/** [PopupMenuPopup] 重写类动作的退场门，每份菜单一个（机制见 [PopupActionGate]） */
-@Composable
-fun rememberPopupActionGate(): PopupActionGate = remember { PopupActionGate() }
