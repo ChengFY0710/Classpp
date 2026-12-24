@@ -1424,8 +1424,10 @@ private fun Shape.edgeLightCornerRadii(
  * 玻璃的两层自绘高光：光斑在内容之下（否则文字/图标一起被加色洗白）、边光在内容之上。
  * 三个 lambda 每帧只求值一次，光斑与边光共用同一个指尖位置与同一段进度。
  *
- * [edgeLightEnabled] 为 false 时只画指尖光斑、不画边光（Plain 材质用；光斑仍取
- * [edgeLightColor] 的光色）。
+ * [edgeLightEnabled] 为 false 或光色透明时只画指尖光斑（Plain 材质用）；边光与光斑
+ * 都没有可绘制输入时（无有效边光，且 [lightOrigin] / [spotStrength] 缺一）直接返回原
+ * Modifier，不挂绘制层也不建路径——玻璃卡的材质子层就是这种情况（边光与光斑都由外层
+ * [HazeGlassOutline] 画），缩放补偿逐帧改尺寸时不会再空转重建几何。
  *
  * [shape] 视为在组件生命周期内不变（调用点都传常量形状），路径按尺寸缓存；
  * 尺寸变化（弹出生长 / 缩放补偿）时 [drawWithCache] 会自动重建。
@@ -1437,45 +1439,48 @@ private fun Modifier.glassHighlights(
     spotStrength: (() -> Float)?,
     spotSpread: (() -> Float)?,
     edgeLightEnabled: Boolean = true,
-): Modifier = drawWithCache {
+): Modifier {
     val drawEdgeLight = edgeLightEnabled && edgeLightColor.alpha > 0f
-    val geometry = glassOutlineGeometry(
-        shape = shape,
-        size = size,
-        layoutDirection = layoutDirection,
-        density = this,
-    )
-    val edgePaint = if (drawEdgeLight) {
-        glassEdgeLightPaint(edgeLightColor = edgeLightColor, cardSize = size, density = this)
-    } else {
-        null
-    }
-    val edgeShader = if (drawEdgeLight) obtainGlassEdgeLightShader() else null
-    if (edgePaint != null && edgeShader != null) {
-        edgePaint.shader = edgeShader
-    }
-    onDrawWithContent {
-        val light = lightOrigin?.invoke()
-        val strength = spotStrength?.invoke() ?: 0f
-        drawGlassSpotlight(
-            geometry = geometry,
-            center = light,
-            lightColor = edgeLightColor,
-            strength = strength,
-            spread = spotSpread?.invoke() ?: 0f,
-            cardSize = size,
+    if (!drawEdgeLight && (lightOrigin == null || spotStrength == null)) return this
+    return drawWithCache {
+        val geometry = glassOutlineGeometry(
+            shape = shape,
+            size = size,
+            layoutDirection = layoutDirection,
+            density = this,
         )
-        drawContent()
-        if (edgePaint != null) {
-            drawGlassEdgeLight(
+        val edgePaint = if (drawEdgeLight) {
+            glassEdgeLightPaint(edgeLightColor = edgeLightColor, cardSize = size, density = this)
+        } else {
+            null
+        }
+        val edgeShader = if (drawEdgeLight) obtainGlassEdgeLightShader() else null
+        if (edgePaint != null && edgeShader != null) {
+            edgePaint.shader = edgeShader
+        }
+        onDrawWithContent {
+            val light = lightOrigin?.invoke()
+            val strength = spotStrength?.invoke() ?: 0f
+            drawGlassSpotlight(
                 geometry = geometry,
-                paint = edgePaint,
-                shader = edgeShader,
+                center = light,
                 lightColor = edgeLightColor,
-                lightOrigin = light,
-                directedWeight = strength,
+                strength = strength,
+                spread = spotSpread?.invoke() ?: 0f,
                 cardSize = size,
             )
+            drawContent()
+            if (edgePaint != null) {
+                drawGlassEdgeLight(
+                    geometry = geometry,
+                    paint = edgePaint,
+                    shader = edgeShader,
+                    lightColor = edgeLightColor,
+                    lightOrigin = light,
+                    directedWeight = strength,
+                    cardSize = size,
+                )
+            }
         }
     }
 }
