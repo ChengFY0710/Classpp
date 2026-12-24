@@ -59,6 +59,7 @@ import dev.chrisbanes.haze.glass.CurvatureCornerStyle
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
+import dev.chrisbanes.haze.glass.prewarmGlassShaders
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -274,6 +275,18 @@ internal fun Shape.scaledForCornerScale(scale: Float): Shape = when (this) {
 @Composable
 public fun activeMaterialMode(state: HazeState?): MaterialMode =
     if (state == null) MaterialMode.Plain else currentMaterialMode()
+
+/**
+ * 后台预热玻璃材质的 Haze 运行时着色器：把 SkSL 的一次性编译从首帧绘制挪到调用线程。
+ *
+ * 玻璃（尤其零误差连续曲率形状）的运行时着色器编译较重，切换材质或首次打开带玻璃的
+ * 界面时若在主线程临时编译会明显卡顿；编译结果进程内复用、重复/并发调用安全。本函数
+ * 会阻塞调用线程，请在后台线程调用（如 `Dispatchers.Default`）；API < 33 等无运行时
+ * 着色器支持的平台直接返回。
+ */
+public fun prewarmHazeGlassShaders(): Unit {
+    prewarmGlassShaders()
+}
 
 /**
  * 默认玻璃模糊半径（4dp）：顶栏 / 导航胶囊、浮层按钮、搜索框 / 地址栏等按钮级玻璃取这一档。

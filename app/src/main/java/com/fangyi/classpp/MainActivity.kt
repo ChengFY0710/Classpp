@@ -74,6 +74,7 @@ import com.fangyi.freshui.component.LocalOverlayTopBarBlur
 import com.fangyi.freshui.motion.LocalLiquidSoftness
 import com.fangyi.freshui.component.MenuOutsideTapRegistry
 import com.fangyi.freshui.component.menuOutsideTapDismiss
+import com.fangyi.freshui.effect.prewarmHazeGlassShaders
 import com.fangyi.classpp.ui.day.DayInitialData
 import com.fangyi.classpp.ui.day.DayNavBarImageState
 import com.fangyi.classpp.ui.day.DayScreen
@@ -136,6 +137,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -174,6 +176,12 @@ private const val AiShareStateId = "ai_share_state_id"
 private const val AiShareStatePrompt = "ai_share_state_prompt"
 private const val AiShareStateImages = "ai_share_state_images"
 
+/**
+ * 玻璃运行时着色器后台预热是否已发起：编译结果进程内复用，冷启动（当前已是玻璃）
+ * 与进入设置页都会触发，靠它保证一次进程只起一条预热协程（旋转重建不重复）。
+ */
+private val glassShaderPrewarmStarted = AtomicBoolean(false)
+
 class MainActivity : ComponentActivity() {
 
     /**
@@ -190,6 +198,17 @@ class MainActivity : ComponentActivity() {
 
     /** 分享导入世代：连续分享时只认最后一次，前一次已导入的副本在完成后清掉 */
     private var aiShareGeneration = 0
+
+    /**
+     * 后台预热玻璃材质的 Haze 运行时着色器（幂等）：连续曲率形状的 SkSL 编译较重，
+     * 放到后台线程提前编译，避免切换玻璃材质或首次打开带玻璃的界面时在主线程编译卡顿。
+     */
+    private fun prewarmGlassShadersIfNeeded() {
+        if (!glassShaderPrewarmStarted.compareAndSet(false, true)) return
+        lifecycleScope.launch(Dispatchers.Default) {
+            prewarmHazeGlassShaders()
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -369,6 +388,11 @@ class MainActivity : ComponentActivity() {
         // 「默认首页」三选一：同为 SharedPreferences 真源，冷启动读一次（决定初始落页）
         val savedDefaultHome = DefaultHomePagePreferences.load(this)
         super.onCreate(savedInstanceState)
+        // 玻璃着色器预热：当前材质已是玻璃时与启动预载并行提前编译，避免首个玻璃
+        // 首帧在主线程临时编译 SkSL 造成卡顿
+        if (savedMaterialMode == MaterialMode.Glass) {
+            prewarmGlassShadersIfNeeded()
+        }
         // 课表背景秒出：启动线程与下方 setContent 之后的页面初始化并行，预解
         // 「纹理档（磁盘缓存小图）」或「原图档（屏幕像素 cover）」，首帧组合只取结果——
         // 不再有「空白 → 突现」。旋转等重建会重新预载（同图源同尺寸复用上次结论，
@@ -807,6 +831,7 @@ class MainActivity : ComponentActivity() {
                         { mode: MaterialMode ->
                             materialModeState.value = mode
                             MaterialPreferences.save(this@MainActivity, mode)
+                            if (mode == MaterialMode.Glass) prewarmGlassShadersIfNeeded()
                         }
                     }
                     // 实时落盘：同 onSettingsCardCornerRadiusChange（apply 异步，不阻塞拖动）
@@ -865,6 +890,12 @@ class MainActivity : ComponentActivity() {
                         if (dayInitial == null) return@LaunchedEffect
                         withFrameNanos { }
                         pagerState.prewarm(listOf(AppTab.Agenda))
+                    }
+
+                    // 进入设置即后台预热玻璃着色器：材质切换入口在设置内（个性化 → 材质），
+                    // 提前编译可让用户点到「玻璃」时无需在主线程临时编译 SkSL
+                    LaunchedEffect(showSettings) {
+                        if (showSettings) prewarmGlassShadersIfNeeded()
                     }
 
                     // 设置页覆盖层预热帧：等 tab 预热与首批重录落定后再做，避免与切页/
