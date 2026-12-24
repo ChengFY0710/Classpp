@@ -291,12 +291,13 @@ public fun activeMaterialMode(state: HazeState?): MaterialMode =
     if (state == null) MaterialMode.Plain else currentMaterialMode()
 
 /**
- * 后台预热玻璃材质的运行时着色器：把 SkSL 的一次性编译从首帧绘制挪到调用线程。
+ * 后台预热玻璃材质的 Haze 运行时着色器：把 SkSL 的一次性编译从首帧绘制挪到调用线程。
  *
  * 玻璃（尤其零误差连续曲率形状）的运行时着色器编译较重，切换材质或首次打开带玻璃的
  * 界面时若在主线程临时编译会明显卡顿；这里同时预热自绘边光的法向受光 AGSL 着色器。
- * 编译结果进程内复用、重复/并发调用安全。本函数会阻塞调用线程，请在后台线程调用
- * （如 `Dispatchers.Default`）；API < 33 等无运行时着色器支持的平台直接返回。
+ * 只预热 SkSL 编译，GPU 管线仍由 HWUI 在首次绘制时创建。
+ * 编译结果进程内复用、重复/并发调用安全。本函数会阻塞调用线程，请在后台线程调用；
+ * API < 33 等无运行时着色器支持的平台直接返回。
  */
 public fun prewarmHazeGlassShaders(): Unit {
     prewarmGlassShaders()

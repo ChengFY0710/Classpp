@@ -7,6 +7,7 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -177,8 +178,8 @@ private const val AiShareStatePrompt = "ai_share_state_prompt"
 private const val AiShareStateImages = "ai_share_state_images"
 
 /**
- * 玻璃运行时着色器后台预热是否已发起：编译结果进程内复用，冷启动（当前已是玻璃）
- * 与进入设置页都会触发，靠它保证一次进程只起一条预热协程（旋转重建不重复）。
+ * 玻璃运行时着色器后台预热是否已发起：SkSL 编译结果进程内复用，冷启动（当前已是玻璃）、
+ * 冷启动首帧后与进入设置页都会触发，靠它保证一次进程只起一条预热线程（旋转重建不重复）。
  */
 private val glassShaderPrewarmStarted = AtomicBoolean(false)
 
@@ -201,12 +202,18 @@ class MainActivity : ComponentActivity() {
 
     /**
      * 后台预热玻璃材质的 Haze 运行时着色器（幂等）：连续曲率形状的 SkSL 编译较重，
-     * 放到后台线程提前编译，避免切换玻璃材质或首次打开带玻璃的界面时在主线程编译卡顿。
+     * 放到单条低优先级后台线程按顺序提前编译，避免与交互帧抢 CPU 或在主线程临时编译卡顿。
+     * 这里只预热 SkSL 编译，GPU 管线仍由 HWUI 首次绘制时创建；线程不绑定 Activity 生命周期，
+     * 旋转重建不中断、也不会重复发起。
      */
     private fun prewarmGlassShadersIfNeeded() {
         if (!glassShaderPrewarmStarted.compareAndSet(false, true)) return
-        lifecycleScope.launch(Dispatchers.Default) {
-            prewarmHazeGlassShaders()
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+            runCatching { prewarmHazeGlassShaders() }
+        }, "classpp-glass-prewarm").apply {
+            isDaemon = true
+            start()
         }
     }
 
@@ -831,7 +838,6 @@ class MainActivity : ComponentActivity() {
                         { mode: MaterialMode ->
                             materialModeState.value = mode
                             MaterialPreferences.save(this@MainActivity, mode)
-                            if (mode == MaterialMode.Glass) prewarmGlassShadersIfNeeded()
                         }
                     }
                     // 实时落盘：同 onSettingsCardCornerRadiusChange（apply 异步，不阻塞拖动）
@@ -892,8 +898,15 @@ class MainActivity : ComponentActivity() {
                         pagerState.prewarm(listOf(AppTab.Agenda))
                     }
 
-                    // 进入设置即后台预热玻璃着色器：材质切换入口在设置内（个性化 → 材质），
-                    // 提前编译可让用户点到「玻璃」时无需在主线程临时编译 SkSL
+                    // 冷启动首帧后空闲预热玻璃 SkSL：即使当前材质不是玻璃也提前编译一次（幂等），
+                    // 让之后进入设置切换玻璃或首次遇到玻璃界面时无需在主线程临时编译
+                    LaunchedEffect(Unit) {
+                        withFrameNanos { }
+                        prewarmGlassShadersIfNeeded()
+                    }
+
+                    // 进入设置即后台预热玻璃 SkSL（幂等）：材质切换入口在设置内（个性化 → 材质），
+                    // 提前编译可让用户点到「玻璃」时无需在主线程临时编译
                     LaunchedEffect(showSettings) {
                         if (showSettings) prewarmGlassShadersIfNeeded()
                     }
