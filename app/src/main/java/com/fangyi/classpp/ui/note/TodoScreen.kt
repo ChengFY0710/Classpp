@@ -113,7 +113,6 @@ import com.fangyi.freshui.component.ChecklistCard
 import com.fangyi.freshui.component.ChecklistItem
 import com.fangyi.classpp.ui.components.labelText
 import com.fangyi.freshui.effect.activeMaterialMode
-import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.CrossPages
 import com.fangyi.freshui.motion.Motion
@@ -318,10 +317,6 @@ fun TodoScreen(
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var tagActive by rememberSaveable { mutableStateOf(false) }
     val hazeState = rememberHazeState()
-    // 分类菜单「点选不收菜单」：toggleSectionVisible 同帧结构重写被采样源（列表增减
-    // 分组），菜单开着持续活采样——包 forRewrite 源侧退让两帧，重写帧内采样源卸载、
-    // 顶栏磨砂与菜单的活采样效果节点零源可引（机制见 PopupMenuPopup KDoc）
-    val categoryRetreat = rememberHazeRetreat()
     // 顶栏胶囊的玻璃：与整条顶栏的磨砂同一采样源（下面的 hazeSource 内容节点）——
     // 列表从顶栏下滚过，玻璃才有东西可折射；顶栏胶囊在采样节点之外，玻璃不会照见自己。
     // 材质开关（含 API 31+）在下发胶囊状态时门控（关闭传 null，内容色才能回退）
@@ -426,11 +421,9 @@ fun TodoScreen(
         )
     }
     // 分组显隐开关：在可见集合里增删该组（不可变更新触发重组），列表即时增减对应分组；
-    // 分类菜单开着不收（多选开关），重写同帧包源侧退让（categoryRetreat，见其声明处）
+    // 分类菜单开着不收（多选开关）
     val toggleSectionVisible: (TodoSection) -> Unit = { section ->
-        categoryRetreat.forRewrite {
-            visibleSections = if (section in visibleSections) visibleSections - section else visibleSections + section
-        }
+        visibleSections = if (section in visibleSections) visibleSections - section else visibleSections + section
     }
     // 顶栏「更多」展开态：翻转展开/收起动作行（分组/排序/分类/视图/概览）
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
@@ -1015,15 +1008,7 @@ fun TodoScreen(
                     .matchParentSize()
                     // 内容层高度：下拉提示把原始拉距换算成视觉位移用（与橡皮筋阻尼分母一致）
                     .onSizeChanged { pullContainerHeightPx = it.height }
-                    // 分类开关的重写窗口（categoryRetreat.forRewrite）源侧退让：采样源
-                    // 卸载两帧，重写帧内活采样效果节点零源可引；挂回后照常采样
-                    .then(
-                        if (categoryRetreat.suspended) {
-                            Modifier
-                        } else {
-                            Modifier.hazeSource(hazeState)
-                        },
-                    )
+                    .hazeSource(hazeState)
                     // 页面底色画在采样源内侧（同 SettingsScrollContent）：Haze 只录节点内侧
                     // 内容，底色留在外层会让列表间隙在采样源里成为透明像素（外框同色兜底，
                     // 静态观感不变）
