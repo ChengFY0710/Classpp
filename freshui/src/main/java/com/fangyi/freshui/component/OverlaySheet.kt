@@ -209,8 +209,8 @@ val LocalOverlayBottomHazeState = staticCompositionLocalOf<HazeState?> { null }
  * 与顶栏胶囊、钉底槽同源（同一个 hazeState，主采样节点 = 滚动内容列），由浮层按当前
  * 有效材质统一下发：玻璃与磨砂（含 API 31+ 门控）都需要采样，普通材质不下发。背景层里的
  * 装饰（如 AI 思考光场）把它挂成第二个 hazeSource，玻璃 / 磨砂就能同时透出装饰与内容。
- * 普通材质 / API < 31 / 本浮层 hazeEnabled = false 时为 null；槽内组件把 null 传给
- * `glassSurface` 即回退原实心材质（指尖光斑 / 按压放大三材质共用，边光仅玻璃 / 磨砂，不受影响）。
+ * 普通材质 / API < 31 时为 null；槽内组件把 null 传给 `glassSurface` 即回退原实心材质
+ * （指尖光斑 / 按压放大三材质共用，边光仅玻璃 / 磨砂，不受影响）。
  *
  * 覆盖槽画在滚动容器之外、顶栏之下（采样节点内没有它）：槽内玻璃组件可直接采样滚动
  * 内容——钉顶条折射从它下方滚过的行，不会出现读写同一层的 GPU 反馈环。
@@ -293,13 +293,6 @@ val LocalOverlayTopBarBlur = staticCompositionLocalOf { false }
  * 叠在本浮层**之上**的弹层（BottomSelectSheet 一族）做背景模糊，可传入共享 [hazeState]——
  * 滚动内容仍是它的采样源，顶栏磨砂与上层弹窗/钉底槽菜单的背景模糊同源。
  *
- * [hazeEnabled] = false 时本浮层整条链不挂 Haze：内容列不做采样源、钉底槽不下发状态，
- * 顶栏磨砂随之退化为渐变遮罩（即使「浮层顶栏模糊」开关开启）。这是给「内容结构会随操作
- * 频繁重写采样源」的浮层留的退让开关（DayAdjustSheet 曾因此整体退让，采样输入统一改
- * Behind 后恢复，重写窗口现由 [com.fangyi.freshui.effect.HazeRetreatState] 动态
- * 驱动；AiChatOverlay / AiConversationsSheet / ScheduleSwitcherSheet 的落库回流窗口同理）；
- * 调用方传 true/false 时必须与叠层弹卡/菜单的 hazeState 下发保持一致。
- *
  * [lazyContent] 非 null 时进入 lazy 内容模式：卡片内的滚动容器由 `Column` +
  * `rubberBandVerticalScroll` 换成 [RubberBandLazyColumn]（同一张卡片、同一套顶栏/钉底槽/
  * 采样节点），内容由调用方以 `LazyListScope` 声明。此时：
@@ -360,14 +353,6 @@ fun OverlaySheet(
     // 共享 hazeState（可选）：给叠在本浮层之上的弹层做背景模糊时由宿主传入，见 KDoc；
     // null = 自建，供顶栏磨砂（开关开启时）与钉底槽弹出菜单
     hazeState: HazeState? = null,
-    // 是否参与 Haze 采样链（内容列的 hazeSource + 顶栏磨砂 + bottom 槽共享状态）。
-    // false = 本浮层整条链零 Haze 源/效果节点：内容列不挂 hazeSource、钉底槽不下发状态，
-    // 顶栏退化为 Background 同色渐变遮罩（即使「浮层顶栏模糊」开关开启）。
-    // 供「内容结构会随操作频繁重写采样源」的浮层结构上规避 Haze 2 的自引用 RenderNode
-    // 崩溃（规避史见 DayAdjustSheet 顶部注释、AiChatOverlay 的对话切换退让；
-    // 根因 All 采样已统一改 Behind）。
-    // 调用方传 false 时必须同时不给叠层弹卡/菜单传 hazeState——它们都支持 null（实底）。
-    hazeEnabled: Boolean = true,
     // 钉底槽的渐变兜底：false = 槽内不画（内容随 AnimatedVisibility 进出场时由调用方自绘，
     // 渐变才能跟着一起滑入滑出，而不是在非编辑态常驻一条底部薄纱）
     bottomScrim: Boolean = true,
@@ -401,12 +386,11 @@ fun OverlaySheet(
 ) {
     // 采样源状态：调用方传入共享 hazeState 则复用（叠层弹窗同源采样），否则自建
     val sheetHazeState = hazeState ?: rememberHazeState()
-    // 顶栏两侧按钮的材质：当前材质为玻璃 / 磨砂（含 API 31+ 门控）且本浮层参与 Haze 时
-    // 下发采样状态——玻璃与磨砂都由 glassSurface 按有效材质出底，普通材质回退实心底
+    // 顶栏两侧按钮的材质：当前材质为玻璃 / 磨砂（含 API 31+ 门控）时下发采样状态——
+    // 玻璃与磨砂都由 glassSurface 按有效材质出底，普通材质回退实心底
     // （指尖光斑 / Q弹按压三材质共用，边光仅玻璃 / 磨砂，不随采样状态关闭）。采样源 = 滚动内容列（hazeSource 与顶栏磨砂同源，
     // 同一份采样只录一次）；按钮在顶栏层、不在采样节点内，材质不会照见自己。
-    // 本浮层 hazeEnabled = false 时内容列不挂 hazeSource：按钮一并退回实心
-    val materialButtonsEnabled = currentMaterialMode() != MaterialMode.Plain && hazeEnabled
+    val materialButtonsEnabled = currentMaterialMode() != MaterialMode.Plain
     val glassButtonHazeState = if (materialButtonsEnabled) sheetHazeState else null
     val scrollState = rememberScrollState()
     // B5：内容列用户滚动信号——打开中的弹层菜单（非 focusable 不消费外部触摸）据此收起，
@@ -773,14 +757,12 @@ fun OverlaySheet(
                         // 卡片间隙在滚动源里是透明像素——弹层玻璃卡（输出 α 跟随采样 α）在
                         // 那里整块透明、露出卡壳的 surface 灰底。单独成源垫在最下层：光场
                         // 与滚动内容各自是排在它之上的源，合成序与真实层序（底色 → 光场 → 内容）一致
-                        if (hazeEnabled) {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .hazeSource(sheetHazeState)
-                                    .background(MaterialTheme.colorScheme.background),
-                            )
-                        }
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .hazeSource(sheetHazeState)
+                                .background(MaterialTheme.colorScheme.background),
+                        )
                         // 卡片背景层：铺满整张卡片（含顶栏盖住的区域），本层不裁剪；
                         // 顶栏最后组合仍盖在其上，内容列的 12dp 页边距不作用于本层。
                         // 同时下发卡片采样状态：背景层里的光场等装饰可挂同一 hazeSource，
@@ -798,19 +780,12 @@ fun OverlaySheet(
                         // 挂的是同一个节点身份（Haze 源不随列表实现变化），只有滚动实现不同。
                         // hazeSource 喂顶栏磨砂（开关开启时）、上层弹窗背景模糊、钉底槽
                         // 弹出菜单磨砂，以及顶栏两颗玻璃按钮——全 app 玻璃同一套采样输入。
-                        // hazeEnabled = false 的浮层整条链零 Haze 节点。
                         // 视口尺寸与位置在布局阶段量取（滚动列被 fillMaxSize 撑满卡片，
                         // 量它与量视口等价），收进 SheetViewportState 供键盘让位换算读取。
                         // 菜单滚动信号挂在滚动节点外侧：用户滚动内容列 → 打开中的弹层菜单收起（B5）
                         val scrollSourceModifier = Modifier
                             .fillMaxSize()
-                            .then(
-                                if (hazeEnabled) {
-                                    Modifier.hazeSource(sheetHazeState)
-                                } else {
-                                    Modifier
-                                },
-                            )
+                            .hazeSource(sheetHazeState)
                             .onGloballyPositioned { coordinates ->
                                 viewport.topInRootPx = coordinates.positionInRoot().y.toInt()
                                 viewport.heightPx = coordinates.size.height
@@ -931,8 +906,7 @@ fun OverlaySheet(
                             onConfirm = { if (!closeRequested && confirmEnabled) onConfirm() },
                             rightAction = guardedRightAction,
                             confirmAtEnd = confirmAtEnd,
-                            // hazeEnabled = false：本浮层无采样内容，顶栏退回渐变遮罩
-                            hazeState = if (hazeEnabled) sheetHazeState else null,
+                            hazeState = sheetHazeState,
                             buttonHazeState = glassButtonHazeState,
                             dragModifier = topBarDragModifier,
                             // 顶栏空白/标题也属于「卡片留白」：点击清焦收键盘
@@ -980,9 +954,7 @@ fun OverlaySheet(
                                 // 钉底槽与顶栏共用同一采样源：槽内玻璃按钮（输入栏 / 发送球 /
                                 // 地址栏）与槽内弹出菜单都读这一个状态，玻璃 / 磨砂各自门控
                                 CompositionLocalProvider(
-                                    // 无 Haze 的浮层不给钉底槽下发状态：槽内玻璃与弹出菜单退化为实底
-                                    LocalOverlayBottomHazeState provides
-                                        if (hazeEnabled) sheetHazeState else null,
+                                    LocalOverlayBottomHazeState provides sheetHazeState,
                                     // 钉底槽里的弹层菜单（AI 附件菜单）同样接滚动即收起（B5）
                                     LocalMenuScrollSignal provides menuScrollSignal,
                                 ) {
@@ -1031,8 +1003,8 @@ private fun OverlaySheetTopBar(
     onConfirm: () -> Unit,
     rightAction: SheetTopAction,
     confirmAtEnd: Boolean = false,
-    // null = 不挂 Haze 磨砂（hazeEnabled = false）：顶栏退化为渐变遮罩
-    hazeState: HazeState?,
+    // 顶栏磨砂的采样源（与浮层内容列 / 钉底槽同源）
+    hazeState: HazeState,
     buttonHazeState: HazeState? = null,
     dragModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
@@ -1054,7 +1026,7 @@ private fun OverlaySheetTopBar(
     val actionContentColor =
         if (buttonHazeState != null) rightAction.contentColorGlass else rightAction.contentColor
     // 顶栏底材二选一（见 KDoc）：玻璃 / 磨砂材质（含 API 31+ 门控）+ 顶栏模糊开关开启
-    // 且本浮层参与 Haze → 渐变模糊；普通材质、开关关闭或 hazeEnabled = false → 渐变遮罩。
+    // → 渐变模糊；普通材质或开关关闭 → 渐变遮罩。
     // 遮罩：顶段不透明保证按钮/标题可读，底缘 [TopBarFadeHeight] 内按 smoothstep 平滑
     // 收干净（[topBarScrimColorStops]），滚动内容从顶栏下滚过时完整淡出、起止处无硬边
     val background = MaterialTheme.colorScheme.background
@@ -1063,7 +1035,6 @@ private fun OverlaySheetTopBar(
     }
     val blurHazeState = if (
         LocalOverlayTopBarBlur.current &&
-        hazeState != null &&
         currentMaterialMode() != MaterialMode.Plain
     ) {
         hazeState
