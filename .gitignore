@@ -43,6 +43,12 @@ __pycache__/
 # IDE 自动生成的模块产物配置（如 wasm 模块的 artifacts 定义），逐机器不同
 /.idea/artifacts/
 
+# IDE 本地编译/VCS 映射配置：随 included build 与机器变化，不纳入版本管理
+/.idea/compiler.xml
+/.idea/vcs.xml
+# IDE 临时备份文件（如 workspace.xml~）
+/.idea/*~
+
 # Gradle 模块列表由 IDE 同步自动生成（模块真源是 settings.gradle.kts），
 # 跟踪只会让每次 Sync/增删模块产生无意义 diff
 /.idea/gradle.xml
