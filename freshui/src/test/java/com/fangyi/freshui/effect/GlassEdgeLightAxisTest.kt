@@ -8,17 +8,14 @@ import org.junit.Test
 import kotlin.math.abs
 
 /**
- * 指尖高光的三条纯数学（[glassEdgeLightAxis] / [glassLightDirectedProximity] /
- * [glassSpotRadius]）的守卫：
+ * 玻璃边光 / 指尖高光的纯数学守卫：
  *
- * - **无指尖时与既有实现同一条轴**：左上角 → 对角垂足（`2wh²/D, 2w²h/D`），三段
- *   0.8 / 0.1 / 0.75。这条断言就是「静止态逐像素一致」的可测部分，改轴必被审；
- * - **指尖贴正中心时轴退化回同一条轴**：两端点重合，零长度渐变没有方向；
- * - **有指尖时轴指向指尖**：近端起于指尖（先钳进卡面）、远端是指尖关于中心的对称点
- *   再外推 15%，三段 1 / 0.25 / 0.55；
- * - **指向权重是连续斜坡**：死区内恒 0（与旧语义一致）、死区外 smoothstep 到 1，
+ * - **固定渐变轴（不透明卡面四周边光沿用）**：左上角 → 对角垂足（`2wh²/D, 2w²h/D`），
+ *   三段 0.8 / 0.1 / 0.75；
+ * - **光源方向**：无指尖或指尖压在中心时固定左上（`-0.707, -0.707`，45° 斜向受光），
+ *   有指尖时从卡面中心指向指尖（先钳进卡面）；指尖在左上角时与固定方向一致；
+ * - **指向权重是连续斜坡**：死区内恒 0（与固定左上一档一致）、死区外 smoothstep 到 1，
  *   没有硬切点——早先在死区边界上直接换轴，按住划过中心会看到边光「啪」地翻方向；
- * - **指尖落在左上角时与固定轴同向**：按下瞬间只拉长、不跳轴；
  * - **光斑半径**：短边的 0.9 倍为基准，随强度从 20% 长到 100%；松手扩散只在强度
  *   衰减段生效（按住不动时不会突然缩小）。
  */
@@ -26,14 +23,16 @@ class GlassEdgeLightAxisTest {
 
     private val card = Size(200f, 200f)
 
-    private fun axis(light: Offset?) = glassEdgeLightAxis(card, light)
+    private fun axis() = glassEdgeLightAxis(card)
+
+    private fun direction(light: Offset?) = glassEdgeLightDirection(card, light)
 
     private fun proximity(light: Offset?) = glassLightDirectedProximity(card, light)
 
     @Test
-    fun noLightKeepsTheFixedTopStartAxis() {
+    fun fixedAxisKeepsTheDiagonalFootpoint() {
         // 200×100：D = 50000，垂足 = (2·200·100²/D, 2·200²·100/D) = (80, 160)
-        val fixed = glassEdgeLightAxis(Size(200f, 100f), null)
+        val fixed = glassEdgeLightAxis(Size(200f, 100f))
         assertEquals(Offset.Zero, fixed.start)
         assertEquals(80f, fixed.end.x, 1e-4f)
         assertEquals(160f, fixed.end.y, 1e-4f)
@@ -42,16 +41,19 @@ class GlassEdgeLightAxisTest {
         assertEquals(0.75f, fixed.far, 0f)
     }
 
-    /** 指尖压在正中心：轴两端重合，退化回固定轴（零长度渐变没有方向可言）。 */
+    /** 无指尖 / 指尖压在正中心：光源方向退回固定左上 45°。 */
     @Test
-    fun lightAtCenterFallsBackToTheFixedAxis() {
-        val centered = axis(Offset(100f, 100f))
-        val fixed = axis(null)
-        assertEquals(fixed, centered)
+    fun directionFallsBackToFixedTopStart() {
+        val fixed = direction(null)
+        assertEquals(-0.70710677f, fixed.x, 1e-5f)
+        assertEquals(-0.70710677f, fixed.y, 1e-5f)
+        assertEquals(fixed, direction(Offset(100f, 100f)))
+        // 退化尺寸也不除零
+        assertEquals(fixed, glassEdgeLightDirection(Size.Zero, Offset.Zero))
     }
 
     /**
-     * 死区以内权重恒 0（等价于旧的「退回固定左上」）；死区外 smoothstep 爬到 1。
+     * 死区以内权重恒 0（等价于固定左上）；死区外 smoothstep 爬到 1。
      * 短边 200 → 死区半径 30px、斜坡宽 10px，满权重在 40px 处。
      */
     @Test
@@ -77,42 +79,54 @@ class GlassEdgeLightAxisTest {
         assertEquals(1f, samples.last(), 1e-4f)
     }
 
-    /** 轴本身不再做死区退化：死区里的指尖也照样把近端钉在自己身上。 */
+    /** 指尖方向从卡面中心指向指尖：上 / 右 / 右下三个方向的单位向量。 */
     @Test
-    fun axisStillStartsAtTheFingerInsideTheDeadZone() {
-        val directed = axis(Offset(100f, 75f))
-        assertEquals(Offset(100f, 75f), directed.start)
-        // 死区内权重为 0，绘制层因此只画固定轴（等价于旧观感）
-        assertEquals(0f, proximity(Offset(100f, 75f)), 1e-4f)
+    fun edgeLightDirectionPointsTowardTheFinger() {
+        val top = direction(Offset(100f, 25f))
+        assertEquals(0f, top.x, 1e-5f)
+        assertEquals(-1f, top.y, 1e-5f)
+
+        val right = direction(Offset(175f, 100f))
+        assertEquals(1f, right.x, 1e-5f)
+        assertEquals(0f, right.y, 1e-5f)
+
+        val bottomRight = direction(Offset(200f, 200f))
+        assertEquals(0.70710677f, bottomRight.x, 1e-5f)
+        assertEquals(0.70710677f, bottomRight.y, 1e-5f)
     }
 
+    /** 指尖落在左上角：方向与固定左上光源同向，按下瞬间不翻方向。 */
     @Test
-    fun lightPointsTheAxisAwayFromTheFinger() {
-        val corner = axis(Offset.Zero)
-        assertEquals(Offset.Zero, corner.start)
-        // 远端 = 对称点 (200, 200) 再外推 15% → (230, 230)
-        assertEquals(230f, corner.end.x, 1e-4f)
-        assertEquals(230f, corner.end.y, 1e-4f)
-        assertEquals(1f, corner.near, 0f)
-        assertEquals(0.25f, corner.mid, 0f)
-        assertEquals(0.55f, corner.far, 0f)
+    fun cornerPressKeepsTheFixedDirection() {
+        val fixed = direction(null)
+        val corner = direction(Offset.Zero)
+        assertEquals(fixed, corner)
     }
 
-    /** 指尖落在左上角：与固定轴同向（叉积为 0），按下瞬间只是把轴拉长。 */
+    /** 各象限 / 边角指尖方向始终是单位向量，且与「中心 → 指尖」同向。 */
     @Test
-    fun cornerPressExtendsTheSameDirection() {
-        val fixed = axis(null)
-        val corner = axis(Offset.Zero)
-        val cross = fixed.end.x * corner.end.y - fixed.end.y * corner.end.x
-        assertEquals(0f, cross, 1e-3f)
-        assertTrue(corner.end.getDistance() > fixed.end.getDistance())
+    fun edgeLightDirectionIsUnitLengthAndPointsAwayFromCenter() {
+        val samples = listOf(
+            Offset(0f, 0f),
+            Offset(200f, 0f),
+            Offset(200f, 200f),
+            Offset(0f, 200f),
+            Offset(150f, 30f),
+            Offset(20f, 180f),
+        )
+        for (sample in samples) {
+            val dir = direction(sample)
+            assertEquals(1f, dir.getDistance(), 1e-5f)
+            val fromCenter = Offset(sample.x - 100f, sample.y - 100f)
+            assertTrue(dir.x * fromCenter.x + dir.y * fromCenter.y > 0f)
+        }
     }
 
-    /** 指针落在留白 / 卡外：先钳进卡面，不把渐变轴拽到形状之外。 */
+    /** 指针落在留白 / 卡外：先钳进卡面，不把光源方向拽到形状之外。 */
     @Test
-    fun lightOutsideTheCardIsClampedIntoIt() {
-        assertEquals(axis(Offset.Zero), axis(Offset(-50f, -20f)))
-        assertEquals(axis(Offset(200f, 40f)), axis(Offset(260f, 40f)))
+    fun lightDirectionClampsOutsidePointIntoCard() {
+        assertEquals(direction(Offset.Zero), direction(Offset(-50f, -20f)))
+        assertEquals(direction(Offset(200f, 40f)), direction(Offset(260f, 40f)))
     }
 
     @Test
