@@ -55,3 +55,13 @@ include(":freshui:web")
 include(":consumer-check")
 // Baseline Profile 规则生成与 Macrobenchmark 启动基准测量（仅本机连设备时运行）
 include(":baselineprofile")
+
+// Haze fork（E:\VibeCoding\Freshaze，分支 fork/detached-sampling）以 composite build 接入：
+// 三个 Haze 坐标（haze / haze-blur / haze-glass）的依赖解析替换为 fork 源码工程
+includeBuild("../Freshaze") {
+    dependencySubstitution {
+        substitute(module("dev.chrisbanes.haze:haze")).using(project(":haze"))
+        substitute(module("dev.chrisbanes.haze:haze-blur")).using(project(":haze-blur"))
+        substitute(module("dev.chrisbanes.haze:haze-glass")).using(project(":haze-glass"))
+    }
+}
