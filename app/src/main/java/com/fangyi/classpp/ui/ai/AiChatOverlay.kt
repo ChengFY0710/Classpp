@@ -91,7 +91,6 @@ import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.component.SwipeCoordinator
 import com.fangyi.freshui.component.TopBarHeight
 import com.fangyi.freshui.icon.FreshIcons
-import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.component.rememberImeVisible
 import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.Motion
@@ -121,10 +120,8 @@ import dev.chrisbanes.haze.hazeSource
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -176,9 +173,8 @@ private const val CaptureDirName = "ai_capture"
  * 基于 [OverlaySheet]：遮罩/进出场/下拉关闭/顶栏磨砂复用组件内置规格；键盘让位不走
  * 内容列的滚动追踪——输入栏在钉底槽里用 `imePadding()` 自行让位，消息列表的跟随由本层
  * 的 IME 补偿实现（见下方「键盘弹起时消息列表跟随」）。
- * 消息列即采样源；「切换对话内容塌缩 / 流式逐字重写」曾触发 Adreno Vulkan 驱动崩溃
- * 而整链退让，根因是 HazeSourceSelection.All 无视 z 序采样，改 Behind（f958dbb）后
- * 重新挂回，真机验证不再崩溃；
+ * 消息列即采样源；采样输入统一走 `HazeSourceSelection.Behind`（`hazeSources()`），
+ * 源重写安全由 Haze 断链采样（不可变快照）兜底；
  * 消息列表走浮层自带滚动列（onScrollStateReady 接管 ScrollState 做自动滚底），
  * 输入栏钉底（bottomScrim = false，底部渐隐/导航栏留白自绘并随键盘上移）；
  * 思考光场由 [AiThinkingAurora] 绘制在整卡背景层（[OverlaySheet] 的 backgroundContent），
@@ -354,25 +350,6 @@ fun AiChatOverlay(
     // visible 请求进出场，mounted 是挂载快照（出场动画播完才卸载）
     var conversationsVisible by remember { mutableStateOf(false) }
     var conversationsMounted by remember { mutableStateOf(false) }
-    // 切换对话期间顶栏 Haze 的退让开关（见 applyConversationChange 的崩溃史注释）：
-    // true 时整条 Haze 链卸载、顶栏走静态底材；落库并绘制完成后再挂回
-    var conversationHazeSuspended by remember { mutableStateOf(false) }
-    // 在途的对话切换协程（单飞闸门）：退场途中连点两张卡只认第一张，避免两场协程
-    // 交错把 Haze 提前挂回源子树重写窗口
-    var conversationChangeJob by remember { mutableStateOf<Job?>(null) }
-    // 删除对话的落库回流窗口：删除是唯一留在管理浮层内落库的对话操作——列表行消失
-    // （删光为 N→0）与活动对话被删时的消息列整块换写都发生在窗口内，两层顶栏磨砂
-    // 一起退让（崩溃史同 applyConversationChange / tombstone_05；机制见 HazeRetreatState）
-    val deleteHazeRetreat = rememberHazeRetreat()
-    // 「显示更早消息」的展开窗口：一次向消息列顶部补一批历史，属采样源的结构重写。
-    // 按《AGENTS.md》的 Haze 规范（弹层在场期间采样源不得结构重写），展开与源卸载必须
-    // 落同帧：forRewrite 同步置 suspended 后执行展开，两帧后再挂回（崩溃史同 tombstone_05）
-    val historyRetreat = rememberHazeRetreat()
-    // 发送 / 重试的退让窗口：发送会在消息列（Haze 采样源）尾部追加 user 消息与 assistant
-    // 占位（空态→消息列、思考光场挂载也同帧落定）——按《AGENTS.md》的 Haze 规范，弹层在场
-    // 期间被采样源不得结构重写：forCommit 同步置 suspended、退让保持到追加回流（onReflow）
-    // 后再延两帧挂回，重写帧所有窗口零 Haze 节点（同 deleteHazeRetreat 的接线）
-    val sendRetreat = rememberHazeRetreat()
     // 详情/编辑目标两态口径（同 TodoScreen 的 detail/edit）：id 是期望目标，mounted 是
     // 挂载快照（详情随仓库回流刷新，编辑表单只取一次初值）
     var detailTodoId by remember { mutableStateOf("") }
@@ -555,20 +532,6 @@ fun AiChatOverlay(
         if (!hasConversations) conversationsVisible = false
     }
 
-    // 删除对话的落库回流落定：重写帧仍在 deleteHazeRetreat 的退让窗口内，此处只推迟挂回。
-    // snapshotFlow 只观察对话 id 序列：流式增量只改消息内容，不该每 50ms 重启一次
-    LaunchedEffect(deleteHazeRetreat, conversationsState) {
-        snapshotFlow { conversationsState.value.map { it.id } }
-            .distinctUntilChanged()
-            .collect { deleteHazeRetreat.onReflow() }
-    }
-
-    // 发送 / 重试退让的回流落定：scrollSignal 只在消息结构维度（条数、卡片计数）变化时
-    // 翻转，追加或替换入列即触发 onReflow 再延两帧挂回（未处于退让窗口时为空操作）
-    LaunchedEffect(sendRetreat, scrollSignal) {
-        sendRetreat.onReflow()
-    }
-
     // 离散事件滚底：新消息入列 / 待办卡落位 / 切换对话 / 浮层可见——等下一帧布局完成后滚一次。
     // 用户主动发送那一次改走短缓动「接住」新气泡（Motion.ChatScrollCatchMillis + Overlay）；
     // 其余路径（打开浮层、切对话、待办卡落位）保持原来的立即到底——它们没有「我刚发了一条」
@@ -746,15 +709,12 @@ fun AiChatOverlay(
      * 展开一批更早消息，并把视口锚回展开前的那条：新增内容在顶部，若只增大窗口，
      * ScrollState 的数值不变会把视口留在新内容的开头（观感是往回跳一批）。等布局把
      * 新增高度写进 maxValue 后，把滚动值加上这段高度，用户当前读的那条保持不动。
-     *
-     * 展开属消息列（Haze 采样源）的结构重写，按《AGENTS.md》的 Haze 规范经
-     * [historyRetreat] 让源与重写落同帧，两帧后再挂回。
      */
     fun loadEarlierMessages() {
         val scroll = chatScroll.value ?: return
         if (scroll.isScrollInProgress) return
         val beforeMax = scroll.maxValue
-        historyRetreat.forRewrite { earlierBatches += 1 }
+        earlierBatches += 1
         scope.launch {
             // 两帧：第一帧完成重组与测量，第二帧 maxValue 已稳定
             withFrameNanos { }
@@ -779,14 +739,9 @@ fun AiChatOverlay(
                 scroll.maxValue - scroll.value <= with(density) { SendAtBottomSlop.roundToPx() },
             sentAtMillis = System.currentTimeMillis(),
         )
-        // 发送受理会在消息列（Haze 采样源）尾部追加消息：退让窗口覆盖到追加回流落定
-        // （forCommit 等 onReflow；未受理时没有结构变化，立即走回流收尾挂回）
-        var acceptance: SendAcceptance? = null
-        sendRetreat.forCommit {
-            acceptance = repository.sendInBackground(text, images)
-        }
+        val acceptance = repository.sendInBackground(text, images)
         // 只在仓库受理后才清空输入与待发图片：Busy / 未配置时草稿必须保留
-        when (val result = acceptance) {
+        when (acceptance) {
             is SendAcceptance.Accepted -> {
                 setInputText("")
                 // 图片随消息发出：文件名已由仓库随 user 消息持有，预览条清空但**不删副本**
@@ -794,16 +749,13 @@ fun AiChatOverlay(
                 keyboard?.hide()
             }
             SendAcceptance.Busy -> {
-                scope.launch { sendRetreat.onReflow() }
                 // 闸门占用时给一次轻提示，不静默吞掉用户输入
                 AppToasts.show(context, sendBusyMessage)
                 keyboard?.hide()
             }
             SendAcceptance.NotConfigured -> {
-                scope.launch { sendRetreat.onReflow() }
                 onOpenSettings()
             }
-            null -> scope.launch { sendRetreat.onReflow() }
         }
     }
 
@@ -813,8 +765,7 @@ fun AiChatOverlay(
 
     fun retryLast() {
         val repository = aiChatRepository ?: return
-        // 重试会摘掉尾部 assistant 并追加新占位：与发送同属采样源尾部结构重写，走同一退让窗口
-        sendRetreat.forCommit { repository.retryInBackground() }
+        repository.retryInBackground()
     }
 
     // ——— 对话管理（「所有对话」浮层的回调，执行在仓库、浮层随回流关闭） ———
@@ -826,41 +777,10 @@ fun AiChatOverlay(
         conversationsVisible = true
     }
 
-    /**
-     * 对话切换的落库收口：**即时落仓库**（管理浮层同步收起、退场动画照播，切换不再
-     * 等退场播完）。Haze 退让窗口收窄为「源子树重写的前后各两帧」：
-     *
-     * 崩溃史（tombstone_05，2026-11-07 03:39）：消息列是 Haze 采样源，切换对话时内容
-     * 从长列表塌缩成空态——源子树在同一帧被整块重写，Haze 2 的 source fallback 会构建
-     * 自引用 RenderNode，RenderThread 在 prepareTreeImpl 无限递归、栈溢出（tombstone 的
-     * 512 帧全是 libhwui 同一段递归）。消费方（顶栏磨砂——「浮层顶栏模糊」开关开启时）
-     * 与消息列没有祖先 hazeSource，Behind 采样修复覆盖不到这条路径，故在此显式退让：
-     * 落库前先等两帧，让整条 Haze 链（hazeEnabled=false：内容列不挂采样源、钉底槽不下发
-     * 状态；顶栏磨砂随之退回渐变遮罩）卸载并完整绘制一帧，源子树重写才落在零
-     * Haze 节点的帧上；落库后再等两帧——重组
-     * 与绘制都走完——才挂回。稳态磨砂与其余浮层不受影响。
-     *
-     * 单飞：上一场切换在途时忽略再次点选（浮层已在退场，连点只认第一张），避免两场
-     * 协程交错在前一场挂回 Haze 时后一场还在重写源子树。
-     */
+    /** 对话切换的落库收口：管理浮层同步收起、退场动画照播，切换即时落仓库 */
     fun applyConversationChange(block: suspend () -> Unit) {
-        if (conversationChangeJob?.isActive == true) return
-        conversationHazeSuspended = true
         conversationsVisible = false
-        conversationChangeJob = scope.launch {
-            try {
-                // 前两帧：Haze 链卸载并完整绘制一帧，源子树重写与卸载不同帧
-                withFrameNanos { }
-                withFrameNanos { }
-                block()
-                // 崩溃发生在 RenderThread 准备新内容那一帧渲染树的阶段：源节点要在
-                // 落库后的重组与绘制都走完之后才允许挂回
-                withFrameNanos { }
-                withFrameNanos { }
-            } finally {
-                conversationHazeSuspended = false
-            }
-        }
+        scope.launch { block() }
     }
 
     /**
@@ -878,17 +798,11 @@ fun AiChatOverlay(
         applyConversationChange { repository.switchConversation(id) }
     }
 
-    /**
-     * 删除对话：留在管理浮层，列表随仓库回流更新（删光由 LaunchedEffect 收起浮层）。
-     * 删除活动对话时消息列也会整块换写（tombstone_05 同型源重写），落库窗口内两层顶栏
-     * Haze 退让（机制见 HazeRetreatState），回流落定后再等两帧自动挂回。
-     */
+    /** 删除对话：留在管理浮层，列表随仓库回流更新（删光由 LaunchedEffect 收起浮层） */
     fun deleteConversation(id: String) {
         val repository = aiChatRepository ?: return
-        deleteHazeRetreat.forCommit {
-            scope.launch {
-                repository.deleteConversation(id)
-            }
+        scope.launch {
+            repository.deleteConversation(id)
         }
     }
 
@@ -966,19 +880,6 @@ fun AiChatOverlay(
         } else {
             SheetImeBehavior.ContentScroll
         },
-        // 切换 / 删除对话、发送 / 重试、「显示更早消息」展开的落库与绘制窗口内整条 Haze 链退让
-        // （崩溃史见 applyConversationChange 与 deleteConversation）；平时保持挂载，稳态磨砂不变
-        hazeEnabled = !conversationHazeSuspended && !deleteHazeRetreat.suspended &&
-            !historyRetreat.suspended && !sendRetreat.suspended,
-        // 崩溃与修复史（ec9fa71 退让 → f958dbb 改 Behind → 本次再复现）：消息列是采样源，
-        // 切换对话时内容从长列表塌缩成空态、流式期间逐字重写——「内容结构频繁重写采样源」
-        // 曾触发 RenderThread SIGSEGV（切换到空对话必崩）。All→Behind 修复了效果位于源子树
-        // 内的路径，但消费方（顶栏磨砂、跨 Popup 窗口的钉底槽弹出菜单）与消息列没有祖先
-        // hazeSource，切换对话那一帧源子树整块重写仍可能构建自引用 RenderNode
-        // （tombstone_05，2026-11-07 03:39，prepareTreeImpl 512 帧递归栈溢出）。折中方案：
-        // 切换落库/绘制窗口内由 conversationHazeSuspended 让整条链退让（零采样/效果节点），
-        // 落定后挂回——稳态磨砂保留；退让期间顶栏磨砂退回渐变遮罩。
-        // 光场与输入栏玻璃走 Haze 的同一状态：退让期间一并零节点，不受影响。
         // 思考光场：整卡背景层（Surface 之上、消息列与顶栏之下），只在发送期间绘制。
         // 本层把 OverlaySheet 下发的卡片采样状态挂成第二个 hazeSource（只录光斑、
         // 不录底色），与内容列按 z 序合成后供输入栏 / 模型胶囊的玻璃采样。
@@ -1158,7 +1059,7 @@ fun AiChatOverlay(
             }
             else -> AiChatMessageList(
                 messagesState = messagesState,
-                // 渲染窗口的身份与已展开批次：切对话重置窗口，展开由宿主包 Haze 退让
+                // 渲染窗口的身份与已展开批次：切对话重置窗口
                 conversationId = activeConversationId,
                 earlierBatches = earlierBatches,
                 onLoadEarlier = ::loadEarlierMessages,
@@ -1241,8 +1142,6 @@ fun AiChatOverlay(
             onDismiss = { conversationsVisible = false },
             onSwitch = ::switchConversation,
             onDelete = ::deleteConversation,
-            // 删除落库窗口内管理浮层同样退让：它自己的列表也是采样源（行消失 / 删光 N→0）
-            hazeEnabled = !deleteHazeRetreat.suspended,
             // 详情/编辑浮层盖上来时缩小后退（与管理浮层互斥的路径，防御性接线同主浮层）
             covered = detailTodoId != "" || editTodoId != "",
         )
@@ -1503,8 +1402,7 @@ private fun AiChatTodoEditHost(
  * 为把这份固有成本从「历史长度」里解耦，本列在挂载时只组合最近 [MessageWindowInitial] 条
  * 消息，顶部一行「更早消息」按 [MessageWindowStep] 逐批向前展开。窗口起点挂载后不再移动：
  * 之后只有尾部追加（窗口向下生长），不会从顶部抽走消息——消息列是 Haze 采样源，
- * 在场期间的结构重写只允许「显示更早」这一处，且由宿主经 `HazeRetreatState` 让源与
- * 重写落同帧（《AGENTS.md》Haze 磨砂规范）。选择有界窗口而不是换 LazyColumn，是因为
+ * 结构变化越少对玻璃采样越稳定。选择有界窗口而不是换 LazyColumn，是因为
  * 消息列同时是 Haze 采样源、流式钉底与键盘让位都建立在同一个 ScrollState 上
  * （见上方钉底/IME 跟随的注释），换容器会连带重写这些时序；窗口方案拿到同等的
  * 组合/测量收益，滚动语义零改动。
@@ -1514,7 +1412,7 @@ private fun AiChatMessageList(
     messagesState: State<List<AiChatMessage>>,
     /** 对话身份：切换对话时重置渲染窗口（窗口按对话独立） */
     conversationId: String?,
-    /** 已展开的更早消息批次数（每批 [MessageWindowStep] 条，宿主在 Haze 退让窗口内推进） */
+    /** 已展开的更早消息批次数（每批 [MessageWindowStep] 条） */
     earlierBatches: Int,
     /** 顶部「显示更早消息」的点击回调（宿主负责扩大窗口并锚回视口） */
     onLoadEarlier: () -> Unit,
@@ -1546,8 +1444,8 @@ private fun AiChatMessageList(
     // ScrollState 上，见函数 KDoc），长会话若整列组合，打开 / 滚动 / 每批流式都是
     // O(全部消息)。挂载时只组合最近 [MessageWindowInitial] 条，顶部一行可每次再向前
     // 展开一批：组合与测量成本变成常数级，滚动语义、采样源与钉底逻辑一概不动。
-    // 起点在挂载后不再移动（只有尾部追加让窗口向下生长）——从顶部抽条属采样源结构重写，
-    // 只允许「显示更早」这一处，由宿主包 Haze 退让（见 loadEarlierMessages）。
+    // 起点在挂载后不再移动（只有尾部追加让窗口向下生长）——从顶部抽条交给「显示更早」
+    // 逐批展开（见 loadEarlierMessages）。
     val initialStart = remember(conversationId) {
         (messages.size - MessageWindowInitial).coerceAtLeast(0)
     }

@@ -47,7 +47,6 @@ import com.fangyi.freshui.component.SheetTextFieldGroup
 import com.fangyi.freshui.component.SheetTextFieldItem
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.icon.FreshIcons
-import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -69,14 +68,12 @@ import dev.chrisbanes.haze.rememberHazeState
  *   走底部输入卡，上方另有一行常用等级快捷预设（[ReasoningLevelPresets]），点按即加入
  *   并选中，已在列表中的预设不重复出现；等级可删到空，空列表 = 该模型不使用推理等级，
  *   列表非空时选中项自动回落首个；
- * - 新增等级直接追加卡片，**不走 Haze 源重写退让**（本浮层其余重写动作仍沿用退让接线）；
+ * - 新增等级直接追加卡片，删除等级直接移除卡片并回落选中项；
  * - 说明卡按服务商 + 模型族区分：始终思考的模型族（Kimi K3、GLM-5.3 等）首档只是
  *   最低强度，不显示「第一个为关」的旧说明；
  * - 本浮层只改父浮层的**本地草稿**（父浮层「确认」才连同连接一起落库）。
  *
- * 层级：叠在 AI 配置方案浮层之上，打开/关闭时父浮层经 covered 缩小后退。等级增删是
- * 本浮层内容列的结构重写，走 [rememberHazeRetreat] 的同帧退让；上层父浮层的重写
- * （确认 / 删除回写模型列表）由 [hazeEnabled] 下发退让开关，两层 Haze 同帧卸载。
+ * 层级：叠在 AI 配置方案浮层之上，打开/关闭时父浮层经 covered 缩小后退。
  */
 @Composable
 internal fun AiModelConfigSheet(
@@ -90,8 +87,6 @@ internal fun AiModelConfigSheet(
     existingModels: List<String>,
     // 当前草稿的服务商预设 id：决定该模型族是否支持「关」档，说明卡文案随之切换
     providerId: String,
-    // 父浮层的 Haze 退让开关：父层源子树重写帧本浮层同步卸载效果节点
-    hazeEnabled: Boolean,
     onConfirm: (modelId: String, config: AiModelConfig) -> Unit,
     onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -138,10 +133,6 @@ internal fun AiModelConfigSheet(
     }
 
     val sheetHazeState = rememberHazeState()
-    val hazeRetreat = rememberHazeRetreat()
-    // 父层重写帧（确认 / 删除回写模型列表）与本地等级增删帧都让本条 Haze 链退让
-    val hazeActive = hazeEnabled && !hazeRetreat.suspended
-    val cardHazeState = if (hazeActive) sheetHazeState else null
 
     fun confirm() {
         val trimmed = modelId.trim()
@@ -186,23 +177,21 @@ internal fun AiModelConfigSheet(
             return
         }
         levelInputVisible = false
-        // 新增即追加一张等级卡：按需求不走 Haze 源重写退让（见浮层 KDoc）
+        // 新增即追加一张等级卡
         levels = levels + trimmed
         // 首个等级自动选中（同旧模型列表：当前为空时新加的项成为当前）
         if (selectedLevel.isBlank()) selectedLevel = trimmed
     }
 
     fun deleteLevel(level: String) {
-        hazeRetreat.forRewrite {
-            val remaining = levels.filterNot { it.equals(level, ignoreCase = true) }
-            levels = remaining
-            if (selectedLevel.equals(level, ignoreCase = true)) {
-                selectedLevel = remaining.firstOrNull().orEmpty()
-            }
+        val remaining = levels.filterNot { it.equals(level, ignoreCase = true) }
+        levels = remaining
+        if (selectedLevel.equals(level, ignoreCase = true)) {
+            selectedLevel = remaining.firstOrNull().orEmpty()
         }
     }
 
-    /** 快捷预设点按：把等级加入列表并选中（已在列表中的只选中，防同帧重复点；不走 Haze 退让） */
+    /** 快捷预设点按：把等级加入列表并选中（已在列表中的只选中，防同帧重复点） */
     fun addPreset(preset: String) {
         val existing = levels.firstOrNull { it.equals(preset, ignoreCase = true) }
         if (existing == null) levels = levels + preset
@@ -248,7 +237,6 @@ internal fun AiModelConfigSheet(
         covered = levelInputVisible,
         onDismissed = onDismissed,
         imeBehavior = SheetImeBehavior.ContentScroll,
-        hazeEnabled = hazeActive,
         hazeState = sheetHazeState,
         modifier = modifier,
     ) {
@@ -364,7 +352,7 @@ internal fun AiModelConfigSheet(
             onValueChange = { levelDraft = it },
             placeholder = stringResource(R.string.ai_model_reasoning_hint),
             confirmEnabled = levelDraft.isNotBlank(),
-            hazeState = cardHazeState,
+            hazeState = sheetHazeState,
             onConfirm = ::addLevel,
         )
     }

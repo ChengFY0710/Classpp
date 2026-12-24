@@ -48,8 +48,7 @@ import dev.chrisbanes.haze.rememberHazeState
  *   改动现有模型的推理等级；
  * - 列表可能较长：整页为 `OverlaySheet` 的 lazy 内容模式，只组合视口内的行。
  *
- * 层级：叠在 AI 配置方案浮层之上，父浮层经 covered 缩小后退；本浮层不重写自身内容，
- * 父层合并结果（模型行结构变化）期间由父层 Haze 退让，本浮层同步卸载效果节点。
+ * 层级：叠在 AI 配置方案浮层之上，父浮层经 covered 缩小后退；本浮层不重写自身内容。
  */
 @Composable
 internal fun AiModelPickerSheet(
@@ -58,7 +57,6 @@ internal fun AiModelPickerSheet(
     onDismiss: () -> Unit,
     onDismissed: () -> Unit,
     onConfirm: (List<String>) -> Unit,
-    hazeEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     var selected by remember { mutableStateOf(emptySet<String>()) }
@@ -94,7 +92,6 @@ internal fun AiModelPickerSheet(
         onDismiss = onDismiss,
         visible = visible,
         onDismissed = onDismissed,
-        hazeEnabled = hazeEnabled,
         hazeState = sheetHazeState,
         modifier = modifier,
         lazyContent = {

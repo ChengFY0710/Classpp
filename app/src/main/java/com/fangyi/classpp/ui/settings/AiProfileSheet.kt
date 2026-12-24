@@ -46,7 +46,6 @@ import com.fangyi.freshui.component.SheetTextFieldGroup
 import com.fangyi.freshui.component.SheetTextFieldItem
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.icon.FreshIcons
-import com.fangyi.freshui.effect.rememberHazeRetreat
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CancellationException
@@ -90,10 +89,6 @@ private data class PendingProfileSave(
  * 容器为 [OverlaySheet]，取消在左、确认在右（同课程时间方案浮层）；底部输入卡为两段式挂载，
  * 在场时经 covered 让本浮层缩小后退；删除确认是整屏压暗的 [FadeOverlayDialog]，层级已由
  * 遮罩表达，本浮层保持原位不缩小（同课表切换浮层的删除确认）。
- *
- * Haze 退让：切换服务商预设与确认类落库（改名 / 存为新方案 / 删除）会在 Haze 效果节点
- * 在场时同帧或随仓库回流重写采样源结构，重写窗口内整条链退让为静态底材、落定两帧后
- * 挂回（崩溃史与机制见下方 [com.fangyi.freshui.effect.HazeRetreatState] 注释）。
  */
 @Composable
 internal fun AiProfileSheet(
@@ -340,64 +335,32 @@ internal fun AiProfileSheet(
     val covered = nameVisible || modelSheetVisible || pickerVisible
     val sheetHazeState = rememberHazeState()
 
-    // —— Haze 退让窗口（RenderThread SIGSEGV 防御，同 AiChatOverlay 的对话切换退让）——
-    // 崩溃史（2026-11-07，切换服务商预设必崩，签名同 tombstone_05 / 账号页退出登录）：
-    // 本浮层内容列是 OverlaySheet 顶栏磨砂与弹出菜单（独立 Popup 窗口）的共享采样源。
-    // 在服务商下拉菜单里点选那一帧，菜单开始退场但仍挂载采样（播完才卸载），onPick 同帧
-    // 重写草稿——「接口格式」行随 providerId 增删 + 三个输入框整值替换，采样源子树在效果
-    // 节点在场时被结构重写，Haze 2 构建出自引用 RenderNode，RenderThread 在 prepareTreeImpl
-    // 无限递归直到栈溢出（SIGSEGV code 2）。对策沿用项目内两处已验证修复（XmuSyncScreen
-    // 对话框 gate / AiChatOverlay 整链退让）：重写与 Haze 卸载落同帧重组，该帧所有窗口零
-    // 效果节点，源重写无效果可撞；内容落定两帧后挂回（状态机与时序见
-    // [com.fangyi.freshui.effect.HazeRetreatState]）。
-    // 覆盖范围：① 服务商预设 / 接口格式点选：点选帧的重写已由 SelectMenu 内建的
-    // PopupActionGate 延后到菜单退场播完（重写帧弹层已卸载，零效果节点可撞），本退让
-    // 窗口随之延后启动——保护对象变为顶栏磨砂（重写帧内容列仍是它的采样源）；② 改名 /
-    // 存为新方案 / 删除确认（重写随仓库回流异步到达，退让延续到 profiles 回流帧 + 两帧，
-    // 见下方 forCommit / onReflow）。方案选择（SelectCard 点选）只动勾选与文本、无弹层
-    // 在场，同全应用其余浮层的同类操作，不在退让范围。
-    val hazeRetreat = rememberHazeRetreat()
-
-    // 回流落定：重写帧必然仍在退让窗口内，此处只推迟挂回；等待期间再来的回流会重启本
-    // 效果、重新计两帧（未处于退让窗口时为空操作）
-    LaunchedEffect(profiles) {
-        hazeRetreat.onReflow()
-    }
-
-    // 退让期间叠层弹卡 / 菜单统一退为实底（OverlaySheet 同规则：hazeEnabled = false 时不给
-    // 叠层传采样源）
-    val cardHazeState = if (hazeRetreat.suspended) null else sheetHazeState
-
     /** 配置模型浮层确认：新增 / 编辑后该模型自动成为当前模型；只改本地草稿 */
     fun applyModelConfig(id: String, config: AiModelConfig) {
-        hazeRetreat.forRewrite {
-            val target = modelSheetTarget
-            val options = draftConnection.modelOptions
-            val nextModels = if (target == null) {
-                options + id
-            } else {
-                options.map { if (it.equals(target, ignoreCase = true)) id else it }
-            }
-            updateDraft(
-                draftConnection
-                    .withModels(nextModels, id)
-                    .withModelConfig(id, config),
-            )
+        val target = modelSheetTarget
+        val options = draftConnection.modelOptions
+        val nextModels = if (target == null) {
+            options + id
+        } else {
+            options.map { if (it.equals(target, ignoreCase = true)) id else it }
         }
+        updateDraft(
+            draftConnection
+                .withModels(nextModels, id)
+                .withModelConfig(id, config),
+        )
     }
 
     /** 删除模型：删当前模型时回落剩余首个；允许删空（确认时由模型非空校验拦截） */
     fun deleteModelConfig(model: String) {
-        hazeRetreat.forRewrite {
-            val remaining = draftConnection.modelOptions
-                .filterNot { it.equals(model, ignoreCase = true) }
-            val nextCurrent = if (draftConnection.model.equals(model, ignoreCase = true)) {
-                remaining.firstOrNull().orEmpty()
-            } else {
-                draftConnection.model
-            }
-            updateDraft(draftConnection.withModels(remaining, nextCurrent))
+        val remaining = draftConnection.modelOptions
+            .filterNot { it.equals(model, ignoreCase = true) }
+        val nextCurrent = if (draftConnection.model.equals(model, ignoreCase = true)) {
+            remaining.firstOrNull().orEmpty()
+        } else {
+            draftConnection.model
         }
+        updateDraft(draftConnection.withModels(remaining, nextCurrent))
     }
 
     /**
@@ -467,16 +430,14 @@ internal fun AiProfileSheet(
     fun applyFetchedModels(selected: List<String>) {
         if (selected.isEmpty()) return
         val fetched = fetchedModels
-        hazeRetreat.forRewrite {
-            val nextCurrent = draftConnection.model.takeIf { it.isNotBlank() } ?: selected.first()
-            var next = draftConnection.withModels(draftConnection.modelOptions + selected, nextCurrent)
-            fetched.forEach { model ->
-                if (!model.config.isEmpty && selected.any { it.equals(model.id, ignoreCase = true) }) {
-                    next = next.withModelConfig(model.id, model.config)
-                }
+        val nextCurrent = draftConnection.model.takeIf { it.isNotBlank() } ?: selected.first()
+        var next = draftConnection.withModels(draftConnection.modelOptions + selected, nextCurrent)
+        fetched.forEach { model ->
+            if (!model.config.isEmpty && selected.any { it.equals(model.id, ignoreCase = true) }) {
+                next = next.withModelConfig(model.id, model.config)
             }
-            updateDraft(next)
         }
+        updateDraft(next)
     }
 
     // 返回键优先收键盘，键盘已收起时才关浮层
@@ -509,35 +470,31 @@ internal fun AiProfileSheet(
                 onPick = { index ->
                     val preset = presets.getOrNull(index)
                     if (preset != null) {
-                        // 动作已由 SelectMenu 的 PopupActionGate 延后到菜单退场播完（重写帧
-                        // 弹层已卸载）；此处退让窗口保护顶栏磨砂——重写帧内容列仍是它的采样源
-                        hazeRetreat.forRewrite {
-                            val providerChanged = preset.id != draftConnection.providerId
-                            // 选中预设即回填端点与协议；建议模型仅在非手填预设下覆盖
-                            val nextModel = if (!preset.requiresManualModel &&
-                                preset.suggestedModel.isNotBlank()
-                            ) {
-                                preset.suggestedModel
-                            } else {
-                                draftConnection.model
-                            }
-                            // 换服务商时列表收敛为单个模型，避免旧服务商的模型名残留
-                            val nextModels = if (providerChanged) {
-                                nextModel.takeIf { it.isNotBlank() }?.let { listOf(it) } ?: emptyList()
-                            } else {
-                                draftConnection.models
-                            }
-                            updateDraft(
-                                draftConnection
-                                    // 换服务商时列表收敛：被移除模型的推理等级配置一并裁剪
-                                    .withModels(nextModels, nextModel)
-                                    .copy(
-                                        providerId = preset.id,
-                                        baseUrl = preset.baseUrl.ifBlank { draftConnection.baseUrl },
-                                        protocol = preset.protocol,
-                                    ),
-                            )
+                        val providerChanged = preset.id != draftConnection.providerId
+                        // 选中预设即回填端点与协议；建议模型仅在非手填预设下覆盖
+                        val nextModel = if (!preset.requiresManualModel &&
+                            preset.suggestedModel.isNotBlank()
+                        ) {
+                            preset.suggestedModel
+                        } else {
+                            draftConnection.model
                         }
+                        // 换服务商时列表收敛为单个模型，避免旧服务商的模型名残留
+                        val nextModels = if (providerChanged) {
+                            nextModel.takeIf { it.isNotBlank() }?.let { listOf(it) } ?: emptyList()
+                        } else {
+                            draftConnection.models
+                        }
+                        updateDraft(
+                            draftConnection
+                                // 换服务商时列表收敛：被移除模型的推理等级配置一并裁剪
+                                .withModels(nextModels, nextModel)
+                                .copy(
+                                    providerId = preset.id,
+                                    baseUrl = preset.baseUrl.ifBlank { draftConnection.baseUrl },
+                                    protocol = preset.protocol,
+                                ),
+                        )
                     }
                 },
             ),
@@ -552,11 +509,7 @@ internal fun AiProfileSheet(
                     selectedId = draftConnection.protocol.ordinal,
                     onPick = { id ->
                         AiProtocol.entries.getOrNull(id)?.let { protocol ->
-                            // 同服务商预设：动作延后到退场播完（SelectMenu 的 Gate），此处
-                            // 退让窗口保护顶栏磨砂（崩溃史见上方退让窗口）
-                            hazeRetreat.forRewrite {
-                                updateDraft(draftConnection.copy(protocol = protocol))
-                            }
+                            updateDraft(draftConnection.copy(protocol = protocol))
                         }
                     },
                 ),
@@ -590,8 +543,6 @@ internal fun AiProfileSheet(
         visible = visible,
         covered = covered,
         onDismissed = onDismissed,
-        // 退让窗口内整条链卸载 Haze（顶栏走静态底材），内容落定后再挂回（崩溃史见上方退让窗口）
-        hazeEnabled = !hazeRetreat.suspended,
         hazeState = sheetHazeState,
         modifier = modifier,
     ) {
@@ -630,13 +581,13 @@ internal fun AiProfileSheet(
                             )
                         }
                     },
-                    menuHazeState = cardHazeState,
+                    menuHazeState = sheetHazeState,
                 )
             }
 
             // B. 连接明细：服务商 / 接口格式 + 服务地址 / API Key + 保存为新方案
             CardSection(title = stringResource(R.string.ai_settings_section_connection)) {
-                SettingsCard(items = providerRows, hazeState = cardHazeState)
+                SettingsCard(items = providerRows, hazeState = sheetHazeState)
 
                 SheetTextFieldGroup(
                     fields = listOf(
@@ -705,7 +656,7 @@ internal fun AiProfileSheet(
                                 onClick = { openModelEditor(model) },
                             )
                         },
-                        hazeState = cardHazeState,
+                        hazeState = sheetHazeState,
                     )
                 }
                 ActionRowCard(
@@ -722,7 +673,7 @@ internal fun AiProfileSheet(
                             onClick = ::startFetchModels,
                         ),
                     ),
-                    hazeState = cardHazeState,
+                    hazeState = sheetHazeState,
                 )
             }
 
@@ -735,14 +686,13 @@ internal fun AiProfileSheet(
                             description = stringResource(R.string.ai_profile_hint_message),
                         ),
                     ),
-                    hazeState = cardHazeState,
+                    hazeState = sheetHazeState,
                 )
             }
         }
     }
 
-    // 「配置模型」子浮层：确认 / 删除只回写本地草稿，父浮层「确认」才随连接落库；
-    // 父层退让（模型列表重写帧）时本浮层同步卸载 Haze 效果节点
+    // 「配置模型」子浮层：确认 / 删除只回写本地草稿，父浮层「确认」才随连接落库
     if (modelSheetMounted) {
         val editingModel = modelSheetTarget
         AiModelConfigSheet(
@@ -753,7 +703,6 @@ internal fun AiProfileSheet(
             initialConfig = editingModel?.let(draftConnection::modelConfig) ?: AiModelConfig(),
             existingModels = draftConnection.modelOptions,
             providerId = draftConnection.providerId,
-            hazeEnabled = !hazeRetreat.suspended,
             onConfirm = ::applyModelConfig,
             onDelete = editingModel?.let { target -> { deleteModelConfig(target) } },
             modifier = Modifier.fillMaxSize(),
@@ -761,7 +710,7 @@ internal fun AiProfileSheet(
     }
 
     // 「选择模型」子浮层：确认只把勾选的新模型合并进本地草稿（同「配置模型」，
-    // 父浮层确认才落库）；父层合并结果（模型行结构变化）期间本浮层同步卸载 Haze
+    // 父浮层确认才落库）
     if (pickerMounted) {
         AiModelPickerSheet(
             visible = pickerVisible,
@@ -772,7 +721,6 @@ internal fun AiProfileSheet(
                 fetchedModels = emptyList()
             },
             onConfirm = ::applyFetchedModels,
-            hazeEnabled = !hazeRetreat.suspended,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -797,12 +745,11 @@ internal fun AiProfileSheet(
             onValueChange = { nameDraft = it },
             placeholder = stringResource(R.string.ai_profile_name_hint),
             confirmEnabled = nameDraft.isNotBlank(),
-            hazeState = cardHazeState,
+            hazeState = sheetHazeState,
             onConfirm = {
                 if (renameTargetId != null) {
                     nameVisible = false
-                    // 落库回流会异步重写采样源（方案行文本），退让到回流落定（崩溃史见上方退让窗口）
-                    hazeRetreat.forCommit { onRename(renameTargetId, nameDraft.trim()) }
+                    onRename(renameTargetId, nameDraft.trim())
                 } else {
                     val normalized = normalizeDraft()
                     if (normalized != null) {
@@ -814,15 +761,12 @@ internal fun AiProfileSheet(
                             connection = normalized,
                             fromCustom = sourceProfileId == null,
                         )
-                        // 存为新方案：回流新增方案行（结构重写）+ 自动选中再改草稿，同走退让窗口
-                        hazeRetreat.forCommit {
-                            onSaveAs(
-                                nameDraft.trim(),
-                                normalized,
-                                keyInput.trim().takeIf { it.isNotEmpty() },
-                                sourceProfileId,
-                            )
-                        }
+                        onSaveAs(
+                            nameDraft.trim(),
+                            normalized,
+                            keyInput.trim().takeIf { it.isNotEmpty() },
+                            sourceProfileId,
+                        )
                     }
                 }
             },
@@ -863,9 +807,7 @@ internal fun AiProfileSheet(
                     enabled = deleteDialogVisible,
                     onClick = {
                         deleteDialogVisible = false
-                        // 删除确认 = 整屏 FadeOverlayDialog 淡出 + 方案行增删同帧组合，是
-                        // 账号页退出登录已验证的崩溃配方——落库重写走退让窗口（见上方退让窗口）
-                        hazeRetreat.forCommit { target?.let { onDelete(it.id) } }
+                        target?.let { onDelete(it.id) }
                     },
                 )
             }
