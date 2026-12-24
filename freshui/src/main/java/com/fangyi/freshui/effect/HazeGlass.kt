@@ -5,6 +5,8 @@ import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint as AndroidPaint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -41,11 +43,19 @@ import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.currentMaterialMode
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.toHslColor
+import com.kyant.shapes.Capsule
+import com.kyant.shapes.Rectangle
+import com.kyant.shapes.RectangleCornerRadii
+import com.kyant.shapes.RoundedCornerStyle
+import com.kyant.shapes.RoundedRectangle
+import com.kyant.shapes.UnevenRoundedRectangle
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.glass.ContinuousCurvatureShape
 import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
+import dev.chrisbanes.haze.glass.CurvatureCornerStyle
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import dev.chrisbanes.haze.glass.hazeGlass
@@ -57,10 +67,11 @@ import kotlin.math.roundToInt
  * 全 app 唯一的材质层入口（玻璃 / 磨砂 / 普通三态，模式由 `theme/LocalMaterialMode.kt` 下发）：
  * - [activeMaterialMode] 解析某个表面的有效材质（无采样状态 / API < 31 → Plain）；
  *   `!= Plain` 管材质底材 / 染色 / 内容色 / 投影档，`== Glass` 只决定是否走 Haze Glass
- *   材质底材（折射等玻璃光学）——形状同样只在 Glass 下用 Haze 自家形状（[hazeGlassStyle]
- *   的 shape / [glassPillShape] 的 [HazeGlassPillShape]），磨砂与普通走 shapes 库圆滑圆角；
- *   边光仅 Glass / Frosted 绘制（Plain 不画），指尖光斑 / 液态形变 / Q 弹按压三材质共用，
- *   不按材质门控；
+ *   材质底材（折射等玻璃光学）。形状不再是材质分叉：三材质共用同一个 kyant shapes 形状
+ *   （[glassSurface] / [hazeGlassStyle] 单一 `shape: Shape`）——Glass 经 Haze 原生
+ *   `ContinuousCurvatureShape` 按同一套 kyant 曲线渲染，磨砂 / 普通直接用形状自己的
+ *   `createOutline`；边光仅 Glass / Frosted 绘制（Plain 不画），指尖光斑 / 液态形变 /
+ *   Q 弹按压三材质共用，不按材质门控；
  * - 玻璃观感参数 [hazeGlassStyle]——弹层玻璃卡、顶栏胶囊、导航胶囊、浮层按钮、搜索框 /
  *   地址栏等全部走它，改一处全局生效；
  * - 卡面组件 [HazeGlassSurface]（自带边光，缩放补偿宿主另见 [HazeGlassOutline]）；
@@ -77,10 +88,13 @@ import kotlin.math.roundToInt
  * （LocalConfiguration）选深浅，与应用内手动主题可能不一致；其深色预设还带
  * contrast −0.31 / whitePoint −0.23 / chroma ×1.25，会把玻璃往中灰压。这里把
  * 差异通道全部写死，深浅只由主题令牌控制：
- * - shape：连续圆角，默认 16dp（玻璃卡同尺寸，见 [HazeGlassCornerRadius]）；胶囊 /
- *   圆形按钮传 [HazeGlassPillShape]（percent 50：短边一半作半径、正圆端，方形即正圆）。
- *   Haze 只接受自己的 RoundedCornerShape / ContinuousRoundedCornerShape，吃不了
- *   kyant shapes 的 RoundedRectangle；
+ * - shape：单一 `shape: Shape?`，默认 kyant `RoundedRectangle(cornerRadius × cornerScale)`
+ *   （16dp，见 [HazeGlassCornerRadius]）。传入的 kyant 形状（`RoundedRectangle` /
+ *   `UnevenRoundedRectangle` / `Capsule` / `Rectangle`）经 [toHazeGlassShape] 映射为 Haze
+ *   原生零误差形状 [ContinuousCurvatureShape]——Haze 以 kyant 1.2.1 的三段三次贝塞尔逐点
+ *   复刻，Glass 的遮罩 / 折射 / 照明 / 边光与 shapes 库的 `createOutline` 零误差重合；
+ *   旧 `ContinuousRoundedCornerShape` / `RoundedCornerShape` 原样透传（兼容旧调用）；
+ *   其它任何 `Shape` 明确抛 `IllegalArgumentException`（不静默回退、不近似）；
  * - optics：模糊半径固定 [HazeGlassBlurRadius]，depth 固定 1（纯模糊输入）——内置
  *   regular 的深度是按最短边响应式的（0.65→1），小尺寸表面落在插值区会把清晰背景混进
  *   材质，背后文字出现「轮廓清晰的残影」；
@@ -103,12 +117,14 @@ import kotlin.math.roundToInt
  *   光源移左上形成斜向反光。边光常亮、随所在图层缩放（不做渐入）。
  *
  * [cornerScale] 服务缩放动画的形状跟卡补偿（见 PopupGlassCard 的
- * glassMotionCompensation）：形状圆角逐帧取 `cornerRadius × cornerScale()`，
- * 让玻璃材质轮廓在采样钉住背景的同时仍贴住缩放后的卡缘（弹层玻璃卡传
+ * glassMotionCompensation）：圆角逐帧取 `cornerRadius × cornerScale()`，让玻璃材质轮廓在
+ * 采样钉住背景的同时仍贴住缩放后的卡缘（弹层玻璃卡传
  * `rememberGlassCornerScale(blurScale, liquid)`：外层弹层缩放 × 液态形变两轴均值，
- * 与 PopupGlassCard 的采样补偿同源）。lambda 需读取弹层生命周期内
- * 同一份动画状态（Style 块会观察它并逐帧重解析，不重组调用点）；null 表示恒 1。
- * [shape] 非空时直接用它，[cornerRadius] / [cornerScale] 不再参与。
+ * 与 PopupGlassCard 的采样补偿同源）。lambda 在 Style 求值块内逐帧读取、每次重解析都按
+ * 当前缩放重建 kyant 形状：`RoundedRectangle` 缩放 `cornerRadius`、
+ * `UnevenRoundedRectangle` 逐角缩放 `cornerRadii`，`Capsule` 半径由尺寸决定不缩放参数
+ * （见 [scaledForCornerScale]）；null 表示恒 1。[shape] 非空时同样按该规则缩放，
+ * [cornerRadius] 只作默认形状半径。
  * [baseColor] 非空时作为「采样透明区底色」合成在采样内容之后（见下）；null = 不补，
  * 由卡面子层自绘底色（弹层玻璃卡）。
  *
@@ -124,7 +140,7 @@ fun hazeGlassStyle(
     blurRadius: Dp = HazeGlassBlurRadius,
     cornerRadius: Dp = HazeGlassCornerRadius,
     cornerScale: (() -> Float)? = null,
-    shape: ContinuousRoundedCornerShape? = null,
+    shape: Shape? = null,
     tint: Color? = null,
     baseColor: Color? = null,
 ): GlassStyle {
@@ -136,9 +152,19 @@ fun hazeGlassStyle(
         glassSpecular, glassAmbient,
     ) {
         GlassStyle.regular.then {
-            // 圆角随缩放补偿逐帧取值（动画过冲也只在小范围，coerce 兜住异常输入）
+            // 圆角随缩放补偿逐帧取值（动画过冲也只在小范围，coerce 兜住异常输入）。
+            // 默认形状 = kyant RoundedRectangle(cornerRadius)；调用方传入的 kyant 形状同样按
+            // scale 缩放圆角参数（Capsule 半径由尺寸决定、不缩放），再映射为 Haze 原生零误差
+            // 形状——缩放动画期间圆角始终等于 cornerRadius × cornerScale，与采样补偿同源
             val scale = (cornerScale?.invoke() ?: 1f).coerceIn(0f, 4f)
-            shape(shape ?: ContinuousRoundedCornerShape(cornerRadius * scale))
+            val resolvedShape = (shape ?: RoundedRectangle(cornerRadius)).scaledForCornerScale(scale)
+            // Haze 的 shape(...) 按具体类型分重载：映射结果只可能是 Haze 的三种形状
+            when (val hazeShape = resolvedShape.toHazeGlassShape()) {
+                is ContinuousCurvatureShape -> shape(hazeShape)
+                is ContinuousRoundedCornerShape -> shape(hazeShape)
+                is RoundedCornerShape -> shape(hazeShape)
+                else -> error("unreachable: ${hazeShape::class.qualifiedName}")
+            }
             optics {
                 copy(
                     blurRadius = OpticalSizeValue.Fixed(blurRadius),
@@ -174,6 +200,65 @@ fun hazeGlassStyle(
 }
 
 /**
+ * 把调用方传入的形状映射成 Haze Glass 可渲染的形状（仅 freshui 内部使用，不把 kyant 类型
+ * 带进 Haze 公共 API）：
+ * - kyant [RoundedRectangle] / [UnevenRoundedRectangle]：按相同圆角与风格映射为 Haze
+ *   [ContinuousCurvatureShape]——Haze 以 kyant 1.2.1 的三段三次贝塞尔逐点复刻，Glass 的
+ *   遮罩 / 折射 / 照明 / 边光与 shapes 库的 `createOutline` 零误差重合；
+ * - [Capsule]：映射为 `percent = 50` 的 [ContinuousCurvatureShape]（短边一半作半径：方形即
+ *   正圆、非方形为各向异性连续端，与 [Capsule] 的轮廓一致）；
+ * - [Rectangle]：映射为零圆角 [ContinuousCurvatureShape]（矩形快路径，走圆形着色器）；
+ * - 旧形状 [ContinuousRoundedCornerShape] / [RoundedCornerShape] 原样透传（兼容旧调用）；
+ * - 其它任何 [Shape] 直接抛 [IllegalArgumentException]（不静默回退、不近似）。
+ */
+internal fun Shape.toHazeGlassShape(): Shape = when (this) {
+    is RoundedRectangle -> ContinuousCurvatureShape(
+        CornerSize(cornerRadius),
+        style = style.toHazeCurvatureStyle(),
+    )
+    is UnevenRoundedRectangle -> ContinuousCurvatureShape(
+        topStart = CornerSize(cornerRadii.topStart),
+        topEnd = CornerSize(cornerRadii.topEnd),
+        bottomEnd = CornerSize(cornerRadii.bottomEnd),
+        bottomStart = CornerSize(cornerRadii.bottomStart),
+        style = style.toHazeCurvatureStyle(),
+    )
+    is Capsule -> ContinuousCurvatureShape(percent = 50, style = style.toHazeCurvatureStyle())
+    Rectangle -> ContinuousCurvatureShape(0.dp, style = CurvatureCornerStyle.Circular)
+    is ContinuousRoundedCornerShape -> this
+    is RoundedCornerShape -> this
+    else -> throw IllegalArgumentException(
+        "glassSurface / hazeGlassStyle 只支持 kyant shapes（RoundedRectangle / " +
+            "UnevenRoundedRectangle / Capsule / Rectangle）或 Haze 旧形状" +
+            "（ContinuousRoundedCornerShape / RoundedCornerShape），不支持 " +
+            (this::class.qualifiedName ?: this::class.simpleName),
+    )
+}
+
+private fun RoundedCornerStyle.toHazeCurvatureStyle(): CurvatureCornerStyle = when (this) {
+    RoundedCornerStyle.Circular -> CurvatureCornerStyle.Circular
+    RoundedCornerStyle.Continuous -> CurvatureCornerStyle.Continuous
+}
+
+/**
+ * 按缩放补偿因子 [scale] 缩放形状圆角参数：kyant [RoundedRectangle] 缩放 `cornerRadius`，
+ * [UnevenRoundedRectangle] 逐角缩放 `cornerRadii`；[Capsule] 半径由尺寸决定、参数不缩放，
+ * 其余形状（[Rectangle] / 旧形状）原样返回。
+ */
+internal fun Shape.scaledForCornerScale(scale: Float): Shape = when (this) {
+    is RoundedRectangle -> copy(cornerRadius = cornerRadius * scale)
+    is UnevenRoundedRectangle -> copy(
+        cornerRadii = RectangleCornerRadii(
+            topStart = cornerRadii.topStart * scale,
+            topEnd = cornerRadii.topEnd * scale,
+            bottomEnd = cornerRadii.bottomEnd * scale,
+            bottomStart = cornerRadii.bottomStart * scale,
+        ),
+    )
+    else -> this
+}
+
+/**
  * 某个表面实际生效的材质模式：没有采样状态（[state] 为 null）时无论宿主选择什么都退回
  * [MaterialMode.Plain]——玻璃与磨砂都必须有 Haze 采样源才能出材质；否则返回
  * [currentMaterialMode]（含 API 31+ 门控）。
@@ -182,9 +267,8 @@ fun hazeGlassStyle(
  * - `activeMaterialMode(state) != Plain`：有材质（玻璃 / 磨砂）——材质底材、染色、内容色、
  *   投影档、采样源门控；
  * - `activeMaterialMode(state) == Glass`：只决定材质底材是否走 Haze Glass（折射 / 玻璃光学 /
- *   玻璃卡形状跟卡补偿）以及形状是否用 Haze 自家形状（[glassPillShape] 仅 Glass 返回
- *   [HazeGlassPillShape]，磨砂 / 普通走 shapes 库圆滑圆角）；指尖光斑、液态形变、Q 弹按压
- *   三材质共用，边光仅 Glass / Frosted 绘制（Plain 不画），均不受它门控。
+ *   玻璃卡形状跟卡补偿）；形状三材质共用同一个 kyant 形状（不再按材质切换）；指尖光斑、
+ *   液态形变、Q 弹按压三材质共用，边光仅 Glass / Frosted 绘制（Plain 不画），均不受它门控。
  * 不要再用 `hazeState != null` 当玻璃开关。
  */
 @Composable
@@ -204,37 +288,8 @@ internal val HazeGlassBlurRadius: Dp = 4.dp
  */
 val HazeGlassCardBlurRadius: Dp = 10.dp
 
-/** 玻璃卡（非胶囊）的统一圆角；胶囊 / 圆形组件用 [HazeGlassPillShape]。 */
+/** 玻璃卡（非胶囊）的默认圆角（[hazeGlassStyle] 未传 shape 时的默认形状半径）；胶囊 / 圆形组件传 [PillShape]。 */
 internal val HazeGlassCornerRadius: Dp = 16.dp
-
-/**
- * 胶囊玻璃形状：`percent = 50` 标准胶囊（短边一半作半径，两端正圆；
- * 方形组件传它即正圆——设置页 47dp 圆钮、AI 发送圆钮）。
- *
- * 端部为什么不是连续曲率：Haze 的 `fitSmoothingTo` 每边上限为
- * `(边长 − 相邻两角半径和) / (0.5287 × 半径和)`，percent = 50 时短边上限为 0，
- * smoothing 被强制归零——「标准胶囊 + 连续曲率端」不可兼得（KDoc 明示 capsule
- * draws circular ends）。半径压到短边一半以下可解锁连续端（percent 45 ≈ 0.21、
- * 40 ≈ 0.47、33 ≈ 0.97，拟合后足迹与标准胶囊完全一致），2026-12-11 试过 45 档后
- * 决定保持正圆端。
- *
- * 调用点的 clip / 描边 / 投影 / 按压提亮形状统一经 [glassPillShape] 解析：
- * 玻璃（Glass）态 = 本形状，磨砂 / 普通态回退 shapes 库 [PillShape]（kyant Capsule）。
- */
-val HazeGlassPillShape: ContinuousRoundedCornerShape = ContinuousRoundedCornerShape(percent = 50)
-
-/**
- * 胶囊形状按当前有效材质解析（与 [glassSurface] / [glassPressFeedback] 同口径）：
- * 只有玻璃材质（[MaterialMode.Glass]）= [HazeGlassPillShape]（Haze 标准胶囊，正圆端——
- * Glass 分支的 Haze 材质只接受自家形状）；磨砂与普通（[MaterialMode.Frosted] /
- * [MaterialMode.Plain] 或无采样状态）走 shapes 库 [PillShape]（kyant Capsule 的连续曲率
- * 全圆角）——磨砂不经过 Haze Glass 的形状约束，与普通材质共用同一套圆滑圆角。
- * 切换玻璃 / 磨砂时胶囊足迹不变，仅两端曲率有细微差别（正圆端 vs 连续曲率端）。
- * 胶囊调用点的 clip / 描边 / 投影 / 按压提亮形状统一用它。
- */
-@Composable
-fun glassPillShape(state: HazeState?): Shape =
-    if (activeMaterialMode(state) == MaterialMode.Glass) HazeGlassPillShape else PillShape
 
 /** 自绘边光：内缘亮线宽（外侧柔光按 [HazeGlassEdgeLightSoftWidthRatio] 加宽再叠一遍）。 */
 private val HazeGlassEdgeLightWidth = 1.dp
@@ -406,14 +461,14 @@ internal fun HazeGlassSurface(
  * 按钮 / 胶囊等表面的统一材质底材（玻璃 / 磨砂 / 普通三态，全 app 共用一套参数）；
  * 门控收在本函数内（[currentMaterialMode] + [state]）：
  * - [state] 为 null、API < 31 或当前材质为 [MaterialMode.Plain]：维持实心底
- *   [Modifier.background]（形状用 [fallbackShape]）；
+ *   [Modifier.background]（形状用 [shape]）；
  * - [MaterialMode.Glass]：Haze Glass 出底——采样内容裁进 [shape]、表面叠染色，与
- *   [HazeGlassSurface] 同一套 [hazeGlassStyle] 配方；
- * - [MaterialMode.Frosted]：普通高斯模糊 + 同款染色——按 [fallbackShape] 裁剪（shapes 库
- *   圆滑圆角，与普通材质实心底同一轮廓），[baseColor] 垫底，再叠
- *   `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`。
- * 三态都画同一套指尖光斑（[glassHighlights]）：Plain / Frosted 画在 [fallbackShape] 上、
- * Glass 画在 [shape] 上；边光仅 Glass / Frosted 绘制，Plain（含无采样状态）不画。
+ *   [HazeGlassSurface] 同一套 [hazeGlassStyle] 配方（[shape] 经 [toHazeGlassShape] 映射为
+ *   Haze 原生零误差形状）；
+ * - [MaterialMode.Frosted]：普通高斯模糊 + 同款染色——按 [shape] 裁剪，[baseColor] 垫底，
+ *   再叠 `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`。
+ * 三态共用同一个 [shape]（kyant shapes 形状或其旧形状）与同一套指尖光斑
+ * （[glassHighlights]）；边光仅 Glass / Frosted 绘制，Plain（含无采样状态）不画。
  *
  * 染色口径（玻璃与磨砂共用）：显式 [tint] 用其自身 alpha（导航选中蓝 0.70 / 未选白
  * 0.55）；未传时 `containerColor` 取 [HazeGlassButtonTintAlpha]（0.70）——按钮的语义色
@@ -433,10 +488,11 @@ internal fun HazeGlassSurface(
  * 玻璃与磨砂都要采样源，[state] 为 null 即无材质可采——宿主采样门控用
  * [currentMaterialMode] / [activeMaterialMode]，不要在调用点按旧玻璃开关摘状态。
  *
- * 形状：[shape] 只用于玻璃材质（Haze 只接受自家的 `ContinuousRoundedCornerShape`，胶囊
- * 调用点传 [HazeGlassPillShape]）；[fallbackShape] 用于磨砂与普通材质（实心底 / 磨砂裁剪 /
- * 高光轮廓）——胶囊调用点传 shapes 库 [PillShape]，圆角卡传对应的 kyant 形状（如 AI 输入卡
- * 传 [com.fangyi.freshui.theme.SheetCardShape]），与 [glassPillShape] 同口径。
+ * 形状：单一 [shape: Shape]（默认 [PillShape] 即 kyant `Capsule`）——胶囊传 [PillShape]、
+ * 圆角卡传对应 kyant 形状（如 AI 输入卡传 [com.fangyi.freshui.theme.SheetCardShape]），
+ * clip / 背景 / 高光 / 玻璃轮廓全部同一形状；Glass 分支接受 kyant shapes 形状或旧
+ * `ContinuousRoundedCornerShape` / `RoundedCornerShape`，其它 Shape 抛
+ * `IllegalArgumentException`（见 [toHazeGlassShape]）。
  *
  * 指尖（液态）参数三材质共用、绘制阶段才求值，null 即既有观感：[lightOrigin] 同时
  * 决定边光渐变轴近端与光斑中心，[spotStrength] 为光斑强度 0..1，[spotSpread] 为松手
@@ -447,8 +503,7 @@ fun Modifier.glassSurface(
     state: HazeState?,
     containerColor: Color,
     tint: Color? = null,
-    shape: ContinuousRoundedCornerShape = HazeGlassPillShape,
-    fallbackShape: Shape = shape,
+    shape: Shape = PillShape,
     edgeLightColor: Color = defaultGlassEdgeLightColor(tint ?: containerColor),
     edgeLightAlpha: Float = 1f,
     baseColor: Color = MaterialTheme.colorScheme.background,
@@ -461,8 +516,8 @@ fun Modifier.glassSurface(
         alpha = edgeLightColor.alpha * edgeLightAlpha.coerceIn(0f, 1f),
     )
     if (state == null) {
-        return background(containerColor, fallbackShape).glassHighlights(
-            shape = fallbackShape,
+        return background(containerColor, shape).glassHighlights(
+            shape = shape,
             edgeLightColor = scaledEdgeColor,
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
@@ -472,8 +527,8 @@ fun Modifier.glassSurface(
     }
     val material = currentMaterialMode()
     if (material == MaterialMode.Plain) {
-        return background(containerColor, fallbackShape).glassHighlights(
-            shape = fallbackShape,
+        return background(containerColor, shape).glassHighlights(
+            shape = shape,
             edgeLightColor = scaledEdgeColor,
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
@@ -488,15 +543,15 @@ fun Modifier.glassSurface(
             tint = resolvedTint,
         )
         return this
-            .clip(fallbackShape)
-            .background(baseColor, fallbackShape)
+            .clip(shape)
+            .background(baseColor, shape)
             .hazeBlur(
                 input = hazeSources(state),
                 style = frostedStyle,
                 performanceMode = HazePerformanceMode.Balanced,
             )
             .glassHighlights(
-                shape = fallbackShape,
+                shape = shape,
                 edgeLightColor = scaledEdgeColor,
                 lightOrigin = lightOrigin,
                 spotStrength = spotStrength,

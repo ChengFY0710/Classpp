@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.component.BottomSelectSheet
 import com.fangyi.freshui.component.OverlaySheet
@@ -19,7 +20,6 @@ import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.LocalMaterialMode
 import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.MenuShape
-import com.fangyi.freshui.theme.SheetCardGlassShape
 import com.fangyi.freshui.theme.SheetShape
 import com.fangyi.freshui.theme.currentMaterialMode
 
@@ -36,10 +36,11 @@ import com.fangyi.freshui.theme.currentMaterialMode
  *   的采样状态参数
  * - dev.chrisbanes.haze.blur.HazeBlurStyle（haze-blur）：[probeGlass] / [probePopupGlassCard]
  *   的参数类型
- * - dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape（haze-glass）：
- *   [glassSurface] 的 shape 参数与 [SheetCardGlassShape] 的实际类型
  * - dev.chrisbanes.haze.glass.GlassStyle（haze-glass）：[probePopupGlassCard] 的玻璃
  *   样式参数（motion 层公开签名）
+ * - androidx.compose.ui.graphics.Shape：[glassSurface] 与 [PopupGlassCard] 的 shape 参数只
+ *   暴露 Compose `Shape`，不再要求 Haze 自家形状类型；kyant shapes 的 [MenuShape] /
+ *   [SheetShape] 直接传入即可编译（[probeGlass] / [probePopupGlassCard]）
  * - com.kyant.shapes.RoundedRectangle / UnevenRoundedRectangle：库公开形状常量
  *   [MenuShape] / [SheetShape] 的实际类型
  */
@@ -48,7 +49,7 @@ import com.fangyi.freshui.theme.currentMaterialMode
 private fun probeGlass(
     state: dev.chrisbanes.haze.HazeState,
     blurStyle: dev.chrisbanes.haze.blur.HazeBlurStyle,
-    glassShape: dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape,
+    glassShape: Shape,
 ): Pair<dev.chrisbanes.haze.HazeInput.Sources, Modifier> =
     Pair(
         hazeSources(state),
@@ -139,6 +140,19 @@ private fun probePopupMenu(state: dev.chrisbanes.haze.HazeState) {
 private fun probeShapes(): Pair<com.kyant.shapes.RoundedRectangle, com.kyant.shapes.UnevenRoundedRectangle> =
     Pair(MenuShape, SheetShape)
 
+/** [glassSurface] 与 [PopupGlassCard] 以 kyant 形状直接作 `shape: Shape` 实参编译通过（不再有 Haze 形状专用类型）。 */
 @Suppress("unused")
-private fun probeGlassShape(): dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape =
-    SheetCardGlassShape
+@Composable
+private fun probeKyantShapesAsGlassShape(state: dev.chrisbanes.haze.HazeState) {
+    Modifier.glassSurface(
+        state = state,
+        containerColor = Color.White,
+        shape = MenuShape,
+    )
+    PopupGlassCard(
+        shape = SheetShape,
+        shadowElevation = 0.dp,
+        spotShadowColor = Color.Black,
+        hazeState = state,
+    ) {}
+}

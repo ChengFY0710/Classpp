@@ -206,6 +206,7 @@ fun PopupMenuCard(
         glassStyle = if (hazeState != null && glassEnabled) {
             hazeGlassStyle(
                 blurRadius = HazeGlassCardBlurRadius,
+                shape = MenuShape,
                 cornerScale = glassCornerScale,
             )
         } else {

@@ -66,18 +66,17 @@ import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.ChatImageShape
+import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
-import com.fangyi.freshui.effect.HazeGlassPillShape
 import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.theme.MaterialMode
-import com.fangyi.freshui.theme.SheetCardGlassShape
 import dev.chrisbanes.haze.HazeState
 import java.io.File
 import kotlin.math.roundToInt
@@ -283,11 +282,9 @@ fun AiChatInputBar(
                     .heightIn(min = SheetFieldHeight)
                     .clip(SheetCardShape)
                     // 玻璃开关开启时由 Haze Glass 出底；无采样状态 / 开关关闭回退实心 surface
+                    // 三材质共用同一形状：外层 clip / 描边、磨砂裁剪与玻璃底材都是 SheetCardShape
                     .glassSurface(
-                        shape = SheetCardGlassShape,
-                        // 磨砂 / 普通回退外层裁剪同一轮廓（shapes 库 20dp 圆滑圆角）；
-                        // 只有玻璃底材走 Haze 自家形状
-                        fallbackShape = SheetCardShape,
+                        shape = SheetCardShape,
                         containerColor = MaterialTheme.colorScheme.surface,
                         state = hazeState,
                         // 聚焦时玻璃边光淡尽：边光画在内容之后（加色 Plus），
@@ -530,8 +527,8 @@ fun AiChatInputBar(
                     enabled = actionEnabled,
                 )
                 .glassSurface(
-                    // 方形球钮：50 档胶囊形状即正圆（方形无连续曲率拟合余量）
-                    shape = HazeGlassPillShape,
+                    // 方形球钮：kyant Capsule（PillShape）在方形上即正圆，与 CircleShape 同心同径
+                    shape = PillShape,
                     containerColor = if (actionEnabled) {
                         MaterialTheme.colorScheme.primary
                     } else {

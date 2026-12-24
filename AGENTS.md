@@ -31,9 +31,13 @@
   顶栏模糊与选择卡底面模糊也关闭）。组件与宿主自定义表面统一用 `effect/HazeGlass.kt` 的
   `activeMaterialMode(state)` 解析有效材质（无采样状态 / API<31 即 `Plain`）：`!= Plain` 管
   材质底材、染色、内容色、投影档与采样门控；`== Glass` 只决定材质底材是否走 Haze Glass
-  （折射 / 玻璃光学 / 玻璃卡形状跟卡补偿）与形状是否用 Haze 自家形状（`glassPillShape`：仅
-  Glass 用 `HazeGlassPillShape`，磨砂 / 普通用 shapes 库 `PillShape`）。禁止再拿
-  `hazeState != null` 当玻璃开关。
+  （折射 / 玻璃光学 / 玻璃卡形状跟卡补偿）。形状三材质共用同一个 kyant shapes 形状
+  （`glassSurface` / `hazeGlassStyle` 单一 `shape: Shape`，默认 `PillShape` 即 kyant `Capsule`）：
+  Glass 经 `effect/HazeGlass.kt` 的 `toHazeGlassShape` 映射为 Haze 原生 `ContinuousCurvatureShape`
+  （按 kyant 1.2.1 三段三次贝塞尔逐点复刻，轮廓与 shapes 库 `createOutline` 零误差重合），
+  磨砂 / 普通直接用形状自己的 `createOutline`；旧 `ContinuousRoundedCornerShape` /
+  `RoundedCornerShape` 仍兼容，其它 Shape 明确抛 `IllegalArgumentException`（不静默回退、不近似）。
+  禁止再拿 `hazeState != null` 当玻璃开关。
 - 玻璃 / 磨砂都需要采样源，`Plain` 不挂；宿主采样源挂载与 `hazeState` 下发按有效材质门控，
   门控收在材质层。`Frosted` 复用玻璃的 `glassTint` / 模糊半径 / `onPrimaryGlass` / 投影档，
   样式经 `HazeBlurStyles.kt` 的 `hazeFrostedStyle` / `hazeFrostedCardStyle` 构造并 remember。
@@ -54,7 +58,10 @@
 - 玻璃材质（Haze Glass）全 app 唯一入口 `freshui/effect/HazeGlass.kt`：观感只改
   `hazeGlassStyle` 与同文件的自绘边光（模糊 / 圆角 / 染纱在 Style，边光 / 描边在
   `drawGlassEdgeLight`——加色 `BlendMode.Plus` + 左上→右下定向渐变、光色随染色取色，
-  Haze 固定白 rim 已关闭）；
+  Haze 固定白 rim 已关闭）；形状在 `hazeGlassStyle` 内逐帧按 `cornerScale` 缩放 kyant 圆角参数
+  （`RoundedRectangle` 缩放 `cornerRadius`、`UnevenRoundedRectangle` 逐角缩放 `cornerRadii`、
+  `Capsule` 半径由尺寸决定不缩放参数），再映射为 `ContinuousCurvatureShape`——缩放动画期间
+  圆角始终等于 `cornerRadius × cornerScale`，与 `PopupGlassCard` 的采样补偿同源；
   按钮与胶囊底材一律用 `glassSurface` + `glassPressFeedback`（同一交互源，液态状态共用），
   玻璃卡用 `HazeGlassSurface`。不得在调用点自行拼 `Modifier.hazeGlass`，也不得再引入
   第二套玻璃库（kyant backdrop 已于 2026-12-06 全量删除）。

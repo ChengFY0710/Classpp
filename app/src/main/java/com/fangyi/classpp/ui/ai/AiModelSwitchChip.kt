@@ -41,9 +41,9 @@ import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.FreshTextTokens
+import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.effect.glassSurface
-import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import dev.chrisbanes.haze.HazeState
@@ -180,9 +180,9 @@ private fun SwitchChip(
     val anchorBounds = remember { ChipAnchorBounds() }
     // 按压态的唯一来源：glassPressFeedback/pressScale 与 clickable 共用（涟漪由按压反馈取代）
     val pressInteraction = remember { MutableInteractionSource() }
-    // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
+    // 三材质共用同一胶囊形状：kyant Capsule（Glass 经 ContinuousCurvatureShape 同曲线渲染）
     //（本胶囊无 clip，形状即轮廓，按压提亮与底材必须同形状）
-    val pillShape = glassPillShape(glassState)
+    val pillShape = PillShape
     // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
     val liquid = rememberLiquidGlassState()
     val contentColor = if (enabled) {
@@ -216,7 +216,7 @@ private fun SwitchChip(
                 .glassSurface(
                     containerColor = MaterialTheme.colorScheme.surface,
                     state = glassState,
-                    fallbackShape = pillShape,
+                    shape = pillShape,
                     // 指尖光斑：与按压放大共用同一颗 pressInteraction（绘制期读，不重组）
                     lightOrigin = { liquid.light },
                     spotStrength = { liquid.pressProgress },

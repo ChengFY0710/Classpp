@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.effect.activeMaterialMode
-import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
 import com.fangyi.freshui.motion.rememberLiquidGlassState
@@ -40,6 +39,7 @@ import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.MaterialMode
+import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import dev.chrisbanes.haze.HazeState
 
@@ -191,8 +191,8 @@ private fun NavPill(
     // 按压态的唯一来源：pressFeedback 与 combinedClickable 共用（涟漪由按压反馈取代，
     // 故手势不再挂 Indication）
     val pressInteraction = remember { MutableInteractionSource() }
-    // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
-    val pillShape = glassPillShape(hazeState)
+    // 三材质共用同一胶囊形状：kyant Capsule（Glass 经 ContinuousCurvatureShape 同曲线渲染）
+    val pillShape = PillShape
     // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
     val liquid = rememberLiquidGlassState()
     // 长按语义：仅启用的选中项声明标签，无障碍朗读与触感同步
@@ -226,7 +226,7 @@ private fun NavPill(
                 containerColor = MaterialTheme.colorScheme.surface,
                 state = hazeState,
                 tint = surfaceTint,
-                fallbackShape = pillShape,
+                shape = pillShape,
                 // 指尖光斑：与按压放大共用同一颗 interactionSource（绘制期读，不重组）
                 lightOrigin = { liquid.light },
                 spotStrength = { liquid.pressProgress },

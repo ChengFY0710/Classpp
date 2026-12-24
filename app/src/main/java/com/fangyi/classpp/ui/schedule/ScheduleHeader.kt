@@ -88,7 +88,6 @@ import com.fangyi.freshui.effect.HazeGlassCardBlurRadius
 import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
-import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.effect.hazeGlassStyle
 import com.fangyi.freshui.theme.MaterialMode
@@ -116,6 +115,7 @@ import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarInsets
+import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.isDarkTheme
 import com.fangyi.freshui.motion.glassPressFeedback
@@ -993,8 +993,8 @@ private fun WeekPill(
         } else {
             MaterialTheme.colorScheme.background
         }
-        // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
-        val pillShape = glassPillShape(hazeState)
+        // 三材质共用同一胶囊形状：kyant Capsule（Glass 经 ContinuousCurvatureShape 同曲线渲染）
+        val pillShape = PillShape
         // 液态：按住时光斑亮在指尖、松手扩散（按钮类只上光斑，不做形变——尺寸小，
         // 形变会读作抖动）。三材质共用
         val liquid = rememberLiquidGlassState()
@@ -1046,12 +1046,12 @@ private fun WeekPill(
                             Modifier
                                 .graphicsLayer { alpha = pillProgress() }
                                 .glassSurface(
+                                    shape = pillShape,
                                     containerColor = pillSurface,
                                     state = hazeState,
                                     // 采样透明区补本页页面底（BrightFresh 为 surface，
                                     // 简约高级为 background）：不补则玻璃整块透明、染色不可见
                                     baseColor = pillBackground,
-                                    fallbackShape = pillShape,
                                     // 指尖光斑：位置与强度都从同一颗按压源来（绘制期读）
                                     lightOrigin = { liquid.light },
                                     spotStrength = { liquid.pressProgress },
@@ -1061,9 +1061,9 @@ private fun WeekPill(
                             // 普通材质：底材保留 drawBehind 原渐变，不覆盖底色；边光仅玻璃 /
                             // 磨砂（此处隐藏），指尖光斑三材质共用（透明底只跳过实心背景，光色仍取 pillSurface）
                             Modifier.glassSurface(
+                                shape = pillShape,
                                 containerColor = pillSurface.copy(alpha = 0f),
                                 state = null,
-                                fallbackShape = pillShape,
                                 lightOrigin = { liquid.light },
                                 spotStrength = { liquid.pressProgress },
                                 spotSpread = { liquid.spotSpread },
@@ -1336,7 +1336,7 @@ private fun WeekPickerCardShell(
     val glassStyle = if (activeMaterialMode(hazeState) == MaterialMode.Glass) {
         hazeGlassStyle(
             blurRadius = HazeGlassCardBlurRadius,
-            cornerRadius = geometry.cardCorner,
+            shape = cardShape,
             cornerScale = glassCornerScale,
         )
     } else {

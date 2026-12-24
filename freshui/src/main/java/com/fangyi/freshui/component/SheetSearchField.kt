@@ -45,20 +45,19 @@ import com.fangyi.freshui.R
 import com.fangyi.freshui.component.fieldTapHotZone
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
-import com.fangyi.freshui.effect.HazeGlassPillShape
+import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
-import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
 import dev.chrisbanes.haze.HazeState
 
 /**
  * 浮层内搜索输入框：[SheetTextField] 的搜索形态，共用同一套文字规格——
- * 白底胶囊卡（玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule；裁剪 / 描边 /
- * 玻璃经 [glassPillShape] 同源解析）、行内距
+ * 白底胶囊卡（三材质共用 kyant Capsule [PillShape]：裁剪 / 描边 / 玻璃同源，Glass 经
+ * `ContinuousCurvatureShape` 同曲线渲染）、行内距
  * 水平 16 / 垂直 14、输入值 16sp Medium 蓝色
  * （fieldValue）、占位 16sp Medium 灰色（fieldPlaceholder）；聚焦 2dp 蓝描边与
  * SheetTextField 同走一条生长/萎缩动画（宽度与不透明度共用 0→1 进度）。
@@ -121,8 +120,8 @@ internal fun SheetSearchField(
     )
     val strokeColor = MaterialTheme.colorScheme.primary
     val strokeWidth = 2.dp * strokeProgress
-    // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
-    val pillShape = glassPillShape(hazeState)
+    // 三材质共用同一胶囊形状：kyant Capsule（Glass 经 ContinuousCurvatureShape 同曲线渲染）
+    val pillShape = PillShape
 
     Box(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -131,8 +130,7 @@ internal fun SheetSearchField(
                 .clip(pillShape)
                 // 玻璃 / 磨砂由 Haze 出底（采样源透出钉住时下方滚过的内容）；其余回退实心 surface
                 .glassSurface(
-                    shape = HazeGlassPillShape,
-                    fallbackShape = pillShape,
+                    shape = pillShape,
                     containerColor = MaterialTheme.colorScheme.surface,
                     state = hazeState,
                     // 聚焦时玻璃边光随描边生长淡尽：边光画在内容之后（加色 Plus），

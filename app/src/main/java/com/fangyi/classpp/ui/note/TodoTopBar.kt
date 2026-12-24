@@ -89,9 +89,9 @@ import com.fangyi.freshui.theme.EditActionShape
 import com.fangyi.freshui.theme.EditBarTopPadding
 import com.fangyi.freshui.theme.LocalStatusBarInsets
 import com.fangyi.freshui.theme.PageHorizontalSpacing
+import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
-import com.fangyi.freshui.effect.glassPillShape
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -724,8 +724,8 @@ private fun Modifier.topBarPillMaterial(
     containerColor: Color,
     hazeState: HazeState?,
 ): Modifier {
-    // 胶囊形状随材质解析：玻璃 = Haze 标准胶囊（正圆端），非玻璃 = shapes 库 Capsule
-    val pillShape = glassPillShape(hazeState)
+    // 三材质共用同一胶囊形状：kyant Capsule（Glass 经 ContinuousCurvatureShape 同曲线渲染）
+    val pillShape = PillShape
     // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
     val liquid = rememberLiquidGlassState()
     return glassPressFeedback(
@@ -737,7 +737,7 @@ private fun Modifier.topBarPillMaterial(
         .glassSurface(
             containerColor = containerColor,
             state = hazeState,
-            fallbackShape = pillShape,
+            shape = pillShape,
             // 指尖光斑：与按压放大共用同一颗 pressInteraction（绘制期读，不重组）
             lightOrigin = { liquid.light },
             spotStrength = { liquid.pressProgress },

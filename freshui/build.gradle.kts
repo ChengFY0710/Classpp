@@ -53,9 +53,9 @@ dependencies {
     api(libs.androidx.lifecycle.runtime.compose)
 
     // 组件公开签名直接暴露第三方类型（glassSurface / PopupGlassCard / PopupMenuPopup 等的 HazeState、
-    // Shape.kt 的 RoundedRectangle 系与 SheetCardGlassShape 的 ContinuousRoundedCornerShape、
-    // hazeSources/hazeTopBarStyle 的 HazeState/HazeBlurStyle、PopupGlassCard 的 GlassStyle、
-    // OverlaySheet 的玻璃 CompositionLocal），必须 api：
+    // Shape.kt 的 RoundedRectangle 系与 glassSurface 接受的 kyant Shape、hazeGlassStyle 返回的
+    // GlassStyle（内部映射为 ContinuousCurvatureShape）、hazeSources/hazeTopBarStyle 的
+    // HazeState/HazeBlurStyle、OverlaySheet 的玻璃 CompositionLocal），必须 api：
     // 宿主编译期要能解析这些类型，implementation 只靠 app 重复声明才侥幸通过。
     // 守卫见 :consumer-check 编译探针。
     api(libs.haze.core)
