@@ -40,6 +40,10 @@ object FreshTextTokens {
     val detailTitle = TextStyle(fontSize = 23.sp, fontWeight = FontWeight.SemiBold, fontFamily = FreshSans, lineHeight = 28.sp, letterSpacing = 0.sp)
     /** 浮层顶栏标题：20sp SemiBold。 */
     val sheetTitle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = FreshSans)
+    /** 浮层顶栏标题自动缩小的最小字号：两侧胶囊间放不下时逐档缩到此为止（12sp 常规最小档）。 */
+    val sheetTitleMinFontSize = 12.sp
+    /** 浮层顶栏标题自动缩小的档距：按 0.5sp 逐档选能放下的最大字号。 */
+    val sheetTitleAutoSizeStep = 0.5.sp
     /** 确认框标题：20sp SemiBold（方案 B 取消 Bold）。 */
     val dialogTitle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = FreshSans, lineHeight = 24.sp, letterSpacing = 0.sp)
     /** 空态标题：20sp SemiBold。 */

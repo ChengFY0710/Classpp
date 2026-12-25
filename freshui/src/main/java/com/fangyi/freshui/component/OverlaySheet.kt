@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -64,6 +66,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.fangyi.freshui.icon.FreshIcons
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -84,6 +88,7 @@ import com.fangyi.freshui.theme.PageHorizontalSpacing
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.SheetShape
 import com.fangyi.freshui.theme.TopBarRowHorizontalPadding
+import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.effect.glassSurface
@@ -167,6 +172,13 @@ private fun topBarScrimColorStops(background: Color): Array<Pair<Float, Color>> 
  * BottomSelectSheet（底部弹出选择卡）顶栏与浮层顶栏同款按钮，共用此高度。
  */
 val TopBarPillHeight: Dp = 46.dp
+
+/**
+ * 顶栏标题与两侧胶囊之间的最小间距：标题可用宽度 = 行宽 − 两侧胶囊宽 − 两侧间距。
+ * 默认字号放不下时标题按 [FreshTextTokens.sheetTitleAutoSizeStep] 逐档缩到
+ * [FreshTextTokens.sheetTitleMinFontSize]，仍放不下才省略号截断（长英文标题不压住胶囊）。
+ */
+private val TopBarTitleButtonGap: Dp = 8.dp
 
 /**
  * 被上层盖住时本层卡片的缩放系数（分层 sheet 后退动效）：以**底边中心**为锚等比缩放——
@@ -982,6 +994,83 @@ fun OverlaySheet(
 }
 
 /**
+ * 顶栏标题行：两侧胶囊 + 居中标题（[OverlaySheet] 与 [BottomSelectSheet] 共用）。
+ *
+ * 标题在两侧胶囊之间的可用宽度内自动缩小字号：默认取 `MaterialTheme.freshTextStyles.topBarTitle`
+ * 的字号（20sp），放不下时按 [FreshTextTokens.sheetTitleAutoSizeStep] 逐档缩到
+ * [FreshTextTokens.sheetTitleMinFontSize]，仍放不下再省略号截断——长英文标题不会压住两侧胶囊。
+ * 位置优先保持整行居中（短标题与既有布局一致），只有居中会碰到胶囊时才在两侧胶囊之间的
+ * 可用区间内让位。
+ */
+@Composable
+internal fun SheetTopBarTitleRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val titleStyle = MaterialTheme.freshTextStyles.topBarTitle
+    val titleAutoSize = remember(titleStyle.fontSize) {
+        TextAutoSize.StepBased(
+            minFontSize = FreshTextTokens.sheetTitleMinFontSize,
+            maxFontSize = titleStyle.fontSize,
+            stepSize = FreshTextTokens.sheetTitleAutoSizeStep,
+        )
+    }
+    Layout(
+        modifier = modifier,
+        content = {
+            if (leading != null) leading() else Spacer(Modifier)
+            Text(
+                text = title,
+                style = titleStyle,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = titleAutoSize,
+            )
+            if (trailing != null) trailing() else Spacer(Modifier)
+        },
+    ) { measurables, constraints ->
+        val gapPx = TopBarTitleButtonGap.roundToPx()
+        val buttonConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val leadingPlaceable = measurables[0].measure(buttonConstraints)
+        val trailingPlaceable = measurables[2].measure(buttonConstraints)
+        val availableTitleWidth = (
+            constraints.maxWidth - leadingPlaceable.width - trailingPlaceable.width - gapPx * 2
+            ).coerceAtLeast(0)
+        val titlePlaceable = measurables[1].measure(
+            constraints.copy(minWidth = 0, maxWidth = availableTitleWidth, minHeight = 0),
+        )
+        val rowHeight = maxOf(
+            leadingPlaceable.height,
+            titlePlaceable.height,
+            trailingPlaceable.height,
+        )
+        layout(constraints.maxWidth, rowHeight) {
+            leadingPlaceable.placeRelative(
+                x = 0,
+                y = (rowHeight - leadingPlaceable.height) / 2,
+            )
+            trailingPlaceable.placeRelative(
+                x = constraints.maxWidth - trailingPlaceable.width,
+                y = (rowHeight - trailingPlaceable.height) / 2,
+            )
+            // 标题优先整行居中；居中会碰到胶囊时在两侧胶囊之间的可用区间内让位
+            val centeredX = (constraints.maxWidth - titlePlaceable.width) / 2
+            val minX = leadingPlaceable.width + gapPx
+            val maxX = (
+                constraints.maxWidth - trailingPlaceable.width - gapPx - titlePlaceable.width
+                ).coerceAtLeast(minX)
+            titlePlaceable.placeRelative(
+                x = centeredX.coerceIn(minX, maxX),
+                y = (rowHeight - titlePlaceable.height) / 2,
+            )
+        }
+    }
+}
+
+/**
  * 顶栏：拖拽条 + 确认胶囊 + 居中标题 + 动作胶囊（默认左确认右动作，[confirmAtEnd] 时对调）。
  * 底材随「浮层顶栏模糊」开关（[LocalOverlayTopBarBlur]）二选一：
  * - 开启且 [hazeState] 非空：原来的 Haze 渐变磨砂（不透明兜底 + hazeBlur，1→0 渐变，
@@ -1092,91 +1181,54 @@ private fun OverlaySheetTopBar(
                     top = 7.dp,
                 ),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                // 无确认胶囊时改右对齐：SpaceBetween 会把唯一的右侧按钮推到左边
-                horizontalArrangement = if (confirmLabel == null) {
-                    Arrangement.End
-                } else {
-                    Arrangement.SpaceBetween
-                },
-            ) {
-                if (confirmLabel == null) {
-                    // 仅动作胶囊：保持右位、文字在前图标在后
-                    SheetPillButton(
-                        label = rightAction.label,
-                        icon = rightAction.icon,
-                        containerColor = rightAction.containerColor,
-                        contentColor = actionContentColor,
-                        modifier = Modifier.height(TopBarPillHeight),
-                        iconAtEnd = true,
-                        hazeState = buttonHazeState,
-                        onClick = rightAction.onClick,
-                        // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
-                        liquidDeform = true,
-                    )
-                } else if (confirmAtEnd) {
-                    // 确认在右、动作（取消/删除）在左：图标排布随位置镜像，
-                    // 两颗胶囊的图标始终落在各自外侧（左颗图标在前、右颗文字在前）
-                    SheetPillButton(
-                        label = rightAction.label,
-                        icon = rightAction.icon,
-                        containerColor = rightAction.containerColor,
-                        contentColor = actionContentColor,
-                        modifier = Modifier.height(TopBarPillHeight),
-                        iconAtEnd = false,
-                        hazeState = buttonHazeState,
-                        onClick = rightAction.onClick,
-                        // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
-                        liquidDeform = true,
-                    )
-                    SheetPillButton(
-                        label = confirmLabel,
-                        icon = confirmIcon,
-                        containerColor = resolvedConfirmContainerColor,
-                        contentColor = resolvedConfirmContentColor,
-                        modifier = Modifier.height(TopBarPillHeight),
-                        iconSize = confirmIconSize,
-                        iconAtEnd = true,
-                        enabled = confirmEnabled,
-                        hazeState = buttonHazeState,
-                        onClick = onConfirm,
-                        // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
-                        liquidDeform = true,
-                    )
-                } else {
-                    SheetPillButton(
-                        label = confirmLabel,
-                        icon = confirmIcon,
-                        containerColor = resolvedConfirmContainerColor,
-                        contentColor = resolvedConfirmContentColor,
-                        modifier = Modifier.height(TopBarPillHeight),
-                        iconSize = confirmIconSize,
-                        enabled = confirmEnabled,
-                        hazeState = buttonHazeState,
-                        onClick = onConfirm,
-                        // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
-                        liquidDeform = true,
-                    )
-                    SheetPillButton(
-                        label = rightAction.label,
-                        icon = rightAction.icon,
-                        containerColor = rightAction.containerColor,
-                        contentColor = actionContentColor,
-                        modifier = Modifier.height(TopBarPillHeight),
-                        iconAtEnd = true,
-                        hazeState = buttonHazeState,
-                        onClick = rightAction.onClick,
-                        // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
-                        liquidDeform = true,
-                    )
-                }
+            val confirmButton: @Composable () -> Unit = {
+                SheetPillButton(
+                    label = confirmLabel.orEmpty(),
+                    icon = confirmIcon,
+                    containerColor = resolvedConfirmContainerColor,
+                    contentColor = resolvedConfirmContentColor,
+                    modifier = Modifier.height(TopBarPillHeight),
+                    iconSize = confirmIconSize,
+                    // 图标始终落在胶囊外侧：确认在右时图标在后
+                    iconAtEnd = confirmAtEnd,
+                    enabled = confirmEnabled,
+                    hazeState = buttonHazeState,
+                    onClick = onConfirm,
+                    // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
+                    liquidDeform = true,
+                )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.freshTextStyles.topBarTitle,
-                modifier = Modifier.align(Alignment.Center),
+            val actionButton: @Composable () -> Unit = {
+                SheetPillButton(
+                    label = rightAction.label,
+                    icon = rightAction.icon,
+                    containerColor = rightAction.containerColor,
+                    contentColor = actionContentColor,
+                    modifier = Modifier.height(TopBarPillHeight),
+                    // 图标始终落在胶囊外侧：动作在右时图标在后、confirmAtEnd 在左时图标在前
+                    iconAtEnd = confirmLabel == null || !confirmAtEnd,
+                    hazeState = buttonHazeState,
+                    onClick = rightAction.onClick,
+                    // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
+                    liquidDeform = true,
+                )
+            }
+            // 两侧胶囊 + 居中标题：长标题（尤其英文）在胶囊之间放不下时自动缩小字号
+            SheetTopBarTitleRow(
+                title = title,
+                modifier = Modifier.fillMaxWidth(),
+                leading = when {
+                    // 仅动作胶囊：保持右位、文字在前图标在后
+                    confirmLabel == null -> null
+                    // 确认在右、动作（取消/删除）在左：图标排布随位置镜像
+                    confirmAtEnd -> actionButton
+                    else -> confirmButton
+                },
+                trailing = when {
+                    confirmLabel == null -> actionButton
+                    confirmAtEnd -> confirmButton
+                    else -> actionButton
+                },
             )
         }
     }

@@ -6,11 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +50,6 @@ import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.TopBarRowHorizontalPadding
 import com.fangyi.freshui.theme.freshColors
-import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -347,7 +343,7 @@ fun BottomSelectSheet(
                         content()
                     }
                     // 顶栏 overlay：取消胶囊 + 居中标题 + 确认胶囊（同 OverlaySheet 顶栏的
-                    // 按钮行，标题以整行宽度居中、叠在按钮行之上）
+                    // 按钮行，长标题在胶囊之间自动缩小字号，见 SheetTopBarTitleRow）
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -357,51 +353,49 @@ fun BottomSelectSheet(
                                 top = TopBarTopPadding,
                             ),
                     ) {
-                        Row(
+                        // 两侧胶囊 + 居中标题：长标题（尤其英文）在胶囊之间放不下时自动缩小字号
+                        SheetTopBarTitleRow(
+                            title = title,
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            SheetPillButton(
-                                label = cancelLabel,
-                                icon = FreshIcons.DismissCircle,
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.height(TopBarPillHeight),
-                                // 采样卡面层（不是宿主 hazeState，见 KDoc）
-                                hazeState = cardMaterialState,
-                                onClick = { if (!closeRequested) onDismiss() },
-                                // 顶栏胶囊：液态拖拽形变（与 OverlaySheet 顶栏同款）
-                                liquidDeform = true,
-                            )
-                            SheetPillButton(
-                                label = confirmLabel,
-                                icon = FreshIcons.CheckmarkCircle,
-                                // 禁用态用项目置灰语义（白底 + negative 内容色，同 EditActionRow）
-                                containerColor = if (confirmEnabled) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
-                                contentColor = when {
-                                    !confirmEnabled -> MaterialTheme.freshColors.negative
-                                    // primary 底经玻璃 / 磨砂染色后偏暗，深色下换材质前景色
-                                    materialEnabled -> MaterialTheme.freshColors.onPrimaryGlass
-                                    else -> MaterialTheme.colorScheme.onPrimary
-                                },
-                                modifier = Modifier.height(TopBarPillHeight),
-                                iconAtEnd = true,
-                                enabled = confirmEnabled,
-                                hazeState = cardMaterialState,
-                                onClick = { if (!closeRequested && confirmEnabled) onConfirm() },
-                                // 顶栏胶囊：液态拖拽形变（禁用态自动不挂载 / 不接管）
-                                liquidDeform = true,
-                            )
-                        }
-                        Text(
-                            text = title,
-                            style = MaterialTheme.freshTextStyles.topBarTitle,
-                            modifier = Modifier.align(Alignment.Center),
+                            leading = {
+                                SheetPillButton(
+                                    label = cancelLabel,
+                                    icon = FreshIcons.DismissCircle,
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.height(TopBarPillHeight),
+                                    // 采样卡面层（不是宿主 hazeState，见 KDoc）
+                                    hazeState = cardMaterialState,
+                                    onClick = { if (!closeRequested) onDismiss() },
+                                    // 顶栏胶囊：液态拖拽形变（与 OverlaySheet 顶栏同款）
+                                    liquidDeform = true,
+                                )
+                            },
+                            trailing = {
+                                SheetPillButton(
+                                    label = confirmLabel,
+                                    icon = FreshIcons.CheckmarkCircle,
+                                    // 禁用态用项目置灰语义（白底 + negative 内容色，同 EditActionRow）
+                                    containerColor = if (confirmEnabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    contentColor = when {
+                                        !confirmEnabled -> MaterialTheme.freshColors.negative
+                                        // primary 底经玻璃 / 磨砂染色后偏暗，深色下换材质前景色
+                                        materialEnabled -> MaterialTheme.freshColors.onPrimaryGlass
+                                        else -> MaterialTheme.colorScheme.onPrimary
+                                    },
+                                    modifier = Modifier.height(TopBarPillHeight),
+                                    iconAtEnd = true,
+                                    enabled = confirmEnabled,
+                                    hazeState = cardMaterialState,
+                                    onClick = { if (!closeRequested && confirmEnabled) onConfirm() },
+                                    // 顶栏胶囊：液态拖拽形变（禁用态自动不挂载 / 不接管）
+                                    liquidDeform = true,
+                                )
+                            },
                         )
                     }
                     // 卡片四周边光：玻璃边光的全周长定向版（左上主光 + 右下微回亮），
