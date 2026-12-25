@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -112,7 +111,6 @@ import com.fangyi.freshui.motion.rememberPopupMotion
 import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.blurRevealLayer
 import com.fangyi.freshui.motion.transitionFreeze
-import com.fangyi.freshui.theme.EditActionBarHeight
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
@@ -139,10 +137,6 @@ private val WeekPillHeight = 40.dp
 /** 周数胶囊尾部箭头旋转时长：打开/关闭同值 */
 private const val WeekPillArrowRotateMillis = 360
 private val HeaderEdgePadding = 33.dp
-
-/** 编辑动作行与上方日期行、下方星期行之间的额外留白（编辑态展开，随 editFraction 同步收拢） */
-private val EditActionsTopGap = 2.dp
-private val EditActionsBottomGap = 4.dp
 
 /**
  * 图标中心距屏幕边缘恒为 44dp（原实现 = 20dp 留白 + 48dp 按钮盒的一半），盒宽取其两倍、
@@ -363,7 +357,8 @@ internal fun collapsedPillX(
 
 /**
  * 可折叠课表头部：顶栏行（编辑 | 周数胶囊 | 更多）+ 日期行 + 星期行；
- * 编辑态在日期行与星期行之间多一行导入 / 切换 / 设置动作，顶栏左右换成取消 / 保存。
+ * 编辑态顶栏左右换成取消 / 保存，日期行与星期行保持不变（导入 / 切换 / 设置在页面底部
+ * 的 [com.fangyi.freshui.component.ActionRow] 中，不在本头部内）。
  *
  * 顶栏右端的「更多」按钮（ic_more_circle）唤起 [PopupMenuPopup] 两项菜单：
  * 「设置」经 [onSettingsClick] 打开设置页、「课表外观」经 [onAppearanceClick]
@@ -372,14 +367,13 @@ internal fun collapsedPillX(
  * 网格甩动不再挪走锚点；材质与周数弹窗同源（hazeState 采样课表网格）。
  *
  * [collapseFraction] ∈ [0,1]：0 完全展开，1 完全折叠——
- * 顶栏行高度收缩为 0，其中的编辑/更多或取消/保存渐隐，日期行、编辑动作行与星期行自然上移，
+ * 顶栏行高度收缩为 0，其中的编辑/更多或取消/保存渐隐，日期行与星期行自然上移，
  * 周数胶囊从中央平移到日期行右端（与日期同一行右对齐）。
- * 编辑动作行不随顶栏折叠消失；fraction 外置便于 @Preview 直接预览两态。
+ * fraction 外置便于 @Preview 直接预览两态。
  *
  * [editing] / [editProgress]：编辑态仍复用本头部，不换成固定编辑栏。顶栏左右按钮按
- * [editProgress] 在编辑 / 更多与取消 / 保存之间交叉淡入淡出；动作行高度按
- * [EditActionBarHeight] × 进度展开 / 收拢。进度为 null（预览）时按 [editing] 取端点；
- * 宿主传与网格转场共用的同一份 [State]，保证高度、日期带与网格留白同帧联动。
+ * [editProgress] 在编辑 / 更多与取消 / 保存之间模糊浮现 / 淡出。进度为 null（预览）时
+ * 按 [editing] 取端点；宿主传与网格转场共用的同一份 [State]，保证顶栏、网格留白同帧联动。
  * 编辑态折叠、周数胶囊与背景 / Haze 行为与浏览态完全一致，周切换在编辑态同样可用。
  *
  * 星期行按 [daysPerWeek] 等分（5 或 7 列），与网格列硬对齐；
@@ -456,15 +450,12 @@ fun ScheduleHeader(
     overImage: Boolean = false,
     // 背景图在场时顶栏展开态的模糊样式（渐变 / 均匀）；收起态恒为渐变，无背景图不生效
     topBarBlurStyle: ScheduleTopBarBlurStyle = ScheduleTopBarBlurStyle.Gradient,
-    // 编辑态复用同一可折叠头部：顶栏按钮换成取消 / 保存，日期行与星期行之间展开
-    // 导入 / 切换 / 设置三动作行；editProgress 与网格转场共用，驱动动作行高度与按钮交叉淡入淡出
+    // 编辑态复用同一可折叠头部：顶栏按钮换成取消 / 保存；editProgress 与网格转场共用，
+    // 驱动顶栏按钮的模糊浮现 / 淡出
     editing: Boolean = false,
     editProgress: State<Float>? = null,
     onCancelEdit: () -> Unit = {},
     onSaveEdit: () -> Unit = {},
-    onImportSchedule: () -> Unit = {},
-    onSwitchSchedule: () -> Unit = {},
-    onScheduleSettings: () -> Unit = {},
 ) {
     val fraction = collapseFraction.coerceIn(0f, 1f)
     val iconAlpha = 1f - fraction
@@ -472,9 +463,8 @@ fun ScheduleHeader(
     // 编辑进度：null（预览）按 editing 取端点；非空时由宿主与网格共用同一条动画进度
     val editFraction = (editProgress?.value ?: if (editing) 1f else 0f).coerceIn(0f, 1f)
     val browseActionsEnabled = iconsEnabled && editFraction < 0.5f
-    // 顶栏取消 / 保存随折叠禁用；中间三个编辑动作按钮不随顶栏折叠，收起后仍可点
+    // 顶栏取消 / 保存随折叠禁用
     val editActionsEnabled = iconsEnabled && editing && editFraction > 0.5f
-    val editBarActionsEnabled = editing && editFraction > 0.5f
     // 滚动进度只在绘制期读：兜底色、胶囊、Haze Style 块共用这一个读取口，组合期不读，
     // 渐隐窗口内滚动不重组（State 身份由宿主 remember 稳定持有）
     fun progress(): Float = (blurProgress?.value ?: 0f).coerceIn(0f, 1f)
@@ -731,38 +721,7 @@ fun ScheduleHeader(
                 }
             }
 
-            // 3) 编辑动作行：导入 / 切换 / 设置，位于日期行与星期行之间。
-            //    高度随编辑进度展开 / 收拢，内层保持 64dp 实际高度再由外层裁剪，避免动画中途压扁；
-            //    出现 / 消失走 freshui 的 blurRevealLayer（透明度 + 模糊，transform = false），
-            //    进度与高度共用 editFraction，同帧起播同帧走完；
-            //    该行不随顶栏折叠消失（顶栏折叠只收顶栏行，取消 / 保存随顶栏行渐隐）
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(
-                        (EditActionBarHeight + EditActionsTopGap + EditActionsBottomGap) * editFraction,
-                    )
-                    .clipToBounds(),
-            ) {
-                // 浏览态整行高度为 0 时不挂动作内容：避免不可见按钮仍参与命中测试
-                if (editFraction > 0f) {
-                    ScheduleEditBar(
-                        onImport = onImportSchedule,
-                        onSwitchSchedule = onSwitchSchedule,
-                        onScheduleSettings = onScheduleSettings,
-                        enabled = editBarActionsEnabled,
-                        // 上下留白做在动作行内侧：整行高度按 editFraction 展开 / 收拢，
-                        // 内层保持完整高度再被外层裁剪，避免动画中途压扁；
-                        // 模糊浮现只取透明度 + 模糊一档，小图标按钮不上浮不缩放
-                        modifier = Modifier
-                            .wrapContentHeight(Alignment.Top, unbounded = true)
-                            .padding(top = EditActionsTopGap, bottom = EditActionsBottomGap)
-                            .blurRevealLayer(progress = { editFraction }, transform = false),
-                    )
-                }
-            }
-
-            // 4) 星期行：按 daysPerWeek 等分（5/7 列），今天高亮（周起始下标与日期行一致）；
+            // 3) 星期行：按 daysPerWeek 等分（5/7 列），今天高亮（周起始下标与日期行一致）；
             //    传了 onDaysPerWeekToggle 时整行可点 → 5 天 / 7 天视图互切
             Row(
                 modifier = Modifier
@@ -807,7 +766,7 @@ fun ScheduleHeader(
                 }
             }
 
-            // 5) 周数胶囊：顶层 overlay，在两锚点间插值；模糊激活时材质同步变化
+            // 4) 周数胶囊：顶层 overlay，在两锚点间插值；模糊激活时材质同步变化
             // 始终可点（折叠态也要能打开周数菜单），图标仍随折叠禁用。
             // 「本周」高亮传今周：开学前今周是第 0 周，弹窗里没有 0 格 → 自然无高亮
             WeekPill(
@@ -872,17 +831,16 @@ fun ScheduleHeader(
         // 本 Layout 自身用了 fillMaxWidth → 收到的约束是 minWidth == maxWidth，
         // 若原样下发给子项，每个子项都会被撑满整屏（周数胶囊实测宽度也会变成屏宽，
         // 于是任何按「胶囊实际宽度」算出的定位全部失真）。故测量子项前清掉 minWidth：
-        // 顶栏行/日期行/编辑动作行/星期行各自声明了 fillMaxWidth，仍是满宽；只有胶囊按内容收窄。
+        // 顶栏行/日期行/星期行各自声明了 fillMaxWidth，仍是满宽；只有胶囊按内容收窄。
         val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
         val topBarPlaceable = measurables[0].measure(childConstraints)
         val datePlaceable = measurables[1].measure(childConstraints)
-        val editBarPlaceable = measurables[2].measure(childConstraints)
-        val weekdayPlaceable = measurables[3].measure(childConstraints)
-        val pillPlaceable = measurables[4].measure(childConstraints)
+        val weekdayPlaceable = measurables[2].measure(childConstraints)
+        val pillPlaceable = measurables[3].measure(childConstraints)
 
         val width = constraints.maxWidth
-        val totalHeight = topBarPlaceable.height + datePlaceable.height +
-            editBarPlaceable.height + weekdayPlaceable.height
+        val totalHeight =
+            topBarPlaceable.height + datePlaceable.height + weekdayPlaceable.height
 
         // 胶囊位置：x 居中 → 右对齐，y 顶栏中心 → 日期行中心
         val pillWidth = pillPlaceable.width
@@ -907,8 +865,6 @@ fun ScheduleHeader(
             y += topBarPlaceable.height
             datePlaceable.placeRelative(0, y)
             y += datePlaceable.height
-            editBarPlaceable.placeRelative(0, y)
-            y += editBarPlaceable.height
             weekdayPlaceable.placeRelative(0, y)
 
             pillPlaceable.place(

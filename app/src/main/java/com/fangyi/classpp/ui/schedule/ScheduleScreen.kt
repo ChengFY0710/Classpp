@@ -5,8 +5,14 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -84,6 +90,8 @@ import com.fangyi.classpp.data.withMatchedCourseTag
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.LocalTodayState
 import com.fangyi.classpp.ui.components.BottomFadeScrim
+import com.fangyi.freshui.component.ActionRow
+import com.fangyi.freshui.component.ActionRowItem
 import com.fangyi.freshui.component.EmptyState
 import com.fangyi.freshui.component.EmptyStateActionButton
 import com.fangyi.freshui.component.LoadingOverlay
@@ -140,15 +148,15 @@ private fun weekOfPage(page: Int, firstPageWeek: Int): Int = page + firstPageWee
  * 网格内容区是横向 Pager（每周一页，见 [CourseGrid]）：左右滑动跟手翻上一周/下一周，
  * 顶栏是叠层里的独立一层，翻页期间位置与内容均不动，只在拖动过半时随周次更新文案。
  *
- * [editing] 为编辑态：复用同一可折叠顶栏，顶栏左右换成取消 / 保存、日期行与星期行之间
- * 展开导入 / 切换 / 设置动作行，日期带保留、翻周与周数胶囊照常可用、底部导航栏由调用方隐藏；
+ * [editing] 为编辑态：复用同一可折叠顶栏，顶栏左右换成取消 / 保存，日期带保留、翻周与
+ * 周数胶囊照常可用；底部导航栏隐藏后，页面底部上移出现 [ActionRow]（导入 / 切换 / 设置）；
  * 空位渲染添加卡片，点它开弹窗加课。改动只落进 [ScheduleEditSession] 的草稿，
  * 点保存才写回仓库，取消（或返回键）整份丢弃。
  *
  * [onOverlayOverNavBarChange]：需要盖住底部导航栏的全屏浮层（课程详情/课程详情内的
- * 待办详情与编辑待办/新建课表/教务课表网页）在场与否。导航栏在组合顺序上位于本页之上、
- * 会画在浮层头顶，故由调用方以「藏」实现「盖」——浮层入场即上报、退场动画播完（卸载）
- * 才解除。
+ * 待办详情与编辑待办/新建课表/教务课表网页）以及编辑态底部动作行（含退场）在场与否。
+ * 导航栏在组合顺序上位于本页之上、会画在浮层头顶，故由调用方以「藏」实现「盖」——
+ * 浮层入场即上报、退场动画播完（卸载）才解除。
  *
  * [tabTransition]：tab 转场状态只读视图（ui.navigation 的 TabPager 状态机）。非空时顶栏
  * （浏览 / 编辑共用同一头部）启用「转场冻结层」——转场进行中重放就位帧、绕开 haze 对
@@ -377,6 +385,15 @@ fun ScheduleScreen(
         }
     }
     val editSession: ScheduleEditSession? = session.takeIf { it.active }
+
+    // 编辑态底部动作行（导入 / 切换 / 设置）：等底部导航栏退场（Motion.EditMillis）后再上移出现；
+    // 退场时动作行先滑下，期间经 onOverlayOverNavBarChange 继续让导航栏让位，滑完再恢复导航栏
+    val editActionRowVisibility = remember {
+        MutableTransitionState(editSession != null)
+    }
+    editActionRowVisibility.targetState = editSession != null
+    val editActionRowMounted =
+        editActionRowVisibility.currentState || editActionRowVisibility.targetState
 
     // 切换激活课表：关浮层、清脏确认，并把依赖旧草稿的瞬时状态全部复位——
     // 旧草稿的格子/编辑目标 id 在新课表里没有意义；selectedWeek 复位为未初始化，
@@ -1221,18 +1238,26 @@ fun ScheduleScreen(
                         .nestedScroll(collapseState.nestedScrollConnection),
                 )
                 // 底部渐变遮罩：页面自绘（原导航栏内置层下沉至此），盖住滚进导航栏区域的网格。
-                // 编辑态随导航栏一同下移出屏——与 MainActivity 的导航栏 AnimatedVisibility
-                // 共用 Motion.EditMillis + Motion.Overlay 规格，同一个 editing 翻转同帧启动。
+                // 编辑态随导航栏一同下移出屏；退出编辑时等动作行滑完、导航栏将回来时才升入，
+                // 避免与动作行遮罩交叉。与 MainActivity 的导航栏共用 Motion.EditMillis + Motion.Overlay。
                 // 背景图在场时整条隐藏：图片要一直铺到屏底，页面色渐变会在下半屏压出一条灰带
                 BottomFadeScrim(
-                    visible = editSession == null && !backgroundImageVisible,
+                    visible = editSession == null && !editActionRowMounted && !backgroundImageVisible,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     // 渐隐终点随课表样式对齐页面底（明快清新为 surface）
                     fadeColor = pageBackground,
                 )
-                // 顶栏进出编辑态：不整块换场，只让顶栏左右按钮交叉淡入淡出、
-                // 日期行与星期行之间展开 / 收拢编辑动作行；与网格顶部留白、动作行展开共用
-                // editContentState（Motion.EditMillis + Motion.Overlay），折叠状态与周数胶囊全程保留
+                // 编辑态底部动作行同款遮罩：与 ActionRow 一起等导航栏退场后升入、随动作行滑出；
+                // 背景图在场同样隐藏，保持图片铺到屏底
+                BottomFadeScrim(
+                    visible = editSession != null && !backgroundImageVisible,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    fadeColor = pageBackground,
+                    enterDelayMillis = Motion.EditMillis,
+                )
+                // 顶栏进出编辑态：不整块换场，只让顶栏左右按钮模糊切换；
+                // 与网格顶部留白共用 editContentState（Motion.EditMillis + Motion.Overlay），
+                // 折叠状态与周数胶囊全程保留
                 ScheduleHeader(
                     collapseFraction = collapseState.collapseFraction,
                     date = headerDate,
@@ -1265,15 +1290,61 @@ fun ScheduleScreen(
                     // 取消：整库恢复进入编辑前的快照（切换/设置一并回滚）
                     onCancelEdit = { cancelEdit() },
                     onSaveEdit = onSaveEdit,
-                    // 导入：唤起导入课表浮层（编辑态唯一的导入入口）
-                    onImportSchedule = { importSheetVisible = true },
-                    onSwitchSchedule = { switcherVisible = true },
-                    // 课表设置：唤起课表设置浮层（原设置页内容迁入）
-                    onScheduleSettings = { settingsSheetVisible = true },
                     modifier = Modifier.onGloballyPositioned { coords ->
                         headerHeight = with(density) { coords.size.height.toFloat().toDp() }
                     },
                 )
+                // 编辑态底部动作行：复用 freshui 的 ActionRow，与底部导航栏同位置 / 同胶囊样式；
+                // 导航栏先退场（Motion.EditMillis），动作行再延迟同样时长上移出现，退场立即滑下
+                AnimatedVisibility(
+                    visibleState = editActionRowVisibility,
+                    enter = slideInVertically(
+                        animationSpec = tween(
+                            durationMillis = Motion.EditMillis,
+                            delayMillis = Motion.EditMillis,
+                            easing = Motion.Overlay,
+                        ),
+                    ) { it } + fadeIn(
+                        tween(
+                            durationMillis = Motion.EditMillis,
+                            delayMillis = Motion.EditMillis,
+                            easing = Motion.Overlay,
+                        ),
+                    ),
+                    exit = slideOutVertically(
+                        animationSpec = tween(Motion.EditMillis, easing = Motion.Overlay),
+                    ) { it } + fadeOut(tween(Motion.EditMillis, easing = Motion.Overlay)),
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    val editActionItems = listOf(
+                        ActionRowItem(
+                            icon = FreshIcons.CalendarArrowDown,
+                            label = stringResource(R.string.edit_import),
+                        ),
+                        ActionRowItem(
+                            icon = FreshIcons.CalendarMultiple,
+                            label = stringResource(R.string.edit_switch_schedule),
+                        ),
+                        ActionRowItem(
+                            icon = FreshIcons.CalendarSettings,
+                            label = stringResource(R.string.edit_schedule_settings),
+                        ),
+                    )
+                    ActionRow(
+                        items = editActionItems,
+                        // 三个都是即时动作而非页签，不保留选中态
+                        selectedIndex = -1,
+                        onItemSelected = { index ->
+                            when (index) {
+                                0 -> importSheetVisible = true
+                                1 -> switcherVisible = true
+                                2 -> settingsSheetVisible = true
+                            }
+                        },
+                        // 与顶栏 / 周数胶囊同一采样源（课表网格），材质三态由组件内部按状态解析
+                        hazeState = hazeState,
+                    )
+                }
             }
 
             // 面板目标反查：添加=目标格子（进度 / 旋转重建后 slotId 仍有效）；编辑=草稿反查条目；
@@ -2160,12 +2231,14 @@ fun ScheduleScreen(
                 onConfirm = { performSwitch(pendingSwitchId) },
             )
         }
-        // 底部导航栏让位：新建课表浮层（空态）与导入流程的全屏网页（教务课表页/拾光
-        // 网页）任一在场（含退场动画）即隐藏。两个上报源合并成一次上报——宿主只写
-        // importNavOverlayActive，这里统一发给调用方，避免网页退场写回的 false 提前
-        // 撤掉仍在前场的新建浮层让位
-        LaunchedEffect(newScheduleMounted, importNavOverlayActive) {
-            onOverlayOverNavBarChange(newScheduleMounted || importNavOverlayActive)
+        // 底部导航栏让位：新建课表浮层（空态）、导入流程的全屏网页（教务课表页/拾光
+        // 网页）与编辑态底部动作行（含退场动画）任一在场即隐藏。多个上报源合并成一次
+        // 上报——宿主只写 importNavOverlayActive，这里统一发给调用方，避免网页退场写回的
+        // false 提前撤掉仍在前场的新建浮层让位，也保证动作行滑下后导航栏才回来
+        LaunchedEffect(newScheduleMounted, importNavOverlayActive, editActionRowMounted) {
+            onOverlayOverNavBarChange(
+                newScheduleMounted || importNavOverlayActive || editActionRowMounted,
+            )
         }
     }
 }

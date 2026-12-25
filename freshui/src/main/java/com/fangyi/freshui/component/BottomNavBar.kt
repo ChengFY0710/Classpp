@@ -61,11 +61,10 @@ public data class NavTabItem(
 internal val PillHeight: Dp = 56.dp
 
 internal val PillBottomOffset: Dp = 8.dp
-/** 胶囊间距（与 ActionRow 共用） */
-internal val PillSpacing = 18.dp
+private val PillSpacing = 18.dp
 private val PillShadowElevation = 8.dp
-/** 选中指示器相对白胶囊边缘的内缩（与 ActionRow 共用） */
-internal val PillIndicatorInset = 3.dp
+/** 选中指示器相对白胶囊边缘的内缩 */
+private val PillIndicatorInset = 3.dp
 /** 胶囊行横向边距（与 ActionRow 共用） */
 internal val PillHorizontalPadding = 33.dp
 

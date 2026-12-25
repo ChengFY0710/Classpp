@@ -52,6 +52,10 @@ private fun scrimBrush(fadeColor: Color): Brush =
  *   一比一沉出。位移在 graphicsLayer 内逐帧读取，调用方拖拽/吸附改进度不触发重组；
  *   在场与否由调用方的挂载条件决定（[visible] 不参与）。手势驱动转场的页面用这个
  *   模式让遮罩与转场同一进度源跟手（日程页 01↔02，见 DayScreen）。
+ *
+ * [enterDelayMillis] 仅作用于补间显隐模式的入场：需要与同位置浮层（如编辑态底部
+ * [com.fangyi.freshui.component.ActionRow]）一起、等导航栏退场后再升入时使用；
+ * 退场不延迟，保持与浮层同帧滑出。
  */
 @Composable
 fun BottomFadeScrim(
@@ -59,6 +63,7 @@ fun BottomFadeScrim(
     modifier: Modifier = Modifier,
     progress: (() -> Float)? = null,
     fadeColor: Color = MaterialTheme.colorScheme.background,
+    enterDelayMillis: Int = 0,
 ) {
     if (progress != null) {
         Box(
@@ -74,8 +79,18 @@ fun BottomFadeScrim(
         AnimatedVisibility(
             visible = visible,
             enter = slideInVertically(
-                animationSpec = tween(Motion.EditMillis, easing = Motion.Overlay),
-            ) { it } + fadeIn(tween(Motion.EditMillis, easing = Motion.Overlay)),
+                animationSpec = tween(
+                    durationMillis = Motion.EditMillis,
+                    delayMillis = enterDelayMillis,
+                    easing = Motion.Overlay,
+                ),
+            ) { it } + fadeIn(
+                tween(
+                    durationMillis = Motion.EditMillis,
+                    delayMillis = enterDelayMillis,
+                    easing = Motion.Overlay,
+                ),
+            ),
             exit = slideOutVertically(
                 animationSpec = tween(Motion.EditMillis, easing = Motion.Overlay),
             ) { it } + fadeOut(tween(Motion.EditMillis, easing = Motion.Overlay)),
