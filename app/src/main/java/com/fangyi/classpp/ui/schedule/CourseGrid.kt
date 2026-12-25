@@ -768,6 +768,11 @@ private fun WeekPage(
     val outline = cardStyle.gridLineColor(overImage = backgroundImageVisible)
     // 单元格内距随网格线开关整套切换：主行与跨节卡叠加层用同一份，两层才能逐格对齐
     val cell = cellPaddings(showGridLines)
+    // 进入编辑过渡（编辑进度未走满）：浏览态灰显的非本周课程卡渐隐退场；
+    // 派生布尔只在翻转时重组，进度本身在图层块内读取，逐帧不重组
+    val enteringEdit by remember(editMode) {
+        derivedStateOf { editMode && editProgress.value < 1f }
+    }
     Box(
         modifier = modifier
             .graphicsLayer { }
@@ -808,6 +813,7 @@ private fun WeekPage(
                     slot = slot,
                     courses = content.courses,
                     hiddenSlots = content.hiddenSlots,
+                    hiddenCards = content.hiddenCards,
                     days = days,
                     rowHeight = rowHeights[index],
                     showTeacher = showTeacher,
@@ -884,7 +890,7 @@ private fun WeekPage(
                                         // （占位卡淡出见 GridRow 同名分支，两者交叉淡化）
                                         .then(
                                             if (!editMode && addCardsMounted && !course.active) {
-                                                Modifier.editExitCardFadeIn(day, slot.id, editProgress)
+                                                Modifier.crossfadeWithAddCard(day, slot.id, editProgress)
                                             } else {
                                                 Modifier
                                             },
@@ -911,6 +917,36 @@ private fun WeekPage(
                                         null
                                     },
                                 )
+                            } else if (enteringEdit) {
+                                // 进入编辑过渡：浏览态灰显的非本周跨节卡渐隐退场
+                                // （编辑态它被隐藏，起始格 / 续格的占位卡在 GridRow 浮现）
+                                val hiddenCard = content.hiddenCards.findAt(day, slot.id)
+                                if (hiddenCard != null && hiddenCard.span > 1) {
+                                    val lastIdx = (slot.id - 1 + hiddenCard.span - 1)
+                                        .coerceAtMost(timeSlots.lastIndex)
+                                    val spanHeight = rowHeights
+                                        .subList(slot.id - 1, lastIdx + 1)
+                                        .fold(0.dp) { acc, h -> acc + h }
+                                    CourseCard(
+                                        course = hiddenCard,
+                                        slot = slot,
+                                        showTeacher = showTeacher,
+                                        showCourseNote = showCourseNote,
+                                        style = cardStyle,
+                                        endTime = timeSlots[lastIdx].endTime,
+                                        cornerRadius = cardCornerRadius,
+                                        textScale = cardTextScale,
+                                        frost = cardFrost,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .wrapContentHeight(align = Alignment.Top, unbounded = true)
+                                            .requiredHeight(spanHeight - cell.top - cell.bottom)
+                                            .crossfadeWithAddCard(day, slot.id, editProgress),
+                                        // 退场过渡中的残影不可点
+                                        onClick = null,
+                                        onLongClick = null,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1074,6 +1110,9 @@ private fun GridRow(
     // 编辑态被隐藏的非本周课程占用的格（见 WeekPageContent.hiddenSlots）：
     // 占位卡据此在「变为非本周课程」时播渐隐脉冲提示
     hiddenSlots: Set<Pair<Int, Int>>,
+    // 浏览态灰显、编辑态被隐藏的非本周课程卡（见 WeekPageContent.hiddenCards）：
+    // 进入编辑过渡时按退场进度渐隐，与占位卡浮现交叉淡化
+    hiddenCards: List<Course>,
     days: Int,
     rowHeight: Dp,
     showTeacher: Boolean,
@@ -1099,6 +1138,11 @@ private fun GridRow(
     val outline = cardStyle.gridLineColor(overImage = backgroundImageVisible)
     // 内距与 WeekPage 跨节卡叠加层同源（见 cellPaddings）：关线时沟槽收到 4dp，卡片更大
     val cell = cellPaddings(showGridLines)
+    // 进入编辑过渡（编辑进度未走满）：浏览态灰显的非本周课程卡渐隐退场；
+    // 派生布尔只在翻转时重组，进度本身在图层块内读取，逐帧不重组
+    val enteringEdit by remember(editMode) {
+        derivedStateOf { editMode && editProgress.value < 1f }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1146,6 +1190,29 @@ private fun GridRow(
                     .fillMaxHeight()
                     .padding(start = cell.side, end = cell.side, bottom = cell.bottom, top = cell.top),
             ) {
+                // 进入编辑过渡：该格浏览态灰显的非本周单节卡渐隐退场，垫在占位卡下方
+                // （编辑态该格是空位占位卡，占位卡按同一错峰进度浮现，两者交叉淡化）
+                if (enteringEdit) {
+                    val hiddenCard = hiddenCards.findAt(day, slot.id)
+                    if (hiddenCard != null && hiddenCard.span == 1) {
+                        CourseCard(
+                            course = hiddenCard,
+                            slot = slot,
+                            showTeacher = showTeacher,
+                            showCourseNote = showCourseNote,
+                            style = cardStyle,
+                            cornerRadius = cardCornerRadius,
+                            textScale = cardTextScale,
+                            frost = cardFrost,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .crossfadeWithAddCard(day, slot.id, editProgress),
+                            // 退场过渡中的残影不可点
+                            onClick = null,
+                            onLongClick = null,
+                        )
+                    }
+                }
                 when {
                     // 退出编辑：非本周单节灰卡从占位卡位置交叉淡化出来
                     // （占位卡按同一错峰进度淡出 + 灰卡反相渐显，同格叠放）
@@ -1170,7 +1237,7 @@ private fun GridRow(
                             frost = cardFrost,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .editExitCardFadeIn(day, slot.id, editProgress)
+                                .crossfadeWithAddCard(day, slot.id, editProgress)
                                 .onGloballyPositioned { cardBounds.coordinates = it },
                             onClick = if (onEditClick != null) {
                                 { onEditClick(course.id, course.adjustmentId) }
@@ -1275,12 +1342,12 @@ private fun Modifier.addCardReveal(
 }
 
 /**
- * 退出编辑过渡：浏览态灰显的非本周课程卡从占位卡位置渐显。编辑态该格是占位卡
- * （非本周课程隐藏），退出编辑时占位卡按 [addCardReveal] 淡出，灰卡按同一错峰延迟
- * 反相渐显（alpha = 1 − 占位卡进度），两者交叉淡化。
- * 只在退出编辑过渡期间挂载，稳态不挂图层。
+ * 编辑 / 浏览切换过渡中，与空位占位卡交叉淡化的非本周灰卡透明度图层：
+ * 占位卡按 [addCardReveal] 的进度 local 呈现，本图层取反相（alpha = 1 − local）。
+ * 退出编辑时 local 1→0 → 灰卡渐显盖回占位卡；进入编辑时 local 0→1 → 灰卡渐隐退场。
+ * 只在过渡期间挂载，稳态不挂图层。
  */
-private fun Modifier.editExitCardFadeIn(
+private fun Modifier.crossfadeWithAddCard(
     day: Int,
     slotId: Int,
     editProgress: State<Float>,

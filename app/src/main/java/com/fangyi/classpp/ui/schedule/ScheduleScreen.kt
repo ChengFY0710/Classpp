@@ -790,6 +790,7 @@ fun ScheduleScreen(
                                 schedule.termStart,
                                 schedule.termEnd,
                                 editSession.adjustments,
+                                showInactiveCards = schedule.showInactiveCourses,
                             )
                             WeekPageContent(
                                 week = pageWeek,
@@ -799,6 +800,8 @@ fun ScheduleScreen(
                                 courses = editWeek.cards,
                                 // 被隐藏的非本周课程占用格：占位卡「变为非本周课程」时播提示动画
                                 hiddenSlots = editWeek.hiddenSlots,
+                                // 浏览态灰显的卡：进入编辑过渡时渐隐退场（与占位卡浮现交叉）
+                                hiddenCards = editWeek.hiddenCards,
                                 dates = dates.map { it.toUiDate() },
                                 highlightDate = if (pageWeek == todayWeek) {
                                     today

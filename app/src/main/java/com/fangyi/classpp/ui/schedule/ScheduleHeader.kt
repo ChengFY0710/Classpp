@@ -579,12 +579,13 @@ fun ScheduleHeader(
                         modifier = Modifier.size(30.dp)
                     )
                 }
-                // 编辑态左端「取消」：与编辑图标同一槽位、同款图标钮样式，随顶栏折叠一同渐隐
+                // 编辑态左端「取消」：与编辑图标同一槽位、同款图标钮样式，随顶栏折叠一同渐隐；
+                // 配色用普通图标色（深色主题白 / 浅色主题黑），不标红
                 if (editFraction > 0f) {
                     TopBarIconAction(
                         icon = FreshIcons.CalendarCancel,
                         contentDescription = stringResource(R.string.edit_cancel),
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         enabled = editActionsEnabled,
                         collapseAlpha = iconAlpha,
                         revealProgress = editFraction,

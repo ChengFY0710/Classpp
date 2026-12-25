@@ -183,6 +183,11 @@ data class WeekPageContent(
      * 「变为非本周课程」时播一次提示动画。浏览态恒为空集。
      */
     val hiddenSlots: Set<Pair<Int, Int>> = emptySet(),
+    /**
+     * 编辑态被隐藏、但浏览态灰显的非本周课程卡（仅「显示非本周课程」开启时非空）：
+     * 进入编辑过渡时按退场进度渐隐，与占位卡浮现交叉淡化。浏览态恒为空集。
+     */
+    val hiddenCards: List<Course> = emptyList(),
 )
 
 /** 学期第一个教学周一（2026-03-02 周一 = 第 1 周周一） */
