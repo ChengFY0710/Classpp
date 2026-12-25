@@ -134,6 +134,7 @@ class CustomAccentTest {
         assertEquals(AccentSpec.Custom(Color(0xFF3366CC)), decodeAccent("custom:3366CC"))
 
         assertEquals(AccentSpec.Preset(ThemeAccent.SduRed), decodeAccent("SduRed"))
+        assertEquals(AccentSpec.Preset(ThemeAccent.HyperOs), decodeAccent("HyperOs"))
         assertEquals(DefaultAccentSpec, decodeAccent("custom:oops"))
         assertEquals(DefaultAccentSpec, decodeAccent("Nope"))
     }

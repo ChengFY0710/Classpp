@@ -2,7 +2,7 @@
 
 > **模块**：`:freshui:web`（目录 `freshui/web/`，`:freshui` 的子工程，Kotlin Multiplatform `wasmJs` 目标；独立构建，不进 Android AAR）
 > **产物**：静态站点（`index.html` + `freshuiGallery.js` + Skiko / 应用 wasm），用 Compose Multiplatform 渲染到浏览器 canvas
-> **内容**：FreshUI 组件库的展示画廊 —— 品牌标题、六个分组的完整陈列、深浅主题与八档主题色实时切换、中英文切换
+> **内容**：FreshUI 组件库的展示画廊 —— 品牌标题、六个分组的完整陈列、深浅主题与九档主题色实时切换、中英文切换
 
 ---
 
@@ -47,7 +47,7 @@ python -m http.server 8765 --bind 127.0.0.1 \
 
 | 兼容文件 | 承接的 Android / JVM API | Web 端行为 |
 |---|---|---|
-| `com/fangyi/freshui/R.kt`（生成） | `R.string.*`（45 键）、`R.font.*` | 数字资源 id，对应 `WebResources` 文案表与字体字节 |
+| `com/fangyi/freshui/R.kt`（生成） | `R.string.*`（46 键）、`R.font.*` | 数字资源 id，对应 `WebResources` 文案表与字体字节 |
 | `androidx/compose/ui/res/WebStringResource.kt` | `stringResource(id)` | 读 `WebResources` 的 zh / en 文案表，随语言状态重组 |
 | `androidx/compose/ui/text/font/WebFont.kt` | `Font(resId, weight)` | 用 `LoadedFont` 加载打包进来的思源宋体 Heavy 子集（base64 生成） |
 | `com/fangyi/freshui/theme/WebFonts.kt` | 库内 `theme/Fonts.kt` 的字族声明 | `SerifDisplay` 同思源宋体子集；`FreshSans` 换成 MiSans 字族（字节由 `GalleryFont` 首帧前取回） |
@@ -119,7 +119,7 @@ python freshui/web/tools/fetch_fallback_fonts.py
 交互说明：
 
 - **主题 / 主题色**：`FreshTheme(darkTheme, accent)` 驱动全部组件；侧栏色板直接使用库内
-  `ColorSwatchCard`，八档预设取 `ThemeAccent.entries`（唯一直接读 `primary` 的「主题色选择器」场景）；
+  `ColorSwatchCard`，九档预设取 `ThemeAccent.entries`（唯一直接读 `primary` 的「主题色选择器」场景）；
 - **语言**：`WebResources.language` 是 Compose 状态，切换后页面自有文案与库内 `stringResource` 文案一起重组；
 - **导航**：各分组在滚动内容中的纵坐标由 `onGloballyPositioned` 记录，点击侧栏 / 胶囊时 `animateScrollTo` 定位；`activeId` 随滚动位置变化高亮当前分组；
 - **首屏归位**：陈列里的 `BottomTextFieldCard` 首次组合会主动请求焦点，可能把外层滚动容器带离顶部，`GalleryScaffold` 在首轮聚焦落定后执行一次 `scrollTo(0)`；

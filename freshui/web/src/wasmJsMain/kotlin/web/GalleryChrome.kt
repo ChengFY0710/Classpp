@@ -303,7 +303,7 @@ private fun MobileNavChip(
 }
 
 /**
- * 主题色色板：八档预设色球（顺序即 [ThemeAccent] 枚举顺序），选中档加同色描边环。
+ * 主题色色板：九档预设色球（顺序即 [ThemeAccent] 枚举顺序），选中档加同色描边环。
  * 色球颜色是「主题色选择器」场景唯一允许直接读 `primary` 的地方（颜色使用规范约定）。
  */
 @Composable

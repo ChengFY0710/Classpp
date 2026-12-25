@@ -61,6 +61,18 @@
 }
 
 /* ===== 主题色：只覆盖成对变量，默认蓝写在 :root ===== */
+:root[data-accent="hyperos"] {
+  --primary-light: #4B80F7;
+  --primary-dark: #4077EF;
+  --on-primary-dark: #FFFFFF;
+  --primary-container-solid-light: #E9F0FE;
+  --primary-container-solid-dark: #344260;
+  --background-light: #F3F3F3;
+  --background-dark: #0F1114;
+  --surface-dark: #242424;
+  --secondary-text-light: #999999;
+  --secondary-text-dark: #959595;
+}
 :root[data-accent="xmu"] {
   --primary-light: #204586;
   --primary-dark: #8FB2FF;

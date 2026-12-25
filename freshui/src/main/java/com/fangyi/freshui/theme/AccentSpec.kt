@@ -15,7 +15,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * 主题色选择：预设档位（[Preset]，八档手调 token）或自定义种子（[Custom]，全派生）。
+ * 主题色选择：预设档位（[Preset]，九档手调 token）或自定义种子（[Custom]，全派生）。
  *
  * 业务侧只在设置页的主题色选择里构造它，取色一律读 `colorScheme` / `freshColors`；
  * 它同时是色彩缓存（顶栏冻结帧、小组件重绘）的失效键——[Preset] / [Custom] 都是
@@ -26,14 +26,14 @@ import kotlin.math.sqrt
  *   2.3:1（种子明显很浅）才切纯黑——中等偏浅的颜色（如 #6CA369 / #5AB949）
  *   保留白字，不再按 AA 4.5:1 / 3:1 提前变黑；
  * - 深色主色在 Oklch 中保持色相、色度夹取到 sRGB 边界，提亮到相对亮度 ≈ 0.40
- *   （对齐现有八档深色主色实测区间；种子已足够亮时原样使用），onPrimary 取色相化
+ *   （对齐现有九档深色主色实测区间；种子已足够亮时原样使用），onPrimary 取色相化
  *   深色并保持 AA 4.5:1；
  * - 其余槽位复用预设的 HSL 派生规则，低色度种子按 Oklch 色度收敛中性色饱和度，
  *   避免灰主题把页面底与分割线染暖。
  */
 sealed interface AccentSpec {
 
-    /** 设置页行尾显示的名称（预设取八档色名，自定义取「自定义」） */
+    /** 设置页行尾显示的名称（预设取九档色名，自定义取「自定义」） */
     @get:StringRes
     val labelRes: Int
 
@@ -49,13 +49,13 @@ sealed interface AccentSpec {
     /** 弹层压暗遮罩色（alpha 固定：浅色 20%、深色 75%） */
     fun scrim(darkTheme: Boolean): Color
 
-    /** 页面背景：H 取主色，S/L 取中性底 */
+    /** 页面背景：默认 H 取主色，S/L 取中性底（预设可按档位直接指定） */
     fun background(darkTheme: Boolean): Color
 
-    /** 卡片 / 浮层底色：浅色恒白，深色 H 取主色、S/L 取默认深色 surface */
+    /** 卡片 / 浮层底色：浅色恒白，深色默认 H 取主色、S/L 取默认深色 surface（预设可按档位直接指定） */
     fun surface(darkTheme: Boolean): Color
 
-    /** 次级说明文字灰：H 取主色，S/L 取默认灰 */
+    /** 次级说明文字灰：默认 H 取主色，S/L 取默认灰（预设可按档位直接指定） */
     fun secondaryText(darkTheme: Boolean): Color
 
     /** SettingsCard 纯文字说明行标题灰（比次级说明文字更实） */
@@ -67,7 +67,7 @@ sealed interface AccentSpec {
     /** 分割线 / 网格线 */
     fun outline(darkTheme: Boolean): Color
 
-    /** 八档预设：完全复用 [ThemeAccent] 的手调 token 与既有 HSL 派生，默认蓝逐位不变 */
+    /** 九档预设：完全复用 [ThemeAccent] 的手调 token 与既有 HSL 派生，默认蓝逐位不变 */
     @Immutable
     data class Preset(val accent: ThemeAccent) : AccentSpec {
         override val labelRes: Int get() = accent.labelRes
@@ -124,12 +124,12 @@ sealed interface AccentSpec {
     }
 }
 
-/** 默认主题色（八档预设的第一档） */
+/** 默认主题色（九档预设的第一档） */
 val DefaultAccentSpec: AccentSpec = AccentSpec.Preset(ThemeAccent.Blue)
 
 // ===== 自定义主题色派生常量 =====
 
-/** 深色主色的相对亮度目标：现有八档深色主色实测 0.32–0.48，取中值 */
+/** 深色主色的相对亮度目标：现有九档深色主色实测 0.32–0.48，取中值 */
 private const val DarkPrimaryTargetLuminance = 0.40f
 /** 浅色 onPrimary 的切黑门槛：白字对比度不低于 2.3:1 就保留白（仅明显很浅才切黑） */
 private const val LightOnPrimaryWhiteMinContrast = 2.3f
@@ -139,20 +139,20 @@ private const val DarkOnPrimaryMinContrast = 4.5f
 private const val SurfaceSaturationDarkForCustom = 0.06f
 /** 自定义浅色选中底：主色 12% 叠白，即默认蓝 #E2EDFB 的构造方式 */
 private const val LightContainerSolidAlpha = 0.12f
-/** 深色选中底的固定 S/L：落在现有八档深色实色 S 19–32% / L 22–31% 的区间内 */
+/** 深色选中底的固定 S/L：落在现有九档深色实色 S 19–32% / L 22–31% 的区间内 */
 private const val DarkContainerSolidSaturation = 0.25f
 private const val DarkContainerSolidLightness = 0.26f
-/** 浅色压暗遮罩：反推自八档 #2A333C 一族（H 取主色、S 17.6%、L 20%，alpha 固定 20%） */
+/** 浅色压暗遮罩：反推自九档 #2A333C 一族（H 取主色、S 17.6%、L 20%，alpha 固定 20%） */
 private const val LightScrimSaturation = 0.176f
 private const val LightScrimLightness = 0.20f
 private const val LightScrimAlpha = 0x33 / 255f
-/** 深色压暗遮罩：反推自八档近黑（S 随种子收缩到 30–60%、L ≈ 5%，alpha 固定 75%） */
+/** 深色压暗遮罩：反推自九档近黑（S 随种子收缩到 30–60%、L ≈ 5%，alpha 固定 75%） */
 private const val DarkScrimSaturationScale = 0.5f
 private const val DarkScrimSaturationMin = 0.30f
 private const val DarkScrimSaturationMax = 0.60f
 private const val DarkScrimLightness = 0.05f
 private const val DarkScrimAlpha = 0xBF / 255f
-/** 深色主色上的前景：色相化深色（八档深色 onPrimary 的 S 71–100%、L 11–22%） */
+/** 深色主色上的前景：色相化深色（九档深色 onPrimary 的 S 71–100%、L 11–22%） */
 private const val DarkOnPrimarySaturationBoost = 1.1f
 private const val DarkOnPrimarySaturationMin = 0.7f
 private const val DarkOnPrimaryLightness = 0.15f

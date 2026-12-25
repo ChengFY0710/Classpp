@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 // 品牌：蓝 #0077FF（Primary 即其微调版，见下行）/ 黑 #000000 / 白 #FFFFFF / 背景浅灰 #F2F4F6（浅色专用）
 // Primary 微调为 #006FEF，使白字对比度达到 4.65:1（WCAG AA）
-// 主题色八档色板见 ThemeAccent.kt；默认蓝档即复用本文件的 Primary 家族
+// 主题色九档色板见 ThemeAccent.kt；默认蓝档即复用本文件的 Primary 家族
 internal val Primary = Color(0xFF006FEF)
 internal val OnPrimary = Color(0xFFFFFFFF)
 // primary/error 染色玻璃上的前景色（装配见 Theme.kt 的 FreshColors.onPrimaryGlass）

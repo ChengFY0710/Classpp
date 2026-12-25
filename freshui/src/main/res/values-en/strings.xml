@@ -5,6 +5,7 @@
     <string name="appearance_theme_light">Light</string>
     <string name="appearance_theme_dark">Dark</string>
     <string name="appearance_accent_blue">Blue</string>
+    <string name="appearance_accent_hyperos">HyperOS Blue</string>
     <string name="appearance_accent_xmu_blue">XMU Blue</string>
     <string name="appearance_accent_teal">Teal</string>
     <string name="appearance_accent_green">Green</string>

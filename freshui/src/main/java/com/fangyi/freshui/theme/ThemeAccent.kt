@@ -5,14 +5,15 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.fangyi.freshui.R
 
-// ===== 主题色八档（文件私有）=====
+// ===== 主题色九档（文件私有）=====
 // 每档手工调校浅/深两套主色、前景色、选中实色与压暗遮罩；默认蓝直接复用 Color.kt 既有
-// 常量，保证默认观感逐位一致。页面背景、深色 surface、outline、secondaryText、
-// secondaryGrey 与 onSurfaceCard 不在此定义：派生规则集中在 AccentDerivation.kt
-// （H = 主色色相，S/L 取对应中性色；浅色 surface 恒 #FFFFFF）；outline、secondaryGrey
-// 与 onSurfaceCard 的默认蓝保留原值。scrim 保持既有 alpha（浅 20% / 深 75%），
-// 只换暗色色相。自定义主题色由 AccentSpec.Custom 按同一套规则全派生。
-// 对比度约束（primary/onPrimary ≥ 4.5:1）由 ThemeAccentTest 固化。
+// 常量，保证默认观感逐位一致。页面背景、深色 surface、secondaryText 默认按 HSL 规则
+// 派生，个别档位（澎湃）可在 tokens 里直接指定覆盖；outline、secondaryGrey 与
+// onSurfaceCard 不在此定义：派生规则集中在 AccentDerivation.kt（H = 主色色相，S/L 取
+// 对应中性色；浅色 surface 恒 #FFFFFF）；outline、secondaryGrey 与 onSurfaceCard 的
+// 默认蓝保留原值。scrim 保持既有 alpha（浅 20% / 深 75%），只换暗色色相。自定义主题色
+// 由 AccentSpec.Custom 按同一套规则全派生。
+// 对比度约束（primary/onPrimary ≥ 4.5:1，澎湃例外）由 ThemeAccentTest 固化。
 private val TealPrimary = Color(0xFF007C8C)
 private val TealPrimaryContainerSolid = Color(0xFFE0F1F3)
 private val TealScrim = Color(0x332A3B3D)
@@ -42,6 +43,15 @@ private val XmuBlueScrim = Color(0x332A303C)
 private val SduRedPrimary = Color(0xFF86201D)
 private val SduRedPrimaryContainerSolid = Color(0xFFF6E5E3)
 private val SduRedScrim = Color(0x333C2A2A)
+
+// 澎湃：主色、背景、深色 surface 与次级说明文字按指定色值直接取值（浅 primary #4B80F7 /
+// 深 #4077EF，背景浅 #F3F3F3 / 深 #0F1114，深色 surface #242424，次级文字浅 #999999 /
+// 深 #959595），onPrimary 恒白、不做对比度微调
+private val HyperOsPrimary = Color(0xFF4B80F7)
+private val HyperOsPrimaryContainerSolid = Color(0xFFE9F0FE)
+private val HyperOsScrim = Color(0x332A303C)
+private val HyperOsBackground = Color(0xFFF3F3F3)
+private val HyperOsSecondaryText = Color(0xFF999999)
 
 private val DarkTealPrimary = Color(0xFF4FC8D4)
 private val DarkTealOnPrimary = Color(0xFF003A40)
@@ -78,6 +88,14 @@ private val DarkSduRedOnPrimary = Color(0xFF450B08)
 private val DarkSduRedPrimaryContainerSolid = Color(0xFF4A2B29)
 private val DarkSduRedScrim = Color(0xBF140B0A)
 
+private val DarkHyperOsPrimary = Color(0xFF4077EF)
+private val DarkHyperOsOnPrimary = Color(0xFFFFFFFF)
+private val DarkHyperOsPrimaryContainerSolid = Color(0xFF344260)
+private val DarkHyperOsScrim = Color(0xBF080B12)
+private val DarkHyperOsBackground = Color(0xFF0F1114)
+private val DarkHyperOsSurface = Color(0xFF242424)
+private val DarkHyperOsSecondaryText = Color(0xFF959595)
+
 // 半透明槽位的派生透明度：与改动前的蓝值逐位一致（0x1F/0x4D/0x45/0x99）
 internal const val PrimaryContainerAlphaLight = 0x1F / 255f
 internal const val PrimaryContainerAlphaDark = 0x45 / 255f
@@ -87,18 +105,18 @@ internal const val InversePrimaryAlphaDark = 0x99 / 255f
 // ===== 深色卡片面（surface）的 HSL 固定端 =====
 // S/L 取自默认深色 surface #292D32（S 9.89% / L 17.84%），H 取当前深色主色；
 // 浅色 surface 恒 #FFFFFF，不随主题色。除默认蓝与厦大蓝外，其余档在深色面上
-// S 降至 6%，避免低明度底色过艳。
+// S 降至 6%，避免低明度底色过艳（澎湃直接指定深色 surface，不参与派生）。
 private const val SurfaceSaturationDark = 9f / 91f
 private const val SurfaceSaturationDarkSoft = 0.06f
 
 /**
- * 主题色（强调色）八选一：换 primary 家族——primary / onPrimary / primaryContainer /
+ * 主题色（强调色）九选一：换 primary 家族——primary / onPrimary / primaryContainer /
  * inversePrimary / [FreshColors.primaryContainerSolid]——以及页面背景 [background]、
  * 深色卡片面 [surface]、分割线 [outline]、次级说明文字 [secondaryText]、
  * SettingsCard 说明行标题 [secondaryGrey]、卡面细弱元素 [FreshColors.onSurfaceCard]
  * 与弹层压暗遮罩 [scrim]；其余背景层（error、
  * 紧急旗标、AI 光场）与 [FreshColors.storageApp] 均固定。
- * 枚举顺序即色板顺序（蓝/厦大蓝/青/绿/紫/橙/粉/山大红）。
+ * 枚举顺序即色板顺序（蓝/澎湃/厦大蓝/青/绿/紫/橙/粉/山大红）。
  *
  * 业务代码只在主题色选择器里读色球颜色（[primary]），其余场景一律读
  * `colorScheme` / `freshColors` 槽位。
@@ -115,6 +133,24 @@ enum class ThemeAccent(@StringRes val labelRes: Int, private val tokens: AccentT
             darkOnPrimary = DarkOnPrimary,
             darkContainerSolid = DarkPrimaryContainerSolid,
             darkScrim = DarkScrim,
+        ),
+    ),
+    HyperOs(
+        R.string.appearance_accent_hyperos,
+        AccentTokens(
+            lightPrimary = HyperOsPrimary,
+            lightOnPrimary = OnPrimary,
+            lightContainerSolid = HyperOsPrimaryContainerSolid,
+            lightScrim = HyperOsScrim,
+            darkPrimary = DarkHyperOsPrimary,
+            darkOnPrimary = DarkHyperOsOnPrimary,
+            darkContainerSolid = DarkHyperOsPrimaryContainerSolid,
+            darkScrim = DarkHyperOsScrim,
+            lightBackground = HyperOsBackground,
+            darkBackground = DarkHyperOsBackground,
+            darkSurface = DarkHyperOsSurface,
+            lightSecondaryText = HyperOsSecondaryText,
+            darkSecondaryText = DarkHyperOsSecondaryText,
         ),
     ),
     XmuBlue(
@@ -228,21 +264,24 @@ enum class ThemeAccent(@StringRes val labelRes: Int, private val tokens: AccentT
     fun containerSolid(darkTheme: Boolean): Color =
         if (darkTheme) tokens.darkContainerSolid else tokens.lightContainerSolid
 
-    /** 页面背景：H 取当前主色，S/L 固定取中性底（规则见 AccentDerivation.kt） */
+    /** 页面背景：个别档位直接指定；其余 H 取当前主色，S/L 固定取中性底（规则见 AccentDerivation.kt） */
     fun background(darkTheme: Boolean): Color =
-        derivedBackground(primary(darkTheme).hueDegrees(), darkTheme)
+        (if (darkTheme) tokens.darkBackground else tokens.lightBackground)
+            ?: derivedBackground(primary(darkTheme).hueDegrees(), darkTheme)
 
-    /** 卡片/浮层底：浅色恒 #FFFFFF；深色 H 取当前主色，S/L 取默认深色 surface（除默认蓝/厦大蓝外 S 降至 6%） */
+    /** 卡片/浮层底：浅色恒 #FFFFFF；深色个别档位直接指定，其余 H 取当前主色，S/L 取默认深色 surface（除默认蓝/厦大蓝外 S 降至 6%） */
     fun surface(darkTheme: Boolean): Color =
         if (!darkTheme) {
             Surface
         } else {
-            derivedSurfaceDark(primary(true).hueDegrees(), tokens.darkSurfaceSaturation)
+            tokens.darkSurface
+                ?: derivedSurfaceDark(primary(true).hueDegrees(), tokens.darkSurfaceSaturation)
         }
 
-    /** 次级说明文字灰：H 取当前主色，S/L 固定取默认灰（规则见 AccentDerivation.kt） */
+    /** 次级说明文字灰：个别档位直接指定；其余 H 取当前主色，S/L 固定取默认灰（规则见 AccentDerivation.kt） */
     fun secondaryText(darkTheme: Boolean): Color =
-        derivedSecondaryText(primary(darkTheme).hueDegrees(), darkTheme)
+        (if (darkTheme) tokens.darkSecondaryText else tokens.lightSecondaryText)
+            ?: derivedSecondaryText(primary(darkTheme).hueDegrees(), darkTheme)
 
     /** SettingsCard 说明行标题灰：默认蓝保留原值；其余档 H 取当前主色，S/L 取默认灰 */
     fun secondaryGrey(darkTheme: Boolean): Color = when (this) {
@@ -278,4 +317,10 @@ private data class AccentTokens(
     val darkContainerSolid: Color,
     val darkScrim: Color,
     val darkSurfaceSaturation: Float = SurfaceSaturationDark,
+    // 非空时覆盖 HSL 派生结果（如澎湃直接指定背景、深色 surface 与次级说明文字）
+    val lightBackground: Color? = null,
+    val darkBackground: Color? = null,
+    val darkSurface: Color? = null,
+    val lightSecondaryText: Color? = null,
+    val darkSecondaryText: Color? = null,
 )

@@ -131,7 +131,7 @@ fun ExampleCard(
 
 ### 1.9 文案
 
-- 组件自有文案随库 `res`（当前 45 键，`freshui/src/main/res/values{,-en}/strings.xml`）；
+- 组件自有文案随库 `res`（当前 46 键，`freshui/src/main/res/values{,-en}/strings.xml`）；
 - **跨层共用文案一律参数化**，库内不得出现这 5 个键：
   `R.string.settings_cancel`、`R.string.settings_confirm`、`R.string.edit_confirm`、
   `R.string.edit_delete`、`R.string.sync_syncing`；

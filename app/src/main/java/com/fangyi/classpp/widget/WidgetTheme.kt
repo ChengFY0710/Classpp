@@ -28,7 +28,7 @@ import com.fangyi.freshui.theme.darkened
 /**
  * 桌面小组件（Glance）的取色与文字样式：widget 侧不写色值。
  *
- * - 颜色：深浅与主题色（八档预设或自定义）经 [ThemePreferences] 解析后走
+ * - 颜色：深浅与主题色（九档预设或自定义）经 [ThemePreferences] 解析后走
  *   [buildFreshColorScheme] / [buildFreshColors]，与 App 内完全同源（深色 surface、
  *   次级文字灰等派生槽位都跟随）。
  * - 样式：[ScheduleCardStyle] 由小部件设置页的样式偏好解析后传入（跟随课表 = 课表页当前

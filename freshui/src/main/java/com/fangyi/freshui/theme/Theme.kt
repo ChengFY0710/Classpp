@@ -282,7 +282,7 @@ fun buildFreshColors(darkTheme: Boolean, accent: AccentSpec): FreshColors =
  * 支持页面级嵌套：内层覆盖当前主题色 / 深浅，并延续外层已提供的稳定系统栏高度。
  *
  * @param darkTheme 最终深浅模式（含设置页手动覆盖后的值，默认跟随系统）
- * @param accent 主题色（八档预设或自定义种子），默认蓝 [DefaultAccentSpec]
+ * @param accent 主题色（九档预设或自定义种子），默认蓝 [DefaultAccentSpec]
  * @param content 主题作用域内的内容
  */
 @Composable

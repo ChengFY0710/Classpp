@@ -36,6 +36,7 @@ window.__I18N__ = {
     'design.lead': 'A system-level app aesthetic, extremely simple and efficient',
     'design.theme': 'Accent',
     'design.aBlue': 'Blue',
+    'design.aHyperOs': 'HyperOS Blue',
     'design.aXmu': 'XMU Blue',
     'design.aTeal': 'Teal',
     'design.aGreen': 'Green',

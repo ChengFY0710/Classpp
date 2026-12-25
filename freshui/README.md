@@ -3,7 +3,7 @@
 > **模块**：`:freshui`（目录 `freshui/`，namespace `com.fangyi.freshui`，Android Library）
 > **消费方**：`:app` 是唯一业务宿主；`:consumer-check` 是公开 API 的传递性编译探针
 > **展示画廊**：子模块 `:freshui:web`（目录 `web/`，Compose Multiplatform / Wasm，独立构建、不进 Android AAR），见 [web/README.md](web/README.md)
-> **基线**：2026-12-16 —— `component/` 下 54 个源文件、53 个 public `@Composable` 声明（含 `Modifier` 扩展）、114 个图标、45 组中英文文案、33 个测试类 / 238 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
+> **基线**：2026-12-16 —— `component/` 下 54 个源文件、53 个 public `@Composable` 声明（含 `Modifier` 扩展）、114 个图标、46 组中英文文案、33 个测试类 / 238 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
 > **规范**：[组件库 API 规范](../docs/组件库API规范.md)是公开 API 的唯一约束；颜色 / 字体 / 间距分别见 [颜色使用规范](../docs/颜色使用规范.md)、[字体使用规范](../docs/字体使用规范.md)、[间距使用规范](../docs/间距使用规范.md)
 
 ---
@@ -38,7 +38,7 @@ freshui/
 │   ├── theme/                               # 设计 token 与主题装配
 │   │   ├── Theme.kt                         # FreshTheme / freshColors / freshTextStyles / isDarkTheme
 │   │   ├── Color.kt, ColorExt.kt            # 深浅色值与 HSL 派生扩展
-│   │   ├── ThemeAccent.kt, AccentSpec.kt    # 8 档主题色 / 预设与自定义主题色解析
+│   │   ├── ThemeAccent.kt, AccentSpec.kt    # 9 档主题色 / 预设与自定义主题色解析
 │   │   ├── AccentDerivation.kt, ThemeMode.kt # HSL 派生规则 / 外观模式与偏好持久化
 │   │   ├── TextTokens.kt, Type.kt, Fonts.kt # 语义化文字 token 与字体家族
 │   │   ├── Spacing.kt, Shape.kt             # 间距与连续曲率形状
@@ -49,7 +49,7 @@ freshui/
 │   ├── motion/                              # Motion token + 按压 / 转场 / 弹层 / 视差等原语
 │   ├── icon/FreshIcons.kt                   # 114 个 ImageVector，由生成脚本产出
 │   └── component/                           # 54 个通用组件源文件（见第 4 节）
-├── src/main/res/values{,-en}/strings.xml    # 库自有文案，45 键中英一一对应
+├── src/main/res/values{,-en}/strings.xml    # 库自有文案，46 键中英一一对应
 ├── src/debug/java/com/fangyi/freshui/showcase/
 │   └── FreshShowcase.kt + 5 个 Gallery + ShowcaseScaffold # 6 组 × 深浅 = 12 个 @Preview，不进 release AAR
 ├── src/test/java/com/fangyi/freshui/        # 33 个测试类：守卫 + 组件 / 动效行为单测
@@ -73,8 +73,8 @@ dependencies {
 ```kotlin
 FreshTheme(
     darkTheme = darkTheme,      // 设置页手动覆盖后的最终值，不是系统值
-    // 预设：AccentSpec.Preset(ThemeAccent.Blue) —— 另有 XmuBlue / Teal / Green /
-    // Purple / Orange / Pink / SduRed；自定义：AccentSpec.Custom(seed)，全派生
+    // 预设：AccentSpec.Preset(ThemeAccent.Blue) —— 另有 HyperOs / XmuBlue / Teal /
+    // Green / Purple / Orange / Pink / SduRed；自定义：AccentSpec.Custom(seed)，全派生
     accent = DefaultAccentSpec,
 ) {
     // 业务页面
@@ -167,7 +167,7 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 
 ## 8. 文案与本地化
 
-库自有文案 45 键，位于 `values/strings.xml` 与 `values-en/strings.xml`，中英一一对应，随 AAR 发布。跨层共用的 `settings_cancel` / `settings_confirm` / `edit_confirm` / `edit_delete` / `sync_syncing` 等键**不得出现在库内**：确认 / 取消 / 删除文案全部作为必填参数传入。界面中文文案遵守 `docs/AGENTS.md` 的标点规范（禁用全角分号与句号，纯描述卡例外）。
+库自有文案 46 键，位于 `values/strings.xml` 与 `values-en/strings.xml`，中英一一对应，随 AAR 发布。跨层共用的 `settings_cancel` / `settings_confirm` / `edit_confirm` / `edit_delete` / `sync_syncing` 等键**不得出现在库内**：确认 / 取消 / 删除文案全部作为必填参数传入。界面中文文案遵守 `docs/AGENTS.md` 的标点规范（禁用全角分号与句号，纯描述卡例外）。
 
 ---
 

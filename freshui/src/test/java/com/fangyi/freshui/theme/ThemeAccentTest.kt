@@ -48,6 +48,9 @@ class ThemeAccentTest {
         // 非默认档也必须是「H 取主色、S/L 取默认灰」：绿色主色 H≈143° 的结果
         assertEquals(Color(0xFFABB4AE), ThemeAccent.Green.secondaryText(false))
         assertEquals(Color(0xFF7E8D83), ThemeAccent.Green.secondaryText(true))
+        // 澎湃：次级说明文字按指定值直接覆盖，不走 HSL 派生
+        assertEquals(Color(0xFF999999), ThemeAccent.HyperOs.secondaryText(false))
+        assertEquals(Color(0xFF959595), ThemeAccent.HyperOs.secondaryText(true))
     }
 
     @Test
@@ -78,6 +81,10 @@ class ThemeAccentTest {
         }
         // 默认蓝与厦大蓝保持 #292D32 的原 S (9.89%)
         assertEquals(Color(0xFF292C32), ThemeAccent.XmuBlue.surface(true))
+        // 澎湃：背景与深色 surface 按指定值直接覆盖，不走 HSL 派生
+        assertEquals(Color(0xFFF3F3F3), ThemeAccent.HyperOs.background(false))
+        assertEquals(Color(0xFF0F1114), ThemeAccent.HyperOs.background(true))
+        assertEquals(Color(0xFF242424), ThemeAccent.HyperOs.surface(true))
         // 其余档位 S 降至 6%，避免低明度底过艳
         assertEquals(Color(0xFF2B3030), ThemeAccent.Teal.surface(true))
         assertEquals(Color(0xFF2B302D), ThemeAccent.Green.surface(true))
@@ -113,7 +120,13 @@ class ThemeAccentTest {
 
     @Test
     fun everyAccentMeetsAaContrastBetweenPrimaryAndOnPrimary() {
-        ThemeAccent.entries.forEach { accent ->
+        // 澎湃按指定色值取值（浅 #4B80F7 / 深 #4077EF + 白字），白字对比度约 3.66:1 / 4.12:1，
+        // 低于 AA 4.5:1，是有意保留的例外；其余档位仍须 ≥ 4.5:1
+        assertEquals(Color(0xFF4B80F7), ThemeAccent.HyperOs.primary(false))
+        assertEquals(Color(0xFF4077EF), ThemeAccent.HyperOs.primary(true))
+        assertEquals(Color.White, ThemeAccent.HyperOs.onPrimary(false))
+        assertEquals(Color.White, ThemeAccent.HyperOs.onPrimary(true))
+        ThemeAccent.entries.filterNot { it == ThemeAccent.HyperOs }.forEach { accent ->
             assertTrue(
                 "${accent.name} 浅色 primary/onPrimary 对比度不足 4.5:1",
                 contrastRatio(accent.primary(false), accent.onPrimary(false)) >= 4.5,

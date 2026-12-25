@@ -109,7 +109,7 @@ import kotlin.math.roundToInt
  * 骨架与设置根页同构（Scaffold + 滚动内容列 + 顶栏叠加），正文承载 app 级外观与个性化设置：
  * 「颜色模式」三选一（跟随系统/浅色/深色，[themeMode] / [onThemeModeChange]），
  * 行尾显示当前模式，点行唤起 [ThemeModeSelectCard] 选择卡，确认并等收起动画播完才全局生效；
- * 「主题色」八档预设 + 已保存自定义色球 + 末位「自定义」渐变球（[themeAccent] /
+ * 「主题色」九档预设 + 已保存自定义色球 + 末位「自定义」渐变球（[themeAccent] /
  * [onThemeAccentChange]），点行唤起色球弹卡，渐变球再进 HSV 选色卡（卡内实时预览派生
  * 效果），选色卡内「保存自定义颜色」先生成命名（选色卡退场后出现输入卡），确认保存并
  * 自动应用，已保存色随后作为独立色球出现在色球卡；「课表」分组为课程卡片高度滑条（[cardHeights] /
@@ -222,11 +222,11 @@ fun PersonalizationScreen(
     val hazeState = rememberHazeState()
     val darkTheme = MaterialTheme.isDarkTheme
     val context = LocalContext.current
-    // 色球用当前深浅档的主色；预设八档固定，按深浅缓存列表实例
+    // 色球用当前深浅档的主色；预设九档固定，按深浅缓存列表实例
     val accentSwatches = remember(darkTheme) {
         ThemeAccent.entries.map { it.primary(darkTheme) }
     }
-    // 已保存自定义主题色：排在八档预设之后、自定义渐变色球之前，各占一颗实色球；
+    // 已保存自定义主题色：排在九档预设之后、自定义渐变色球之前，各占一颗实色球；
     // 打开色球卡与保存成功后刷新（导入备份后的变化也在打开时读到）
     var savedAccentColors by remember {
         mutableStateOf(SavedAccentColorsPreferences.load(context))
@@ -479,7 +479,7 @@ fun PersonalizationScreen(
                 }
             },
             title = stringResource(R.string.appearance_theme_accent),
-            // 八档预设 + 已保存自定义色（实色球）+ 末位「自定义」渐变球
+            // 九档预设 + 已保存自定义色（实色球）+ 末位「自定义」渐变球
             colors = accentSwatchColors,
             selectedIndex = when (val spec = themeAccent) {
                 is AccentSpec.Preset -> ThemeAccent.entries.indexOf(spec.accent)
@@ -1250,7 +1250,7 @@ private fun AgendaSection(
  * 外观分组：颜色模式 app 级三选一（跟随系统/浅色/深色），行尾显示当前模式，点行唤起
  * [ThemeModeSelectCard] 选择卡（挂载与状态在页面层，确认后等弹卡收起再全局生效）。
  * 「主题色」行尾显示当前色名，点行唤起 [BottomColorSelectCard]
- * 色球弹卡（八档预设：蓝/厦大蓝/青/绿/紫/橙/粉/山大红，随后是已保存自定义色球，
+ * 色球弹卡（九档预设：蓝/澎湃/厦大蓝/青/绿/紫/橙/粉/山大红，随后是已保存自定义色球，
  * 末位「自定义」渐变色球再进 [AccentColorPickerCard] HSV 选色卡，卡内实时预览派生效果），
  * 确认才交回并全局生效（[themeAccent] / [onThemeAccentChange]，弹卡的挂载与状态在页面层）。
  * 保存流程：选色卡「保存自定义颜色」→ 选色卡退场 → 颜色命名输入卡 → 确认保存并自动应用。

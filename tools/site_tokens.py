@@ -7,13 +7,13 @@
   freshui/src/main/java/com/fangyi/freshui/effect/HazeBlurStyles.kt
   app/src/main/java/com/fangyi/classpp/ui/schedule/CourseCard.kt（课程 18 色）
 
-主题色八档的派生色（background / 深色 surface / outline / secondaryText /
+主题色九档的派生色（background / 深色 surface / outline / secondaryText /
 secondaryGrey / onSurfaceCard）在此按 ThemeAccent.kt 的 HSL 常量与特判预计算，
 不在浏览器里派生，避免首帧闪烁与舍入漂移。
 
 产物结构：每个颜色 token 拆成 --x-light / --x-dark 成对变量，再由
 --x: light-dark(var(--x-light), var(--x-dark)) 映射；主题色块只覆盖成对变量，
-所以八档只需 7 个覆盖块（默认蓝写在 :root）。
+所以九档只需 8 个覆盖块（默认蓝写在 :root）。
 
 用法（从仓库根运行）：
   python tools/site_tokens.py            # 校验 golden 后写盘
@@ -68,8 +68,24 @@ BLUE_OUTLINE = ("#DCE2E7", "#2A2F36")
 BLUE_SECONDARY_GREY = ("#60656C", "#C3C7CA")
 BLUE_ON_SURFACE_CARD = ("#DCE2E7", "#4D5157")
 
-# ===== 其余七档（ThemeAccent.kt 逐档常量）=====
+# ===== 其余八档（ThemeAccent.kt 逐档常量）=====
 ACCENTS = {
+    "hyperos": {
+        "light_primary": "#4B80F7",
+        "light_on_primary": "#FFFFFF",
+        "light_container_solid": "#E9F0FE",
+        "light_scrim": "#2A303C33",
+        "dark_primary": "#4077EF",
+        "dark_on_primary": "#FFFFFF",
+        "dark_container_solid": "#344260",
+        "dark_scrim": "#080B12BF",
+        "dark_surface_saturation": SURFACE_S_DARK,
+        "light_background": "#F3F3F3",
+        "dark_background": "#0F1114",
+        "dark_surface": "#242424",
+        "light_secondary_text": "#999999",
+        "dark_secondary_text": "#959595",
+    },
     "xmu": {
         "light_primary": "#204586",
         "light_on_primary": "#FFFFFF",
@@ -151,6 +167,7 @@ ACCENTS = {
 
 ACCENT_LABELS = {
     "blue": ("蓝", "Blue"),
+    "hyperos": ("澎湃", "HyperOS Blue"),
     "xmu": ("厦大蓝", "XMU Blue"),
     "teal": ("青", "Teal"),
     "green": ("绿", "Green"),
@@ -169,6 +186,14 @@ GOLDEN = {
         "secondary-grey": ("#60656C", "#C3C7CA"),
         "on-surface-card": ("#DCE2E7", "#4D5157"),
         "outline": ("#DCE2E7", "#2A2F36"),
+    },
+    "hyperos": {
+        "background": ("#F3F3F3", "#0F1114"),
+        "surface": ("#FFFFFF", "#242424"),
+        "secondary-text": ("#999999", "#959595"),
+        "secondary-grey": ("#60646C", "#C3C5CA"),
+        "on-surface-card": ("#DCDFE7", "#4D5057"),
+        "outline": ("#DCDFE7", "#2A2E36"),
     },
     "xmu": {
         "surface": ("#FFFFFF", "#292C32"),
@@ -369,18 +394,18 @@ def derive(accent: dict, key: str, is_blue: bool) -> tuple[str, str]:
     dark_hue = hue_degrees(accent["dark_primary"])
     if key == "background":
         return (
-            color_hsl(light_hue, *BACKGROUND_S_LIGHT),
-            color_hsl(dark_hue, *BACKGROUND_S_DARK),
+            accent.get("light_background") or color_hsl(light_hue, *BACKGROUND_S_LIGHT),
+            accent.get("dark_background") or color_hsl(dark_hue, *BACKGROUND_S_DARK),
         )
     if key == "surface":
         return (
-            "#FFFFFF",
-            color_hsl(dark_hue, accent["dark_surface_saturation"], SURFACE_L_DARK),
+            accent.get("light_surface", "#FFFFFF"),
+            accent.get("dark_surface") or color_hsl(dark_hue, accent["dark_surface_saturation"], SURFACE_L_DARK),
         )
     if key == "secondary-text":
         return (
-            color_hsl(light_hue, *SECONDARY_TEXT_S_LIGHT),
-            color_hsl(dark_hue, *SECONDARY_TEXT_S_DARK),
+            accent.get("light_secondary_text") or color_hsl(light_hue, *SECONDARY_TEXT_S_LIGHT),
+            accent.get("dark_secondary_text") or color_hsl(dark_hue, *SECONDARY_TEXT_S_DARK),
         )
     if key == "secondary-grey":
         if is_blue:

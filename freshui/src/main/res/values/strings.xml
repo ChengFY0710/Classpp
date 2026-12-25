@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  FreshUI 库内独占文案（宿主可同名覆盖），中英各 45 键、一一对应。
+  FreshUI 库内独占文案（宿主可同名覆盖），中英各 46 键、一一对应。
 
   覆盖两类：主题自身的选项文案（ThemeMode 外观三选一、AccentSpec 主题色预设与「自定义」），
   以及通用组件内的固定文案（AI 输入栏、网页地址栏、标签选择卡、分组标题折叠/展开、待办全选/取消全选、
@@ -11,6 +11,7 @@
     <string name="appearance_theme_light">浅色</string>
     <string name="appearance_theme_dark">深色</string>
     <string name="appearance_accent_blue">蓝色</string>
+    <string name="appearance_accent_hyperos">澎湃</string>
     <string name="appearance_accent_xmu_blue">厦大蓝</string>
     <string name="appearance_accent_teal">青色</string>
     <string name="appearance_accent_green">绿色</string>
