@@ -28,7 +28,7 @@ val SheetCardShape = RoundedRectangle(20.dp)
 val DialogShape = RoundedRectangle(32.dp)
 
 /** 长按/右键菜单、弹出选择卡 */
-val MenuShape = RoundedRectangle(16.dp)
+val MenuShape = RoundedRectangle(20.dp)
 
 /** 设置页卡片、周选择卡片容器 */
 val SettingsCardShape = RoundedRectangle(20.dp)

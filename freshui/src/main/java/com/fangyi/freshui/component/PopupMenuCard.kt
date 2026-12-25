@@ -147,7 +147,7 @@ data class PopupMenuSection(
  *
  * 材质：按有效材质三态（[com.fangyi.freshui.effect.activeMaterialMode]）——
  * `Glass` 且 [hazeState] 非空时白底之上叠 Haze 玻璃（haze-glass：折射 / rim / 边缘描边，
- * 16dp 连续圆角，染纱取 `glassTint` 令牌，见 [hazeGlassStyle]，投影 44dp）；`Frosted`
+ * 20dp 连续圆角，染纱取 `glassTint` 令牌，见 [hazeGlassStyle]，投影 44dp）；`Frosted`
  * 走磨砂卡（跨 Popup 窗口采样宿主页面的 hazeSource，普通高斯模糊 + 同款 `glassTint`，
  * 不含折射等玻璃光学，投影 44dp）；`Plain`、API < 31 或 [hazeState] 为 null（如
  * @Preview）退化为不透明白卡（投影 36dp）。指尖光斑、液态形变回弹三材质共用（边光仅
@@ -200,7 +200,7 @@ fun PopupMenuCard(
         spotShadowColor = Color.Black.copy(alpha = 0.15f),
         hazeState = hazeState,
         // 玻璃配方（含 API 31+ 门控）：弹层玻璃卡取更深一档模糊（10dp）；cornerScale
-        // 接同一缩放值——玻璃形状跟卡补偿，圆角逐帧取 16dp × s 保持贴合。
+        // 接同一缩放值——玻璃形状跟卡补偿，圆角逐帧取 20dp × s 保持贴合。
         // 磨砂 / 普通由 PopupGlassCard 内部按有效材质解析：磨砂用默认同染色模糊配方，
         // 普通不挂 Haze 节点，这里的 glassStyle 会被忽略
         glassStyle = if (hazeState != null && glassEnabled) {
