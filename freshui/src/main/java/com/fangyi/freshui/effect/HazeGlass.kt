@@ -10,7 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -30,6 +29,7 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -83,7 +83,7 @@ import kotlin.math.roundToInt
  * Screen 定位策略自动升格采样（HazePositionStrategy）。采样输入一律经 [hazeSources] 构造
  * （Behind 选择，见 docs/AGENTS.md），跨窗口 / 同窗口同一套接线。
  *
- * 样式以 [GlassStyle.regular] 为底（内置响应式光学：折射、rim、specular 等），
+ * 样式以 [GlassStyle.regular] 为底（保留折射等玻璃底材），
  * 但**外观参数全部显式接管**——Haze 的内建 regular 预设按系统 uiMode
  * （LocalConfiguration）选深浅，与应用内手动主题可能不一致；其深色预设还带
  * contrast −0.31 / whitePoint −0.23 / chroma ×1.25，会把玻璃往中灰压。这里把
@@ -92,7 +92,7 @@ import kotlin.math.roundToInt
  *   （16dp，见 [HazeGlassCornerRadius]）。传入的 kyant 形状（`RoundedRectangle` /
  *   `UnevenRoundedRectangle` / `Capsule` / `Rectangle`）经 [toHazeGlassOpticsShape] 映射为
  *   Haze 的圆弧光学形状 [ContinuousCurvatureShape]（`style = Circular`）——Glass 的折射 /
- *   照明 / 遮罩按圆弧圆角近似，走 Haze 轻量圆角着色器；精确外轮廓由原始 kyant 形状裁切
+ *   遮罩按圆弧圆角近似，走 Haze 轻量圆角着色器；精确外轮廓由原始 kyant 形状裁切
  *   （[glassSurface] 的 `.clip(shape)`、`PopupGlassCard` 外壳 clip），轮廓仍与 shapes 库的
  *   `createOutline` 一致；旧 `ContinuousRoundedCornerShape` / `RoundedCornerShape` 原样透传
  *   （兼容旧调用）；其它任何 `Shape` 明确抛 `IllegalArgumentException`（不静默回退到其它形状）；
@@ -101,8 +101,9 @@ import kotlin.math.roundToInt
  *   材质，背后文字出现「轮廓清晰的残影」；
  * - 染纱：默认取 `freshColors.glassTint`（含 alpha）——浅色白 50% 奶白，深色纯黑 50%
  *   压暗；[tint] 非空时用调用方颜色（如导航选中蓝玻璃，浓度已烘进 alpha）；
- * - specular / ambient：强度分别取 `freshColors.glassSpecular` / `glassAmbient` 的
- *   alpha（浅 48% / 15%，深 onSurface 20% / 20%）；色散保持关闭（强度 0）；
+ * - specular / ambient：Haze 内置 specular 与 ambient（fresnel 边缘提亮）一律关闭
+ *   （强度 0）——Glass 的边光只由自绘层提供，与磨砂材质同一套边光观感；
+ *   色散保持关闭（强度 0）；
  * - contrast / whitePoint / chromaMultiplier 固定中性值（0 / 0 / 1），
  *   不再继承内建预设的深浅差异；
  * - 描边：显式关掉 regular 内置的黑色 edgeOutline 与 edgeShadow（透明 + 0dp）——
@@ -113,9 +114,8 @@ import kotlin.math.roundToInt
  *   叠加在染纱后的玻璃面上，边光自然呈染色提亮、不再是一道固定白光，
  *   对齐旧 backdrop Highlight 的手感。强度恒取浅色档 70%（深色不再降到 20%、几乎不可见），
  *   光色仍随染色提亮、彩色染色保留更多本色：白面出白边、蓝玻璃出浅蓝边、深色面出灰边
- *   （不是纯白描边）。
- *   specular 方向对齐旧 backdrop：exponent 24 → 14（比预设更宽柔、比 10 更集中）、
- *   光源移左上形成斜向反光。边光常亮、随所在图层缩放（不做渐入）。
+ *   （不是纯白描边）。描边沿原始 kyant 轮廓居中绘制、裁到轮廓内侧，圆角严格贴合
+ *   shapes 库连续曲率；边光常亮、随所在图层缩放（不做渐入）。
  *
  * [cornerScale] 服务缩放动画的形状跟卡补偿（见 PopupGlassCard 的
  * glassMotionCompensation）：圆角逐帧取 `cornerRadius × cornerScale()`，让玻璃材质轮廓在
@@ -146,11 +146,8 @@ fun hazeGlassStyle(
     baseColor: Color? = null,
 ): GlassStyle {
     val glassTint = tint ?: MaterialTheme.freshColors.glassTint
-    val glassSpecular = MaterialTheme.freshColors.glassSpecular
-    val glassAmbient = MaterialTheme.freshColors.glassAmbient
     return remember(
         blurRadius, cornerRadius, cornerScale, shape, glassTint, baseColor,
-        glassSpecular, glassAmbient,
     ) {
         GlassStyle.regular.then {
             // 圆角随缩放补偿逐帧取值（动画过冲也只在小范围，coerce 兜住异常输入）。
@@ -178,10 +175,12 @@ fun hazeGlassStyle(
             // （顶栏下方未滚到内容、卡片留白）整块材质会是透明的——底色不补，染色就
             // 完全看不见、按钮只剩一圈描边。null = 不补（卡面子层自绘底色，如弹层玻璃卡）
             if (baseColor != null) backgroundColor(baseColor)
-            // 染纱与高光强度全部取主题令牌（含 alpha），深浅只由令牌控制
+            // 染纱全部取主题令牌（含 alpha），深浅只由令牌控制
             tint(glassTint)
-            specularIntensity(glassSpecular.alpha)
-            ambientResponse(glassAmbient.alpha)
+            // Haze 内置 specular / ambient（fresnel 边缘提亮）关闭：Glass 与 Frosted 共用
+            // 同一套自绘边光，不额外叠一层 Haze 内部边缘高光；折射保持不变
+            specularIntensity(0f)
+            ambientResponse(0f)
             // 解耦 Haze 内建预设对系统 uiMode 的依赖：固定中性对比度 / 白点 / 彩度，
             // 去掉深色预设的 -0.31 / -0.23 / 1.25（会把玻璃往灰里压）
             contrast(0f)
@@ -192,11 +191,6 @@ fun hazeGlassStyle(
             edgeOutline(Color.Transparent, 0.dp)
             edgeShadow(Color.Transparent)
             rimHighlight(0f, 0.dp, sides = 0f)
-            // 方向性柔光对齐旧 backdrop 的 Highlight.Default：
-            // 内建预设 24 的光斑太锐，14 比预设更宽柔、比 10 更集中；
-            // 光源移左上形成斜向反光
-            specularExponent(14f)
-            lightPosition(Alignment.TopStart)
         }
     }
 }
@@ -205,7 +199,7 @@ fun hazeGlassStyle(
  * 把调用方传入的形状映射成 Haze Glass 的**光学形状**（仅 freshui 内部使用，不把 kyant 类型
  * 带进 Haze 公共 API）：
  * - kyant [RoundedRectangle] / [UnevenRoundedRectangle]：按相同圆角与尺寸映射为 Haze
- *   [ContinuousCurvatureShape]，[CurvatureCornerStyle] 固定 `Circular`——折射 / 照明 / 遮罩
+ *   [ContinuousCurvatureShape]，[CurvatureCornerStyle] 固定 `Circular`——折射 / 遮罩
  *   按圆弧圆角近似计算，走 Haze 轻量圆角着色器；精确外轮廓由原始 kyant 形状裁切
  *   （[glassSurface] 的 Glass 分支 `.clip(shape)`、`PopupGlassCard` 外壳 `graphicsLayer`
  *   clip），不靠着色器复刻三段贝塞尔曲线；
@@ -748,7 +742,7 @@ internal fun Modifier.glassCardEdgeLight(
         val strokeBrush = glassEdgeLightBandBrush(glassEdgeLightAxis(size, null), light, strokePeak)
         val halo = if (size.width > 0f && size.height > 0f) {
             buildCardEdgeHaloBitmap(
-                outline = paths.spotlight,
+                outline = paths.outline,
                 size = size,
                 density = this,
                 lightColor = light,
@@ -768,12 +762,14 @@ internal fun Modifier.glassCardEdgeLight(
                     filterQuality = FilterQuality.Low,
                 )
             }
-            drawGlassEdgeStroke(
-                path = paths.core,
-                stroke = paths.coreWidth,
-                brush = strokeBrush,
-                alpha = 1f,
-            )
+            clipPath(paths.outline) {
+                drawGlassEdgeStroke(
+                    path = paths.outline,
+                    stroke = paths.coreWidth * 2f,
+                    brush = strokeBrush,
+                    alpha = 1f,
+                )
+            }
         }
     }
 }
@@ -1207,18 +1203,18 @@ internal fun glassSpotRadius(size: Size, strength: Float, spread: Float): Float 
 }
 
 /**
- * 玻璃装饰层的缓存几何：形状轮廓（光斑的裁剪路径）+ 两档描边的内缩路径与线宽。
+ * 玻璃装饰层的缓存几何：形状精确轮廓（光斑裁剪路径 + 边光描边原路径）与两档描边线宽。
  *
+ * 边光不再重建内缩形状：描边直接沿原始 kyant 轮廓居中画（stroke = 可见带宽 × 2），
+ * 再 `clipPath` 到轮廓内侧，可见带宽与旧实现一致，圆角严格贴合 shapes 库连续曲线。
  * 这些 Path 原先在 `drawWithContent` 里每帧重建（光斑 1 次、边光 2 次 `createOutline`），
  * 而玻璃胶囊密集的页面（顶栏 / 导航栏 / 列表卡）每帧都在重画。改用 `drawWithCache` 后
  * 只在图层尺寸变化时重建一次，绘制期只改 Brush 与 alpha。
  */
 private class GlassEdgeLightPaths(
-    val spotlight: Path,
+    val outline: Path,
     val coreWidth: Float,
-    val core: Path?,
     val softWidth: Float,
-    val soft: Path?,
 )
 
 /**
@@ -1295,7 +1291,7 @@ private fun Modifier.glassHighlights(
     }
 }
 
-/** 构建 [GlassEdgeLightPaths]（只在缓存失效时调用）。[withEdgeLight] 为 false 时跳过描边路径。 */
+/** 构建 [GlassEdgeLightPaths]（只在缓存失效时调用）。[withEdgeLight] 为 false 时跳过描边线宽。 */
 private fun glassEdgeLightPaths(
     shape: Shape,
     size: Size,
@@ -1304,97 +1300,37 @@ private fun glassEdgeLightPaths(
     withEdgeLight: Boolean,
     edgeLightWidth: Dp = HazeGlassEdgeLightWidth,
 ): GlassEdgeLightPaths {
-    val spotlight = shape.createOutline(size, layoutDirection, density).asPath()
+    val outline = edgeLightOutlinePath(shape, size, layoutDirection, density)
     if (!withEdgeLight) {
-        return GlassEdgeLightPaths(spotlight, 0f, null, 0f, null)
+        return GlassEdgeLightPaths(outline, 0f, 0f)
     }
     val coreWidth = with(density) { edgeLightWidth.toPx() }
     val softWidth = coreWidth * HazeGlassEdgeLightSoftWidthRatio
     return GlassEdgeLightPaths(
-        spotlight = spotlight,
+        outline = outline,
         coreWidth = coreWidth,
-        core = insetOutlinePath(shape, size, coreWidth, layoutDirection, density),
         softWidth = softWidth,
-        soft = insetOutlinePath(shape, size, softWidth, layoutDirection, density),
     )
 }
 
 /**
- * 描边路径：形状按 [stroke] 内缩（描边完整落在形状内侧，不外溢成光晕）。描边中心线落在
- * 形状内缘 [stroke]/2 处——内缩轮廓的圆角半径同步减去半线宽（见 [insetCorners]）；
- * 平移半线宽直接烘进返回的 Path，绘制期不再用 `DrawScope.translate`（那会把定向渐变轴
- * 一起平移，亮线与柔光两遍各自偏移半个线宽）。
+ * 边光描边与光斑共用的形状轮廓路径：直接取原始 kyant 形状的精确轮廓（不做内缩、
+ * 不平移）；亮线与柔光通过「居中描边 + 裁到轮廓内侧」得到内侧带宽。
  */
-private fun insetOutlinePath(
+internal fun edgeLightOutlinePath(
     shape: Shape,
     size: Size,
-    stroke: Float,
     layoutDirection: LayoutDirection,
     density: Density,
-): Path? {
-    if (stroke <= 0f) return null
-    val width = size.width - stroke
-    val height = size.height - stroke
-    if (width <= 0f || height <= 0f) return null
-    val half = stroke / 2f
-    val insetShape = shape.insetCorners(half, size, density)
-    val path = insetShape.createOutline(Size(width, height), layoutDirection, density).asPath()
-    path.translate(Offset(half, half))
-    return path
-}
-
-/**
- * 边光描边内缩时的圆角修正（纯函数，便于单测）：把形状各圆角半径减去 [insetPx]（不小于 0）。
- *
- * 只缩尺寸不减圆角会让圆角弧心向内偏移 inset、圆弧偏离真实平行曲线（45° 处亮线比预期
- * 浅约 0.15 × 线宽、外侧探出轮廓，靠宿主 clip 裁掉表现为圆角细一圈）：[RoundedRectangle] /
- * [UnevenRoundedRectangle] 直接减圆角参数；[Capsule] 半径由缩小后的短边自动得出（已精确）、
- * [Rectangle] 无圆角，二者原样返回；旧 `RoundedCornerShape` / `ContinuousRoundedCornerShape`
- * 按外形尺寸解析后的像素半径减 inset（百分比圆角因此仍是绝对内缩）；其它未知形状原样返回。
- */
-internal fun Shape.insetCorners(
-    insetPx: Float,
-    outerSize: Size,
-    density: Density,
-): Shape {
-    if (insetPx <= 0f) return this
-    val insetDp = (insetPx / density.density).dp
-    fun Dp.inset() = (this - insetDp).coerceAtLeast(0.dp)
-    fun CornerSize.inset(): CornerSize =
-        CornerSize((toPx(outerSize, density) - insetPx).coerceAtLeast(0f))
-    return when (this) {
-        is RoundedRectangle -> copy(cornerRadius = cornerRadius.inset())
-        is UnevenRoundedRectangle -> copy(
-            cornerRadii = RectangleCornerRadii(
-                topStart = cornerRadii.topStart.inset(),
-                topEnd = cornerRadii.topEnd.inset(),
-                bottomEnd = cornerRadii.bottomEnd.inset(),
-                bottomStart = cornerRadii.bottomStart.inset(),
-            ),
-        )
-        is RoundedCornerShape -> RoundedCornerShape(
-            topStart = topStart.inset(),
-            topEnd = topEnd.inset(),
-            bottomEnd = bottomEnd.inset(),
-            bottomStart = bottomStart.inset(),
-        )
-        is ContinuousRoundedCornerShape -> copy(
-            topStart = topStart.inset(),
-            topEnd = topEnd.inset(),
-            bottomEnd = bottomEnd.inset(),
-            bottomStart = bottomStart.inset(),
-        )
-        else -> this
-    }
-}
+): Path = shape.createOutline(size, layoutDirection, density).asPath()
 
 /**
  * 沿形状内缘画自绘边光（旧 backdrop Highlight 的等价物）：加色（[BlendMode.Plus]）叠在
  * 染纱后的玻璃面上，边光自然呈染色提亮。
  *
  * 渐变轴有三种落法，权重 = 按压进度 × [glassLightDirectedProximity]：
- * - 权重为 0（静止 / 抬手淡尽 / 指尖压在死区里）→ 固定左上，与 specular 的
- *   `lightPosition = TopStart` 同向：左上 80% → 中段 10% → 右下 75%，中段隐没线
+ * - 权重为 0（静止 / 抬手淡尽 / 指尖压在死区里）→ 固定左上：左上 80% → 中段 10% →
+ *   右下 75%，中段隐没线
  *   （t=0.5）恰好穿过右上 / 左下两个圆角，两端隐没点卡在胶囊曲线上——与形状宽高比
  *   无关（圆形即对角 45°）。这就是既有实现的逐像素原样；
  * - 权重满（按住 / 拖动，且指尖离开死区）→ 由指尖反推（[glassEdgeLightAxis]），
@@ -1417,7 +1353,7 @@ private fun DrawScope.drawGlassEdgeLight(
 ) {
     if (lightColor.alpha <= 0f) return
     if (cardSize.width <= 0f || cardSize.height <= 0f) return
-    if (paths.core == null || paths.soft == null) return
+    if (paths.coreWidth <= 0f || paths.softWidth <= 0f) return
     val weight = if (lightOrigin == null) {
         0f
     } else {
@@ -1451,14 +1387,22 @@ private fun DrawScope.drawGlassEdgeBand(
     brush: Brush,
     alpha: Float = 1f,
 ) {
-    // 各自按自身线宽内缩，两遍都完整落在形状内侧（不外溢成光晕）
-    drawGlassEdgeStroke(
-        paths.soft,
-        paths.softWidth,
-        brush,
-        alpha = HazeGlassEdgeLightSoftAlpha * alpha,
-    )
-    drawGlassEdgeStroke(paths.core, paths.coreWidth, brush, alpha = alpha)
+    // 描边沿原始轮廓居中绘制，再裁到轮廓内侧：可见带宽 = stroke / 2，
+    // 两遍都完整落在形状内侧（不外溢成光晕），圆角贴合原始连续曲率
+    clipPath(paths.outline) {
+        drawGlassEdgeStroke(
+            path = paths.outline,
+            stroke = paths.softWidth * 2f,
+            brush = brush,
+            alpha = HazeGlassEdgeLightSoftAlpha * alpha,
+        )
+        drawGlassEdgeStroke(
+            path = paths.outline,
+            stroke = paths.coreWidth * 2f,
+            brush = brush,
+            alpha = alpha,
+        )
+    }
 }
 
 /** 玻璃边光的定向渐变笔刷（左上→右下 0.8 / 0.1 / 0.75 三段），[weight] 为峰值浓度。 */
@@ -1494,7 +1438,7 @@ private fun DrawScope.drawGlassSpotlight(
     val peak = lightColor.alpha * HazeGlassSpotPeak * strength.coerceIn(0f, 1f)
     if (peak <= 0f) return
     drawPath(
-        path = paths.spotlight,
+        path = paths.outline,
         brush = Brush.radialGradient(
             0f to lightColor.copy(alpha = peak),
             HazeGlassSpotMidStop to lightColor.copy(alpha = peak * HazeGlassSpotMidRatio),
@@ -1506,8 +1450,8 @@ private fun DrawScope.drawGlassSpotlight(
     )
 }
 
-private fun DrawScope.drawGlassEdgeStroke(path: Path?, stroke: Float, brush: Brush, alpha: Float) {
-    if (path == null || stroke <= 0f || alpha <= 0f) return
+private fun DrawScope.drawGlassEdgeStroke(path: Path, stroke: Float, brush: Brush, alpha: Float) {
+    if (stroke <= 0f || alpha <= 0f) return
     drawPath(
         path = path,
         brush = brush,

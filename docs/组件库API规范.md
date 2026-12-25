@@ -210,7 +210,8 @@ fun ExampleCard(
   分叉：三材质共用同一个 kyant shapes 形状（`glassSurface` / `hazeGlassStyle` 单一
   `shape: Shape`，默认 `PillShape` 即 kyant `Capsule`）——Glass 经 `effect/HazeGlass.kt` 的
   `toHazeGlassOpticsShape` 映射为 Haze 圆弧光学形状 `ContinuousCurvatureShape`
-  （`style = Circular`，折射 / 照明按圆弧圆角近似，走轻量圆角着色器），精确外轮廓由原始
+  （`style = Circular`，折射 / 遮罩等光学按圆弧圆角近似，走轻量圆角着色器；Haze 内置
+  specular / ambient / rim 关闭，边光沿原始 kyant 轮廓居中描边并裁到内侧），精确外轮廓由原始
   kyant 形状 `createOutline` 裁切（`glassSurface` 的 Glass 分支 `.clip(shape)`、
   `PopupGlassCard` 外壳 `graphicsLayer` clip），磨砂 / 普通直接用形状自己的 `createOutline`；
   旧 `ContinuousRoundedCornerShape` / `RoundedCornerShape` 仍兼容，其它 `Shape` 明确抛

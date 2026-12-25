@@ -36,7 +36,9 @@
   Glass 的精确外轮廓由原始 kyant 形状 `createOutline` 裁切（`glassSurface` 的 Glass 分支
   `.clip(shape)`、`PopupGlassCard` 外壳 `graphicsLayer` clip），光学着色器只走
   `effect/HazeGlass.kt` 的 `toHazeGlassOpticsShape` 映射成的 Haze `ContinuousCurvatureShape`
-  （style 固定 `Circular`，折射 / 照明 / 边光按圆弧圆角近似，走轻量圆角着色器）；磨砂 / 普通
+  （style 固定 `Circular`，只影响折射 / 遮罩等光学，走轻量圆角着色器；Haze 内置
+  specular / ambient / rim 关闭，Glass 与磨砂共用原始 kyant 形状的同一套自绘边光，描边沿
+  原轮廓居中绘制并裁到轮廓内侧）；磨砂 / 普通
   直接用形状自己的 `createOutline`；旧 `ContinuousRoundedCornerShape` / `RoundedCornerShape`
   仍兼容，其它 Shape 明确抛 `IllegalArgumentException`（不静默回退到其它形状）。
   禁止再拿 `hazeState != null` 当玻璃开关。
