@@ -66,11 +66,13 @@ import kotlin.math.roundToInt
 
 /**
  * 底部动作行的一项：纯展示数据，图标走 `FreshIcons`，文案由宿主经 `stringResource` 解析
- * （库不持有业务文案）。
+ * （库不持有业务文案）。[enabled] = false 为禁点项：图标与文字不透明度降到
+ * [DisabledContentAlpha]（30%），不响应点击，跨项拖动吸附也会跳过该项。
  */
 public data class ActionRowItem(
     val icon: ImageVector,
     val label: String,
+    val enabled: Boolean = true,
 )
 
 /** 动作行胶囊高度：56dp（与导航胶囊同高），距底部仍与导航栏一致。 */
@@ -87,6 +89,9 @@ private const val IndicatorHiddenScale = 0.85f
 
 /** 按压期间手指所在项内容的透明度（参考 miuix GlassNavigationBar 的 PressedAlpha）。 */
 private const val PressedContentAlpha = 0.6f
+
+/** 禁点项内容（图标与文字）的不透明度：30%。 */
+private const val DisabledContentAlpha = 0.3f
 
 /** 按下时胶囊底在常色基础上加深的透明度增量（常色 10% / 20%，按下 18% / 28%）。 */
 private const val PressedTintAlphaDelta = 0.08f
@@ -118,6 +123,11 @@ private const val PressedTintAlphaDelta = 0.08f
  * 所在项内容降到 [PressedContentAlpha]，松手弹回（胶囊底不按压缩放）；无选中项时胶囊底仅
  * 按压期间出现（从 [IndicatorHiddenScale] 放大淡入，松手收回）。
  * 语义为 `selectableGroup` + `Role.Tab` + `selected`。
+ *
+ * 禁点项（[ActionRowItem.enabled] = false）：图标与文字固定 [DisabledContentAlpha]（30%）
+ * 不透明度（状态切换时按 [Motion.FastMillis] 补间），不响应点击（selectable 置 disabled），
+ * 胶囊底不落在禁点项上——从禁点项起手不亮胶囊底、不接管跨项拖动；拖动途中滑过禁点项时
+ * 与滑出动作行同处理（清胶囊底、松手不触发），滑回可用项后恢复吸附。
  *
  * 指尖液态（与弹出菜单同源）：按住鼓起、拖动时整条胶囊沿拖动方向轻微拉伸并跟手偏移
  * （`tanh` 阻尼、渐近上限 ≤ 1.07 / ≤ 20dp）、玻璃边光指向指尖、指尖处亮起加色光斑，
@@ -154,6 +164,9 @@ public fun ActionRow(
     var dragging by remember { mutableStateOf(false) }
     val latestOnItemSelected = rememberUpdatedState(onItemSelected)
     val latestSelectedIndex = rememberUpdatedState(selectedIndex)
+    // 手势块只在 items.size 变化时重启：禁点态逐项动态变化（如宿主随选中集切换），
+    // 跨项拖动里读最新一份，不重启手势
+    val latestItems = rememberUpdatedState(items)
     val pressed = pressedIndex >= 0
     val indicatorVisible = pressed || selectedIndex in items.indices
     // 指示器左右边缘（选项内容坐标系像素）：分别走前缘 / 后缘弹簧，移动时前缘先到、后缘
@@ -312,12 +325,15 @@ public fun ActionRow(
                     // 按住跨项吸附（参考 miuix GlassNavigationBar）：按下只观察不消费（原地松手
                     // 仍走选项自己的 selectable），跨到新项后接管、在 Initial pass 消费 move
                     // （挡住滚动并取消起始项点击），胶囊底以弹簧吸附到手指所在项槽位，松手在
-                    // 落点项执行；滑出动作行只清胶囊底、不触发，滑回继续吸附
+                    // 落点项执行；滑出动作行只清胶囊底、不触发，滑回继续吸附。禁点项不参与：
+                    // 从禁点项起手不接管，滑动经过禁点项时同滑出处理（清胶囊底、松手不触发）
                     .pointerInput(items.size, itemWidthPx) {
                         val count = items.size
                         val slotWidth = ActionRowItemWidth.toPx()
                         fun indexAt(x: Float): Int =
                             (x / slotWidth).toInt().coerceIn(0, count - 1)
+                        fun isEnabled(index: Int): Boolean =
+                            latestItems.value.getOrNull(index)?.enabled == true
 
                         fun settleToSelection() {
                             val selected = latestSelectedIndex.value
@@ -334,7 +350,10 @@ public fun ActionRow(
                             )
                             if (count == 0) return@awaitEachGesture
                             var selectionX = down.position.x
-                            var current = indexAt(selectionX)
+                            val start = indexAt(selectionX)
+                            // 从禁点项起手：不接管按压（不亮胶囊底、不进入跨项吸附）
+                            if (!isEnabled(start)) return@awaitEachGesture
+                            var current = start
                             var activated = false
                             var inside = true
                             pressedIndex = current
@@ -353,18 +372,21 @@ public fun ActionRow(
                                         if (change.changedToUp() && activated && inside) {
                                             selectionX += change.position.x - change.previousPosition.x
                                             val released = indexAt(selectionX)
-                                            val slotLeft = released * slotWidth
-                                            animateIndicator(slotLeft, slotLeft + slotWidth)
-                                            latestOnItemSelected.value(released)
-                                            change.consume()
+                                            if (isEnabled(released)) {
+                                                val slotLeft = released * slotWidth
+                                                animateIndicator(slotLeft, slotLeft + slotWidth)
+                                                latestOnItemSelected.value(released)
+                                                change.consume()
+                                            }
                                         }
                                         break
                                     }
                                     selectionX += change.position.x - change.previousPosition.x
                                     val pointerInside = change.position.x in 0f..size.width.toFloat() &&
                                         change.position.y in 0f..size.height.toFloat()
-                                    if (!pointerInside) {
-                                        // 滑出动作行：只清胶囊底（回到选中项或收回），不触发
+                                    val hovered = if (pointerInside) indexAt(selectionX) else -1
+                                    // 滑出动作行或滑到禁点项：只清胶囊底（回到选中项或收回），不触发
+                                    if (!pointerInside || !isEnabled(hovered)) {
                                         if (inside) {
                                             inside = false
                                             pressedIndex = -1
@@ -373,7 +395,6 @@ public fun ActionRow(
                                         if (activated) change.consume()
                                         continue
                                     }
-                                    val hovered = indexAt(selectionX)
                                     if (!inside) {
                                         // 滑回动作行：胶囊底吸附回手指所在项
                                         inside = true
@@ -432,9 +453,14 @@ private fun ActionRowOption(
             MaterialTheme.colorScheme.onSurface
         }
     // 按压动画：手指所在项内容降到 PressedContentAlpha（参考 miuix 的 PressedAlpha），
-    // 松手回满；在绘制期读取，不逐帧重组
+    // 松手回满；禁点项固定降到 DisabledContentAlpha（图标与文字 30% 不透明度，状态切换
+    // 时补间）；在绘制期读取，不逐帧重组
     val contentAlpha = animateFloatAsState(
-        targetValue = if (pressed) PressedContentAlpha else 1f,
+        targetValue = when {
+            !item.enabled -> DisabledContentAlpha
+            pressed -> PressedContentAlpha
+            else -> 1f
+        },
         animationSpec = tween(
             durationMillis = Motion.FastMillis,
             easing = Motion.Standard,
@@ -448,6 +474,7 @@ private fun ActionRowOption(
             selected = selected,
             interactionSource = pressInteraction,
             indication = null,
+            enabled = item.enabled,
             role = Role.Tab,
             onClick = onClick,
         ),

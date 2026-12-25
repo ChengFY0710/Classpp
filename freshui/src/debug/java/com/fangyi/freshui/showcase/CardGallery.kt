@@ -480,7 +480,12 @@ internal fun CardGallery() {
             onItemSelected = { selectedAction = it },
         )
         ActionRow(
-            items = actionItems,
+            items = listOf(
+                ActionRowItem(icon = FreshIcons.Day, label = "日程"),
+                // 禁点项：图标与文字 30% 不透明度、不响应点击
+                ActionRowItem(icon = FreshIcons.Calendar, label = "课表", enabled = false),
+                ActionRowItem(icon = FreshIcons.Notes, label = "待办"),
+            ),
             selectedIndex = -1,
             onItemSelected = {},
         )

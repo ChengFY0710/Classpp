@@ -109,10 +109,10 @@ private data class TagRow(
  *   退出编辑态整块滑出。底部渐变兜底自绘在动画层内——OverlaySheet 传 `bottomScrim = false`
  *   只留钉底定位，渐变随动画层整体移动，非编辑态不残留底部薄纱。
  * - **置顶**（[applyPin] / [pinAction]，只作用于草稿）：选中全未置顶 = `ic_pin`「置顶」、
- *   全已置顶 = `ic_pin_off`「取消」、空选择或混合选择 = 不可点（点击静默忽略）；提交后新置顶项
- *   落置顶前缀尾部（顺序即置顶操作顺序）、取消置顶项按原相对序落回非置顶区——稳定划分维持
- *   [GroupCard] 的置顶前缀契约。
- * - **删除**：底栏「删除」（空选择不可点）→ [DeleteGroupConfirmDialog] 两段式确认 → **立即生效**
+ *   全已置顶 = `ic_pin_off`「取消」、空选择或混合选择 = 禁点（图标与文字 30% 不透明度）；
+ *   提交后新置顶项落置顶前缀尾部（顺序即置顶操作顺序）、取消置顶项按原相对序落回非置顶区
+ *   ——稳定划分维持 [GroupCard] 的置顶前缀契约。
+ * - **删除**：底栏「删除」（空选择禁点）→ [DeleteGroupConfirmDialog] 两段式确认 → **立即生效**
  *   （[onDeleteGroups]，仅删分组），同时从草稿移除；不经顶栏「取消」撤销，删空自动退编辑。
  * - **重命名**：底栏「重命名」（仅选中恰好一个时可点）→
  *   [BottomTextFieldCard] 输入新名（空名/与其它组重名时确认置灰，同名 = 无操作可确认）→
@@ -388,8 +388,8 @@ internal fun TodoGroupsSheet(
         bottomContent = {
             // 分组编辑态与标签编辑态共用底部操作行（两者互斥，随当前编辑态切换内容）：
             // 分组多一项置顶（标签无置顶语义）；重命名都是「选中恰好一个」时可点（多选
-            // 不可点），标签额外要求选中的是用户标签——课程标签只读，选中含课程标签时
-            // 重命名/删除一并不可点。
+            // 禁点），标签额外要求选中的是用户标签——课程标签只读，选中含课程标签时
+            // 重命名/删除一并禁点。
             // **必须保持单一调用点**：分组/标签的分支只能写进实参表达式与回调内部，不能
             // 拆成 if/else 两个 EditActionRow——if/else 是两个组合槽位，切换时
             // AnimatedVisibility 是整个挂载/卸载而非 visible 翻转，进出场滑入滑出动画会被
@@ -785,9 +785,9 @@ internal fun TodoGroupsSheet(
  * 置顶 / 重命名 / 删除三项（图标在上、标签在下）整块从底部滑入滑出。分组编辑态
  * （[showPin] = true）多一项置顶（标签编辑态无置顶语义）；置顶的文案 / 图标随 [pinAction]
  * 在「置顶 / 取消」间切换。三项都是即时动作而非页签，选中下标恒为 -1（无选中态，按压才
- * 亮胶囊底）。可用性沿用旧胶囊的置灰门槛——置顶按 [pinAction]（空选 / 混合置顶不可点）、
- * 重命名按 [renameEnabled]（仅选中恰好一个时可点）、删除按 [hasSelection]（空选不可点）：
- * [ActionRow] 没有单项禁用态，不可用项在 [ActionRow.onItemSelected] 内静默忽略，不执行动作。
+ * 亮胶囊底）。可用性沿用旧胶囊的门槛并落到 [ActionRowItem.enabled] 禁点态（图标与文字 30%
+ * 不透明度，点击与跨项拖动不触发）：置顶按 [pinAction]（空选 / 混合置顶禁点）、
+ * 重命名按 [renameEnabled]（仅选中恰好一个时可点）、删除按 [hasSelection]（空选禁点）。
  *
  * 进出场 = 浮层同源的 [Motion.Overlay] 非线性曲线（进 [Motion.SheetEnterMillis]、
  * 出 [Motion.SheetExitMillis]），与浮层本体同一套手感。底部渐变兜底在这里自绘并包进动画层
@@ -862,26 +862,39 @@ private fun EditActionRow(
                                     R.string.edit_pin
                                 },
                             ),
+                            // 空选 / 混合置顶禁点（30% 不透明度，不响应点击与跨项拖动）
+                            enabled = params.pinAction != PinAction.Disabled,
                         ),
                     )
                 }
-                add(ActionRowItem(icon = FreshIcons.Rename, label = stringResource(R.string.edit_rename)))
-                add(ActionRowItem(icon = FreshIcons.Delete, label = stringResource(R.string.edit_delete)))
+                add(
+                    ActionRowItem(
+                        icon = FreshIcons.Rename,
+                        label = stringResource(R.string.edit_rename),
+                        // 仅选中恰好一个时可点，多选 / 空选禁点
+                        enabled = params.renameEnabled,
+                    ),
+                )
+                add(
+                    ActionRowItem(
+                        icon = FreshIcons.Delete,
+                        label = stringResource(R.string.edit_delete),
+                        // 空选禁点（标签编辑态选中含课程标签同样禁点）
+                        enabled = params.hasSelection,
+                    ),
+                )
             }
             ActionRow(
                 items = items,
                 // 三项都是即时动作而非页签，不保留选中态（同课表页编辑动作行）
                 selectedIndex = -1,
                 onItemSelected = { index ->
-                    // 不可用项静默忽略（ActionRow 无单项禁用态，门槛沿用旧胶囊的置灰判定）
+                    // 禁点项由 ActionRow 拦截（不回调），这里按当前项表直接分发
                     val renameIndex = if (params.showPin) 1 else 0
                     when {
-                        params.showPin && index == 0 ->
-                            if (params.pinAction != PinAction.Disabled) params.onPin()
-                        index == renameIndex ->
-                            if (params.renameEnabled) params.onRename()
-                        index == renameIndex + 1 ->
-                            if (params.hasSelection) params.onDelete()
+                        params.showPin && index == 0 -> params.onPin()
+                        index == renameIndex -> params.onRename()
+                        index == renameIndex + 1 -> params.onDelete()
                     }
                 },
                 // 浮层钉底槽下发的同源采样状态：玻璃 / 磨砂出材质底，普通材质回退实心底
