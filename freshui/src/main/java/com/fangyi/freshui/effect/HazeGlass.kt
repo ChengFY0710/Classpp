@@ -56,6 +56,7 @@ import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 import dev.chrisbanes.haze.glass.CurvatureCornerStyle
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.OpticalSizeValue
+import dev.chrisbanes.haze.glass.RefractionProfile
 import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.glass.prewarmGlassShaders
 import kotlin.math.abs
@@ -98,12 +99,16 @@ import kotlin.math.roundToInt
  *   （兼容旧调用）；其它任何 `Shape` 明确抛 `IllegalArgumentException`（不静默回退到其它形状）；
  * - optics：模糊半径固定 [HazeGlassBlurRadius]，depth 固定 1（纯模糊输入）——内置
  *   regular 的深度是按最短边响应式的（0.65→1），小尺寸表面落在插值区会把清晰背景混进
- *   材质，背后文字出现「轮廓清晰的残影」；
+ *   材质，背后文字出现「轮廓清晰的残影」；边缘折射四项在 regular（0.7 / 0.15 / 48dp /
+ *   Edge(20dp)）基础上略抬一档（[HazeGlassRefractionStrength] /
+ *   [HazeGlassRefractionHeightFraction] / [HazeGlassRefractionDisplacement] /
+ *   [HazeGlassRefractionEdgeWidth]），增强透镜玻璃感；
  * - 染纱：默认取 `freshColors.glassTint`（含 alpha）——浅色白 50% 奶白，深色纯黑 50%
  *   压暗；[tint] 非空时用调用方颜色（如导航选中蓝玻璃，浓度已烘进 alpha）；
  * - specular / ambient：Haze 内置 specular 与 ambient（fresnel 边缘提亮）一律关闭
  *   （强度 0）——Glass 的边光只由自绘层提供，与磨砂材质同一套边光观感；
- *   色散保持关闭（强度 0）；
+ *   色散打开一档轻微强度（[HazeGlassChromaticAberrationStrength] 0.04，与 clear 预设同档），
+ *   给边缘折射添一点玻璃感；
  * - contrast / whitePoint / chromaMultiplier 固定中性值（0 / 0 / 1），
  *   不再继承内建预设的深浅差异；
  * - 描边：显式关掉 regular 内置的黑色 edgeOutline 与 edgeShadow（透明 + 0dp）——
@@ -169,8 +174,15 @@ fun hazeGlassStyle(
                     blurRadius = OpticalSizeValue.Fixed(blurRadius),
                     // 纯模糊输入：不混入清晰背景，避免背后文字出现轮廓残影
                     depth = OpticalSizeValue.Fixed(1f),
+                    // 边缘折射在 regular 基础上略抬一档，增强透镜玻璃感
+                    refractionStrength = HazeGlassRefractionStrength,
+                    refractionHeightFraction = HazeGlassRefractionHeightFraction,
+                    refractionDisplacement = HazeGlassRefractionDisplacement,
+                    refractionProfile = RefractionProfile.Edge(HazeGlassRefractionEdgeWidth),
                 )
             }
+            // 轻微色散：只作边缘折射点缀，过大易出彩边
+            chromaticAberrationStrength(HazeGlassChromaticAberrationStrength)
             // 采样透明区补底色：Haze 玻璃输出 α 跟随采样 α，源在玻璃背后没有内容时
             // （顶栏下方未滚到内容、卡片留白）整块材质会是透明的——底色不补，染色就
             // 完全看不见、按钮只剩一圈描边。null = 不补（卡面子层自绘底色，如弹层玻璃卡）
@@ -296,6 +308,18 @@ val HazeGlassCardBlurRadius: Dp = 10.dp
 
 /** 玻璃卡（非胶囊）的默认圆角（[hazeGlassStyle] 未传 shape 时的默认形状半径）；胶囊 / 圆形组件传 [PillShape]。 */
 internal val HazeGlassCornerRadius: Dp = 16.dp
+
+/**
+ * 玻璃边缘折射四项（在 [GlassOptics.regular] 的 0.7 / 0.15 / 48dp / Edge(20dp) 基础上略抬一档，
+ * 增强透镜玻璃感；上限参考 clear 预设 0.85 / 0.35 / 56dp / Edge(28dp)）。
+ */
+private const val HazeGlassRefractionStrength = 0.75f
+private const val HazeGlassRefractionHeightFraction = 0.20f
+private val HazeGlassRefractionDisplacement: Dp = 50.dp
+private val HazeGlassRefractionEdgeWidth: Dp = 22.dp
+
+/** 轻微色散强度（与 clear 预设同档 0.04）：只作边缘折射点缀，再大容易出彩色边。 */
+private const val HazeGlassChromaticAberrationStrength = 0.04f
 
 /** 自绘边光：内缘亮线宽（外侧柔光按 [HazeGlassEdgeLightSoftWidthRatio] 加宽再叠一遍）。 */
 private val HazeGlassEdgeLightWidth = 1.dp
