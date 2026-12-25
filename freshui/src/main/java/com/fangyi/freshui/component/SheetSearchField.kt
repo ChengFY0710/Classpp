@@ -52,6 +52,9 @@ import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.motion.liquidGlassGesture
+import com.fangyi.freshui.motion.liquidGlassLayer
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import dev.chrisbanes.haze.HazeState
 
 /**
@@ -79,6 +82,8 @@ import dev.chrisbanes.haze.HazeState
  * **不吃边光**：边光随描边进度淡尽（[glassSurface] 的 edgeLightAlpha），2dp 蓝描边
  * 保持普通描边的手感（边光加色会罩在描边上、把蓝色洗成玻璃描边，AiChatInputBar 同款）。
  * null / 普通材质时底材完全回退实心实现（无采样源，边光不画），指尖光斑与按压放大三材质共用。
+ * 搜索条本体另接入液态拖拽形变回弹（鼓起 + 拉伸 / 跟手偏移 + 回弹，与弹出菜单 / 导航胶囊
+ * 同源）：手势只观察不消费，输入、光标、选区与清空钮点击照常。
  *
  * 键盘行为与 SheetTextField 一致：已聚焦时再点搜索条任意处重新 show 一次键盘——Compose
  * 输入框已聚焦时再点不会拉起键盘，键盘一旦被收起就唤不回来（上机踩过）。
@@ -122,11 +127,21 @@ internal fun SheetSearchField(
     val strokeWidth = 2.dp * strokeProgress
     // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
     val pillShape = PillShape
+    // 液态：按住鼓起 + 拖动拉伸 / 跟手偏移 + 指尖光斑，松手过冲回弹。三材质共用
+    val liquid = rememberLiquidGlassState()
+    // 指尖光斑 / 边光指向 / 松手扩散：绘制期读状态（不重组），remember 钉住实例
+    val lightOrigin = remember(liquid) { { liquid.light } }
+    val spotStrength = remember(liquid) { { liquid.pressProgress } }
+    val spotSpread = remember(liquid) { { liquid.spotSpread } }
 
     Box(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // 液态变形层 + 手势：在带 clip 的图层之前，整条搜索胶囊（含描边与内容）
+                // 一起鼓起 / 拉伸 / 跟手偏移；手势只观察不消费，输入 / 光标 / 选区照常
+                .liquidGlassLayer(liquid)
+                .liquidGlassGesture(liquid)
                 .clip(pillShape)
                 // 玻璃 / 磨砂由 Haze 出底（采样源透出钉住时下方滚过的内容）；其余回退实心 surface
                 .glassSurface(
@@ -136,6 +151,10 @@ internal fun SheetSearchField(
                     // 聚焦时玻璃边光随描边生长淡尽：边光画在内容之后（加色 Plus），
                     // 不淡掉会罩住下面这条 2dp 蓝描边、读成「玻璃描边」
                     edgeLightAlpha = 1f - strokeProgress,
+                    // 指尖光斑 / 边光指向 / 松手扩散：绘制期读状态，不重组
+                    lightOrigin = lightOrigin,
+                    spotStrength = spotStrength,
+                    spotSpread = spotSpread,
                 )
                 .then(
                     if (strokeWidth > 0.dp) {

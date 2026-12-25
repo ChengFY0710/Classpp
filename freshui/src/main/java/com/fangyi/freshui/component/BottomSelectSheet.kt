@@ -118,7 +118,8 @@ private val CardBlurRadius: Dp = 20.dp
  * 挂成卡片最后一张子层（空内容、无指针输入，不参与命中测试）。
  *
  * 顶栏两颗胶囊按有效材质三态渲染（[SheetPillButton] 内置）：玻璃 = Haze Glass 底；
- * 磨砂 = 普通高斯模糊 + 同款染色；普通 = 实心底；指尖光斑 / Q弹按压三材质共用、边光仅玻璃 / 磨砂。
+ * 磨砂 = 普通高斯模糊 + 同款染色；普通 = 实心底；指尖光斑 / Q弹按压 / 液态拖拽形变回弹
+ * 三材质共用、边光仅玻璃 / 磨砂（两颗胶囊传 `liquidDeform = true`，与 OverlaySheet 顶栏同款）。
  *
  * **胶囊的采样源是卡面自己，不是宿主 hazeState**：卡片底色（bottomSheetColor）不透明，
  * 胶囊又贴在卡面上，吃宿主状态等于把玻璃采成一块穿过卡面照见底层页面的「透视窗」——
@@ -370,6 +371,8 @@ fun BottomSelectSheet(
                                 // 采样卡面层（不是宿主 hazeState，见 KDoc）
                                 hazeState = cardMaterialState,
                                 onClick = { if (!closeRequested) onDismiss() },
+                                // 顶栏胶囊：液态拖拽形变（与 OverlaySheet 顶栏同款）
+                                liquidDeform = true,
                             )
                             SheetPillButton(
                                 label = confirmLabel,
@@ -391,6 +394,8 @@ fun BottomSelectSheet(
                                 enabled = confirmEnabled,
                                 hazeState = cardMaterialState,
                                 onClick = { if (!closeRequested && confirmEnabled) onConfirm() },
+                                // 顶栏胶囊：液态拖拽形变（禁用态自动不挂载 / 不接管）
+                                liquidDeform = true,
                             )
                         }
                         Text(

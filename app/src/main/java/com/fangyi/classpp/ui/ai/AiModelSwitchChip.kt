@@ -45,6 +45,7 @@ import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.motion.liquidGlassLayer
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import dev.chrisbanes.haze.HazeState
 
@@ -162,7 +163,8 @@ private data class SwitchChipItem(
  * 玻璃 / 磨砂材质：宿主下发 [glassState]（null = 无采样源，普通材质），与输入栏同源。
  * 非空且玻璃 / 磨砂材质开启时胶囊改 [glassSurface] 出底（全 app 同一套材质样式），按压
  * 走 [glassPressFeedback]（pressScale Q 弹放大）；指尖光斑与 Q弹按压三材质共用（边光仅
- * 玻璃 / 磨砂）；无采样源 / 普通材质时底材回退实心 surface。
+ * 玻璃 / 磨砂）；无采样源 / 普通材质时底材回退实心 surface。另接入液态拖拽形变回弹
+ * （鼓起 + 拉伸 / 跟手偏移 + 回弹，与弹出菜单 / 导航胶囊同源；禁用态不驱动）。
  */
 @Composable
 private fun SwitchChip(
@@ -183,7 +185,7 @@ private fun SwitchChip(
     // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
     //（本胶囊无 clip，形状即轮廓，按压提亮与底材必须同形状）
     val pillShape = PillShape
-    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
+    // 液态：按住鼓起 + 拖动拉伸 / 跟手偏移 + 指尖光斑，松手过冲回弹。三材质共用
     val liquid = rememberLiquidGlassState()
     val contentColor = if (enabled) {
         MaterialTheme.colorScheme.onSurface
@@ -204,12 +206,17 @@ private fun SwitchChip(
         Row(
             modifier = Modifier
                 .height(ModelSwitchChipHeight)
+                // 液态变形层：仅启用时挂载（禁用退回恒等）；单独一层 graphicsLayer，
+                // 不与 pressScale 的按压缩放抢同一层；图层尺寸即胶囊尺寸，手势坐标同源
+                .liquidGlassLayer(liquid, enabled = enabled)
                 // 按压反馈接在底材之前：整体放大 + 提亮覆盖文字与箭头（三材质共用
                 // pressScale Q 弹，封装见 effect/HazeGlass + motion）
                 .glassPressFeedback(
                     interactionSource = pressInteraction,
                     shape = pillShape,
                     liquid = liquid,
+                    // 同一条探针把拖动位移写进液态形变（禁用时不驱动）
+                    liquidDeform = enabled,
                     enabled = enabled,
                 )
                 // 玻璃开关开启时由 Haze Glass 出底；无采样状态 / 开关关闭回退实心 surface

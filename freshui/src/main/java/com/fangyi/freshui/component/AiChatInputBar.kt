@@ -63,6 +63,8 @@ import com.fangyi.freshui.R
 import com.fangyi.freshui.component.fieldTapHotZone
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.liquidGlassGesture
+import com.fangyi.freshui.motion.liquidGlassLayer
 import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.ChatImageShape
@@ -210,8 +212,15 @@ fun AiChatInputBar(
     val interactionSource = remember { MutableInteractionSource() }
     val sendInteractionSource = remember { MutableInteractionSource() }
     val addInteractionSource = remember { MutableInteractionSource() }
-    // 液态：发送钮的指尖光斑（按钮只上光斑，不做形变）。三材质共用
+    // 液态：发送钮 / 输入卡共用同一套液态状态机（按住鼓起 + 拖动拉伸 / 跟手偏移 +
+    // 指尖光斑，松手过冲回弹）；输入卡在发送中禁用时不驱动。三材质共用
     val sendLiquid = rememberLiquidGlassState()
+    val inputLiquidEnabled = enabled && !sending
+    val inputLiquid = rememberLiquidGlassState(enabled = inputLiquidEnabled)
+    // 输入卡指尖光斑 / 边光指向 / 松手扩散：绘制期读状态（不重组），remember 钉住实例
+    val inputLightOrigin = remember(inputLiquid) { { inputLiquid.light } }
+    val inputSpotStrength = remember(inputLiquid) { { inputLiquid.pressProgress } }
+    val inputSpotSpread = remember(inputLiquid) { { inputLiquid.spotSpread } }
     // 整行热区的聚焦目标：输入卡内距 / 留白点下去都落到本输入框
     val tapFocusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -274,12 +283,18 @@ fun AiChatInputBar(
             modifier = Modifier
                 .weight(1f)
                 // 只记普通字段、不写 snapshot state：坐标逐帧变化，写 state 会让整条输入栏逐帧重组
-                .onGloballyPositioned { anchorBounds.value = it.boundsInWindow() },
+                .onGloballyPositioned { anchorBounds.value = it.boundsInWindow() }
+                // 液态变形层：挂在输入卡与 + 号命中区的外层——整张输入卡连同右下角 + 号
+                // 一起鼓起 / 拉伸 / 跟手偏移（+ 号是 Column 的兄弟节点，挂在 Column 上它不跟着动）；
+                // 图层尺寸 = 输入卡尺寸，与卡内手势坐标同源
+                .liquidGlassLayer(inputLiquid, enabled = inputLiquidEnabled),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = SheetFieldHeight)
+                    // 液态手势：只观察不消费，输入 / 光标 / 选区照常；坐标与外层变形层同源
+                    .liquidGlassGesture(inputLiquid, enabled = inputLiquidEnabled)
                     .clip(SheetCardShape)
                     // 玻璃开关开启时由 Haze Glass 出底；无采样状态 / 开关关闭回退实心 surface
                     // 三材质共用同一形状：外层 clip / 描边、磨砂裁剪与玻璃底材都是 SheetCardShape
@@ -290,6 +305,10 @@ fun AiChatInputBar(
                         // 聚焦时玻璃边光淡尽：边光画在内容之后（加色 Plus），
                         // 留着会罩住下面这条 2dp 主色描边、读成「玻璃描边」
                         edgeLightAlpha = 1f - strokeProgress,
+                        // 指尖光斑 / 边光指向 / 松手扩散：绘制期读状态，不重组
+                        lightOrigin = inputLightOrigin,
+                        spotStrength = inputSpotStrength,
+                        spotSpread = inputSpotSpread,
                     )
                     .then(
                         // 进度归 0 后不挂 border：0 宽描边会被 Skia 画成 1px 发丝线（SheetTextField 同款）
@@ -517,6 +536,9 @@ fun AiChatInputBar(
         Box(
             modifier = Modifier
                 .size(SheetFieldHeight)
+                // 液态变形层：仅可点时挂载（禁用 / 空输入时退回恒等）；单独一层 graphicsLayer，
+                // 不与 pressScale 的按压缩放抢同一层
+                .liquidGlassLayer(sendLiquid, enabled = actionEnabled)
                 // 按压反馈接在底材之前：三材质共用 pressScale Q 弹放大，
                 // 缩放与提亮覆盖整颗圆球（同设置页玻璃圆钮）
                 .glassPressFeedback(
@@ -524,6 +546,8 @@ fun AiChatInputBar(
                     shape = CircleShape,
                     pressedScale = SendPressScale,
                     liquid = sendLiquid,
+                    // 同一条探针把拖动位移写进液态形变（禁用 / 空输入时不驱动）
+                    liquidDeform = actionEnabled,
                     enabled = actionEnabled,
                 )
                 .glassSurface(
