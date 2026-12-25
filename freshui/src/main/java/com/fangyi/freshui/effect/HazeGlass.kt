@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -745,6 +744,8 @@ internal fun Modifier.glassCardEdgeLight(
             withEdgeLight = true,
         )
         val strokePeak = light.alpha * HazeGlassEdgeLightPeakScale
+        // 固定轴渐变笔刷与路径同缓存：避免每次重绘新建 ShaderBrush、重建 LinearGradient shader
+        val strokeBrush = glassEdgeLightBandBrush(glassEdgeLightAxis(size, null), light, strokePeak)
         val halo = if (size.width > 0f && size.height > 0f) {
             buildCardEdgeHaloBitmap(
                 outline = paths.spotlight,
@@ -767,11 +768,10 @@ internal fun Modifier.glassCardEdgeLight(
                     filterQuality = FilterQuality.Low,
                 )
             }
-            val axis = glassEdgeLightAxis(size, null)
             drawGlassEdgeStroke(
                 path = paths.core,
                 stroke = paths.coreWidth,
-                brush = glassEdgeLightBandBrush(axis, light, strokePeak),
+                brush = strokeBrush,
                 alpha = 1f,
             )
         }
@@ -1258,6 +1258,15 @@ private fun Modifier.glassHighlights(
             withEdgeLight = drawEdgeLight,
             edgeLightWidth = edgeLightWidth,
         )
+        // 静止态（权重 0，绝大多数帧）的固定轴与渐变笔刷随路径一起缓存：ShaderBrush 按
+        // 实例缓存 shader，每帧新建会让 LinearGradient shader 重复创建
+        val peak = edgeLightColor.alpha * HazeGlassEdgeLightPeakScale
+        val fixedAxis = glassEdgeLightAxis(size, null)
+        val fixedBrush = if (drawEdgeLight) {
+            glassEdgeLightBandBrush(fixedAxis, edgeLightColor, peak)
+        } else {
+            null
+        }
         onDrawWithContent {
             val light = lightOrigin?.invoke()
             val strength = spotStrength?.invoke() ?: 0f
@@ -1270,13 +1279,16 @@ private fun Modifier.glassHighlights(
                 cardSize = size,
             )
             drawContent()
-            if (drawEdgeLight) {
+            if (fixedBrush != null) {
                 drawGlassEdgeLight(
                     paths = paths,
                     lightColor = edgeLightColor,
                     lightOrigin = light,
                     directedWeight = strength,
                     cardSize = size,
+                    peak = peak,
+                    fixedAxis = fixedAxis,
+                    fixedBrush = fixedBrush,
                 )
             }
         }
@@ -1307,7 +1319,12 @@ private fun glassEdgeLightPaths(
     )
 }
 
-/** 描边路径：形状按 [stroke] 内缩（描边完整落在形状内侧，不外溢成光晕）。 */
+/**
+ * 描边路径：形状按 [stroke] 内缩（描边完整落在形状内侧，不外溢成光晕）。描边中心线落在
+ * 形状内缘 [stroke]/2 处——内缩轮廓的圆角半径同步减去半线宽（见 [insetCorners]）；
+ * 平移半线宽直接烘进返回的 Path，绘制期不再用 `DrawScope.translate`（那会把定向渐变轴
+ * 一起平移，亮线与柔光两遍各自偏移半个线宽）。
+ */
 private fun insetOutlinePath(
     shape: Shape,
     size: Size,
@@ -1319,7 +1336,56 @@ private fun insetOutlinePath(
     val width = size.width - stroke
     val height = size.height - stroke
     if (width <= 0f || height <= 0f) return null
-    return shape.createOutline(Size(width, height), layoutDirection, density).asPath()
+    val half = stroke / 2f
+    val insetShape = shape.insetCorners(half, size, density)
+    val path = insetShape.createOutline(Size(width, height), layoutDirection, density).asPath()
+    path.translate(Offset(half, half))
+    return path
+}
+
+/**
+ * 边光描边内缩时的圆角修正（纯函数，便于单测）：把形状各圆角半径减去 [insetPx]（不小于 0）。
+ *
+ * 只缩尺寸不减圆角会让圆角弧心向内偏移 inset、圆弧偏离真实平行曲线（45° 处亮线比预期
+ * 浅约 0.15 × 线宽、外侧探出轮廓，靠宿主 clip 裁掉表现为圆角细一圈）：[RoundedRectangle] /
+ * [UnevenRoundedRectangle] 直接减圆角参数；[Capsule] 半径由缩小后的短边自动得出（已精确）、
+ * [Rectangle] 无圆角，二者原样返回；旧 `RoundedCornerShape` / `ContinuousRoundedCornerShape`
+ * 按外形尺寸解析后的像素半径减 inset（百分比圆角因此仍是绝对内缩）；其它未知形状原样返回。
+ */
+internal fun Shape.insetCorners(
+    insetPx: Float,
+    outerSize: Size,
+    density: Density,
+): Shape {
+    if (insetPx <= 0f) return this
+    val insetDp = (insetPx / density.density).dp
+    fun Dp.inset() = (this - insetDp).coerceAtLeast(0.dp)
+    fun CornerSize.inset(): CornerSize =
+        CornerSize((toPx(outerSize, density) - insetPx).coerceAtLeast(0f))
+    return when (this) {
+        is RoundedRectangle -> copy(cornerRadius = cornerRadius.inset())
+        is UnevenRoundedRectangle -> copy(
+            cornerRadii = RectangleCornerRadii(
+                topStart = cornerRadii.topStart.inset(),
+                topEnd = cornerRadii.topEnd.inset(),
+                bottomEnd = cornerRadii.bottomEnd.inset(),
+                bottomStart = cornerRadii.bottomStart.inset(),
+            ),
+        )
+        is RoundedCornerShape -> RoundedCornerShape(
+            topStart = topStart.inset(),
+            topEnd = topEnd.inset(),
+            bottomEnd = bottomEnd.inset(),
+            bottomStart = bottomStart.inset(),
+        )
+        is ContinuousRoundedCornerShape -> copy(
+            topStart = topStart.inset(),
+            topEnd = topEnd.inset(),
+            bottomEnd = bottomEnd.inset(),
+            bottomStart = bottomStart.inset(),
+        )
+        else -> this
+    }
 }
 
 /**
@@ -1345,28 +1411,36 @@ private fun DrawScope.drawGlassEdgeLight(
     lightOrigin: Offset?,
     directedWeight: Float,
     cardSize: Size,
+    peak: Float,
+    fixedAxis: GlassEdgeLightAxis,
+    fixedBrush: Brush,
 ) {
     if (lightColor.alpha <= 0f) return
     if (cardSize.width <= 0f || cardSize.height <= 0f) return
     if (paths.core == null || paths.soft == null) return
-    val peak = lightColor.alpha * HazeGlassEdgeLightPeakScale
-    val fixed = glassEdgeLightAxis(cardSize, null)
     val weight = if (lightOrigin == null) {
         0f
     } else {
         (directedWeight.coerceIn(0f, 1f) *
             glassLightDirectedProximity(cardSize, lightOrigin)).coerceIn(0f, 1f)
     }
-    // 指向轴只在真正有权重时才需要（权重 0 时全程用固定轴）
-    val directed = if (weight > 0f) glassEdgeLightAxis(cardSize, lightOrigin) else fixed
+    // 指向轴只在真正有权重时才需要（权重 0 时全程用固定轴的缓存笔刷）
+    val directed = if (weight > 0f) glassEdgeLightAxis(cardSize, lightOrigin) else fixedAxis
     when {
-        weight <= 0f -> drawGlassEdgeBand(paths, fixed, lightColor, peak)
-        weight >= 1f -> drawGlassEdgeBand(paths, directed, lightColor, peak)
+        weight <= 0f -> drawGlassEdgeBand(paths, fixedBrush)
+        weight >= 1f -> drawGlassEdgeBand(
+            paths,
+            glassEdgeLightBandBrush(directed, lightColor, peak),
+        )
         else -> {
             // 两条轴都是加色（BlendMode.Plus），各自按权重取 alpha，叠出来就是交叉淡变：
             // 权重 0.5 时两条各半，亮度与单画一条时相当，不会出现中段变暗的凹陷
-            drawGlassEdgeBand(paths, fixed, lightColor, peak, alpha = 1f - weight)
-            drawGlassEdgeBand(paths, directed, lightColor, peak, alpha = weight)
+            drawGlassEdgeBand(paths, fixedBrush, alpha = 1f - weight)
+            drawGlassEdgeBand(
+                paths,
+                glassEdgeLightBandBrush(directed, lightColor, peak),
+                alpha = weight,
+            )
         }
     }
 }
@@ -1374,12 +1448,9 @@ private fun DrawScope.drawGlassEdgeLight(
 /** 一条渐变轴上的两遍描边（外侧柔光 + 内缘亮线）。[alpha] 供两条轴交叉淡变时加权。 */
 private fun DrawScope.drawGlassEdgeBand(
     paths: GlassEdgeLightPaths,
-    axis: GlassEdgeLightAxis,
-    lightColor: Color,
-    peak: Float,
+    brush: Brush,
     alpha: Float = 1f,
 ) {
-    val brush = glassEdgeLightBandBrush(axis, lightColor, peak)
     // 各自按自身线宽内缩，两遍都完整落在形状内侧（不外溢成光晕）
     drawGlassEdgeStroke(
         paths.soft,
@@ -1437,15 +1508,13 @@ private fun DrawScope.drawGlassSpotlight(
 
 private fun DrawScope.drawGlassEdgeStroke(path: Path?, stroke: Float, brush: Brush, alpha: Float) {
     if (path == null || stroke <= 0f || alpha <= 0f) return
-    translate(stroke / 2f, stroke / 2f) {
-        drawPath(
-            path = path,
-            brush = brush,
-            alpha = alpha,
-            style = Stroke(width = stroke),
-            blendMode = BlendMode.Plus,
-        )
-    }
+    drawPath(
+        path = path,
+        brush = brush,
+        alpha = alpha,
+        style = Stroke(width = stroke),
+        blendMode = BlendMode.Plus,
+    )
 }
 
 private fun Outline.asPath(): Path = when (this) {
