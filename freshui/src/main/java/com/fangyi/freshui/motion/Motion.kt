@@ -9,7 +9,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -620,4 +622,27 @@ object Motion {
      * [LiquidSettleStiffness] 与软硬两端档位插值得到（见 LiquidGlassInteraction）。
      */
     val LiquidDragSettleFloat: AnimationSpec<Float> = spring(LiquidSettleDampingRatio, LiquidSettleStiffness, 0.001f)
+
+    // ---- ActionRow 底部动作行胶囊指示器（参考 miuix GlassNavigationBar）----
+    //
+    // 阻尼比 / 响应时长按 Folme 弹簧换算为刚度：(2π / 响应)²（与 [liquidPressSpring] 同式）。
+    // 前缘快、后缘慢，滑动时胶囊先被拉长再收拢；欠阻尼让落位带轻微过冲（Q弹）。
+
+    /** ActionRow 指示器前缘弹簧：阻尼 0.7、响应 0.4s，先到位并带轻微过冲。 */
+    val ActionRowIndicatorLead: SpringSpec<Float> = folmeSpring(0.7f, 0.4f)
+
+    /** ActionRow 指示器后缘弹簧：阻尼 0.75、响应 0.5s，比前缘慢半拍，移动时把胶囊拉长。 */
+    val ActionRowIndicatorTrail: SpringSpec<Float> = folmeSpring(0.75f, 0.5f)
+
+    /** ActionRow 指示器按下加深染色弹簧：阻尼 1、响应 0.2s。 */
+    val ActionRowPressEnter: SpringSpec<Color> = folmeSpring(1f, 0.2f)
+
+    /** ActionRow 指示器松手褪回常色弹簧：阻尼 0.95、响应 0.35s。 */
+    val ActionRowPressExit: SpringSpec<Color> = folmeSpring(0.95f, 0.35f)
+
+    /** 由阻尼比与响应时长（秒）换算 [SpringSpec]：刚度 = (2π / 响应)²。 */
+    private fun <T> folmeSpring(damping: Float, response: Float): SpringSpec<T> {
+        val omega = (2.0 * PI / response).toFloat()
+        return spring(dampingRatio = damping, stiffness = omega * omega)
+    }
 }
