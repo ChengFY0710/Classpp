@@ -61,15 +61,18 @@ public data class NavTabItem(
 internal val PillHeight: Dp = 56.dp
 
 internal val PillBottomOffset: Dp = 8.dp
-private val PillSpacing = 18.dp
+/** 胶囊间距（与 ActionRow 共用） */
+internal val PillSpacing = 18.dp
 private val PillShadowElevation = 8.dp
-/** 选中指示器相对白胶囊边缘的内缩 */
-private val PillIndicatorInset = 3.dp
-private val PillHorizontalPadding = 33.dp
+/** 选中指示器相对白胶囊边缘的内缩（与 ActionRow 共用） */
+internal val PillIndicatorInset = 3.dp
+/** 胶囊行横向边距（与 ActionRow 共用） */
+internal val PillHorizontalPadding = 33.dp
 
 /** 导航胶囊玻璃染色浓度：选中主题蓝 0.70 / 未选中白 0.55（沿用迁移前 backdrop 档） */
 private const val NavSelectedTintAlpha = 0.70f
-private const val NavIdleTintAlpha = 0.55f
+/** 未选中白玻璃染色浓度（ActionRow 外层胶囊玻璃 / 磨砂共用） */
+internal const val NavIdleTintAlpha = 0.55f
 
 /** 胶囊区上方被渐变遮罩盖住的延伸高度（页面底部渐变遮罩取用） */
 public val GradientOverhang: Dp = 40.dp

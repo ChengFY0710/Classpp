@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fangyi.freshui.component.ActionRow
+import com.fangyi.freshui.component.ActionRowItem
 import com.fangyi.freshui.component.AiChatInputBar
 import com.fangyi.freshui.component.BottomNavBar
 import com.fangyi.freshui.component.ChecklistCard
@@ -462,6 +464,25 @@ internal fun CardGallery() {
             ),
             selectedIndex = selectedTab,
             onTabSelected = { selectedTab = it },
+        )
+    }
+
+    ShowcaseSection("ActionRow 底部动作行") {
+        val actionItems = listOf(
+            ActionRowItem(icon = FreshIcons.Day, label = "日程"),
+            ActionRowItem(icon = FreshIcons.Calendar, label = "课表"),
+            ActionRowItem(icon = FreshIcons.Notes, label = "待办"),
+        )
+        var selectedAction by remember { mutableIntStateOf(1) }
+        ActionRow(
+            items = actionItems,
+            selectedIndex = selectedAction,
+            onItemSelected = { selectedAction = it },
+        )
+        ActionRow(
+            items = actionItems,
+            selectedIndex = -1,
+            onItemSelected = {},
         )
     }
 }
