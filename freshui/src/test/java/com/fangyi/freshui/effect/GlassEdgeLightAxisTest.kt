@@ -15,7 +15,7 @@ import kotlin.math.abs
  *   0.8 / 0.1 / 0.75。这条断言就是「静止态逐像素一致」的可测部分，改轴必被审；
  * - **指尖贴正中心时轴退化回同一条轴**：两端点重合，零长度渐变没有方向；
  * - **有指尖时轴指向指尖**：近端起于指尖（先钳进卡面）、远端是指尖关于中心的对称点
- *   再外推 15%，三段 1 / 0.25 / 0.55；
+ *   再外推 15%，三段 0.8 / 0.25 / 0.55（近端封顶与固定档同为 0.8，按压时不压过按压高光）；
  * - **指向权重是连续斜坡**：死区内恒 0（与旧语义一致）、死区外 smoothstep 到 1，
  *   没有硬切点——早先在死区边界上直接换轴，按住划过中心会看到边光「啪」地翻方向；
  * - **指尖落在左上角时与固定轴同向**：按下瞬间只拉长、不跳轴；
@@ -93,7 +93,7 @@ class GlassEdgeLightAxisTest {
         // 远端 = 对称点 (200, 200) 再外推 15% → (230, 230)
         assertEquals(230f, corner.end.x, 1e-4f)
         assertEquals(230f, corner.end.y, 1e-4f)
-        assertEquals(1f, corner.near, 0f)
+        assertEquals(0.8f, corner.near, 0f)
         assertEquals(0.25f, corner.mid, 0f)
         assertEquals(0.55f, corner.far, 0f)
     }

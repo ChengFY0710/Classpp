@@ -307,6 +307,13 @@ internal val HazeGlassCornerRadius: Dp = 16.dp
 /** 自绘边光：内缘亮线宽（外侧柔光按 [HazeGlassEdgeLightSoftWidthRatio] 加宽再叠一遍）。 */
 private val HazeGlassEdgeLightWidth = 1.dp
 
+/**
+ * 玻璃材质按钮 / 胶囊的亮线宽：在默认 [HazeGlassEdgeLightWidth] 上略粗一档，外侧柔光按
+ * [HazeGlassEdgeLightSoftWidthRatio] 同步放大（2.16dp）。仅 [glassSurface] 的 Glass 分支
+ * 使用；磨砂材质与玻璃卡仍用默认 1dp。
+ */
+private val HazeGlassButtonEdgeLightWidth = 1.2.dp
+
 /** 外侧柔光相对亮线的宽度倍率（近似旧 Highlight 的模糊带；收窄，亮线更突出）。 */
 private const val HazeGlassEdgeLightSoftWidthRatio = 1.8f
 
@@ -352,10 +359,12 @@ private const val HazeGlassEdgeLightMidRatio = 0.1f
 private const val HazeGlassEdgeLightEndRatio = 0.75f
 
 /**
- * 指向指尖时的三段比例：近端全亮、中段隐没、远端轻微回亮（1 / 0.25 / 0.55）。
- * 比固定方向光的 0.8 / 0.1 / 0.75 更「近亮远暗」——光源是一个点而不是一个方向。
+ * 指向指尖时的三段比例：近端封顶 0.8（与固定方向光的近端峰值一致，按压时最亮透明度
+ * 不超过当前按压峰值的 80%——旧值全亮 1 比静止档亮 25%）、中段隐没、远端轻微回亮
+ * （0.8 / 0.25 / 0.55）。仍比固定方向光的 0.8 / 0.1 / 0.75 更「近亮远暗」——光源是
+ * 一个点而不是一个方向。
  */
-private const val HazeGlassDirectedNearRatio = 1f
+private const val HazeGlassDirectedNearRatio = 0.8f
 private const val HazeGlassDirectedMidRatio = 0.25f
 private const val HazeGlassDirectedEndRatio = 0.55f
 
@@ -495,8 +504,9 @@ internal fun HazeGlassSurface(
  * 页面（如课表 BrightFresh 的周数胶囊）传本页页面底。
  *
  * 边光（仅 Glass / Frosted，Plain 不画）：[edgeLightColor] 默认由 `(tint ?: containerColor)` 向白色混合取色，强度
- * 恒取浅色档，以加色渐变叠在内缘；传 `Color.Transparent` 关闭。[edgeLightAlpha] 是边光
- * 的额外浓度系数，供聚焦态线性淡尽，避免加色边光罩住调用点后挂的 2dp 聚焦描边。
+ * 恒取浅色档，以加色渐变叠在内缘；传 `Color.Transparent` 关闭。Glass 分支亮线取
+ * [HazeGlassButtonEdgeLightWidth]（1.2dp，柔光同比 2.16dp），磨砂分支沿用默认 1dp。
+ * [edgeLightAlpha] 是边光的额外浓度系数，供聚焦态线性淡尽，避免加色边光罩住调用点后挂的 2dp 聚焦描边。
  *
  * 采样：调用方把本组件的采样源（页面 / 浮层内容）挂 `hazeSource(state)`，[state] 传同一个
  * HazeState；材质节点必须在采样源之外（读写同一层是 GPU 反馈环，玻璃 / 磨砂会照见自己）。
@@ -593,6 +603,8 @@ fun Modifier.glassSurface(
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
             spotSpread = spotSpread,
+            // 玻璃按钮 / 胶囊边光略粗一档（亮线 1.2dp、柔光同比）；磨砂与玻璃卡仍用默认 1dp
+            edgeLightWidth = HazeGlassButtonEdgeLightWidth,
         )
 }
 
@@ -1106,7 +1118,8 @@ internal data class GlassEdgeLightAxis(
  * - **无指尖** → 固定左上：渐变轴从左上角指向对角垂足（`2wh²/D, 2w²h/D`，
  *   D = w²+h²），三段 0.8 / 0.1 / 0.75。这条就是既有实现的那一条，静止态逐像素不变；
  * - **有指尖** → 近端放在指尖、远端放在「指尖关于卡面中心的对称点」再向外推 15%，
- *   三段 1 / 0.25 / 0.55；指尖落在左上角时与固定轴同向，只是拉长——按下不会有跳轴。
+ *   三段 0.8 / 0.25 / 0.55（近端封顶与固定档同为 0.8，按压时最亮不超过静止档）；指尖落在
+ *   左上角时与固定轴同向，只是拉长——按下不会有跳轴。
  *
  * **本函数不再做死区退化**：早先指尖贴近中心时直接返回固定轴，结果是轴在死区边界上
  * 硬切（按住划过中心会看到边光「啪」地换方向）。现在轴照常指向指尖，由
@@ -1220,6 +1233,8 @@ private class GlassEdgeLightPaths(
  *
  * [shape] 视为在组件生命周期内不变（调用点都传常量形状），路径按尺寸缓存；
  * 尺寸变化（弹出生长 / 缩放补偿）时 [drawWithCache] 会自动重建。
+ * [edgeLightWidth] 是亮线宽度（柔光按 [HazeGlassEdgeLightSoftWidthRatio] 同比），默认
+ * [HazeGlassEdgeLightWidth]；仅 [glassSurface] 的 Glass 分支传更粗一档。
  */
 private fun Modifier.glassHighlights(
     shape: Shape,
@@ -1228,6 +1243,7 @@ private fun Modifier.glassHighlights(
     spotStrength: (() -> Float)?,
     spotSpread: (() -> Float)?,
     edgeLightEnabled: Boolean = true,
+    edgeLightWidth: Dp = HazeGlassEdgeLightWidth,
 ): Modifier {
     val drawEdgeLight = edgeLightEnabled && edgeLightColor.alpha > 0f
     if (!drawEdgeLight && (lightOrigin == null || spotStrength == null)) return this
@@ -1240,6 +1256,7 @@ private fun Modifier.glassHighlights(
             layoutDirection = layoutDirection,
             density = this,
             withEdgeLight = drawEdgeLight,
+            edgeLightWidth = edgeLightWidth,
         )
         onDrawWithContent {
             val light = lightOrigin?.invoke()
@@ -1273,12 +1290,13 @@ private fun glassEdgeLightPaths(
     layoutDirection: LayoutDirection,
     density: Density,
     withEdgeLight: Boolean,
+    edgeLightWidth: Dp = HazeGlassEdgeLightWidth,
 ): GlassEdgeLightPaths {
     val spotlight = shape.createOutline(size, layoutDirection, density).asPath()
     if (!withEdgeLight) {
         return GlassEdgeLightPaths(spotlight, 0f, null, 0f, null)
     }
-    val coreWidth = with(density) { HazeGlassEdgeLightWidth.toPx() }
+    val coreWidth = with(density) { edgeLightWidth.toPx() }
     val softWidth = coreWidth * HazeGlassEdgeLightSoftWidthRatio
     return GlassEdgeLightPaths(
         spotlight = spotlight,
@@ -1314,7 +1332,8 @@ private fun insetOutlinePath(
  *   （t=0.5）恰好穿过右上 / 左下两个圆角，两端隐没点卡在胶囊曲线上——与形状宽高比
  *   无关（圆形即对角 45°）。这就是既有实现的逐像素原样；
  * - 权重满（按住 / 拖动，且指尖离开死区）→ 由指尖反推（[glassEdgeLightAxis]），
- *   近端全亮：点光源比方向光更「近亮远暗」，读作指尖压出的那一圈亮边；
+ *   近端封顶 0.8（与固定档最亮持平，不压过按压高光）：点光源比方向光更「近亮远暗」，
+ *   读作指尖压出的那一圈亮边；
  * - 两者之间（按下淡入 / 抬手淡出 / 指尖在死区斜坡上移动）→ 两条轴按权重叠画，
  *   边光**转**过去而不是啪地跳过去。
  *
