@@ -787,10 +787,9 @@ fun ScheduleScreen(
                             val dates = repository.datesForWeek(schedule.id, pageWeek)
                             WeekPageContent(
                                 week = pageWeek,
-                                // 编辑态**一律显示全部课程**（非本周的照旧置灰），不受
-                                // 「显示本周不上的课」开关影响：开关关掉时若把它们藏起来，
-                                // 用户看不见"占着这一格但本周不上"的课，加课撞上冲突却找不到原因
-                                // （第 0 周 = 开学前的当今周，整页课程全部置灰）
+                                // 编辑态**一律不显示非本周课程**（不受「显示本周不上的课」
+                                // 开关影响，无法切换）：要看非本周的课翻到对应周即可
+                                // （第 0 周 = 开学前的当今周，整页视为不上课 → 空网格）
                                 courses = editSession.courses.toWeekCards(
                                     pageWeek,
                                     schedule.termStart,

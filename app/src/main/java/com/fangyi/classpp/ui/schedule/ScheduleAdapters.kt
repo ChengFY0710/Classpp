@@ -93,7 +93,8 @@ internal fun Schedule.courseTagColors(darkTheme: Boolean): Map<String, Color> =
         }
 
 /**
- * 编辑态草稿路径：与仓库路径共用同一套解析（编辑态一律显示全部课，不受显示开关影响）。
+ * 编辑态草稿路径：与仓库路径共用同一套解析，但编辑态**一律不显示非本周课程**
+ * （不受「显示本周不上的课」开关影响）：先解析再过滤，当周卡底部的交替色条照旧保留。
  * 调课与常规课一样先合成 occurrence 再解析，保证源课次当周消失、目标格出现调课卡。
  * 学期起止参与「开学前/结束后列不活跃」的日期边界判定（同仓库路径）。
  */
@@ -106,6 +107,7 @@ internal fun List<CourseEntry>.toWeekCards(
     occurrencesForWeek(week, termStart, termEnd, adjustments)
         .map { it.toUiCourse() }
         .resolveWeekCards()
+        .filter { it.active }
 
 /** 节次定义列表 → 渲染节次：数据层列表位置即节次编号，转成 1-based id（与网格 key 一致） */
 internal fun List<TimeSlotDef>.toUiSlots(): List<TimeSlot> =
