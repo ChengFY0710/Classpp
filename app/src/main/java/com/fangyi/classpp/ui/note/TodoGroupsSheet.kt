@@ -11,10 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,12 +19,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.isOverdue
 import com.fangyi.classpp.data.model.IsoDate
@@ -35,6 +30,8 @@ import com.fangyi.classpp.data.model.TagEntry
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoGroup
 import com.fangyi.classpp.ui.LocalToday
+import com.fangyi.freshui.component.ActionRow
+import com.fangyi.freshui.component.ActionRowItem
 import com.fangyi.freshui.component.BottomTextFieldCard
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.ConfirmDialogCard
@@ -42,17 +39,15 @@ import com.fangyi.freshui.component.DialogPillButton
 import com.fangyi.freshui.component.FadeOverlayDialog
 import com.fangyi.freshui.component.GroupCard
 import com.fangyi.freshui.component.GroupCardItem
+import com.fangyi.freshui.component.LocalOverlayBottomHazeState
 import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SettingsCardwithIcon
 import com.fangyi.freshui.component.SettingsCardwithIconItem
 import com.fangyi.freshui.component.SheetImeBehavior
-import com.fangyi.freshui.component.SheetPillButton
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
-import com.fangyi.freshui.theme.LocalNavigationBarInsets
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
-import com.fangyi.freshui.theme.freshColors
 import dev.chrisbanes.haze.rememberHazeState
 
 /**
@@ -108,17 +103,18 @@ private data class TagRow(
  *
  * - **进入**：长按某行 → 以 [groups] 快照草稿 [draft]、自动选中该行；顶栏换「左白✕取消 +
  *   居中标题 + 右蓝✓确认」（[OverlaySheet] 的 confirmAtEnd），底栏操作行从底部滑入。
- * - **底栏操作行**（[EditActionRow]）：置顶 / 重命名 / 删除三颗胶囊，进出场用浮层同源的
+ * - **底栏操作行**（[EditActionRow]）：复用 freshui 的 [ActionRow]（与底部导航栏同位置的
+ *   悬浮胶囊，置顶 / 重命名 / 删除三项，标签编辑态无置顶项），进出场用浮层同源的
  *   [Motion.Overlay] 非线性曲线（进 [Motion.SheetEnterMillis]、出 [Motion.SheetExitMillis]），
- *   退出编辑态整块滑出。钉底规格（渐变兜底 / 12-24 内距 / 导航栏留白）自绘自持——
- *   OverlaySheet 传 `bottomScrim = false` 只留钉底定位，规格随动画层整体移动。
+ *   退出编辑态整块滑出。底部渐变兜底自绘在动画层内——OverlaySheet 传 `bottomScrim = false`
+ *   只留钉底定位，渐变随动画层整体移动，非编辑态不残留底部薄纱。
  * - **置顶**（[applyPin] / [pinAction]，只作用于草稿）：选中全未置顶 = `ic_pin`「置顶」、
- *   全已置顶 = `ic_pin_off`「取消」、空选择或混合选择 = negative 置灰不可点；提交后新置顶项
+ *   全已置顶 = `ic_pin_off`「取消」、空选择或混合选择 = 不可点（点击静默忽略）；提交后新置顶项
  *   落置顶前缀尾部（顺序即置顶操作顺序）、取消置顶项按原相对序落回非置顶区——稳定划分维持
  *   [GroupCard] 的置顶前缀契约。
- * - **删除**：底栏「删除」（空选择置灰）→ [DeleteGroupConfirmDialog] 两段式确认 → **立即生效**
+ * - **删除**：底栏「删除」（空选择不可点）→ [DeleteGroupConfirmDialog] 两段式确认 → **立即生效**
  *   （[onDeleteGroups]，仅删分组），同时从草稿移除；不经顶栏「取消」撤销，删空自动退编辑。
- * - **重命名**：底栏「重命名」（仅选中恰好一个时可点，可点 = primary 着色）→
+ * - **重命名**：底栏「重命名」（仅选中恰好一个时可点）→
  *   [BottomTextFieldCard] 输入新名（空名/与其它组重名时确认置灰，同名 = 无操作可确认）→
  *   **确认即立即生效**：真实列表改名经 [onGroupsChange] 写回（宿主按 renames 映射让顶栏
  *   胶囊跟随到新名），草稿与选中集同步改名——**不经顶栏「取消」撤销**，同删除的立即生效
@@ -387,13 +383,13 @@ internal fun TodoGroupsSheet(
         imeBehavior = SheetImeBehavior.IgnoreIme,
         // 采样源交给容器（见 sheetHazeState 声明处）：顶栏磨砂与叠层弹卡的背景模糊同源
         hazeState = sheetHazeState,
-        // 钉底规格由底栏动画层自持（见 EditActionRow），容器只给钉底定位
+        // 钉底槽只给定位：ActionRow 自理导航栏留白与贴底偏移，底部渐变兜底随动画层自绘（见 EditActionRow）
         bottomScrim = false,
         bottomContent = {
             // 分组编辑态与标签编辑态共用底部操作行（两者互斥，随当前编辑态切换内容）：
-            // 分组多一颗置顶钮（标签无置顶语义）；重命名都是「选中恰好一个」时可点（多选
-            // 置灰），标签额外要求选中的是用户标签——课程标签只读，选中含课程标签时
-            // 重命名/删除一并置灰。
+            // 分组多一项置顶（标签无置顶语义）；重命名都是「选中恰好一个」时可点（多选
+            // 不可点），标签额外要求选中的是用户标签——课程标签只读，选中含课程标签时
+            // 重命名/删除一并不可点。
             // **必须保持单一调用点**：分组/标签的分支只能写进实参表达式与回调内部，不能
             // 拆成 if/else 两个 EditActionRow——if/else 是两个组合槽位，切换时
             // AnimatedVisibility 是整个挂载/卸载而非 visible 翻转，进出场滑入滑出动画会被
@@ -784,20 +780,24 @@ internal fun TodoGroupsSheet(
 }
 
 /**
- * 编辑态底部操作栏（分组编辑态与标签编辑态共用，两者互斥由闸门保证）：置顶 / 重命名 /
- * 删除胶囊组，整块从底部滑入滑出。分组编辑态（[showPin] = true）多一颗置顶钮，标签编辑态
- * 只有重命名/删除（标签无置顶语义）；重命名按可用性着色（可点 = primary、置灰 = negative）
- * ——两组都是仅「选中恰好一个」时可用（[renameEnabled]，多选/空选置灰）；删除按
- * [hasSelection] 着色。胶囊的点击都只上报，行为由调用方接管。
+ * 编辑态底部操作行（分组编辑态与标签编辑态共用，两者互斥由闸门保证）：复用 freshui 的
+ * [ActionRow]——与底部导航栏同位置、同胶囊材质 / 阴影（导航栏留白与贴底偏移由组件自理），
+ * 置顶 / 重命名 / 删除三项（图标在上、标签在下）整块从底部滑入滑出。分组编辑态
+ * （[showPin] = true）多一项置顶（标签编辑态无置顶语义）；置顶的文案 / 图标随 [pinAction]
+ * 在「置顶 / 取消」间切换。三项都是即时动作而非页签，选中下标恒为 -1（无选中态，按压才
+ * 亮胶囊底）。可用性沿用旧胶囊的置灰门槛——置顶按 [pinAction]（空选 / 混合置顶不可点）、
+ * 重命名按 [renameEnabled]（仅选中恰好一个时可点）、删除按 [hasSelection]（空选不可点）：
+ * [ActionRow] 没有单项禁用态，不可用项在 [ActionRow.onItemSelected] 内静默忽略，不执行动作。
  *
  * 进出场 = 浮层同源的 [Motion.Overlay] 非线性曲线（进 [Motion.SheetEnterMillis]、
- * 出 [Motion.SheetExitMillis]），与浮层本体同一套手感。渐变兜底 + 12/24 内距 +
- * 导航栏留白在这里自绘自持（OverlaySheet 传 `bottomScrim = false` 只给钉底定位）——
- * 规格随动画层整体移动，非编辑态不残留底部薄纱。胶囊参数同切换课表浮层的导入/导出按钮。
+ * 出 [Motion.SheetExitMillis]），与浮层本体同一套手感。底部渐变兜底在这里自绘并包进动画层
+ * （OverlaySheet 传 `bottomScrim = false` 只给钉底定位）——规格随动画层整体移动，非编辑态
+ * 不残留底部薄纱。玻璃 / 磨砂采样源取浮层钉底槽下发的 [LocalOverlayBottomHazeState]
+ * （与顶栏同源，普通材质由 [ActionRow] 内部回退实心底）。
  *
  * **退场动画期间内容冻结**：退编辑瞬间 [visible] 翻假的同时，调用方的 showPin 已翻假、
- * 选中集已清空（hasSelection/renameEnabled 跟着翻假）——若胶囊直接跟随新参数，三颗会在
- * 滑出动画中瞬间变两颗（置顶钮被卸载）、着色瞬变灰。故记住**最后一次可见时**的参数作为
+ * 选中集已清空（hasSelection/renameEnabled 跟着翻假）——若内容直接跟随新参数，三项会在
+ * 滑出动画中瞬间变两项（置顶项被卸载）、置顶文案瞬变。故记住**最后一次可见时**的参数作为
  * 退场期间的内容，动画播完自然消失；[visible] 再翻真（另一种编辑态进场）时立即换新参数，
  * 进场动画照常播新内容。
  */
@@ -833,6 +833,7 @@ private fun EditActionRow(
             fadeOut(tween(Motion.SheetExitMillis, easing = Motion.Overlay)),
         label = "todoGroupsEditActions",
     ) {
+        // 底部渐变兜底包进动画层：随 ActionRow 一起滑入滑出，非编辑态不残留薄纱
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -843,61 +844,49 @@ private fun EditActionRow(
                             MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
                         ),
                     ),
-                )
-                .windowInsetsPadding(LocalNavigationBarInsets.current)
-                .padding(top = 12.dp, bottom = 24.dp),
+                ),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally),
-            ) {
-                // 置灰统一用 theme 的 negative（弱化规范色，非危险色）；可点时置顶蓝、删除红
-                val negative = MaterialTheme.freshColors.negative
-                val pinEnabled = params.pinAction != PinAction.Disabled
+            val items = buildList {
                 if (params.showPin) {
-                    SheetPillButton(
-                        label = stringResource(
-                            if (params.pinAction == PinAction.Unpin) R.string.settings_cancel else R.string.edit_pin,
+                    add(
+                        ActionRowItem(
+                            icon = if (params.pinAction == PinAction.Unpin) {
+                                FreshIcons.PinOff
+                            } else {
+                                FreshIcons.Pin
+                            },
+                            label = stringResource(
+                                if (params.pinAction == PinAction.Unpin) {
+                                    R.string.settings_cancel
+                                } else {
+                                    R.string.edit_pin
+                                },
+                            ),
                         ),
-                        icon = if (params.pinAction == PinAction.Unpin) FreshIcons.PinOff else FreshIcons.Pin,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = if (pinEnabled) MaterialTheme.colorScheme.primary else negative,
-                        onClick = params.onPin,
-                        enabled = pinEnabled,
-                        iconSize = 25.dp,
-                        topPadding = 10.dp,
-                        bottomPadding = 10.dp,
-                        startPadding = 15.dp,
-                        endPadding = 10.dp,
                     )
                 }
-                SheetPillButton(
-                    label = stringResource(R.string.edit_rename),
-                    icon = FreshIcons.Rename,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = if (params.renameEnabled) MaterialTheme.colorScheme.primary else negative,
-                    onClick = params.onRename,
-                    enabled = params.renameEnabled,
-                    iconSize = 25.dp,
-                    topPadding = 10.dp,
-                    bottomPadding = 10.dp,
-                    startPadding = 15.dp,
-                    endPadding = 10.dp,
-                )
-                SheetPillButton(
-                    label = stringResource(R.string.edit_delete),
-                    icon = FreshIcons.Delete,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = if (params.hasSelection) MaterialTheme.colorScheme.error else negative,
-                    onClick = params.onDelete,
-                    enabled = params.hasSelection,
-                    iconSize = 25.dp,
-                    topPadding = 10.dp,
-                    bottomPadding = 10.dp,
-                    startPadding = 15.dp,
-                    endPadding = 10.dp,
-                )
+                add(ActionRowItem(icon = FreshIcons.Rename, label = stringResource(R.string.edit_rename)))
+                add(ActionRowItem(icon = FreshIcons.Delete, label = stringResource(R.string.edit_delete)))
             }
+            ActionRow(
+                items = items,
+                // 三项都是即时动作而非页签，不保留选中态（同课表页编辑动作行）
+                selectedIndex = -1,
+                onItemSelected = { index ->
+                    // 不可用项静默忽略（ActionRow 无单项禁用态，门槛沿用旧胶囊的置灰判定）
+                    val renameIndex = if (params.showPin) 1 else 0
+                    when {
+                        params.showPin && index == 0 ->
+                            if (params.pinAction != PinAction.Disabled) params.onPin()
+                        index == renameIndex ->
+                            if (params.renameEnabled) params.onRename()
+                        index == renameIndex + 1 ->
+                            if (params.hasSelection) params.onDelete()
+                    }
+                },
+                // 浮层钉底槽下发的同源采样状态：玻璃 / 磨砂出材质底，普通材质回退实心底
+                hazeState = LocalOverlayBottomHazeState.current,
+            )
         }
     }
 }
