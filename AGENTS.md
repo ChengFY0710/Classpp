@@ -57,14 +57,8 @@
   不要在调用点自行创建 `HazeInput.Sources`。
 - 玻璃材质（Haze Glass）全 app 唯一入口 `freshui/effect/HazeGlass.kt`：观感只改
   `hazeGlassStyle` 与同文件的自绘边光（模糊 / 圆角 / 染纱在 Style，边光 / 描边在
-  `drawGlassEdgeLight`——受光模型对齐 AndroidLiquidGlass Highlight：圆角矩形 SDF 法向受光
-  `|N·L|^falloff`（固定左上 45° 光源按 LiquidGlass Default 等权，指尖方向按按压 × 距离斜坡
-  交叉淡变、对侧 0.55 轻回亮）+ 加色 `BlendMode.Plus`、光色按「同色相的光」取色（彩色染色
-  保留色相拔满饱和度与明度，蓝玻璃边光更蓝更亮不混白；中性染色向白混 60%；彩色峰值 90% /
-  中性 70%），单层 `2×` 线宽居中
-  描边裁进轮廓 + `BlurMaskFilter` 模糊（线宽 1dp / 模糊 0.5dp = 线宽/2；不用 LiquidGlass 默认
-  0.5dp，在 Classpp 上过细）；API 33+ 走 AGSL 着色器、31–32 退回纯色模糊描边，Haze 固定白 rim
-  已关闭）；形状在 `hazeGlassStyle` 内逐帧按 `cornerScale` 缩放 kyant 圆角参数
+  `drawGlassEdgeLight`——加色 `BlendMode.Plus` + 左上→右下定向渐变、光色随染色取色，
+  Haze 固定白 rim 已关闭）；形状在 `hazeGlassStyle` 内逐帧按 `cornerScale` 缩放 kyant 圆角参数
   （`RoundedRectangle` 缩放 `cornerRadius`、`UnevenRoundedRectangle` 逐角缩放 `cornerRadii`、
   `Capsule` 半径由尺寸决定不缩放参数），再映射为 `ContinuousCurvatureShape`——缩放动画期间
   圆角始终等于 `cornerRadius × cornerScale`，与 `PopupGlassCard` 的采样补偿同源；
