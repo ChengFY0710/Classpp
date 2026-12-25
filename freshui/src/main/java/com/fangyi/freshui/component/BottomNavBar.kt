@@ -65,8 +65,7 @@ private val PillSpacing = 18.dp
 private val PillShadowElevation = 8.dp
 /** 选中指示器相对白胶囊边缘的内缩 */
 private val PillIndicatorInset = 3.dp
-/** 胶囊行横向边距（与 ActionRow 共用） */
-internal val PillHorizontalPadding = 33.dp
+private val PillHorizontalPadding = 33.dp
 
 /** 导航胶囊玻璃染色浓度：选中主题蓝 0.70 / 未选中白 0.55（沿用迁移前 backdrop 档） */
 private const val NavSelectedTintAlpha = 0.70f

@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -52,25 +54,29 @@ public data class ActionRowItem(
     val label: String,
 )
 
-/** 动作行胶囊高度：64dp（比导航胶囊高 8dp），距底部仍与导航栏一致。 */
-private val ActionRowHeight: Dp = 64.dp
+/** 动作行胶囊高度：56dp（与导航胶囊同高），距底部仍与导航栏一致。 */
+private val ActionRowHeight: Dp = 56.dp
 
-/** 胶囊底与容器四周的内缩：5dp。 */
-private val ActionRowIndicatorInset: Dp = 5.dp
+/** 单个选项胶囊固定宽度：80dp。 */
+private val ActionRowItemWidth: Dp = 80.dp
+
+/** 胶囊底与容器四周的内缩：4dp。 */
+private val ActionRowIndicatorInset: Dp = 4.dp
 
 /** 选中胶囊底出现动画的起始缩放：从该尺寸放大至原大小（1.0），不越过原大小。 */
 private const val IndicatorEnterScale = 0.85f
 
 /**
- * 底部固定悬浮动作行：一整条胶囊容器内等分排列的选项（图标在上、标签在下），材质 / 形状 /
+ * 底部固定悬浮动作行：一整条胶囊容器内横向排列的选项（图标在上、标签在下），材质 / 形状 /
  * 阴影与 [BottomNavBar] 胶囊一致——距屏幕底部与导航栏一致（导航栏 inset + [PillBottomOffset]）、
- * 胶囊高度 [ActionRowHeight]（64dp）、总高 `LocalNavigationBarHeight + PillBottomOffset +
+ * 胶囊高度 [ActionRowHeight]（56dp）、总高 `LocalNavigationBarHeight + PillBottomOffset +
  * ActionRowHeight`、形状 [PillShape]、阴影同导航胶囊（45dp 投影 + 黑色 30% spotShadowColor）。
- * 选项内容规格与导航胶囊一致（32dp 图标、`navLabel` 标签，图标与文字间距 2dp）。
+ * 每个选项固定宽 [ActionRowItemWidth]（80dp），整条胶囊宽度随选项数与内缩自适应、水平居中。
+ * 选项内容规格为 25dp 图标、`navLabel` 标签，图标与文字间距 3dp，图标与文字作为一列在胶囊内垂直居中。
  * 调用方负责整体对齐（如 `Modifier.align(Alignment.BottomCenter)`），组件自身不画底部渐变遮罩。
  *
  * 容器是**一个整体胶囊**：选项之间无间隙、等宽平铺，选中项在容器内侧内缩
- * [ActionRowIndicatorInset]（5dp）画 `onPrimaryContainer` 胶囊底、图标与文字转 `primary`。
+ * [ActionRowIndicatorInset]（4dp）画 `onPrimaryContainer` 胶囊底、图标与文字转 `primary`。
  * 普通 / 玻璃 / 磨砂三种材质下选中表现一致，不因材质切换成整胶囊蓝染色；外层胶囊材质随
  * [hazeState] 走 `glassSurface` 三态（玻璃 / 磨砂固定用导航栏未选中白玻璃染色
  * [NavIdleTintAlpha]，普通材质为 `surface` 实心白底）。采样源由调用方标记，本组件必须在
@@ -105,8 +111,6 @@ public fun ActionRow(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = PillHorizontalPadding)
                 .windowInsetsPadding(LocalNavigationBarInsets.current)
                 .padding(bottom = PillBottomOffset)
                 .height(ActionRowHeight),
@@ -129,11 +133,11 @@ public fun ActionRow(
                         shape = pillShape,
                     ),
             )
-            // 选项行：等分平铺无间隙；左右内缩 ActionRowIndicatorInset，首尾选中项的胶囊底
-            // 与整条胶囊保持 5dp 边距
+            // 选项行：固定宽度平铺无间隙；左右内缩 ActionRowIndicatorInset，首尾选中项的胶囊底
+            // 与整条胶囊保持 4dp 边距
             Row(
                 modifier = Modifier
-                    .matchParentSize()
+                    .fillMaxHeight()
                     .padding(horizontal = ActionRowIndicatorInset)
                     .selectableGroup(),
             ) {
@@ -143,7 +147,7 @@ public fun ActionRow(
                         selected = index == selectedIndex,
                         onClick = { onItemSelected(index) },
                         modifier = Modifier
-                            .weight(1f)
+                            .width(ActionRowItemWidth)
                             .fillMaxHeight(),
                     )
                 }
@@ -266,25 +270,25 @@ private fun ActionRowOption(
                     pillShape,
                 ),
         )
-        // 内容列：图标 32dp、navLabel 标签，图标与文字间距 2dp，上下留白与导航胶囊一致
+        // 内容列：图标 25dp + 间距 3dp + navLabel 标签，不加不对称留白，
+        // 由外层 Box(contentAlignment = Center) 在胶囊内整体垂直居中
         Column(
             modifier = Modifier.padding(horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(5.dp))
             Icon(
                 imageVector = item.icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(25.dp),
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = item.label,
                 style = FreshTextTokens.navLabel,
                 color = contentColor,
+                modifier = Modifier.offset(y = (-0.5).dp),
             )
-            Spacer(Modifier.height(6.dp))
         }
     }
 }
