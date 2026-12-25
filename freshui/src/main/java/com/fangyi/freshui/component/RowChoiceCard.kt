@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,12 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Expandable
 import com.fangyi.freshui.motion.Motion
-import com.fangyi.freshui.motion.pressSelectable
+import com.fangyi.freshui.motion.rememberPressProgress
 import com.fangyi.freshui.theme.RowShape
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
@@ -39,6 +42,9 @@ import com.fangyi.freshui.R
 
 /** 行选择卡的白卡内距（6dp，对齐设计稿的紧凑行）：提为常量，避免每次组合新建实例 */
 private val RowChoiceCardContentPadding = PaddingValues(6.dp)
+
+/** 按压时选项内容的放大倍率：只放大文字（勾 + 文字内容组），不做整格缩放与白底提亮 */
+private const val RowChoicePressScale = 1.08f
 
 /**
  * 行选择卡片：白卡片内一行均分的选项（如 全选 / 单周 / 双周）。
@@ -56,6 +62,9 @@ private val RowChoiceCardContentPadding = PaddingValues(6.dp)
  * - 浅蓝胶囊是一整块滑动层：换选时从旧位**平移**到新位，取消选中时原地淡出；
  * - 对勾随选中缩放出现/消失，占位宽度同步伸缩、推动文字平移；
  * - 文字颜色随选中渐变。
+ *
+ * 按压反馈：按下选项只放大其内容（勾 + 文字，[RowChoicePressScale]），不做整格缩放与
+ * 白底提亮；节奏沿用 [rememberPressProgress]（与全局按压反馈同一套上行/回弹）。
  */
 @Composable
 fun RowChoiceCard(
@@ -107,6 +116,9 @@ fun RowChoiceCard(
                 Row(modifier = Modifier.fillMaxWidth()) {
                     options.forEachIndexed { index, label ->
                         val selected = index == selectedIndex
+                        // 按压源与 selectable 共用：按压进度只驱动内容放大，整格不缩放、不提亮
+                        val press = remember { MutableInteractionSource() }
+                        val pressProgress = rememberPressProgress(press)
                         // 对勾缩放出现/消失；占位宽同步伸缩（勾 18dp + 间距 6dp），文字位置随之平移
                         val iconScale by animateFloatAsState(
                             targetValue = if (selected) 1f else 0f,
@@ -126,13 +138,27 @@ fun RowChoiceCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                // 按压反馈在 clip 之前：缩放作用于整个选项格，提亮范围与 RowShape 对齐
-                                .pressSelectable(selected = selected, shape = RowShape) { onSelect(index) }
+                                // 涟漪由按压反馈取代：indication 置 null，按压态仍从同一个源发出
+                                .selectable(
+                                    selected = selected,
+                                    interactionSource = press,
+                                    indication = null,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelect(index) },
+                                )
                                 .clip(RowShape)
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                // 按压反馈只作用于内容（勾 + 文字）：随按压进度放大，松手回弹
+                                modifier = Modifier.graphicsLayer {
+                                    val s = 1f + (RowChoicePressScale - 1f) * pressProgress.value
+                                    scaleX = s
+                                    scaleY = s
+                                },
+                            ) {
                                 // 勾的占位：宽 0→24dp 渐变推动文字平移；勾贴槽位左缘缩放，右侧留 6dp 间距
                                 Box(
                                     modifier = Modifier.width(iconSlot),

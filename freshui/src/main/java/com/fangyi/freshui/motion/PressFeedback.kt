@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -27,14 +28,7 @@ import kotlinx.coroutines.launch
  *
  * 按压态的唯一来源是调用方与 clickable/combinedClickable/selectable 共用的
  * [interactionSource]——禁止点击时点击修饰符不发按压事件、嵌套子控件按下时只有
- * 真正处理点击的那一层亮起，都由这一点自动成立。
- *
- * 动画**逐事件**驱动（直接消费 interactions 流，对标官方 RippleNode），不走
- * collectIsPressedAsState 的布尔中转：快速点按的 Press/Release 会落在同一帧窗口
- * （可滚动容器内 clickable 对 <100ms 的点按就是背靠背发射），布尔态被合并成 false、
- * LaunchedEffect(pressed) 从未以 true 运行，按压动画会整段丢失。Release 不打断上行——
- * 先等按压动画完整播完再回弹，保证每次按下都完整可见（对标系统 ripple 的最短可见
- * 时长做法）；Cancel（拖动被滚动抢走）则立即回弹，列表起手不闪。
+ * 真正处理点击的那一层亮起，都由这一点自动成立。事件状态机见 [rememberPressProgress]。
  *
  * 曲线取 ui.motion 的公共 token：按下 [Motion.Decelerate]（起步即全速，无迟滞感），
  * 松手 [Motion.Settle] 弹簧回位。按压上行时长独用 [PressMillis]、不与 [Motion.FastMillis]
@@ -67,6 +61,36 @@ fun Modifier.pressFeedback(
     scale: Float = DefaultPressScale,
     shade: PressShade = PressShade.Brighten,
 ): Modifier {
+    val progress = rememberPressProgress(interactionSource)
+    return this
+        // 只做缩放变换：变换本身不触发合成层，子树投影不受影响
+        .graphicsLayer {
+            val s = 1f + (scale - 1f) * progress.value
+            scaleX = s
+            scaleY = s
+        }
+        // 明暗层画在内容之上、且只落在组件轮廓内，轮廓之外（投影所在区域）不沾边：
+        // Brighten = 加色白把底色和图文一起抬亮（深色/彩色底）；
+        // Darken = 低透明度黑 SrcOver（视觉上即乘法压暗），白底浅色模式下提亮无感的替代
+        .pressHighlight(shape, shade) { progress.value }
+}
+
+/**
+ * 按压进度（0..1）：[pressFeedback] 与自定义按压反馈共用的事件状态机。
+ *
+ * 动画**逐事件**驱动（直接消费 interactions 流，对标官方 RippleNode），不走
+ * collectIsPressedAsState 的布尔中转：快速点按的 Press/Release 会落在同一帧窗口
+ * （可滚动容器内 clickable 对 <100ms 的点按就是背靠背发射），布尔态被合并成 false、
+ * LaunchedEffect(pressed) 从未以 true 运行，按压动画会整段丢失。Release 不打断上行——
+ * 先等按压动画完整播完再回弹，保证每次按下都完整可见（对标系统 ripple 的最短可见
+ * 时长做法）；Cancel（拖动被滚动抢走）则立即回弹，列表起手不闪。
+ *
+ * 返回值只在绘制阶段读取（如 graphicsLayer 块），不触发重组。常规整格缩放 + 提亮直接
+ * 用 [pressFeedback]；需要「只放大内容 / 只改透明度」等自定义按压反馈的组件（如
+ * RowChoiceCard 只放大文字）用它驱动自己的变换，不复制事件状态机。
+ */
+@Composable
+internal fun rememberPressProgress(interactionSource: InteractionSource): State<Float> {
     val progress = remember { Animatable(0f) }
     // 逐事件驱动（见 KDoc）：pressJob = 上行，exitJob = 回弹。每个事件只做 Job 切换、
     // 不挂起——事件流（replay 0 + 16 槽 DROP_OLDEST）不会积压，快速连点时最新事件立即生效
@@ -107,17 +131,7 @@ fun Modifier.pressFeedback(
             }
         }
     }
-    return this
-        // 只做缩放变换：变换本身不触发合成层，子树投影不受影响
-        .graphicsLayer {
-            val s = 1f + (scale - 1f) * progress.value
-            scaleX = s
-            scaleY = s
-        }
-        // 明暗层画在内容之上、且只落在组件轮廓内，轮廓之外（投影所在区域）不沾边：
-        // Brighten = 加色白把底色和图文一起抬亮（深色/彩色底）；
-        // Darken = 低透明度黑 SrcOver（视觉上即乘法压暗），白底浅色模式下提亮无感的替代
-        .pressHighlight(shape, shade) { progress.value }
+    return progress.asState()
 }
 
 /**
