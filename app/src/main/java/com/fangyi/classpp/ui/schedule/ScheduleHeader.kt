@@ -410,6 +410,8 @@ internal fun collapsedPillX(
  * [hazeState] 非空且玻璃材质开启时周数胶囊折叠终态改 Haze Glass 底 + Q弹按压放大——
  * 玻璃随 [blurProgress] 淡入接替实心底渐变（展开态的扁平灰底形态不变，见 WeekPill）；
  * null（默认，如 @Preview / 无采样源）维持原实心底 + pressFeedback。
+ * 周数胶囊的液态拖拽形变回弹仅在顶栏收起（[collapseFraction] = 1）或 [overImage] 时
+ * 开启（展开态的扁平灰底胶囊不做形变），指尖光斑与 Q弹按压始终生效。
  *
  * [style] 为个性化页「课表」分组的样式选择（默认 [ScheduleCardStyle.SimplePremium]）：
  * [ScheduleCardStyle.BrightFresh] 下页面底取 surface、展开态顶栏带取 background（与页面底
@@ -779,6 +781,8 @@ fun ScheduleHeader(
                 onMenuExpandedChange = onMenuExpandedChange,
                 style = style,
                 overImage = overImage,
+                // 顶栏收起（fraction = 1）才允许胶囊做液态形变；背景图在场时恒允许
+                collapsed = fraction >= 1f,
             )
         },
         modifier = modifier
@@ -993,6 +997,8 @@ private fun WeekPill(
     // 背景图在场：胶囊常驻收起态材质——玻璃（开关开着时）或 surface 白底 + 投影，
     // 不再随滚动从扁平灰底渐入
     overImage: Boolean = false,
+    // 顶栏是否已收起（fraction = 1）：收起态或背景图在场时才开启胶囊的液态拖拽形变
+    collapsed: Boolean = false,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         var menuExpanded by remember { mutableStateOf(false) }
@@ -1081,7 +1087,8 @@ private fun WeekPill(
         // 按压态的唯一来源：glassPressFeedback 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
         val pressInteraction = remember { MutableInteractionSource() }
         // 有效材质：有采样状态且当前材质为玻璃 / 磨砂时走材质底材（形状 / 投影 / 染色同口径）；
-        // 指尖光斑、Q弹按压与周数弹窗的液态形变回弹三材质共用（边光仅玻璃 / 磨砂）
+        // 指尖光斑、Q弹按压（收起态 / 背景图时另带液态拖拽形变）与周数弹窗的液态形变回弹
+        // 三材质共用（边光仅玻璃 / 磨砂）
         val material = activeMaterialMode(hazeState)
         val useMaterial = material != MaterialMode.Plain
         // 滚动进度只在绘制期读；null 视作 0（预览 / 无进度宿主）。
@@ -1099,15 +1106,20 @@ private fun WeekPill(
         }
         // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
         val pillShape = PillShape
-        // 液态：按住时光斑亮在指尖、松手扩散（按钮类只上光斑，不做形变——尺寸小，
-        // 形变会读作抖动）。三材质共用
+        // 液态：按住鼓起 + 拖动拉伸 / 跟手偏移 + 指尖光斑，松手过冲回弹。三材质共用；
+        // 形变仅在「顶栏收起或背景图在场」时开启——展开态胶囊是嵌在顶栏行里的扁平灰底，
+        // 不做形变（高光仍跟手）
         val liquid = rememberLiquidGlassState()
+        val liquidDeformEnabled = overImage || collapsed
         // 胶囊 = 按压反馈 + 柔影 + 手势 + 内容；底材单独拆成底层子 Box——玻璃要随
         // blurProgress 淡入，只有独立子图层才能只淡玻璃底、不牵连文字内容
         //（graphicsLayer 若放在同一链上，alpha 会连子内容一起淡掉）
         Box(
             modifier = Modifier
                 .height(WeekPillHeight)
+                // 液态变形层：仅收起态 / 背景图时生效（disabled 时退回恒等、不影响布局）；
+                // 单独一层 graphicsLayer，不与 pressScale 的按压缩放抢同一层
+                .liquidGlassLayer(liquid, enabled = liquidDeformEnabled)
                 // 按压反馈：三材质共用官方 Q弹按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮，
                 // 封装见 effect/HazeGlass + motion）；两态同取 1.10。
                 // 接在带 clip 的图层之前，投影随组件一起放大
@@ -1115,6 +1127,8 @@ private fun WeekPill(
                     interactionSource = pressInteraction,
                     shape = pillShape,
                     liquid = liquid,
+                    // 同一条探针把拖动位移写进液态形变（仅收起态 / 背景图时开启）
+                    liquidDeform = liquidDeformEnabled,
                 )
                 // 投影随模糊进度长出；graphicsLayer 在 draw 阶段读进度 State，不引发重组
                 .graphicsLayer {

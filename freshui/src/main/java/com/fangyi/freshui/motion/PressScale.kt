@@ -70,6 +70,15 @@ import kotlinx.coroutines.launch
  * 更要紧的是「被滚动抢走」的判定会出现分歧（放大收了、光斑还在跟手）。材质按钮通过
  * [glassPressFeedback] 传它，禁用态传 null（否则禁用按钮也会亮一颗光斑）。
  *
+ * [liquidDeform]（可选，仅 [liquid] 非空时生效）：为 true 时拖动位移写进液态形变
+ * （整颗控件随指尖鼓起 / 拉伸 / 偏移 / 回弹，宿主须另挂 `liquidGlassLayer` 并留出溢出
+ * 余量）；默认 false 只跟手不做形变（小按钮 / 胶囊不压邻的默认口径）。
+ *
+ * [claimDrag]（可选）：为 true 时本探针在拖过触摸阈值后接管（consume）位移，外层
+ * `draggable`（如浮层顶栏下拉关闭）看到已消费的 move 即取消起手，整层不会被拖走；
+ * 过阈值前不消费，点按 / 长按照常。默认 false：不消费，滚动父容器照常抢走（走 stolen
+ * 立即回弹）。
+ *
  * 用法：接在调用方自己的 modifier 链上，惯例位置与 pressFeedback 相同——
  * 带 clip 的图层之前（放大会被 clip 裁掉）：
  * ```
@@ -90,6 +99,8 @@ fun Modifier.pressScale(
     shade: PressShade = PressShade.Brighten,
     holdOutsideBounds: Boolean = false,
     liquid: LiquidGlassState? = null,
+    liquidDeform: Boolean = false,
+    claimDrag: Boolean = false,
 ): Modifier {
     val scope = rememberCoroutineScope()
     val driver = remember(scope, holdOutsideBounds) {
@@ -121,24 +132,45 @@ fun Modifier.pressScale(
         // 被滚动抢走的判定只有一处，不会出现「放大收了、光斑还亮着」。
         .then(
             if (holdOutsideBounds || liquid != null) {
-                Modifier.pointerInput(driver, liquid) {
+                Modifier.pointerInput(driver, liquid, liquidDeform, claimDrag) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         driver.onPointerDown()
                         liquid?.press(down.position)
                         var stolen = false
+                        var claimed = false
                         try {
                             while (true) {
+                                // claimDrag：先在 Initial pass 判触摸阈值并接管（consume）位移——
+                                // 消费对该事件后续所有 pass 生效：外层 draggable（如浮层顶栏
+                                // 下拉关闭）在 Main pass 看到已消费的 move 即取消起手，整层不会被
+                                // 拖走；本组件的 clickable 在 Main pass 同样看到已消费而取消点击。
+                                // 过阈值前不消费，点按 / 长按照常
+                                if (claimDrag) {
+                                    val initial = awaitPointerEvent(PointerEventPass.Initial)
+                                        .changes
+                                        .firstOrNull { it.id == down.id } ?: break
+                                    if (!initial.pressed) break
+                                    if (!claimed &&
+                                        (initial.position - down.position).getDistance() >
+                                        viewConfiguration.touchSlop
+                                    ) {
+                                        claimed = true
+                                    }
+                                    if (claimed) initial.consume()
+                                }
                                 val change = awaitPointerEvent(PointerEventPass.Final)
                                     .changes
                                     .firstOrNull { it.id == down.id } ?: break
                                 // 抬起（边界内外都算）＝这一轮按压真的结束了，走完整松手节奏
                                 if (!change.pressed) break
-                                liquid?.move(change.position, deform = false)
+                                liquid?.move(change.position, deform = liquidDeform)
                                 // 位移被外层消费＝拖动被滚动抢走，按压立即收（列表起手不闪）。
                                 // down 的消费不算：clickable 按下就 consume 那颗 down，
-                                // 那只是「本组件接管了这次点按」
-                                if (change.isConsumed &&
+                                // 那只是「本组件接管了这次点按」；已由本探针接管（claimed）的
+                                // 消费也不算
+                                if (!claimed &&
+                                    change.isConsumed &&
                                     change.position != change.previousPosition
                                 ) {
                                     stolen = true

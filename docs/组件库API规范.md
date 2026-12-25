@@ -162,10 +162,14 @@ fun ExampleCard(
   contentOffset = …)`（整卡变形，必须有留白外的图层；`contentOffset` 交出手势节点在该
   图层里的偏移，**不传就是绕错点**）+ `Modifier.liquidGlassGesture(…)`（挂在卡片
   **内容区**，不是投影留白；`state` / 不启用时自动不挂）+ `Modifier.glassPressFeedback
-  (liquid = …)`（按钮 / 胶囊：放大与高光共用同一条指针探针）+ `glassSurface(lightOrigin /
-  spotStrength / spotSpread)`（`effect`，只收纯 lambda）；
-- 两个宿主已接：`PopupMenuCard`（菜单卡）与周数选择弹窗的 `WeekPickerCardShell`
+  (liquid = …, liquidDeform = …)`（按钮 / 胶囊：放大与高光共用同一条指针探针；
+  `liquidDeform = true` 时同一条探针也驱动拖拽形变，宿主另挂 `liquidGlassLayer`）+
+  `glassSurface(lightOrigin / spotStrength / spotSpread)`（`effect`，只收纯 lambda）；
+- 已接宿主：`PopupMenuCard`（菜单卡）与周数选择弹窗的 `WeekPickerCardShell`
   （app 侧，手势挂周数网格、变形层在投影留白之外，`contentOffset` = 左右 / 顶部留白）；
+  胶囊 `ActionRow`（`liquidGlassLayer` + `liquidGlassGesture`）与 `BottomNavBar` 的
+  `NavPill`（`liquidGlassLayer` + `glassPressFeedback(liquidDeform = true)`，形变与
+  Q弹按压缩放各占一层 graphicsLayer）；
 - 拖拽形变采样补偿：弹层卡（玻璃与磨砂）的采样补偿除弹层进出场缩放外还要叠液态形变两轴
   缩放——形变层是卡外 graphicsLayer，不补偿时已渲染的材质层会被每帧缩放（模糊闪烁、背景
   不钉屏）。`PopupGlassCard` 传与 `liquidGlassLayer` 同一个门控过的 `liquid`（退场 /
@@ -199,8 +203,10 @@ fun ExampleCard(
 - 减少动态效果门控收在 `rememberLiquidGlassState`：`enabled` 之外还要与
   `rememberSystemAnimationsEnabled()` 取与——系统关动画后弹簧被压成瞬时，但位移幅度
   不会消失，读作一帧跳变；
-- 按钮 / 胶囊不做形变（尺寸小、周围没有留白，位移会被容器裁或压到邻粒；见 PR checklist
-  的「防压邻」），但边光与光斑都跟手——它们才是小控件上唯一读得出来的部分；
+- 按钮默认不做形变（`glassPressFeedback` 的 `liquidDeform` 默认 false：尺寸小、周围没有
+  留白，位移会被容器裁或压到邻粒；见 PR checklist 的「防压邻」），边光与光斑照常跟手；
+  已接入液态形变的胶囊（`ActionRow` / `BottomNavBar`）经 `liquidDeform = true` +
+  `liquidGlassLayer` 同样走鼓起 / 拉伸 / 位移 / 回弹；
 - **三态材质（`theme/LocalMaterialMode.kt`）**：`MaterialMode` 为 `Glass` / `Frosted` /
   `Plain`；组合根 `LocalMaterialMode` 默认 `Plain`（宿主偏好默认 `Frosted`），
   `currentMaterialMode()` 含 API 31+ 门控（低版本一律 `Plain`），`activeMaterialMode(state)`

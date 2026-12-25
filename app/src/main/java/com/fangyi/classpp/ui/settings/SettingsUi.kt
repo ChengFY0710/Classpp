@@ -57,6 +57,7 @@ import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.motion.liquidGlassLayer
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.effect.glassSurface
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -268,6 +269,8 @@ internal fun SettingsTopBar(
             contentColor = MaterialTheme.colorScheme.onSurface,
             hazeState = buttonHazeState,
             onClick = onBack,
+            // 返回钮接入液态拖拽形变（鼓起 + 拉伸 / 跟手偏移 + 回弹，与弹出菜单 / 导航胶囊同源）
+            liquidDeform = true,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 //原槽位内垂直居中
@@ -313,7 +316,8 @@ internal data class SettingsTopBarAction(
  * 顶栏圆钮（返回 / 右侧确认共用）：47dp 圆、23dp 图标、45dp 黑色 20% 柔影。
  *
  * 玻璃 / 磨砂经 [glassSurface] / [glassPressFeedback] 出底与按压反馈（缩放连投影一起
- * 放大）；普通为实心底。指尖光斑与 Q弹按压三材质共用（边光仅玻璃 / 磨砂）。禁用态不挂点击与按压反馈，整颗淡到 40%。
+ * 放大）；普通为实心底。指尖光斑与 Q弹按压三材质共用（边光仅玻璃 / 磨砂）；[liquidDeform]
+ * 为 true 时另带液态拖拽形变回弹（独立 graphicsLayer，与按压缩放分层）。禁用态不挂点击与按压反馈，整颗淡到 40%。
  */
 @Composable
 private fun SettingsTopCircleButton(
@@ -325,16 +329,20 @@ private fun SettingsTopCircleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    liquidDeform: Boolean = false,
 ) {
     val press = remember { MutableInteractionSource() }
-    // 液态：按住时指尖亮起光斑、松手扩散（圆钮只上光斑，不做形变）。三材质共用
+    // 液态：按住鼓起 + 拖动拉伸 / 跟手偏移 + 指尖光斑，松手过冲回弹。三材质共用
     val liquid = rememberLiquidGlassState()
     val feedbackModifier = if (enabled) {
         Modifier
+            // 液态变形层：仅启用液态形变的圆钮挂载（disabled 时退回恒等、不影响布局）；
+            // 单独一层 graphicsLayer，不与 pressScale 的按压缩放抢同一层
+            .liquidGlassLayer(liquid, enabled = liquidDeform)
             // 按压反馈接在柔影图层之前：缩放连投影一起放大。三材质共用官方 Q弹
             // 按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮，封装见 effect/HazeGlass + motion）。
             // 放大两态同取 1.10（不随全局默认）
-            .glassPressFeedback(press, CircleShape, liquid = liquid)
+            .glassPressFeedback(press, CircleShape, liquid = liquid, liquidDeform = liquidDeform)
             .graphicsLayer {    // 圆钮投影
                 shape = CircleShape
                 clip = true

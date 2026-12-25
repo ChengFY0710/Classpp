@@ -89,6 +89,7 @@ import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.effect.glassTopEdgeLight
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.motion.liquidGlassLayer
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.MaterialMode
 import com.fangyi.freshui.theme.currentMaterialMode
@@ -988,7 +989,9 @@ fun OverlaySheet(
  * - 其余（默认）：Background 同色渐变遮罩（顶段不透明、底缘 [TopBarFadeHeight] 内按
  *   smoothstep 平滑收干净）。
  * 按钮与标题画在底材之上保持清晰；整层被 Surface 裁进浮层圆角。
- * 整条顶栏是下拉关闭的手势区（[dragModifier] 挂垂直拖拽），按钮点击不受影响。
+ * 整条顶栏是下拉关闭的手势区（[dragModifier] 挂垂直拖拽），按钮点击不受影响；两侧胶囊
+ * 启用 [SheetPillButton] 的 `liquidDeform`（`claimDrag`）：拖拽胶囊时形变由胶囊接管，
+ * 不会触发整条顶栏的下拉关闭。
  * [buttonHazeState] 非空时两侧胶囊改玻璃底（见 [SheetPillButton]）。
  */
 @Composable
@@ -1110,6 +1113,8 @@ private fun OverlaySheetTopBar(
                         iconAtEnd = true,
                         hazeState = buttonHazeState,
                         onClick = rightAction.onClick,
+                        // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
+                        liquidDeform = true,
                     )
                 } else if (confirmAtEnd) {
                     // 确认在右、动作（取消/删除）在左：图标排布随位置镜像，
@@ -1123,6 +1128,8 @@ private fun OverlaySheetTopBar(
                         iconAtEnd = false,
                         hazeState = buttonHazeState,
                         onClick = rightAction.onClick,
+                        // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
+                        liquidDeform = true,
                     )
                     SheetPillButton(
                         label = confirmLabel,
@@ -1135,6 +1142,8 @@ private fun OverlaySheetTopBar(
                         enabled = confirmEnabled,
                         hazeState = buttonHazeState,
                         onClick = onConfirm,
+                        // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
+                        liquidDeform = true,
                     )
                 } else {
                     SheetPillButton(
@@ -1147,6 +1156,8 @@ private fun OverlaySheetTopBar(
                         enabled = confirmEnabled,
                         hazeState = buttonHazeState,
                         onClick = onConfirm,
+                        // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
+                        liquidDeform = true,
                     )
                     SheetPillButton(
                         label = rightAction.label,
@@ -1157,6 +1168,8 @@ private fun OverlaySheetTopBar(
                         iconAtEnd = true,
                         hazeState = buttonHazeState,
                         onClick = rightAction.onClick,
+                        // 顶栏胶囊：液态拖拽形变 + 拖拽时接管手势（不触发整层下拉）
+                        liquidDeform = true,
                     )
                 }
             }
@@ -1183,7 +1196,11 @@ private fun OverlaySheetTopBar(
  *  原实心底。指尖光斑与 Q弹按压三材质共用（边光仅玻璃 / 磨砂）。材质参数与回退统一收在 `effect/HazeGlass`
  *  （glassSurface / glassPressFeedback，全 app 同一套样式），本组件不自带材质常量。
  *  [hazeState] 由调用方下发（OverlaySheet 传浮层的采样状态），null（默认）= 原实现，
- *  底部常驻钮等调用点不受影响。 */
+ *  底部常驻钮等调用点不受影响。
+ *  [liquidDeform] 为 true 时接入液态拖拽形变回弹（独立 graphicsLayer，与按压缩放分层），
+ *  并由同一条探针在拖过触摸阈值后接管位移——浮层顶栏的整条下拉关闭手势不会被触发
+ *  （仅 OverlaySheet 顶栏胶囊开启；底部常驻钮默认 false）。
+ */
 @Composable
 fun SheetPillButton(
     label: String,
@@ -1200,21 +1217,29 @@ fun SheetPillButton(
     endPadding: Dp = 8.dp,
     enabled: Boolean = true,
     hazeState: HazeState? = null,
+    liquidDeform: Boolean = false,
 ) {
     // 按压态的唯一来源：glassPressFeedback/pressScale 与 clickable 共用（涟漪由按压反馈取代，故 clickable 不再要 Indication）
     val pressInteraction = remember { MutableInteractionSource() }
     // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
     val pillShape = PillShape
-    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
+    // 液态：按住鼓起 + 拖动拉伸 / 跟手偏移 + 指尖光斑，松手过冲回弹。三材质共用
     val liquid = rememberLiquidGlassState()
+    val deformOn = enabled && liquidDeform
     Row(
         modifier = modifier
+            // 液态变形层：仅启用液态形变且可点时挂载（disabled 退回恒等、不影响布局）；
+            // 单独一层 graphicsLayer，不与 pressScale 的按压缩放抢同一层
+            .liquidGlassLayer(liquid, enabled = deformOn)
             // 三材质共用 Q弹按压放大（官方软弹簧果冻过冲 + 沿轮廓加色提亮）；
-            // 封装见 effect/HazeGlass + motion
+            // 封装见 effect/HazeGlass + motion；claimDrag：拖过阈值后由本探针接管位移，
+            // 外层浮层顶栏的 draggable 看到已消费的 move 即取消起手（不拖走整层）
             .glassPressFeedback(
                 interactionSource = pressInteraction,
                 shape = pillShape,
                 liquid = liquid,
+                liquidDeform = deformOn,
+                claimDrag = deformOn,
                 enabled = enabled,
             )
             // 大柔影：高 shadowElevation 撑开模糊半径，低透明度阴影色压住存在感

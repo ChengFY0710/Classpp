@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.liquidGlassGesture
+import com.fangyi.freshui.motion.liquidGlassLayer
+import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
@@ -115,6 +118,12 @@ private const val PressedTintAlphaDelta = 0.08f
  * 所在项内容降到 [PressedContentAlpha]，松手弹回（胶囊底不按压缩放）；无选中项时胶囊底仅
  * 按压期间出现（从 [IndicatorHiddenScale] 放大淡入，松手收回）。
  * 语义为 `selectableGroup` + `Role.Tab` + `selected`。
+ *
+ * 指尖液态（与弹出菜单同源）：按住鼓起、拖动时整条胶囊沿拖动方向轻微拉伸并跟手偏移
+ * （`tanh` 阻尼、渐近上限 ≤ 1.07 / ≤ 20dp）、玻璃边光指向指尖、指尖处亮起加色光斑，
+ * 松手带过冲弹回（形变上限与回弹由 `liquidDeform` / 当前软硬档收住）。三材质共用，
+ * 不按材质门控（边光仅玻璃 / 磨砂，普通材质只有光斑）；手势挂在胶囊内容区，只观察
+ * 不消费——选项点按、跨项拖动吸附均不受影响。
  */
 @Composable
 public fun ActionRow(
@@ -125,6 +134,14 @@ public fun ActionRow(
     hazeState: HazeState? = null,
 ) {
     val pillShape = PillShape
+    // 指尖液态：按住鼓起 + 拖动拉伸 / 跟手偏移 + 指尖光斑，松手过冲回弹；无选项时不驱动
+    // （与下方手势早退同口径）
+    val liquid = rememberLiquidGlassState(enabled = items.isNotEmpty())
+    // 三个 lambda 只在绘制阶段读状态（不重组）；remember 钉住实例，避免每次重组新建
+    // lambda 让 glassHighlights 的参数变化、白白失效一次绘制缓存
+    val lightOrigin = remember(liquid) { { liquid.light } }
+    val spotStrength = remember(liquid) { { liquid.pressProgress } }
+    val spotSpread = remember(liquid) { { liquid.spotSpread } }
     // 整条胶囊玻璃 / 磨砂固定走导航栏未选中白玻璃染色档（选中态由内层 primaryContainer
     // 胶囊表达，不随选中改整胶囊蓝染色）；普通材质下 glassSurface 忽略 tint，走实心 surface
     val surfaceTint = MaterialTheme.colorScheme.surface.copy(alpha = NavIdleTintAlpha)
@@ -222,7 +239,14 @@ public fun ActionRow(
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(LocalNavigationBarInsets.current)
                 .padding(bottom = PillBottomOffset)
-                .height(ActionRowHeight),
+                .height(ActionRowHeight)
+                // 液态变形层：在高度约束之内、底材 / 指示器 / 选项之外，整条胶囊（含投影）
+                // 一起变形；图层尺寸即胶囊尺寸，手势坐标与图层同源，contentOffset 为零
+                // （锚点 = 按下点，绕指尖变形）
+                .liquidGlassLayer(liquid, enabled = items.isNotEmpty())
+                // 指尖液态手势：挂在胶囊内容区，只观察不消费——选项点按、跨项拖动吸附照常；
+                // 整个按住期间都跟手（含跨项拖动），只有真正抬起才走回弹
+                .liquidGlassGesture(liquid, enabled = items.isNotEmpty()),
         ) {
             // 整条胶囊底材：单独一层承载投影与三态材质（玻璃 / 磨砂的 clip 只裁底材自身，
             // 不裁内部选项的按压放大）；白底必须不透明，避免投影从半透明底透上来
@@ -240,6 +264,10 @@ public fun ActionRow(
                         state = hazeState,
                         tint = surfaceTint,
                         shape = pillShape,
+                        // 指尖光斑 / 边光指向 / 松手扩散：绘制期读状态，不重组
+                        lightOrigin = lightOrigin,
+                        spotStrength = spotStrength,
+                        spotSpread = spotSpread,
                     ),
             )
             // 共享按压 / 选中胶囊底：三材质共用一层，画在选项内容之下；左右与宽度按左右边缘

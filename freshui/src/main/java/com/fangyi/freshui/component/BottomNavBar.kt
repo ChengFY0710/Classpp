@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.effect.activeMaterialMode
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.motion.liquidGlassLayer
 import com.fangyi.freshui.motion.rememberLiquidGlassState
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
@@ -81,7 +82,7 @@ public val NavReserve: Dp = PillBottomOffset + PillHeight
 /**
  * 导航栏装进转场层（AnimatedVisibility，滑入滑出带淡入淡出）时的顶部余量。
  * 转场层 alpha < 1 时 Android 按层自身边界做离屏合成，越界绘制被裁——「新建」胶囊
- * 按压放大 1.15（Y 轴弹簧过冲 ≈1.16）顶边溢出布局约 4.5dp、胶囊投影上探更多，
+ * 按压放大 1.10（Y 轴弹簧过冲 ≈1.11）顶边溢出布局约 3dp、胶囊投影上探更多，
  * 浮层打开导航下移的瞬间就被层边界裁出一条平直切边；层边界不随内容下滑移动，
  * 导航越下移裁得越多。余量把放大顶溢与上方投影带收进层内，转场全程不再被裁。
  */
@@ -102,8 +103,8 @@ public val NavBarTransitionHeadroom: Dp = 20.dp
  *
  * 材质（[hazeState] 非空时按有效材质渲染，门控收在材质层——调用方传页面世界的采样状态）：
  * 玻璃 / 磨砂时胶囊改由 `glassSurface` 出底（模糊 + 表面染色：选中项主题蓝、未选中白玻璃 /
- * 白磨砂），选中蓝底指示器取消、图标文字转白；玻璃另带折射；指尖光斑 / Q弹按压三材质共用
- * （边光仅玻璃 / 磨砂）；普通材质回退白底实心实现。
+ * 白磨砂），选中蓝底指示器取消、图标文字转白；玻璃另带折射；指尖光斑 / Q弹按压 / 拖拽
+ * 形变回弹三材质共用（边光仅玻璃 / 磨砂）；普通材质回退白底实心实现。
  * 尺寸 / 间距 / 形状 / 投影档 / 按压与白底布局一致；[hazeState] 的采样源由调用方标记
  * （页面世界挂 hazeSource），导航栏自身必须在采样节点之外，否则材质会照见自己。
  */
@@ -194,7 +195,7 @@ private fun NavPill(
     val pressInteraction = remember { MutableInteractionSource() }
     // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
     val pillShape = PillShape
-    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
+    // 液态：按住鼓起 + 拖动拉伸 / 跟手偏移 + 指尖光斑，松手过冲回弹。三材质共用
     val liquid = rememberLiquidGlassState()
     // 长按语义：仅启用的选中项声明标签，无障碍朗读与触感同步
     val isSelected = selected
@@ -202,16 +203,21 @@ private fun NavPill(
     Box(
         modifier = modifier
             .height(PillHeight)
+            // 液态变形层：单独一层 graphicsLayer（不与 pressScale 的按压缩放抢同一层），
+            // 整颗胶囊（含投影）一起变形；图层尺寸即胶囊尺寸，手势坐标与图层同源
+            .liquidGlassLayer(liquid)
             // 按压反馈：三材质共用官方 Q弹按压放大（软弹簧果冻过冲 + 沿轮廓加色提亮，
-            // 封装见 effect/HazeGlass + motion）；导航胶囊单独调大到 1.15（与其他玻璃按钮
-            // 的 1.10 不同，沿用胶囊原按压记忆）。
+            // 封装见 effect/HazeGlass + motion）；放大档与顶栏胶囊统一为 1.10（液态鼓起会
+            // 再叠一层小幅放大，不再单独抬高按压档）。
             // 缩放会让材质采样跟着放大（无 layerBlock 补偿），blur + 染色下不可感知，
             // 与原实现同一取舍
             .glassPressFeedback(
                 interactionSource = pressInteraction,
                 shape = pillShape,
-                pressedScale = 1.15f,
+                pressedScale = 1.10f,
                 liquid = liquid,
+                // 同一条探针把拖动位移写进液态形变（与放大 / 高光同进同出）
+                liquidDeform = true,
             )
             .graphicsLayer {
                 shape = pillShape

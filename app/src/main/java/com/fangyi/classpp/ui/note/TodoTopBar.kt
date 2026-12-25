@@ -94,6 +94,7 @@ import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 import com.fangyi.freshui.effect.glassSurface
 import com.fangyi.freshui.motion.glassPressFeedback
+import com.fangyi.freshui.motion.liquidGlassLayer
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -269,7 +270,8 @@ internal enum class TodoSpecialSection(
  * 模糊层从屏幕顶铺下，状态栏区域沉浸式覆盖；[pillHazeState] 为 null（默认，如
  * @Preview / 无采样源）时胶囊一律实心 surface（选中 primary），与课表页 WeekPill
  * 浮在毛玻璃顶栏上同一套材质关系；非空且玻璃材质开启时三种胶囊（分组/特殊分组/更多）
- * 改 Haze Glass 底 + Q弹按压放大——采样源由宿主挂在列表内容节点上（胶囊与顶栏磨砂
+ * 改 Haze Glass 底 + Q弹按压放大 + 液态拖拽形变回弹（三材质共用，见 topBarPillMaterial）
+ * ——采样源由宿主挂在列表内容节点上（胶囊与顶栏磨砂
  * 同一源，见 TodoScreen）；[hazeState] 为 null（如 @Preview）时容器退化为不透明兜底色。
  *
  * [tabTransition] 非 null 时启用转场冻结层（[transitionFreeze]）；宿主通过
@@ -715,8 +717,11 @@ private fun Modifier.topBarPillShadow(shape: Shape): Modifier = graphicsLayer {
  * 走 effect/HazeGlass 的统一封装（[glassPressFeedback] / [glassSurface]，全 app 同一套
  * 样式）——[hazeState] 非空且玻璃 / 磨砂材质开启时走材质底材，null（默认，如 @Preview /
  * 无采样源）维持实心底；指尖光斑与 Q弹按压三材质共用（边光仅玻璃 / 磨砂）。按压放大取 1.10（顶栏胶囊
- * 既有规格）。
- * 顺序：按压反馈 → 柔影 → 底材——投影随组件一起放大，材质受同一 clip 约束。
+ * 既有规格）。另接入液态拖拽形变（鼓起 + 拉伸 / 跟手偏移 + 回弹，与弹出菜单 / 导航胶囊同源）：
+ * 放大、高光、形变由同一条指针探针驱动；分组条内的胶囊横向拖动会被横向滚动接管（立即回弹），
+ * 竖向拖动照常形变。
+ * 顺序：液态变形层 → 按压反馈 → 柔影 → 底材——变形与按压缩放各占一层 graphicsLayer，
+ * 投影随组件一起放大，材质受同一 clip 约束。
  */
 @Composable
 private fun Modifier.topBarPillMaterial(
@@ -726,13 +731,19 @@ private fun Modifier.topBarPillMaterial(
 ): Modifier {
     // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
     val pillShape = PillShape
-    // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用
+    // 液态：按住鼓起 + 拖动拉伸 / 跟手偏移 + 指尖光斑，松手过冲回弹。三材质共用
     val liquid = rememberLiquidGlassState()
-    return glassPressFeedback(
-        interactionSource = pressInteraction,
-        shape = pillShape,
-        liquid = liquid,
-    )
+    return this
+        // 液态变形层：单独一层 graphicsLayer（不与 pressScale 的按压缩放抢同一层），
+        // 整颗胶囊（含投影）一起变形；图层尺寸即胶囊尺寸，手势坐标与图层同源
+        .liquidGlassLayer(liquid)
+        .glassPressFeedback(
+            interactionSource = pressInteraction,
+            shape = pillShape,
+            liquid = liquid,
+            // 同一条探针把拖动位移写进液态形变（与放大 / 高光同进同出）
+            liquidDeform = true,
+        )
         .topBarPillShadow(pillShape)
         .glassSurface(
             containerColor = containerColor,
