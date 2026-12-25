@@ -180,7 +180,7 @@ private fun SwitchChip(
     val anchorBounds = remember { ChipAnchorBounds() }
     // 按压态的唯一来源：glassPressFeedback/pressScale 与 clickable 共用（涟漪由按压反馈取代）
     val pressInteraction = remember { MutableInteractionSource() }
-    // 三材质共用同一胶囊形状：kyant Capsule（Glass 经 ContinuousCurvatureShape 同曲线渲染）
+    // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
     //（本胶囊无 clip，形状即轮廓，按压提亮与底材必须同形状）
     val pillShape = PillShape
     // 液态：按住时指尖亮起光斑、松手扩散（胶囊只上光斑，不做形变）。三材质共用

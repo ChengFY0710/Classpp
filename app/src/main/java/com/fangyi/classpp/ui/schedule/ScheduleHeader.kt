@@ -993,7 +993,7 @@ private fun WeekPill(
         } else {
             MaterialTheme.colorScheme.background
         }
-        // 三材质共用同一胶囊形状：kyant Capsule（Glass 经 ContinuousCurvatureShape 同曲线渲染）
+        // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
         val pillShape = PillShape
         // 液态：按住时光斑亮在指尖、松手扩散（按钮类只上光斑，不做形变——尺寸小，
         // 形变会读作抖动）。三材质共用

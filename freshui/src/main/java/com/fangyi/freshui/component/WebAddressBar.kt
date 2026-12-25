@@ -230,7 +230,7 @@ fun WebAddressBar(
         onOpen()
     }
 
-    // 三材质共用同一胶囊形状：kyant Capsule（Glass 经 ContinuousCurvatureShape 同曲线渲染）
+    // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
     val pillShape = PillShape
     // 外层 Box 只负责给 PopupMenuPopup 一个等于整条地址栏的锚点（Row 的坐标）
     Box(modifier = modifier) {

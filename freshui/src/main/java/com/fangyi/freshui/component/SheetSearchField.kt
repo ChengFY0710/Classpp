@@ -56,8 +56,8 @@ import dev.chrisbanes.haze.HazeState
 
 /**
  * 浮层内搜索输入框：[SheetTextField] 的搜索形态，共用同一套文字规格——
- * 白底胶囊卡（三材质共用 kyant Capsule [PillShape]：裁剪 / 描边 / 玻璃同源，Glass 经
- * `ContinuousCurvatureShape` 同曲线渲染）、行内距
+ * 白底胶囊卡（三材质共用 kyant Capsule [PillShape]：裁剪 / 描边 / 玻璃同源，Glass 轮廓
+ * 精确裁切 + 光学圆弧近似）、行内距
  * 水平 16 / 垂直 14、输入值 16sp Medium 蓝色
  * （fieldValue）、占位 16sp Medium 灰色（fieldPlaceholder）；聚焦 2dp 蓝描边与
  * SheetTextField 同走一条生长/萎缩动画（宽度与不透明度共用 0→1 进度）。
@@ -120,7 +120,7 @@ internal fun SheetSearchField(
     )
     val strokeColor = MaterialTheme.colorScheme.primary
     val strokeWidth = 2.dp * strokeProgress
-    // 三材质共用同一胶囊形状：kyant Capsule（Glass 经 ContinuousCurvatureShape 同曲线渲染）
+    // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
     val pillShape = PillShape
 
     Box(modifier = modifier.fillMaxWidth()) {

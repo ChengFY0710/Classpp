@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * JVM 单测的 {@code android.graphics.Path} 替身：android.jar 的桩在本地单测里一调用就抛
- * 「not mocked」，形状对拍测试（GlassShapeParityTest）需要读取 kyant 与 Haze 生成的路径命令，
+ * 「not mocked」，形状映射测试（GlassShapeParityTest）需要读取 kyant 生成的路径命令，
  * 这里用最小可录制实现记录 moveTo / lineTo / cubicTo / close 指令（圆角矩形只需不抛异常）。
  *
  * 只覆盖路径构建用到的命令；其它 android.graphics 类型仍由 android.jar 桩或本目录的替身提供。

@@ -9,9 +9,10 @@ import com.kyant.shapes.UnevenRoundedRectangle
 /**
  * 全局形状常量，全部为 kyant shapes 的连续曲率（Continuous）形状，即 iOS 同款"圆角与直边
  * 平滑过渡"，替代 androidx 的 RoundedCornerShape；Glass / 磨砂 / 普通材质共用同一形状——
- * Haze Glass 用 `ContinuousCurvatureShape` 按同一套 kyant 曲线渲染（见 `effect/HazeGlass.kt`
- * 的 `toHazeGlassShape`），轮廓与本表形状的 `createOutline` 逐点重合。小圆角（课表格子 6dp
- * 等）不做平滑，保留各文件内的 RoundedCornerShape。
+ * Glass 的精确外轮廓仍由该 kyant 形状裁切（`glassSurface` 的 `.clip(shape)`、`PopupGlassCard`
+ * 外壳 `graphicsLayer` clip），Haze Glass 光学着色器经 `effect/HazeGlass.kt` 的
+ * `toHazeGlassOpticsShape` 映射为圆弧近似（`ContinuousCurvatureShape(style = Circular)`）。
+ * 小圆角（课表格子 6dp 等）不做平滑，保留各文件内的 RoundedCornerShape。
  */
 
 /** 底部浮层：顶部 36dp 平滑圆角，模糊与内容裁剪共用 */
