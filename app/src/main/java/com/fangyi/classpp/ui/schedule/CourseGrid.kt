@@ -1,5 +1,7 @@
 package com.fangyi.classpp.ui.schedule
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -804,6 +807,7 @@ private fun WeekPage(
                 GridRow(
                     slot = slot,
                     courses = content.courses,
+                    hiddenSlots = content.hiddenSlots,
                     days = days,
                     rowHeight = rowHeights[index],
                     showTeacher = showTeacher,
@@ -876,6 +880,15 @@ private fun WeekPage(
                                         .fillMaxWidth()
                                         .wrapContentHeight(align = Alignment.Top, unbounded = true)
                                         .requiredHeight(spanHeight - cell.top - cell.bottom)
+                                        // 退出编辑：非本周跨节灰卡从占位卡位置渐显
+                                        // （占位卡淡出见 GridRow 同名分支，两者交叉淡化）
+                                        .then(
+                                            if (!editMode && addCardsMounted && !course.active) {
+                                                Modifier.editExitCardFadeIn(day, slot.id, editProgress)
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
                                         // 长按菜单的锚点取卡片自身窗口坐标（溢出部分按整卡算）
                                         .onGloballyPositioned { cardBounds.coordinates = it },
                                     // 整张跨节卡可点（含续格覆盖区域）→ 编辑态开编辑面板、
@@ -1058,6 +1071,9 @@ private fun DateBand(
 private fun GridRow(
     slot: TimeSlot,
     courses: List<Course>,
+    // 编辑态被隐藏的非本周课程占用的格（见 WeekPageContent.hiddenSlots）：
+    // 占位卡据此在「变为非本周课程」时播渐隐脉冲提示
+    hiddenSlots: Set<Pair<Int, Int>>,
     days: Int,
     rowHeight: Dp,
     showTeacher: Boolean,
@@ -1102,6 +1118,20 @@ private fun GridRow(
             val course = courses.findAt(day, slot.id)
             // 续格（被跨节课覆盖）：不画课卡也不画添加卡，点击自然落空
             val covered = courses.isContinuationAt(day, slot.id)
+            // 覆盖该续格的跨节卡（口径同 isContinuationAt）：退出编辑时判断它是否非本周卡
+            val coveringSpanCourse = if (covered) {
+                courses.firstOrNull {
+                    it.dayOfWeek == day && it.span > 1 &&
+                        slot.id in (it.slotId + 1)..(it.slotId + it.span - 1)
+                }
+            } else {
+                null
+            }
+            // 该格是否被隐藏的非本周课程占用（编辑态不显示，占位卡原地保留）
+            val hidden = (day to slot.id) in hiddenSlots
+            // 退出编辑过渡（editMode 已 false、占位卡尚未卸载）：编辑态被隐藏的非本周课程
+            // 在浏览态灰显，这些格要从占位卡渐变成灰卡，不能顺切
+            val exitingEdit = !editMode && addCardsMounted
             // 编辑态才有添加回调（只给空位添加卡用；已有课卡点击走 onEditClick）。
             // 退场期间为 null → 卡片仍显示但点击是 no-op
             val add: (() -> Unit)? = if (editMode && onAddClick != null && !covered) {
@@ -1117,6 +1147,54 @@ private fun GridRow(
                     .padding(start = cell.side, end = cell.side, bottom = cell.bottom, top = cell.top),
             ) {
                 when {
+                    // 退出编辑：非本周单节灰卡从占位卡位置交叉淡化出来
+                    // （占位卡按同一错峰进度淡出 + 灰卡反相渐显，同格叠放）
+                    exitingEdit && course != null && course.span == 1 && !course.active -> {
+                        AddCourseCard(
+                            slot = slot,
+                            onClick = {},
+                            cornerRadius = cardCornerRadius,
+                            frost = cardFrost,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .addCardReveal(day, slot.id, editProgress),
+                        )
+                        CourseCard(
+                            course = course,
+                            slot = slot,
+                            showTeacher = showTeacher,
+                            showCourseNote = showCourseNote,
+                            style = cardStyle,
+                            cornerRadius = cardCornerRadius,
+                            textScale = cardTextScale,
+                            frost = cardFrost,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .editExitCardFadeIn(day, slot.id, editProgress)
+                                .onGloballyPositioned { cardBounds.coordinates = it },
+                            onClick = if (onEditClick != null) {
+                                { onEditClick(course.id, course.adjustmentId) }
+                            } else {
+                                null
+                            },
+                            // 退场期间 editMode 已为 false：长按菜单不响应（与占位卡退场同口径）
+                            onLongClick = null,
+                        )
+                    }
+                    // 退出编辑：非本周跨节灰卡的起始格 / 续格在编辑态都是占位卡，随退场淡出，
+                    // 灰卡由叠加层反相渐显（见 WeekPage 跨节卡叠加层）
+                    exitingEdit && (
+                        (course != null && course.span > 1 && !course.active) ||
+                            (coveringSpanCourse != null && !coveringSpanCourse.active)
+                        ) -> AddCourseCard(
+                        slot = slot,
+                        onClick = {},
+                        cornerRadius = cardCornerRadius,
+                        frost = cardFrost,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .addCardReveal(day, slot.id, editProgress),
+                    )
                     course == null && addCardsMounted && !covered -> AddCourseCard(
                         slot = slot,
                         onClick = add ?: {},
@@ -1127,21 +1205,10 @@ private fun GridRow(
                         // 回调仅在编辑态传入（同下方课程卡），菜单是否弹出由调用方按剪贴板决定
                         modifier = Modifier
                             .fillMaxSize()
-                            // 斜向错峰浮现：延迟按「列 + 行」递增；全局进度已被 Overlay
-                            // 曲线整形，这里只切时间窗，退场自动按反向顺序消失。
-                            // 值在图层块内读取 → 逐帧只失效图层，不触发重组
-                            .graphicsLayer {
-                                val delay = (((day - 1) + (slot.id - 1)) * AddCardRevealStep)
-                                    .coerceAtMost(AddCardRevealMaxDelay)
-                                val local = ((editProgress.value - delay) / (1f - delay))
-                                    .coerceIn(0f, 1f)
-                                alpha = local
-                                val revealScale = AddCardRevealStartScale +
-                                    (1f - AddCardRevealStartScale) * local
-                                scaleX = revealScale
-                                scaleY = revealScale
-                                translationY = (1f - local) * AddCardRevealRise.toPx()
-                            }
+                            // 斜向错峰浮现 / 退场（见 addCardReveal）
+                            .addCardReveal(day, slot.id, editProgress)
+                            // 该格变为非本周课程（课程被隐藏、占位卡原地保留）时播一次渐隐脉冲
+                            .hiddenCoursePulse(hidden)
                             .onGloballyPositioned { cardBounds.coordinates = it },
                         onLongClick = if (editMode && onSlotLongClick != null) {
                             { onSlotLongClick(day, slot, cardBounds.windowBounds()) }
@@ -1186,6 +1253,87 @@ private fun GridRow(
                 }
             }
         }
+    }
+}
+
+/**
+ * 编辑态占位卡的斜向错峰浮现 / 退场图层：延迟按「列 + 行」递增；全局进度
+ * [editProgress] 已被 Overlay 曲线整形，这里只切时间窗，退场自动按反向顺序消失。
+ * 值在图层块内读取 → 逐帧只失效图层，不触发重组。
+ */
+private fun Modifier.addCardReveal(
+    day: Int,
+    slotId: Int,
+    editProgress: State<Float>,
+): Modifier = graphicsLayer {
+    val local = addCardRevealLocal(editProgress.value, day, slotId)
+    alpha = local
+    val revealScale = AddCardRevealStartScale + (1f - AddCardRevealStartScale) * local
+    scaleX = revealScale
+    scaleY = revealScale
+    translationY = (1f - local) * AddCardRevealRise.toPx()
+}
+
+/**
+ * 退出编辑过渡：浏览态灰显的非本周课程卡从占位卡位置渐显。编辑态该格是占位卡
+ * （非本周课程隐藏），退出编辑时占位卡按 [addCardReveal] 淡出，灰卡按同一错峰延迟
+ * 反相渐显（alpha = 1 − 占位卡进度），两者交叉淡化。
+ * 只在退出编辑过渡期间挂载，稳态不挂图层。
+ */
+private fun Modifier.editExitCardFadeIn(
+    day: Int,
+    slotId: Int,
+    editProgress: State<Float>,
+): Modifier = graphicsLayer {
+    alpha = 1f - addCardRevealLocal(editProgress.value, day, slotId)
+}
+
+/** 占位卡在 [day] 列第 [slotId] 行的错峰浮现进度（0 = 未出现、1 = 完全呈现） */
+private fun addCardRevealLocal(progress: Float, day: Int, slotId: Int): Float {
+    val delay = (((day - 1) + (slotId - 1)) * AddCardRevealStep).coerceAtMost(AddCardRevealMaxDelay)
+    return ((progress - delay) / (1f - delay)).coerceIn(0f, 1f)
+}
+
+/**
+ * 空位占位卡「变为非本周课程」时的渐隐脉冲：编辑态非本周课程一律隐藏，课程加进
+ * 空位但本周不上时占位卡原地保留、画面毫无变化——这里在组合期间 [hidden] 由
+ * false 翻 true 时让占位卡播一次「渐隐淡出 + 渐显淡入」（[Motion.BlurRevealExitMillis]
+ * + [Motion.BlurRevealEnterMillis]），读作占位卡被替换成了那门看不见的课。
+ *
+ * 首次组合按当前状态落位不播（进入编辑态 / 翻周 / 旋转重建都不会误触发）；
+ * 稳态不挂图层（零代价），脉冲途中状态翻转取消时立即收回落定态，不会停在半透明。
+ */
+@Composable
+private fun Modifier.hiddenCoursePulse(hidden: Boolean): Modifier {
+    val progress = remember { Animatable(1f) }
+    var pulsing by remember { mutableStateOf(false) }
+    var prevHidden by remember { mutableStateOf(hidden) }
+    LaunchedEffect(hidden) {
+        if (hidden && !prevHidden) {
+            pulsing = true
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(Motion.BlurRevealExitMillis, easing = Motion.Standard),
+            )
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(Motion.BlurRevealEnterMillis, easing = Motion.Standard),
+            )
+            pulsing = false
+        } else if (pulsing) {
+            // 上一段脉冲被状态翻转取消：直接收回落定态，避免卡在中间帧
+            progress.snapTo(1f)
+            pulsing = false
+        }
+        prevHidden = hidden
+    }
+    return if (pulsing) {
+        graphicsLayer {
+            // 只在绘制阶段读进度：逐帧只失效图层，不触发重组
+            alpha = progress.value
+        }
+    } else {
+        this
     }
 }
 

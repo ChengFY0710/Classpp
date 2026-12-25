@@ -177,6 +177,12 @@ data class WeekPageContent(
      */
     val termStartDate: Date? = null,
     val termEndDate: Date? = null,
+    /**
+     * 编辑态被隐藏的非本周课程占用的格（星期 to 节次 id，跨节课含续格）：
+     * 非本周课程在编辑态一律隐藏、这些格仍是空位占位卡，网格据此在占位卡
+     * 「变为非本周课程」时播一次提示动画。浏览态恒为空集。
+     */
+    val hiddenSlots: Set<Pair<Int, Int>> = emptySet(),
 )
 
 /** 学期第一个教学周一（2026-03-02 周一 = 第 1 周周一） */

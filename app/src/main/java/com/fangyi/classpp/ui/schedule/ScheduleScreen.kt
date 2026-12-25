@@ -785,17 +785,20 @@ fun ScheduleScreen(
                         { page ->
                             val pageWeek = weekOfPage(page, firstPageWeek)
                             val dates = repository.datesForWeek(schedule.id, pageWeek)
+                            val editWeek = editSession.courses.toEditWeekCards(
+                                pageWeek,
+                                schedule.termStart,
+                                schedule.termEnd,
+                                editSession.adjustments,
+                            )
                             WeekPageContent(
                                 week = pageWeek,
                                 // 编辑态**一律不显示非本周课程**（不受「显示本周不上的课」
                                 // 开关影响，无法切换）：要看非本周的课翻到对应周即可
                                 // （第 0 周 = 开学前的当今周，整页视为不上课 → 空网格）
-                                courses = editSession.courses.toWeekCards(
-                                    pageWeek,
-                                    schedule.termStart,
-                                    schedule.termEnd,
-                                    editSession.adjustments,
-                                ),
+                                courses = editWeek.cards,
+                                // 被隐藏的非本周课程占用格：占位卡「变为非本周课程」时播提示动画
+                                hiddenSlots = editWeek.hiddenSlots,
                                 dates = dates.map { it.toUiDate() },
                                 highlightDate = if (pageWeek == todayWeek) {
                                     today
