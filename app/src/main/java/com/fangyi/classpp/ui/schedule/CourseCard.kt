@@ -965,11 +965,11 @@ fun AddCourseCard(
         )
     }
     // 磨砂卡（背景图在场）：与课程卡同款位图裁剪磨砂、卡面亮度档（不叠中性纱）；
-    // 浅色页保留半透明卡底、深色页纯亮度压暗；无背景图时保持不透明实色
+    // 浅色页保留半透明卡底、深色页纯亮度压暗；无背景图时占位卡底同样用 60% 不透明度
     val dark = MaterialTheme.isDarkTheme
     val frostSelfPosition = remember { mutableStateOf<IntOffset?>(null) }
     val cardSurface = when {
-        frost == null -> MaterialTheme.colorScheme.surface
+        frost == null -> MaterialTheme.colorScheme.surface.copy(alpha = CardFrostBaseAlpha)
         dark -> null
         else -> MaterialTheme.colorScheme.surface.copy(alpha = CardFrostBaseAlpha)
     }

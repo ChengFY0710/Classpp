@@ -5,14 +5,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -146,18 +140,19 @@ private fun weekOfPage(page: Int, firstPageWeek: Int): Int = page + firstPageWee
  * 网格内容区是横向 Pager（每周一页，见 [CourseGrid]）：左右滑动跟手翻上一周/下一周，
  * 顶栏是叠层里的独立一层，翻页期间位置与内容均不动，只在拖动过半时随周次更新文案。
  *
- * [editing] 为编辑态：顶栏换成固定编辑栏（保存 / 切换课表 / 取消），日期带隐藏、翻周停用、
- * 底部导航栏由调用方隐藏；空位渲染添加卡片，点它开弹窗加课。改动只落进
- * [ScheduleEditSession] 的草稿，点保存才写回仓库，取消（或返回键）整份丢弃。
+ * [editing] 为编辑态：复用同一可折叠顶栏，顶栏左右换成取消 / 保存、日期行与星期行之间
+ * 展开导入 / 切换 / 设置动作行，日期带保留、翻周与周数胶囊照常可用、底部导航栏由调用方隐藏；
+ * 空位渲染添加卡片，点它开弹窗加课。改动只落进 [ScheduleEditSession] 的草稿，
+ * 点保存才写回仓库，取消（或返回键）整份丢弃。
  *
  * [onOverlayOverNavBarChange]：需要盖住底部导航栏的全屏浮层（课程详情/课程详情内的
  * 待办详情与编辑待办/新建课表/教务课表网页）在场与否。导航栏在组合顺序上位于本页之上、
  * 会画在浮层头顶，故由调用方以「藏」实现「盖」——浮层入场即上报、退场动画播完（卸载）
  * 才解除。
  *
- * [tabTransition]：tab 转场状态只读视图（ui.navigation 的 TabPager 状态机）。非空时顶栏与
- * 编辑栏启用「转场冻结层」——转场进行中重放就位帧、绕开 haze 对中间态几何的重采样，
- * 杜绝快速切 tab 时顶栏毛玻璃闪白/闪黑（详见 ui.motion 的 transitionFreeze）。
+ * [tabTransition]：tab 转场状态只读视图（ui.navigation 的 TabPager 状态机）。非空时顶栏
+ * （浏览 / 编辑共用同一头部）启用「转场冻结层」——转场进行中重放就位帧、绕开 haze 对
+ * 中间态几何的重采样，杜绝快速切 tab 时顶栏毛玻璃闪白/闪黑（详见 ui.motion 的 transitionFreeze）。
  *
  * 数据来自 [repository]（null = 尚未加载完成，显示指示器）；
  * 无激活课表时显示空状态，「创建课表」按钮打开 [NewScheduleSheet] 新建首份课表，
@@ -593,11 +588,10 @@ fun ScheduleScreen(
     // 网格从顶栏下滚过，玻璃才有东西可折射；胶囊在采样节点之外，玻璃不会照见自己。
     // 开关判定收在材质层（glassSurface / glassPressFeedback），这里只传状态
 
-    // 顶栏实测高度（含状态栏 inset）→ 网格顶部留白。两种模式各存一份：
-    // 编辑转场期间 CourseGrid 按 editProgress 在两个实测值之间插值，网格随顶栏
-    // 平滑上滑收拢；首次进入该模式用估算值，onGloballyPositioned 在首帧绘制前即会校正
+    // 顶栏实测高度（含状态栏 inset）→ 网格顶部留白。编辑态复用同一可折叠顶栏，
+    // 实测高度已包含折叠后的顶栏行与编辑动作行；onGloballyPositioned 持续校正，
+    // 首次进入用估算值，首帧绘制前即会校正
     var headerHeight by remember { mutableStateOf(HeaderHeightGuess) }
-    var editBarHeight by remember { mutableStateOf(EditBarHeightGuess) }
     val bandHeightPx = with(density) { DateBandHeight.toPx() }
     // 与日期带渐隐同步：index==0 时 offset/bandHeight 爬升，带滚过后恒为 1。
     // 保持为 State 原样下传（不在组合期 by 委托取值）：顶栏 / 编辑栏在绘制期与
@@ -685,11 +679,11 @@ fun ScheduleScreen(
             // ——— 编辑态：草稿只活在 UI 层，点保存才写回仓库 ———
             // 会话（session/editSession）已上提到页面顶层：顶层统一切换路径读
             // editSession 做脏检查（切换/导入成功共用），此处照旧只读
-            // 编辑态内容过渡进度：0 = 浏览、1 = 编辑，驱动网格整体上滑收拢、日期带折叠
-            // 与空位加号卡的渐次浮现。与顶栏换场共用 [Motion.EditMillis]（本进度配
-            // [Motion.Overlay]，顶栏换场配更缓的 [Motion.Standard]），同一个 editing
-            // 翻转同帧启动；Animatable 互斥且从当前值续播——转场中途
-            // 反向操作（如快速取消再进入）会就地反向，不会跳帧
+            // 编辑态内容过渡进度：0 = 浏览、1 = 编辑，驱动网格顶部留白、
+            // 编辑动作行展开 / 收拢与空位加号卡的渐次浮现。顶栏与网格共用
+            // [Motion.EditMillis] + [Motion.Overlay]，同一个 editing 翻转同帧启动；
+            // Animatable 互斥且从当前值续播——转场中途反向操作（如快速取消再进入）
+            // 会就地反向，不会跳帧
             val editContentProgress = remember {
                 Animatable(if (editSession != null) 1f else 0f)
             }
@@ -794,7 +788,7 @@ fun ScheduleScreen(
                                 },
                                 // 高亮列是今天 → 日期带给它垫胶囊底；浏览其它周只变色不加底
                                 highlightIsToday = pageWeek == todayWeek,
-                                // 编辑态日期带隐藏（showDates=false），标记随数据一起带上保持同构
+                                // 编辑态保留日期带（showDates 默认 true），标记随数据一起带上保持同构
                                 termStartDate = schedule.termStart.toUiDate(),
                                 termEndDate = schedule.termEnd.toUiDate(),
                             )
@@ -1177,11 +1171,10 @@ fun ScheduleScreen(
                     state = listState,
                     contentPadding = gridContentPadding,
                     editMode = editSession != null,
-                    // 编辑进度：网格收拢、日期带折叠、加号卡浮现共用这一条进度
+                    // 编辑进度：网格顶部留白、编辑动作行与加号卡浮现共用这一条进度
                     editProgress = editContentState,
                     addCardsMounted = editContentMounted,
                     headerHeight = headerHeight,
-                    editBarHeight = editBarHeight,
                     // 列数：5 天课表 5 列、7 天课表 7 列（含周六/周日），与顶栏星期行/日期带同源
                     daysPerWeek = schedule.daysPerWeek,
                     // State 实例透传，值在 CourseGrid 内读取（拖动时本屏 skip 的关键）
@@ -1224,14 +1217,8 @@ fun ScheduleScreen(
                                 .roundToInt()
                                 .toFloat()
                         }
-                        // 编辑态不折叠：顶栏换成了固定编辑栏，滚动连接不参与
-                        .then(
-                            if (editSession == null) {
-                                Modifier.nestedScroll(collapseState.nestedScrollConnection)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        // 编辑态同样可折叠：顶栏复用同一可折叠头部，滚动连接始终参与
+                        .nestedScroll(collapseState.nestedScrollConnection),
                 )
                 // 底部渐变遮罩：页面自绘（原导航栏内置层下沉至此），盖住滚进导航栏区域的网格。
                 // 编辑态随导航栏一同下移出屏——与 MainActivity 的导航栏 AnimatedVisibility
@@ -1243,83 +1230,50 @@ fun ScheduleScreen(
                     // 渐隐终点随课表样式对齐页面底（明快清新为 surface）
                     fadeColor = pageBackground,
                 )
-                // 顶栏 ↔ 编辑栏进出场：新内容自顶部滑入淡入、旧内容向上滑出淡出，进退对称。
-                // 与网格收拢、底部遮罩、导航栏共用 [Motion.EditMillis]，同一个 editing 翻转
-                // 同帧启动；但本换场用 [Motion.Standard] 而非 [Motion.Overlay]——Overlay
-                // 前重后轻，顶栏会在前 ~100ms 窜完大半行程，观感太急；Standard 起步更缓、
-                // 全程更均匀，顶栏这块的位移量最大，配合它更稳。
-                // 内容读 lambda 参数而非外层 editSession：会话翻转时若读外层值，
-                // 退场中的旧槽位也会跟着渲染成新内容
-                AnimatedContent(
-                    targetState = editSession == null,
-                    contentAlignment = Alignment.TopStart,
-                    transitionSpec = {
-                        (slideInVertically(
-                            animationSpec = tween(Motion.EditMillis, easing = Motion.Standard),
-                        ) { -it } + fadeIn(tween(Motion.EditMillis, easing = Motion.Standard))) togetherWith
-                            (slideOutVertically(
-                                animationSpec = tween(Motion.EditMillis, easing = Motion.Standard),
-                            ) { -it } + fadeOut(tween(Motion.EditMillis, easing = Motion.Standard)))
+                // 顶栏进出编辑态：不整块换场，只让顶栏左右按钮交叉淡入淡出、
+                // 日期行与星期行之间展开 / 收拢编辑动作行；与网格顶部留白、动作行展开共用
+                // editContentState（Motion.EditMillis + Motion.Overlay），折叠状态与周数胶囊全程保留
+                ScheduleHeader(
+                    collapseFraction = collapseState.collapseFraction,
+                    date = headerDate,
+                    // 跨多周跳转起手期间由 headerWeek 冻结在旧周（见其声明处）
+                    selectedWeek = headerWeek,
+                    todayWeek = todayWeek,
+                    onWeekSelected = { selectedWeek = it },
+                    onEditClick = { onEditingChange(true) },
+                    onSettingsClick = onOpenSettings,
+                    // 更多菜单第二项：打开课表外观浮层（个性化页「课表」分组同源内容）
+                    onAppearanceClick = { appearanceSheetVisible = true },
+                    onMenuExpandedChange = { collapseState.menuOpen = it },
+                    weekRange = 1..schedule.totalWeeks,
+                    daysPerWeek = schedule.daysPerWeek,
+                    onDaysPerWeekToggle = onToggleDaysPerWeek,
+                    blurProgress = blurProgressState,
+                    hazeState = hazeState,
+                    tabTransition = tabTransition,
+                    // AI/教务网页视差期间顶栏冻结（Haze 不重采样中间态几何）
+                    overlayTransitionState = effectiveOverlayTransform,
+                    termStartWeekdayIndex = termStartWeekdayIndex,
+                    termEndWeekdayIndex = termEndWeekdayIndex,
+                    style = cardStyle.value,
+                    // 背景图在场：顶栏常驻磨砂、周数胶囊常驻收起态材质（玻璃/白底），
+                    // 展开态模糊样式由课表外观设置决定（渐变 / 均匀）
+                    overImage = backgroundImageVisible,
+                    topBarBlurStyle = backgroundTopBarBlurStyle,
+                    editing = editSession != null,
+                    editProgress = editContentState,
+                    // 取消：整库恢复进入编辑前的快照（切换/设置一并回滚）
+                    onCancelEdit = { cancelEdit() },
+                    onSaveEdit = onSaveEdit,
+                    // 导入：唤起导入课表浮层（编辑态唯一的导入入口）
+                    onImportSchedule = { importSheetVisible = true },
+                    onSwitchSchedule = { switcherVisible = true },
+                    // 课表设置：唤起课表设置浮层（原设置页内容迁入）
+                    onScheduleSettings = { settingsSheetVisible = true },
+                    modifier = Modifier.onGloballyPositioned { coords ->
+                        headerHeight = with(density) { coords.size.height.toFloat().toDp() }
                     },
-                    modifier = Modifier.align(Alignment.TopStart),
-                    label = "topBarSwap",
-                ) { viewing ->
-                    if (viewing) {
-                        ScheduleHeader(
-                            collapseFraction = collapseState.collapseFraction,
-                            date = headerDate,
-                            // 跨多周跳转起手期间由 headerWeek 冻结在旧周（见其声明处）
-                            selectedWeek = headerWeek,
-                            todayWeek = todayWeek,
-                            onWeekSelected = { selectedWeek = it },
-                            onEditClick = { onEditingChange(true) },
-                            onSettingsClick = onOpenSettings,
-                            // 更多菜单第二项：打开课表外观浮层（个性化页「课表」分组同源内容）
-                            onAppearanceClick = { appearanceSheetVisible = true },
-                            onMenuExpandedChange = { collapseState.menuOpen = it },
-                            weekRange = 1..schedule.totalWeeks,
-                            daysPerWeek = schedule.daysPerWeek,
-                            onDaysPerWeekToggle = onToggleDaysPerWeek,
-                            blurProgress = blurProgressState,
-                            hazeState = hazeState,
-                            tabTransition = tabTransition,
-                            // AI/教务网页视差期间顶栏冻结（Haze 不重采样中间态几何）
-                            overlayTransitionState = effectiveOverlayTransform,
-                            termStartWeekdayIndex = termStartWeekdayIndex,
-                            termEndWeekdayIndex = termEndWeekdayIndex,
-                            style = cardStyle.value,
-                            // 背景图在场：顶栏常驻磨砂、周数胶囊常驻收起态材质（玻璃/白底），
-                            // 展开态模糊样式由课表外观设置决定（渐变 / 均匀）
-                            overImage = backgroundImageVisible,
-                            topBarBlurStyle = backgroundTopBarBlurStyle,
-                            modifier = Modifier.onGloballyPositioned { coords ->
-                                headerHeight = with(density) { coords.size.height.toFloat().toDp() }
-                            },
-                        )
-                    } else {
-                        ScheduleEditBar(
-                            onSave = onSaveEdit,
-                            // 导入：唤起导入课表浮层（编辑态唯一的导入入口）
-                            onImport = { importSheetVisible = true },
-                            onSwitchSchedule = { switcherVisible = true },
-                            // 课表设置：唤起课表设置浮层（原设置页内容迁入）
-                            onScheduleSettings = { settingsSheetVisible = true },
-                            // 取消：整库恢复进入编辑前的快照（切换/设置一并回滚）
-                            onCancel = { cancelEdit() },
-                            // 与折叠后的原顶栏同一套背景模糊：内容滚到栏下时渐入
-                            blurProgress = blurProgressState,
-                            hazeState = hazeState,
-                            tabTransition = tabTransition,
-                            // AI/教务网页视差期间编辑栏冻结（同顶栏）
-                            overlayTransitionState = effectiveOverlayTransform,
-                            // 编辑态的星期行同样按课表天数分列，与网格列对齐
-                            daysPerWeek = schedule.daysPerWeek,
-                            modifier = Modifier.onGloballyPositioned { coords ->
-                                editBarHeight = with(density) { coords.size.height.toFloat().toDp() }
-                            },
-                        )
-                    }
-                }
+                )
             }
 
             // 面板目标反查：添加=目标格子（进度 / 旋转重建后 slotId 仍有效）；编辑=草稿反查条目；
@@ -2216,11 +2170,8 @@ fun ScheduleScreen(
     }
 }
 
-/** 普通态顶栏总高估算（状态栏 + 顶栏行 + 日期行 + 星期行），首帧后由实测值覆盖 */
+/** 顶栏总高估算（状态栏 + 顶栏行 + 日期行 + 星期行），首帧后由实测值覆盖 */
 private val HeaderHeightGuess = 168.dp
-
-/** 编辑栏总高估算（状态栏 + 按钮行 + 星期行），首帧后由实测值覆盖 */
-private val EditBarHeightGuess = 112.dp
 
 /**
  * 长按菜单的锚点：被长按卡的 id（菜单动作用它回查草稿）与卡片的窗口坐标（菜单贴卡片定位）。

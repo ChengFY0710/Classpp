@@ -56,7 +56,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.FreshTheme
@@ -276,13 +275,13 @@ class WeekPageCapture(val layer: GraphicsLayer) {
  *
  * 关键结构：Pager 是列表里的**唯一 item**，纵向滚动留在 Pager 之外——
  * 三页因此共享同一纵向位置与折叠状态，拖动途中相邻周与当前周严格对齐；
- * 每页高度显式给出（日期带 + 各行 + 尾部留白，编辑转场期间日期带高连续变化），
+ * 每页高度显式给出（日期带 + 各行 + 尾部留白，浏览与编辑态都保留日期带），
  * 故给 Pager 显式高度，避开 item 纵向约束无界。
  *
  * 日期带高亮列与星期行高亮列同源（均由顶栏日期推导，见 [WeekPageContent.highlightDate]）。
  * 折叠通过外部 modifier.nestedScroll 接入，本组件不感知折叠状态。
- * 列表状态由调用方持有（供模糊进度与日期带渐隐计算），顶部留白在本组件内按
- * [editProgress] 于 [headerHeight] / [editBarHeight] 间插值（编辑转场时网格整体上滑收拢）；
+ * 列表状态由调用方持有（供模糊进度与日期带渐隐计算），顶部留白直接使用顶栏实测高度
+ * [headerHeight]（折叠、编辑动作行展开时随头部实际高度同步变化）；
  * Pager 状态同样由调用方持有（供周次 ↔ 翻页双向同步）。
  *
  * 喂进来的 [WeekPageContent.courses] 已由 resolveWeekCards 解析过：各卡两两不重叠
@@ -324,10 +323,9 @@ fun CourseGrid(
     // 加号卡的两段式挂载：退场期间保持 true、随进度淡出，播完才卸载；
     // 只按 editMode 组合会让卡片在退场第一帧凭空消失
     addCardsMounted: Boolean = editMode,
-    // 顶栏两种模式的实测高度：内容顶部留白在两者间按 editProgress 插值，
-    // 网格随之平滑上滑收拢/回落
+    // 顶栏实测高度（含折叠后的顶栏行与编辑动作行）：内容顶部留白直接跟随，
+    // 网格随顶栏实际高度同步收拢 / 回落
     headerHeight: Dp = contentPadding.calculateTopPadding(),
-    editBarHeight: Dp = contentPadding.calculateTopPadding(),
     showDates: Boolean = true,
     daysPerWeek: Int = 5,
     // 课程卡片高度倍率状态（个性化页滑条，State 实例传递：值只在下方 rowHeights 处读取，
@@ -425,10 +423,10 @@ fun CourseGrid(
     // 编辑进度：读 State → 转场期间本组件逐帧重组重排（与拖动卡片高度同一量级），
     // 页面高度、日期带高、顶部留白都随之连续变化；Steady 状态下恒为 0/1
     val editFraction = editProgress.value.coerceIn(0f, 1f)
-    // 顶部留白 = 顶栏实测高度按进度插值：随顶栏换场同步收拢，内容不会先跳一帧
-    val topPadding = lerp(headerHeight, editBarHeight, editFraction)
-    // 日期带高度按进度收拢到 0（编辑态设计稿里没有日期层），页高同步少一条
-    val dateBandHeight = if (showDates) DateBandHeight * (1f - editFraction) else 0.dp
+    // 顶部留白 = 顶栏实测高度：折叠、编辑动作行展开时随头部实际高度同步变化
+    val topPadding = headerHeight
+    // 日期带在浏览态与编辑态都保留，不随编辑进度收拢
+    val dateBandHeight = if (showDates) DateBandHeight else 0.dp
     val pageHeight = dateBandHeight + rowHeights.fold(0.dp) { acc, h -> acc + h } + TrailingScrollSpace
     // 接缝竖线是否要画：派生成布尔 state —— 拖动中恒为真，只在起手/落位翻转一次。
     // 切不可让 draw 直接读 currentPageOffsetFraction（拖动中逐帧都变）：那会让页面图层
@@ -508,10 +506,9 @@ fun CourseGrid(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(pageHeight),
-                    // 编辑态固定当前周（设计稿里编辑态没有周次指示，翻周无从判断），
-                    // 顺带不必预组合邻页
-                    beyondViewportPageCount = if (editMode) 0 else 1,
-                    userScrollEnabled = !editMode,
+                    // 编辑态与浏览态同样可左右滑动换周，邻页照常预组合
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = true,
                     // 一次手势最多翻一周（对应「上一周/下一周」），甩动不跨周跳
                     flingBehavior = PagerDefaults.flingBehavior(
                         state = pagerState,
@@ -749,7 +746,7 @@ private fun WeekPage(
     seamVisible: State<Boolean>,
     listState: LazyListState,
     showDates: Boolean,
-    // 日期带当前高度：编辑转场期间由 DateBandHeight 收拢到 0（叠加层 Spacer 同步）
+    // 日期带高度（浏览态与编辑态一致；叠加层 Spacer 同步）
     dateBandHeight: Dp,
     editProgress: State<Float>,
     addCardsMounted: Boolean,
@@ -786,8 +783,7 @@ private fun WeekPage(
             },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 高度收到 0 时直接不组合：编辑稳态下不保留一条零高的日期带；
-            // 退场时进度一离开 1 就重新挂载，带高从 0 长回 DateBandHeight
+            // 日期带在浏览态与编辑态都保留
             if (showDates && dateBandHeight > 0.dp) {
                 DateBand(
                     weekDates = content.dates,
@@ -802,7 +798,6 @@ private fun WeekPage(
                     termEndDate = content.termEndDate,
                     listState = listState,
                     seamVisible = seamVisible,
-                    editProgress = editProgress,
                 )
             }
             timeSlots.forEachIndexed { index, slot ->
@@ -925,8 +920,8 @@ private fun WeekPage(
  * 画在自身 drawBehind 内 ⇒ 与带内其它竖线一同渐隐，不会在滚过顶栏后留一截浮线；
  * 开关同样取自派生后的布尔 state，避免拖动中逐帧重录本层指令。
  *
- * [height] 是编辑转场期间的当前带高（[DateBandHeight] → 0）：高度收缩与进度淡出
- * 同帧发生，文字被图层裁剪吃掉，不会在带底露残行。
+ * [height] 为日期带高度（浏览与编辑态均为 [DateBandHeight]）；滚出顶栏时由
+ * 滚动偏移驱动淡出与裁剪。
  */
 @Composable
 private fun DateBand(
@@ -942,7 +937,6 @@ private fun DateBand(
     termEndDate: Date?,
     listState: LazyListState,
     seamVisible: State<Boolean>,
-    editProgress: State<Float>,
 ) {
     val density = LocalDensity.current
     val bandHeightPx = with(density) { DateBandHeight.toPx() }
@@ -966,8 +960,8 @@ private fun DateBand(
                 } else {
                     1f
                 }
-                // 编辑进度再乘一层：带高收缩的同时淡出；clip 裁掉高度不足时的文字残行
-                alpha = (1f - fadeProgress) * (1f - editProgress.value)
+                // clip 裁掉高度不足时的文字残行
+                alpha = 1f - fadeProgress
                 clip = true
             }
 
