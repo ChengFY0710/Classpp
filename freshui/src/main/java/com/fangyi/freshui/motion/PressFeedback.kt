@@ -11,7 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -138,33 +141,44 @@ internal fun rememberPressProgress(interactionSource: InteractionSource): State<
  * 按压明暗层（pressFeedback 与 pressScale 共用）：沿 [shape] 轮廓叠一层加色白提亮或
  * 低透明度黑压暗。`drawWithCache` 按当前尺寸 / 布局方向 / 形状缓存轮廓 Path，
  * 按压动画每帧只改透明度、不重建 Path；[progress] 只在绘制阶段读取，不进组合。
+ *
+ * 构建块按 [shape] / [shade] remember：`DrawWithCacheElement` 按引用比较构建 lambda，
+ * 每次重组新建实例会 `invalidateDrawCache()` 重建轮廓 Path 并重录绘制——组件一重组就
+ * 变成重绘。最新 [progress] 经 `rememberUpdatedState` 读取，缓存块不随重组失效。
  */
+@Composable
 internal fun Modifier.pressHighlight(
     shape: Shape,
     shade: PressShade,
     progress: () -> Float,
-): Modifier = drawWithCache {
-    val outline = shape.createOutline(size, layoutDirection, this)
-    val path = Path().apply { addOutline(outline) }
-    onDrawWithContent {
-        drawContent()
-        val p = progress()
-        if (p > BrightnessThreshold) {
-            when (shade) {
-                PressShade.Brighten -> drawPath(
-                    path = path,
-                    color = Color.White,
-                    alpha = BrightnessLift * p,
-                    blendMode = BlendMode.Plus,
-                )
-                PressShade.Darken -> drawPath(
-                    path = path,
-                    color = Color.Black,
-                    alpha = DarkenShade * p,
-                )
+): Modifier {
+    val currentProgress = rememberUpdatedState(progress)
+    val build: CacheDrawScope.() -> DrawResult = remember(shape, shade) {
+        {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val path = Path().apply { addOutline(outline) }
+            onDrawWithContent {
+                drawContent()
+                val p = currentProgress.value()
+                if (p > BrightnessThreshold) {
+                    when (shade) {
+                        PressShade.Brighten -> drawPath(
+                            path = path,
+                            color = Color.White,
+                            alpha = BrightnessLift * p,
+                            blendMode = BlendMode.Plus,
+                        )
+                        PressShade.Darken -> drawPath(
+                            path = path,
+                            color = Color.Black,
+                            alpha = DarkenShade * p,
+                        )
+                    }
+                }
             }
         }
     }
+    return drawWithCache(build)
 }
 
 /** 默认按压放大倍率：中小控件够用；大卡片可传更小值、小图标钮可传更大值。 */

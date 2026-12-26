@@ -28,7 +28,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -243,21 +242,23 @@ fun BottomSelectSheet(
     // 返回键（同 FadeOverlayDialog），收场期间自动让路
     BackHandler(enabled = visible, onBack = onDismiss)
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            // 遮罩随进度压暗：完全显示时用 scrim 色自带的透明度（强度已按深浅模式烘进
-            // 色值，此处不再叠加），滑出时跟手变淡到全透明
-            .drawBehind {
-                val alpha = 1f - hiddenFraction.value
-                if (alpha > 0f) drawRect(color = scrimColor, alpha = alpha)
-            }
-            .clickable(
-                interactionSource = scrimInteraction,
-                indication = null,
-                onClick = { if (!closeRequested) onDismiss() },
-            ),
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        // 遮罩独立成兄弟层：透明度走 graphicsLayer 的 alpha 属性动画（同 OverlaySheet /
+        // FadeOverlayDialog），hiddenFraction 逐帧变化只更新 RenderNode 属性、不重新录制
+        // 遮罩绘制，绘制失效也止于本层，不再沿无 layer 的父链上溯把整页层（含 Haze 采样源）
+        // 连带重录。遮罩随进度压暗：完全显示时用 scrim 色自带的透明度（强度已按深浅模式
+        // 烘进色值，此处不再叠加），滑出时跟手变淡到全透明
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = 1f - hiddenFraction.value }
+                .background(scrimColor)
+                .clickable(
+                    interactionSource = scrimInteraction,
+                    indication = null,
+                    onClick = { if (!closeRequested) onDismiss() },
+                ),
+        )
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)

@@ -52,7 +52,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -673,21 +672,23 @@ fun OverlaySheet(
         onClick = { if (!closeRequested) rightAction.onClick() },
     )
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            // 遮罩随进度压暗：完全显示时用 scrim 色自带的透明度（强度已按深浅模式烘进
-            // 色值，此处不再叠加），拖拽下拉/滑出时跟手变淡到全透明
-            .drawBehind {
-                val alpha = 1f - hiddenFraction.value
-                if (alpha > 0f) drawRect(color = scrimColor, alpha = alpha)
-            }
-            .clickable(
-                interactionSource = scrimInteraction,
-                indication = null,
-                onClick = { if (!closeRequested) onDismiss() },
-            ),
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        // 遮罩独立成兄弟层：透明度走 graphicsLayer 的 alpha 属性动画（同 FadeOverlayDialog），
+        // hiddenFraction 逐帧变化只更新 RenderNode 属性、不重新录制遮罩绘制，绘制失效也
+        // 止于本层，不再沿无 layer 的父链上溯把整页层（含 Haze 采样源）连带重录。
+        // 遮罩随进度压暗：完全显示时用 scrim 色自带的透明度（强度已按深浅模式烘进
+        // 色值，此处不再叠加），拖拽下拉/滑出时跟手变淡到全透明
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = 1f - hiddenFraction.value }
+                .background(scrimColor)
+                .clickable(
+                    interactionSource = scrimInteraction,
+                    indication = null,
+                    onClick = { if (!closeRequested) onDismiss() },
+                ),
+        )
         // 浮层定位 Box：距顶 inset 随展开轴在「状态栏 ↔ 可用高度中点」之间插值（半屏启用时）。
         // 插值在布局阶段读取（Modifier.layout 的 lambda 里读 State 只触发重布局，不重组），
         // 拖拽/吸附动画期间零重组；测量约束随 inset 同步收缩——浮层高度真正变化，滚动内容
