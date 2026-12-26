@@ -1,6 +1,5 @@
 package com.fangyi.freshui.component
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -93,9 +92,6 @@ private const val PressedContentAlpha = 0.6f
 /** 禁点项内容（图标与文字）的不透明度：30%。 */
 private const val DisabledContentAlpha = 0.3f
 
-/** 按下时胶囊底在常色基础上加深的透明度增量（常色 10% / 20%，按下 18% / 28%）。 */
-private const val PressedTintAlphaDelta = 0.08f
-
 /**
  * 底部固定悬浮动作行：一整条胶囊容器内横向排列的选项（图标在上、标签在下），材质 / 形状 /
  * 阴影与 [BottomNavBar] 胶囊一致——距屏幕底部与导航栏一致（导航栏 inset + [PillBottomOffset]）、
@@ -119,8 +115,8 @@ private const val PressedTintAlphaDelta = 0.08f
  * 胶囊底（选项本身不放大）。选中项常驻显示；按下时胶囊底以欠阻尼弹簧吸附到手指所在项槽位，
  * 前缘（运动方向一侧）比后缘快半拍，移动中胶囊被拉长、落位带轻微过冲（Q弹）；按住不松手在
  * 选项间滑动时同样按项吸附（不跟手逐像素移动），松手在落点项执行 [onItemSelected]（滑出
- * 动作行只清胶囊底、不触发），原地松手仍由选项自身点击处理。按压期间胶囊底加深染色、手指
- * 所在项内容降到 [PressedContentAlpha]，松手弹回（胶囊底不按压缩放）；无选中项时胶囊底仅
+ * 动作行只清胶囊底、不触发），原地松手仍由选项自身点击处理。按压期间手指所在项内容降到
+ * [PressedContentAlpha]，松手弹回（胶囊底不按压缩放）；无选中项时胶囊底仅
  * 按压期间出现（从 [IndicatorHiddenScale] 放大淡入，松手收回）。
  * 语义为 `selectableGroup` + `Role.Tab` + `selected`。
  *
@@ -221,12 +217,8 @@ public fun ActionRow(
         )
     }
 
-    // 按压动画（参考 miuix）：按下加深染色、松手弹回，不做按压缩放（缩放只服务显隐）；
-    // 状态只在绘制期读取，不逐帧重组
-    val restingColor = MaterialTheme.colorScheme.onPrimaryContainer
-    val pressedColor = restingColor.copy(
-        alpha = (restingColor.alpha + PressedTintAlphaDelta).coerceAtMost(1f),
-    )
+    // 胶囊底常色，不做按压缩放（缩放只服务显隐）
+    val indicatorColor = MaterialTheme.colorScheme.onPrimaryContainer
     val indicatorScale = animateFloatAsState(
         targetValue = if (indicatorVisible) 1f else IndicatorHiddenScale,
         animationSpec = tween(
@@ -234,11 +226,6 @@ public fun ActionRow(
             easing = Motion.Decelerate,
         ),
         label = "actionRowIndicatorScale",
-    )
-    val indicatorFill = animateColorAsState(
-        targetValue = if (pressed) pressedColor else restingColor,
-        animationSpec = if (pressed) Motion.ActionRowPressEnter else Motion.ActionRowPressExit,
-        label = "actionRowIndicatorFill",
     )
     Box(
         modifier = modifier
@@ -312,7 +299,7 @@ public fun ActionRow(
                             alpha = indicatorAlpha.value
                         }
                         .clip(pillShape)
-                        .drawBehind { drawRect(indicatorFill.value) },
+                        .drawBehind { drawRect(indicatorColor) },
                 )
             }
             // 选项行：固定宽度平铺无间隙；左右内缩 ActionRowIndicatorInset，首尾选中项的胶囊底

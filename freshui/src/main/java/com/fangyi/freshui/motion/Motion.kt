@@ -11,7 +11,6 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -633,12 +632,6 @@ object Motion {
 
     /** ActionRow 指示器后缘弹簧：阻尼 0.75、响应 0.5s，比前缘慢半拍，移动时把胶囊拉长。 */
     val ActionRowIndicatorTrail: SpringSpec<Float> = folmeSpring(0.75f, 0.5f)
-
-    /** ActionRow 指示器按下加深染色弹簧：阻尼 1、响应 0.2s。 */
-    val ActionRowPressEnter: SpringSpec<Color> = folmeSpring(1f, 0.2f)
-
-    /** ActionRow 指示器松手褪回常色弹簧：阻尼 0.95、响应 0.35s。 */
-    val ActionRowPressExit: SpringSpec<Color> = folmeSpring(0.95f, 0.35f)
 
     /** 由阻尼比与响应时长（秒）换算 [SpringSpec]：刚度 = (2π / 响应)²。 */
     private fun <T> folmeSpring(damping: Float, response: Float): SpringSpec<T> {
