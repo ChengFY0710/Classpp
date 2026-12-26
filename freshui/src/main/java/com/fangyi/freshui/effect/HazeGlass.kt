@@ -30,7 +30,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -792,6 +794,10 @@ internal fun Modifier.glassCardEdgeLight(
     )
     if (peak <= 0f) return this
     val light = color.copy(alpha = peak)
+    // 光晕位图按尺寸缓存（小型 LRU）：卡片高度随内容变化（多行输入每换一行就改高）时
+    // 会在几个高度之间来回切换，回到旧高度直接复用位图，不再重做距离变换
+    val density = LocalDensity.current
+    val haloCache = remember(shape, light, density) { CardEdgeHaloCache() }
     return drawWithCache {
         val paths = glassEdgeLightPaths(
             shape = shape,
@@ -804,13 +810,15 @@ internal fun Modifier.glassCardEdgeLight(
         // 固定轴渐变笔刷与路径同缓存：避免每次重绘新建 ShaderBrush、重建 LinearGradient shader
         val strokeBrush = glassEdgeLightBandBrush(glassEdgeLightAxis(size, null), light, strokePeak)
         val halo = if (size.width > 0f && size.height > 0f) {
-            buildCardEdgeHaloBitmap(
-                outline = paths.outline,
-                size = size,
-                density = this,
-                lightColor = light,
-                peak = strokePeak,
-            )
+            haloCache.get(size) {
+                buildCardEdgeHaloBitmap(
+                    outline = paths.outline,
+                    size = size,
+                    density = this,
+                    lightColor = light,
+                    peak = strokePeak,
+                )
+            }
         } else {
             null
         }
@@ -844,11 +852,84 @@ internal fun Modifier.glassCardEdgeLight(
  */
 private const val CardEdgeHaloCellsPerDp = 1.5f
 
+/** 光晕位图按尺寸缓存的最大张数：卡片高度在几个内容高度间来回切换时复用旧位图。 */
+private const val CardEdgeHaloCacheEntries = 4
+
+/**
+ * 环带距离变换的整数比例：直边一步 = [HaloDistanceScale]，斜边一步 ≈ ×√2（与 chamfer
+ * 的 1 / 1.414 同一度量），距离按它放大后存进 Short（环带最多约 45 格，不会溢出）。
+ */
+private const val HaloDistanceScale = 500
+private const val HaloStraightStep = HaloDistanceScale
+private const val HaloDiagonalStep = 707
+
+/**
+ * 卡片四周光晕位图的小型 LRU 缓存（按位图像素尺寸命中）：位图只在尺寸 / 光色 / 形状
+ * 变化时重建，但底部输入卡多行换行等场景会让卡片高度在几个值之间来回跳——保留最近
+ * 几张，回到旧高度直接复用，不再重做距离变换。
+ */
+private class CardEdgeHaloCache {
+    private val keys = LongArray(CardEdgeHaloCacheEntries)
+    private val bitmaps = arrayOfNulls<ImageBitmap>(CardEdgeHaloCacheEntries)
+    private val lastUsed = LongArray(CardEdgeHaloCacheEntries)
+    private var clock = 0L
+
+    fun get(size: Size, build: () -> ImageBitmap?): ImageBitmap? {
+        val widthPx = size.width.roundToInt()
+        val heightPx = size.height.roundToInt()
+        val key = (widthPx.toLong() shl 32) or (heightPx.toLong() and 0xFFFFFFFFL)
+        for (index in keys.indices) {
+            if (bitmaps[index] != null && keys[index] == key) {
+                lastUsed[index] = ++clock
+                return bitmaps[index]
+            }
+        }
+        val bitmap = build() ?: return null
+        var victim = 0
+        for (index in keys.indices) {
+            if (bitmaps[index] == null) {
+                victim = index
+                break
+            }
+            if (lastUsed[index] < lastUsed[victim]) victim = index
+        }
+        keys[victim] = key
+        bitmaps[victim] = bitmap
+        lastUsed[victim] = ++clock
+        return bitmap
+    }
+}
+
+/** 环带距离变换用的整型队列：底层数组只扩容不逐次分配，出队用游标推进、排空后归零复用。 */
+private class HaloCellQueue(initialCapacity: Int = 1024) {
+    private var data = IntArray(initialCapacity)
+    private var head = 0
+    private var tail = 0
+
+    fun enqueue(value: Int) {
+        if (tail == data.size) {
+            if (head > data.size / 2) {
+                data.copyInto(data, 0, head, tail)
+                tail -= head
+                head = 0
+            } else {
+                data = data.copyOf(data.size * 2)
+            }
+        }
+        data[tail++] = value
+    }
+
+    fun isNotEmpty(): Boolean = head < tail
+
+    fun dequeue(): Int = data[head++]
+}
+
 /**
  * 生成卡片四周的 1→28dp 连续宽晕位图（整卡尺寸，ARGB 颜色 + alpha，尚未预乘）：
  * - 轮廓栅格化成低分辨率二值蒙版（形状路径按 [size] 缩放画进格子）；
- * - 两遍 chamfer 距离变换求出每格到最近的卡外格的格距（外圈垫一格「外部」格，形状
- *   贴到画布边时距离仍从卡缘算起；格心距离减半格换算成距卡缘的深度）；
+ * - 从轮廓边界格出发做队列松弛求每格到最近卡外格的距离（直边一步 500、斜边一步 707，
+ *   与 chamfer 同一度量）：**只计算轮廓内侧 28dp 环带以内**的距离——深内区深度远超
+ *   光晕范围，不参与变换也不写出（原两遍全卡扫描在卡片大时绝大部分格子都是白算）；
  * - 每格 alpha = [sheetTopEdgeLightVerticalFalloff]（距卡缘深度）× 定向渐变
  *   （[glassEdgeLightAxis] 的 0.8 / 0.1 / 0.75 三段线性投影）× [peak]，RGB 统一取
  *   [lightColor]（浅色白 / 深色灰）；
@@ -878,6 +959,7 @@ private fun buildCardEdgeHaloBitmap(
     val maskPixels = IntArray(bitmapWidth * bitmapHeight)
     maskBitmap.getPixels(maskPixels, 0, bitmapWidth, 0, 0, bitmapWidth, bitmapHeight)
 
+    // 外圈垫一格「外部」格：形状贴到画布边时距离仍从卡缘算起
     val gridWidth = bitmapWidth + 2
     val gridHeight = bitmapHeight + 2
     val inside = BooleanArray(gridWidth * gridHeight)
@@ -889,35 +971,68 @@ private fun buildCardEdgeHaloBitmap(
         }
     }
 
-    val large = 1e6f
-    val distance = FloatArray(gridWidth * gridHeight) { index -> if (inside[index]) large else 0f }
-    val diagonal = 1.4142135f
-    for (y in 0 until gridHeight) {
-        for (x in 0 until gridWidth) {
-            val index = y * gridWidth + x
+    val cellDp = (widthDp / bitmapWidth + heightDp / bitmapHeight) * 0.5f
+    val maxDepthDp = SheetTopEdgeLightDepth.value
+    // 环带上限（格）：与输出判据 depthDp < maxDepthDp 同口径，取整后多留一格余量
+    val bandLimit = ((maxDepthDp / cellDp + 0.5f).toInt() + 1) * HaloDistanceScale
+    // 距离状态：0 = 未触及（环带外或深内区）、负 = 在队列中（值为 -距离）、正 = 已落定
+    val distance = ShortArray(gridWidth * gridHeight)
+    val queue = HaloCellQueue()
+    for (gy in 1..bitmapHeight) {
+        val row = gy * gridWidth
+        for (gx in 1..bitmapWidth) {
+            val index = row + gx
             if (!inside[index]) continue
-            var best = distance[index]
-            if (x > 0) best = min(best, distance[index - 1] + 1f)
-            if (y > 0) {
-                best = min(best, distance[index - gridWidth] + 1f)
-                if (x > 0) best = min(best, distance[index - gridWidth - 1] + diagonal)
-                if (x < gridWidth - 1) best = min(best, distance[index - gridWidth + 1] + diagonal)
+            val step = when {
+                !inside[index - gridWidth] || !inside[index + gridWidth] ||
+                    !inside[index - 1] || !inside[index + 1] -> HaloStraightStep
+                !inside[index - gridWidth - 1] || !inside[index - gridWidth + 1] ||
+                    !inside[index + gridWidth - 1] || !inside[index + gridWidth + 1] ->
+                    HaloDiagonalStep
+                else -> 0
             }
-            distance[index] = best
+            if (step != 0) {
+                distance[index] = (-step).toShort()
+                queue.enqueue(index)
+            }
         }
     }
-    for (y in gridHeight - 1 downTo 0) {
-        for (x in gridWidth - 1 downTo 0) {
-            val index = y * gridWidth + x
-            if (!inside[index]) continue
-            var best = distance[index]
-            if (x < gridWidth - 1) best = min(best, distance[index + 1] + 1f)
-            if (y < gridHeight - 1) {
-                best = min(best, distance[index + gridWidth] + 1f)
-                if (x < gridWidth - 1) best = min(best, distance[index + gridWidth + 1] + diagonal)
-                if (x > 0) best = min(best, distance[index + gridWidth - 1] + diagonal)
+    // 队列松弛（只在环带以内传播）：边界格一步到卡外，向内逐圈累加直边 / 斜边步长；
+    // 深内区不访问、不写出——光晕在图外区域恒透明
+    while (queue.isNotEmpty()) {
+        val index = queue.dequeue()
+        val queued = distance[index].toInt()
+        if (queued >= 0) continue
+        val base = -queued
+        distance[index] = base.toShort()
+        val gy = index / gridWidth
+        val gx = index - gy * gridWidth
+        for (dy in -1..1) {
+            val ny = gy + dy
+            if (ny <= 0 || ny >= gridHeight - 1) continue
+            val neighborRow = ny * gridWidth
+            for (dx in -1..1) {
+                if (dx == 0 && dy == 0) continue
+                val nx = gx + dx
+                if (nx <= 0 || nx >= gridWidth - 1) continue
+                val neighbor = neighborRow + nx
+                if (!inside[neighbor]) continue
+                val next = base + if (dx != 0 && dy != 0) HaloDiagonalStep else HaloStraightStep
+                if (next > bandLimit) continue
+                val current = distance[neighbor].toInt()
+                when {
+                    current == 0 -> {
+                        distance[neighbor] = (-next).toShort()
+                        queue.enqueue(neighbor)
+                    }
+                    // 已在队列：直接降到更小值，出队时按最新值继续传播
+                    current < 0 -> if (current < -next) distance[neighbor] = (-next).toShort()
+                    current > next -> {
+                        distance[neighbor] = (-next).toShort()
+                        queue.enqueue(neighbor)
+                    }
+                }
             }
-            distance[index] = best
         }
     }
 
@@ -927,8 +1042,6 @@ private fun buildCardEdgeHaloBitmap(
     val axisLengthSquared = axisDx * axisDx + axisDy * axisDy
     val cellPxX = size.width / bitmapWidth
     val cellPxY = size.height / bitmapHeight
-    val cellDp = (widthDp / bitmapWidth + heightDp / bitmapHeight) * 0.5f
-    val maxDepthDp = SheetTopEdgeLightDepth.value
     val red = (lightColor.red * 255f).roundToInt().coerceIn(0, 255)
     val green = (lightColor.green * 255f).roundToInt().coerceIn(0, 255)
     val blue = (lightColor.blue * 255f).roundToInt().coerceIn(0, 255)
@@ -955,7 +1068,10 @@ private fun buildCardEdgeHaloBitmap(
         for (cx in 0 until bitmapWidth) {
             val gridIndex = gridRow + cx
             if (!inside[gridIndex]) continue
-            val depthDp = (distance[gridIndex] - 0.5f).coerceAtLeast(0f) * cellDp
+            val scaled = distance[gridIndex].toInt()
+            // 深内区未参与环带变换：深度必超出光晕范围，不写出
+            if (scaled <= 0) continue
+            val depthDp = (scaled / HaloDistanceScale.toFloat() - 0.5f).coerceAtLeast(0f) * cellDp
             if (depthDp >= maxDepthDp) continue
             val depthAlpha = sheetTopEdgeLightVerticalFalloff(depthDp, maxDepthDp)
             if (depthAlpha <= 0f) continue
@@ -1347,6 +1463,27 @@ private fun Modifier.glassHighlights(
         } else {
             null
         }
+        // 指向指尖的边光笔刷缓存：按压 / 拖动期间轴随指尖逐帧变化，原实现每帧新建
+        // LinearGradient；按量化后的轴端点复用，按住不动时零重建、拖动时只随移动换新
+        val directedBrushCache = if (drawEdgeLight) {
+            DirectedEdgeBrushCache(
+                lightColor = edgeLightColor,
+                peak = peak,
+                quantumPx = DirectedAxisQuantum.toPx(),
+            )
+        } else {
+            null
+        }
+        // 指尖光斑的单位径向笔刷（半径 1、圆心在原点）：绘制期平移到指尖、缩放到实际半径、
+        // 沿轮廓裁剪后贴图——不再每帧新建 RadialGradient shader；笔刷颜色固定，光斑强度
+        // 逐帧只乘到绘制 alpha 上
+        val spotBrush = Brush.radialGradient(
+            0f to edgeLightColor.copy(alpha = 1f),
+            HazeGlassSpotMidStop to edgeLightColor.copy(alpha = HazeGlassSpotMidRatio),
+            1f to Color.Transparent,
+            center = Offset.Zero,
+            radius = 1f,
+        )
         onDrawWithContent {
             val light = lightOrigin?.invoke()
             val strength = spotStrength?.invoke() ?: 0f
@@ -1360,10 +1497,11 @@ private fun Modifier.glassHighlights(
                     spread = spotSpread?.invoke() ?: 0f,
                     cardSize = size,
                     alpha = edgeAlpha,
+                    unitBrush = spotBrush,
                 )
             }
             drawContent()
-            if (fixedBrush != null && edgeAlpha > 0f) {
+            if (fixedBrush != null && edgeAlpha > 0f && directedBrushCache != null) {
                 drawGlassEdgeLight(
                     paths = paths,
                     lightColor = edgeLightColor,
@@ -1373,10 +1511,46 @@ private fun Modifier.glassHighlights(
                     peak = peak,
                     fixedAxis = fixedAxis,
                     fixedBrush = fixedBrush,
+                    directedBrushCache = directedBrushCache,
                     alpha = edgeAlpha,
                 )
             }
         }
+    }
+}
+
+/** 指向轴渐变笔刷量化步长（dp）：轴端点按它量化后作为笔刷复用键，误差远小于柔光带宽。 */
+private val DirectedAxisQuantum: Dp = 4.dp
+
+/**
+ * 指向轴渐变笔刷的复用缓存（按压 / 拖动期间逐帧复用）：按住不动时轴不变、拖动时也只缓慢
+ * 变化，按量化后的轴端点复用同一 `LinearGradient`，命中即不再新建 ShaderBrush。
+ */
+private class DirectedEdgeBrushCache(
+    private val lightColor: Color,
+    private val peak: Float,
+    private val quantumPx: Float,
+) {
+    private var keyStartX = Int.MIN_VALUE
+    private var keyStartY = Int.MIN_VALUE
+    private var keyEndX = Int.MIN_VALUE
+    private var keyEndY = Int.MIN_VALUE
+    private var brush: Brush? = null
+
+    fun brush(axis: GlassEdgeLightAxis): Brush {
+        val sx = (axis.start.x / quantumPx).roundToInt()
+        val sy = (axis.start.y / quantumPx).roundToInt()
+        val ex = (axis.end.x / quantumPx).roundToInt()
+        val ey = (axis.end.y / quantumPx).roundToInt()
+        val cached = brush
+        if (cached != null && sx == keyStartX && sy == keyStartY && ex == keyEndX && ey == keyEndY) {
+            return cached
+        }
+        keyStartX = sx
+        keyStartY = sy
+        keyEndX = ex
+        keyEndY = ey
+        return glassEdgeLightBandBrush(axis, lightColor, peak).also { brush = it }
     }
 }
 
@@ -1439,6 +1613,7 @@ private fun DrawScope.drawGlassEdgeLight(
     peak: Float,
     fixedAxis: GlassEdgeLightAxis,
     fixedBrush: Brush,
+    directedBrushCache: DirectedEdgeBrushCache,
     alpha: Float = 1f,
 ) {
     if (lightColor.alpha <= 0f || alpha <= 0f) return
@@ -1450,13 +1625,14 @@ private fun DrawScope.drawGlassEdgeLight(
         (directedWeight.coerceIn(0f, 1f) *
             glassLightDirectedProximity(cardSize, lightOrigin)).coerceIn(0f, 1f)
     }
-    // 指向轴只在真正有权重时才需要（权重 0 时全程用固定轴的缓存笔刷）
+    // 指向轴只在真正有权重时才需要（权重 0 时全程用固定轴的缓存笔刷）；笔刷经缓存复用，
+    // 按住不动时不再逐帧新建 LinearGradient
     val directed = if (weight > 0f) glassEdgeLightAxis(cardSize, lightOrigin) else fixedAxis
     when {
         weight <= 0f -> drawGlassEdgeBand(paths, fixedBrush, alpha = alpha)
         weight >= 1f -> drawGlassEdgeBand(
             paths,
-            glassEdgeLightBandBrush(directed, lightColor, peak),
+            directedBrushCache.brush(directed),
             alpha = alpha,
         )
         else -> {
@@ -1465,7 +1641,7 @@ private fun DrawScope.drawGlassEdgeLight(
             drawGlassEdgeBand(paths, fixedBrush, alpha = (1f - weight) * alpha)
             drawGlassEdgeBand(
                 paths,
-                glassEdgeLightBandBrush(directed, lightColor, peak),
+                directedBrushCache.brush(directed),
                 alpha = weight * alpha,
             )
         }
@@ -1525,21 +1701,29 @@ private fun DrawScope.drawGlassSpotlight(
     spread: Float,
     cardSize: Size,
     alpha: Float = 1f,
+    unitBrush: Brush,
 ) {
     if (center == null || strength <= 0f || lightColor.alpha <= 0f || alpha <= 0f) return
     val peak = lightColor.alpha * alpha * HazeGlassSpotPeak * strength.coerceIn(0f, 1f)
     if (peak <= 0f) return
-    drawPath(
-        path = paths.outline,
-        brush = Brush.radialGradient(
-            0f to lightColor.copy(alpha = peak),
-            HazeGlassSpotMidStop to lightColor.copy(alpha = peak * HazeGlassSpotMidRatio),
-            1f to Color.Transparent,
-            center = center,
-            radius = glassSpotRadius(cardSize, strength, spread),
-        ),
-        blendMode = BlendMode.Plus,
-    )
+    val radius = glassSpotRadius(cardSize, strength, spread)
+    if (radius <= 0f) return
+    // 缓存的单位径向笔刷：画布先平移到指尖、按半径缩放，再画一个单位方块的贴图；
+    // 轮廓裁剪成卡面形状（与原来 drawPath(outline, radialGradient) 等价）
+    clipPath(paths.outline) {
+        withTransform({
+            translate(center.x, center.y)
+            scale(radius, radius, pivot = Offset.Zero)
+        }) {
+            drawRect(
+                brush = unitBrush,
+                topLeft = Offset(-1f, -1f),
+                size = Size(2f, 2f),
+                alpha = peak,
+                blendMode = BlendMode.Plus,
+            )
+        }
+    }
 }
 
 private fun DrawScope.drawGlassEdgeStroke(path: Path, stroke: Float, brush: Brush, alpha: Float) {

@@ -31,7 +31,7 @@ import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.HazeState
 import java.util.Calendar
-import java.util.GregorianCalendar
+import java.util.TimeZone
 
 /** 「清除」宽胶囊的内距 8/13、图标 30dp、图文间距 6dp：同顶栏 [SheetPillButton] 的规格 */
 private val ClearPillVerticalPadding = 8.dp
@@ -48,25 +48,39 @@ private val ClearPillTopSpacing = 20.dp
 /** 月/日两位补零显示（08 月 27 日） */
 private fun pad2(value: Int): String = value.toString().padStart(2, '0')
 
+/** 公历闰年判定（纯算术，不新建 GregorianCalendar 实例） */
+private fun isLeapYear(year: Int): Boolean =
+    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+
 /** 某年某月的天数（含闰年 2 月） */
 internal fun monthLength(year: Int, month: Int): Int = when (month) {
     1, 3, 5, 7, 8, 10, 12 -> 31
     4, 6, 9, 11 -> 30
-    else -> if (GregorianCalendar().isLeapYear(year)) 29 else 28
+    else -> if (isLeapYear(year)) 29 else 28
 }
 
 /** [monthLength] 的滚轮索引版：年份轮下标换算回真实年份（[yearRange].first + 下标） */
 internal fun monthLengthAt(yearRange: IntRange, yearIndex: Int, monthIndex: Int): Int =
     monthLength(yearRange.first + yearIndex, monthIndex + 1)
 
+/** 按天缓存的今日日期（本地日序号对应的年 / 月 / 日）：同日重复重组不反复创建 Calendar */
+private var cachedTodayDayKey = Long.MIN_VALUE
+private var cachedTodayFields = Triple(1970, 1, 1)
+
 /** 今天的（年、月、日）：[initialYear] 等默认选中值与 [defaultYearRange] 的公共基准 */
 private fun todayFields(): Triple<Int, Int, Int> {
-    val cal = Calendar.getInstance()
-    return Triple(
-        cal.get(Calendar.YEAR),
-        cal.get(Calendar.MONTH) + 1,
-        cal.get(Calendar.DAY_OF_MONTH),
-    )
+    val now = System.currentTimeMillis()
+    val localDay = (now + TimeZone.getDefault().getOffset(now)) / 86_400_000L
+    if (localDay != cachedTodayDayKey) {
+        val cal = Calendar.getInstance()
+        cachedTodayFields = Triple(
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH),
+        )
+        cachedTodayDayKey = localDay
+    }
+    return cachedTodayFields
 }
 
 /** 年份轮默认范围：今年-1 ~ 今年+10（学期起止等大跨度场景用 yearRange 调宽） */

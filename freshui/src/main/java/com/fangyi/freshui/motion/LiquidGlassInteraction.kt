@@ -11,6 +11,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -90,20 +91,25 @@ class LiquidGlassState internal constructor(
      * 按压进度与位移都只是「绘制期读的状态」，不是布局量：写在这里只让读它的
      * `graphicsLayer` / `drawWithContent` 失效，不引发重组。用状态 + [animate]
      * 而不是 `Animatable`：手势协程是受限挂起域，逐帧写必须是普通赋值。
+     * 两轴位移拆成浮点状态（[mutableFloatStateOf] 不装箱）：拖动 / 回弹逐帧改写
+     * 不再每次都分配一个装箱的 Offset。
      */
-    private var press by mutableStateOf(0f)
+    private var press by mutableFloatStateOf(0f)
 
-    /** 指尖相对按下点的位移（px）：拖动期逐帧跟手，滚动接管后不再增长。 */
-    private var follow by mutableStateOf(Offset.Zero)
+    /** 指尖相对按下点的位移（px，分轴存储）：拖动期逐帧跟手，滚动接管后不再增长。 */
+    private var followX by mutableFloatStateOf(0f)
+    private var followY by mutableFloatStateOf(0f)
 
     /**
-     * 正在弹簧收零的残余位移（px）：与 [follow] 相加才是真正写进图层的位移。
+     * 正在弹簧收零的残余位移（px，分轴存储）：与 [followX] / [followY] 相加才是真正
+     * 写进图层的位移。
      *
      * 拆分的原因：按下（打断上一轮回弹）与「拖动被滚动接管」都会让位移失去来源，
      * 硬清零会让卡片在一帧内跳回原点。改为把当前值并进残余、交给
      * [Motion.LiquidResidualResponse] 的短弹簧平滑收掉，接力点连续。
      */
-    private var residual by mutableStateOf(Offset.Zero)
+    private var residualX by mutableFloatStateOf(0f)
+    private var residualY by mutableFloatStateOf(0f)
 
     /** 本轮按下的指尖起点（px）：拖动位移一律相对它算，抬起后保留到下一轮按下。 */
     private var pressPoint = Offset.Zero
@@ -121,7 +127,9 @@ class LiquidGlassState internal constructor(
     private var settleJob: Job? = null
     private var residualJob: Job? = null
 
-    private var lightPoint by mutableStateOf(Offset.Zero)
+    /** 指尖在卡面局部坐标系的位置（px，分轴存储，同位移不装箱）。 */
+    private var lightX by mutableFloatStateOf(0f)
+    private var lightY by mutableFloatStateOf(0f)
 
     /**
      * 按压进度 0..1：按下快起（[Motion.LiquidPressInResponse]）、抬起慢灭
@@ -130,10 +138,10 @@ class LiquidGlassState internal constructor(
     val pressProgress: Float get() = press
 
     /** 相对按下点的位移（px）：拖动期逐帧跟手，松手按当前软硬档的回弹弹簧过冲弹回零。 */
-    val dragOffset: Offset get() = follow + residual
+    val dragOffset: Offset get() = Offset(followX + residualX, followY + residualY)
 
     /** 指尖在卡面局部坐标系的位置（px）：严格跟手，松手原地不动。 */
-    val light: Offset get() = lightPoint
+    val light: Offset get() = Offset(lightX, lightY)
 
     /**
      * 变形锚点：按下点在手势节点（内容区）坐标系下的 px 位置。存 px 而不是比例，
@@ -147,7 +155,8 @@ class LiquidGlassState internal constructor(
      * 静止时零成本空转。绘制阶段读，不触发重组。
      */
     val active: Boolean
-        get() = tracking || press > 0f || dragOffset != Offset.Zero
+        get() = tracking || press > 0f || followX != 0f || followY != 0f ||
+            residualX != 0f || residualY != 0f
 
     /** 抬起那一刻的按压进度：扩散进度以它为起点，抬手瞬间不会突然跳大一圈。 */
     private var releasePress = 0f
@@ -179,7 +188,7 @@ class LiquidGlassState internal constructor(
      * 本函数立即返回，手势循环继续收事件。上一轮若还在播回弹，这里直接打断、从当前值
      * 接着走——快速连点不会把按压拖成两拍。
      *
-     * 位移**不清零**：上一轮残余原样保留、交给短弹簧继续收，[follow] 归零，于是按下那
+     * 位移**不清零**：上一轮残余原样保留、交给短弹簧继续收，[followX] / [followY] 归零，于是按下那
      * 一帧的总位移恰好等于残余（连续），卡片不会被拽回原点再重新拉。
      */
     internal fun press(point: Offset) {
@@ -189,8 +198,10 @@ class LiquidGlassState internal constructor(
         tracking = true
         releasePress = 0f
         pressPoint = point
-        lightPoint = point
-        follow = Offset.Zero
+        lightX = point.x
+        lightY = point.y
+        followX = 0f
+        followY = 0f
         decayResidual()
         pressJob = scope.launch {
             animate(
@@ -204,7 +215,7 @@ class LiquidGlassState internal constructor(
     }
 
     /**
-     * 拖动：指尖位置逐帧跟手（不滞后、不插值），位移换算成「相对按下点」写进 [follow]。
+     * 拖动：指尖位置逐帧跟手（不滞后、不插值），位移换算成「相对按下点」写进 [followX] / [followY]。
      * 非跟踪态忽略——手势层不必自己记状态。
      *
      * **[deform] 只用来关掉位移**（按钮 / 胶囊传 false：它们没有形变，只取指尖位置）。
@@ -213,8 +224,12 @@ class LiquidGlassState internal constructor(
      */
     internal fun move(point: Offset, deform: Boolean = true) {
         if (!motionEnabled || !tracking) return
-        lightPoint = point
-        if (deform) follow = point - pressPoint
+        lightX = point.x
+        lightY = point.y
+        if (deform) {
+            followX = point.x - pressPoint.x
+            followY = point.y - pressPoint.y
+        }
     }
 
     /**
@@ -238,11 +253,14 @@ class LiquidGlassState internal constructor(
         // 残余与跟随位移并成一截，交给同一条过冲弹簧收零（中途被再次按下则改由
         // [decayResidual] 的无过冲短弹簧接力，接力点连续）
         residualJob?.cancel()
-        val from = residual + follow
-        residual = from
-        follow = Offset.Zero
+        val fromX = residualX + followX
+        val fromY = residualY + followY
+        residualX = fromX
+        residualY = fromY
+        followX = 0f
+        followY = 0f
         settleJob?.cancel()
-        if (from == Offset.Zero) return
+        if (fromX == 0f && fromY == 0f) return
         settleJob = scope.launch {
             // 用进度弹簧（ζ < 1 的欠阻尼档）驱动位移：进度越过 1 时位移越过零轴反向、再荡
             // 回来，过冲幅度与直接对位移做弹簧一致，且不必为「位移」单独建一个动画对象；
@@ -250,11 +268,14 @@ class LiquidGlassState internal constructor(
             animate(
                 initialValue = 0f,
                 targetValue = 1f,
-                animationSpec = liquidTuning(softness.value).settleSpec,
+                animationSpec = tuning().settleSpec,
             ) { progress, _ ->
-                residual = from * (1f - progress)
+                val factor = 1f - progress
+                residualX = fromX * factor
+                residualY = fromY * factor
             }
-            residual = Offset.Zero
+            residualX = 0f
+            residualY = 0f
         }
     }
 
@@ -263,18 +284,22 @@ class LiquidGlassState internal constructor(
      * 起步，因此接力点连续；已归零则直接早退。
      */
     private fun decayResidual() {
-        if (residual == Offset.Zero) return
+        if (residualX == 0f && residualY == 0f) return
         residualJob?.cancel()
-        val from = residual
+        val fromX = residualX
+        val fromY = residualY
         residualJob = scope.launch {
             animate(
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = Motion.liquidPressSpring(Motion.LiquidResidualResponse),
             ) { progress, _ ->
-                residual = from * (1f - progress)
+                val factor = 1f - progress
+                residualX = fromX * factor
+                residualY = fromY * factor
             }
-            residual = Offset.Zero
+            residualX = 0f
+            residualY = 0f
         }
     }
 
@@ -282,6 +307,31 @@ class LiquidGlassState internal constructor(
     internal fun recordDeformLayer(size: Size, density: Float) {
         deformLayerSize = size
         deformLayerDensity = density
+    }
+
+    // 软硬档解析缓存与形变结果缓存：形变逐帧进行时同一帧内多处调用 currentDeform()
+    // （变形层 + 玻璃采样补偿 + 圆角缩放），输入相同时复用同一结果，避免每处调用都
+    // 重新解析 LiquidTuning（LiquidDeform / LiquidTuning 都是 data class 分配）
+    private var cachedTuningKey = Float.NaN
+    private var cachedTuning: LiquidTuning = LiquidTuning.Standard
+    private var cachedDeformPress = Float.NaN
+    private var cachedDeformDragX = Float.NaN
+    private var cachedDeformDragY = Float.NaN
+    private var cachedDeformWidth = Float.NaN
+    private var cachedDeformHeight = Float.NaN
+    private var cachedDeformDensity = Float.NaN
+    private var cachedDeformSoftness = Float.NaN
+    private var cachedDeformResult: LiquidDeform = LiquidDeform.Identity
+
+    /** 当前软硬档解析出的手感参数：同一档位只解析一次，不逐帧分配 [LiquidTuning]。 */
+    private fun tuning(): LiquidTuning {
+        val raw = softness.value
+        val key = if (raw.isNaN()) Motion.LiquidSoftnessDefault else raw.coerceIn(0f, 1f)
+        if (key != cachedTuningKey) {
+            cachedTuningKey = key
+            cachedTuning = liquidTuning(key)
+        }
+        return cachedTuning
     }
 
     /**
@@ -292,13 +342,43 @@ class LiquidGlassState internal constructor(
      */
     internal fun currentDeform(): LiquidDeform {
         if (!active) return LiquidDeform.Identity
-        return liquidDeform(
+        val pressValue = press
+        val dragX = followX + residualX
+        val dragY = followY + residualY
+        val rawSoftness = softness.value
+        val softnessKey = if (rawSoftness.isNaN()) {
+            Motion.LiquidSoftnessDefault
+        } else {
+            rawSoftness.coerceIn(0f, 1f)
+        }
+        val width = deformLayerSize.width
+        val height = deformLayerSize.height
+        if (cachedDeformPress == pressValue &&
+            cachedDeformDragX == dragX &&
+            cachedDeformDragY == dragY &&
+            cachedDeformWidth == width &&
+            cachedDeformHeight == height &&
+            cachedDeformDensity == deformLayerDensity &&
+            cachedDeformSoftness == softnessKey
+        ) {
+            return cachedDeformResult
+        }
+        val result = liquidDeform(
             size = deformLayerSize,
-            pressProgress = pressProgress,
-            drag = dragOffset,
+            pressProgress = pressValue,
+            drag = Offset(dragX, dragY),
             density = Density(deformLayerDensity),
-            tuning = liquidTuning(softness.value),
+            tuning = tuning(),
         )
+        cachedDeformPress = pressValue
+        cachedDeformDragX = dragX
+        cachedDeformDragY = dragY
+        cachedDeformWidth = width
+        cachedDeformHeight = height
+        cachedDeformDensity = deformLayerDensity
+        cachedDeformSoftness = softnessKey
+        cachedDeformResult = result
+        return result
     }
 
     /**
@@ -323,9 +403,12 @@ class LiquidGlassState internal constructor(
         releasePress = 0f
         pressPoint = Offset.Zero
         press = 0f
-        follow = Offset.Zero
-        residual = Offset.Zero
-        lightPoint = Offset.Zero
+        followX = 0f
+        followY = 0f
+        residualX = 0f
+        residualY = 0f
+        lightX = 0f
+        lightY = 0f
     }
 }
 

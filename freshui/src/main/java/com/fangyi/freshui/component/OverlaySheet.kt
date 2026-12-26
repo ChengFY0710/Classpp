@@ -102,6 +102,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.rememberHazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -123,6 +124,14 @@ private val DragDismissVelocity: Dp = 800.dp
  * [DragDismissVelocity]（上滑取负方向）。与关闭轴的 [DragDismissFraction] 保持同一手感。
  */
 private const val DragExpandFraction = 0.25f
+
+/**
+ * 拖拽跟手 snap 任务的持有槽（普通可变字段，不参与组合）：拖拽期间同一时刻至多保留
+ * 一个跟手协程按最新目标落地，不再每个拖拽事件都 launch 一个。
+ */
+private class DragSnapSlot {
+    var job: Job? = null
+}
 
 /** 顶栏总高（拖拽条 + 按钮行），滚动内容顶部为它留位。 */
 /**
@@ -483,7 +492,7 @@ fun OverlaySheet(
     // 展开行程（px）= 可用高度一半 = 半屏 ↔ 全屏的顶边位移差；未量到布局前钳 1 防除零
     fun expandTravelPx(): Float = (usableHeightPx / 2).coerceAtLeast(1).toFloat()
     // 滑动全程 = 浮层自身高度；layout 先于 draw 测出，首帧不会闪现在最终位置
-    var travelPx by remember { mutableStateOf(0) }
+    var travelPx by remember { mutableIntStateOf(0) }
     // 已决定关闭（收场动画可能被中途拖拽打断，打断后松手要能续播而不是卡死在半路）
     var exiting by remember { mutableStateOf(false) }
     // 关闭已受理：出场期间面板仍在组合里，确认/顶栏动作/遮罩的二次点击一律不放行
@@ -555,6 +564,7 @@ fun OverlaySheet(
     // hidden 轴跟手归零（入场/回弹途中起手也连续接续），归零后的剩余量推进展开轴；下拉
     // 先回收展开轴（全屏 → 半屏），触底后的剩余量才进 hidden 轴。两轴行程不同（hidden 轴
     // = 浮层自身高度，展开轴 = 可用高度一半），逐帧残差按各自行程折算回 px 再进下一轴
+    val dragSnap = remember { DragSnapSlot() }
     val dragState = rememberDraggableState { delta ->
         if (halfScreenEnabled && !exiting) {
             var remaining = delta
@@ -571,10 +581,6 @@ fun OverlaySheet(
                     expandTargetFraction =
                         (expandTargetFraction - remaining / expandTravelPx()).coerceIn(0f, 1f)
                 }
-                scope.launch {
-                    hiddenFraction.snapTo(dragTargetFraction)
-                    expandFraction.snapTo(expandTargetFraction)
-                }
             } else {
                 // 下拉：展开轴先回收（全屏/途中 → 半屏），触底后的剩余量进 hidden 轴
                 if (expandTargetFraction > 0f) {
@@ -586,16 +592,28 @@ fun OverlaySheet(
                     dragTargetFraction =
                         (dragTargetFraction + remaining / travelPx.coerceAtLeast(1)).coerceIn(0f, 1f)
                 }
-                scope.launch {
-                    expandFraction.snapTo(expandTargetFraction)
-                    hiddenFraction.snapTo(dragTargetFraction)
-                }
             }
         } else {
             // 单轴路径（未启用半屏 / 收场途中）：既有行为，保持原样
             dragTargetFraction = (dragTargetFraction + delta / travelPx.coerceAtLeast(1)).coerceIn(0f, 1f)
-            scope.launch {
-                hiddenFraction.snapTo(dragTargetFraction)
+        }
+        // 跟手 snapTo 合并：事件线程只改写权威目标值，同一个协程循环把最新目标落地。
+        // 动画进行中（互斥锁被占）时事件仍会连续到达——原来每个事件都 launch 一个协程
+        // 排队，合并后同一时刻至多一个协程，且永远只落最新目标（绝对目标值自愈）
+        if (dragSnap.job?.isActive != true) {
+            dragSnap.job = scope.launch {
+                while (true) {
+                    val hiddenTarget = dragTargetFraction
+                    val expandTarget = expandTargetFraction
+                    val dualAxis = halfScreenEnabled && !exiting
+                    hiddenFraction.snapTo(hiddenTarget)
+                    if (dualAxis) expandFraction.snapTo(expandTarget)
+                    if (hiddenTarget == dragTargetFraction &&
+                        (!dualAxis || expandTarget == expandTargetFraction)
+                    ) {
+                        break
+                    }
+                }
             }
         }
     }
@@ -934,6 +952,16 @@ fun OverlaySheet(
                         // bottomScrim = false 时容器退化为纯钉底定位：渐变/导航栏留白/12-24 内距
                         // 整体由槽内容自理——钉底规格要随进出场动画整体移动时（编辑态底栏），
                         // 调用方把这三样包进自己的动画层里，渐变才不会在动画之外常驻或断层
+                        // 钉底渐变笔刷随主题底色 remember：原实现每次重组都新建一笔 Brush
+                        val bottomScrimColor = MaterialTheme.colorScheme.background
+                        val bottomScrimBrush = remember(bottomScrimColor) {
+                            Brush.verticalGradient(
+                                listOf(
+                                    bottomScrimColor.copy(alpha = 0f),
+                                    bottomScrimColor.copy(alpha = 0.92f),
+                                ),
+                            )
+                        }
                         bottomContent?.let { slot ->
                             Box(
                                 modifier = Modifier
@@ -950,14 +978,7 @@ fun OverlaySheet(
                                         if (bottomScrim) {
                                             Modifier
                                                 .clearFocusOnTap()
-                                                .background(
-                                                    Brush.verticalGradient(
-                                                        listOf(
-                                                            MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                                                            MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
-                                                        ),
-                                                    ),
-                                                )
+                                                .background(bottomScrimBrush)
                                                 .windowInsetsPadding(LocalNavigationBarInsets.current)
                                                 .padding(top = 12.dp, bottom = 24.dp)
                                         } else {

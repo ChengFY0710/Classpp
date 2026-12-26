@@ -115,8 +115,12 @@ internal class WheelState(
     // 未阻尼的滚动量：越界段的橡皮筋映射以它为输入，避免逐帧折叠阻尼导致回拉
     private var raw = initialIndex.coerceIn(0, count - 1) * itemSizePx
 
-    // 松手的惯性+吸附动画：再次拖拽/增减格数要先取消它并放开边界，否则 snapTo 会被界夹住
+    // 松手的惯性/吸附动画：再次拖拽/增减格数要先取消它并放开边界，否则 snapTo 会被界夹住
     private var settleJob: Job? = null
+
+    // 拖拽跟手的 snap 协程：同一时刻至多一个，循环把最新 raw 落地（不再每个拖拽事件
+    // 都 launch 一个协程排队等互斥锁）
+    private var dragSnapJob: Job? = null
 
     val scroll = Animatable(raw)
 
@@ -174,10 +178,15 @@ internal class WheelState(
     /** 跟手滚动：正 deltaPx = 手指向下 = 内容下移 = 选中变小；越界只按阻尼比例跟手 */
     fun dragBy(deltaPx: Float) {
         interruptSettle()
-        scope.launch {
+        raw -= deltaPx
+        if (dragSnapJob?.isActive == true) return
+        dragSnapJob = scope.launch {
             scroll.updateBounds(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY)
-            raw -= deltaPx
-            scroll.snapTo(resist(raw))
+            while (true) {
+                val target = resist(raw)
+                scroll.snapTo(target)
+                if (target == resist(raw)) break
+            }
         }
     }
 
@@ -348,6 +357,11 @@ internal fun NumberWheel(
     val selectedStyle = numberStyle.copy(fontWeight = FontWeight.SemiBold)
     // 单位样式：静态灰字（secondaryText），不随滚动缩放/渐隐
     val unitStyle = FreshTextTokens.wheelUnit
+    // 展示文案缓存：滚动逐帧对每个可见格取 format(i)，原来每帧都重新拼字符串（toString /
+    // padStart 分配）；索引空间很小且固定，按索引缓存后滚动期只做一次容器命中，
+    // format 实例变化（年份范围等捕获值改动）时随 remember 键重建
+    val labels = remember(format) { HashMap<Int, String>() }
+    fun labelOf(index: Int): String = labels.getOrPut(index) { format(index) }
 
     Canvas(
         modifier = modifier
@@ -372,7 +386,7 @@ internal fun NumberWheel(
                     },
                 )
             }
-            .wheelSemantics(state = state, format = format, unit = unit, horizontal = false),
+            .wheelSemantics(state = state, format = { labelOf(it) }, unit = unit, horizontal = false),
     ) {
         val item = WheelItemHeight.toPx()
         val half = size.height / 2f
@@ -389,7 +403,7 @@ internal fun NumberWheel(
             val scale = lerp(1f, AdjacentScale, d.coerceAtMost(1f)) * lerp(1f, FadeOutScale, fade)
             val color = lerp(onSurface, sideColor, d.coerceAtMost(1f))
             val layout =
-                textMeasurer.measure(format(i), if (i == centerIndex) selectedStyle else numberStyle)
+                textMeasurer.measure(labelOf(i), if (i == centerIndex) selectedStyle else numberStyle)
             withTransform({
                 translate(size.width / 2f, half + y)
                 scale(scale, scale, pivot = Offset.Zero)
@@ -405,7 +419,7 @@ internal fun NumberWheel(
         // 单位：贴中心数字右缘 [UnitGap]、钉在轮子中线——静态标签，不随滚动位移或缩放；
         // 中心数字恒为选中格（SemiBold），量宽用 selectedStyle 才和画出来的对齐
         unit?.let { unitText ->
-            val numberLayout = textMeasurer.measure(format(centerIndex), selectedStyle)
+            val numberLayout = textMeasurer.measure(labelOf(centerIndex), selectedStyle)
             val unitLayout = textMeasurer.measure(unitText, unitStyle)
             drawText(
                 unitLayout,
