@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -178,63 +179,16 @@ private fun SelectionGridCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(GridCellGap)) {
                         rowCells.forEach { index ->
                             val value = values[index]
-                            val isSelected = value in selected
-                            val isBlocked = value in blocked
-                            // 背景/字色各走一条渐变：点选渐变到选中色、再点渐变回背景色，字色同步渐变
-                            //（Motion.FastMillis 先快后慢，与 SheetTextField 描边动画同一节奏）
-                            val cellColor by animateColorAsState(
-                                targetValue = when {
-                                    // 选中底用不透明实色：半透明 primaryContainer 在按压提亮/压暗时会透底变色
-                                    isSelected -> MaterialTheme.freshColors.primaryContainerSolid
-                                    // 禁用态：卡面细弱元素底，与普通格子的 background 底区分
-                                    isBlocked -> MaterialTheme.freshColors.onSurfaceCard
-
-                                    else -> MaterialTheme.colorScheme.background
-                                },
-                                animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
-                                label = "selectionCellColor",
+                            // 每格抽成独立 composable：选中颜色动画的订阅面收在单格内，
+                            // 任一格动画只重组该格、不牵动整行 / 整张卡
+                            SelectionGridCell(
+                                label = labels[index],
+                                selected = value in selected,
+                                blocked = value in blocked,
+                                interactionEnabled = interactionEnabled,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onToggle(value) },
                             )
-                            val labelColor by animateColorAsState(
-                                targetValue = when {
-                                    isSelected -> MaterialTheme.colorScheme.primary
-                                    isBlocked -> MaterialTheme.freshColors.secondaryText
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                },
-                                animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
-                                label = "selectionCellLabel",
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .aspectRatio(1f)
-                                    // 按压反馈（自带按压源 + 选中语义 + 点击，涟漪由其取代）整体放在 clip 之前：
-                                    // blocked 与换组谢幕期都走 enabled=false，点击、选中与反馈一起失效
-                                    .pressSelectable(
-                                        selected = isSelected,
-                                        shape = WeekCellShape,
-                                        enabled = !isBlocked && interactionEnabled,
-                                        role = Role.Checkbox,
-                                        onClick = { onToggle(value) },
-                                    )
-                                    .clip(WeekCellShape)
-                                    .background(cellColor),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                val label = labels[index]
-                                // 中文比数字宽：两字中文（「N月」）按 20sp 会贴边，换 17sp 特殊展示字号
-                                val labelStyle = if (label.hasChinese()) {
-                                    FreshTextTokens.weekCellChinese
-                                } else {
-                                    FreshTextTokens.weekCell
-                                }
-                                Text(
-                                    text = label,
-                                    style = labelStyle.copy(
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    ),
-                                    color = labelColor,
-                                )
-                            }
                         }
                         repeat(columns - rowCells.size) {
                             Box(
@@ -247,6 +201,71 @@ private fun SelectionGridCard(
                 }
             }
         }
+    }
+}
+
+/** 单格：底色动画在绘制期读取（drawBehind），逐帧不重组本格；字色动画订阅面也只在本格内 */
+@Composable
+private fun SelectionGridCell(
+    label: String,
+    selected: Boolean,
+    blocked: Boolean,
+    interactionEnabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    // 背景/字色各走一条渐变：点选渐变到选中色、再点渐变回背景色，字色同步渐变
+    //（Motion.FastMillis 先快后慢，与 SheetTextField 描边动画同一节奏）
+    val cellColor = animateColorAsState(
+        targetValue = when {
+            // 选中底用不透明实色：半透明 primaryContainer 在按压提亮/压暗时会透底变色
+            selected -> MaterialTheme.freshColors.primaryContainerSolid
+            // 禁用态：卡面细弱元素底，与普通格子的 background 底区分
+            blocked -> MaterialTheme.freshColors.onSurfaceCard
+            else -> MaterialTheme.colorScheme.background
+        },
+        animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
+        label = "selectionCellColor",
+    )
+    val labelColor by animateColorAsState(
+        targetValue = when {
+            selected -> MaterialTheme.colorScheme.primary
+            blocked -> MaterialTheme.freshColors.secondaryText
+            else -> MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
+        label = "selectionCellLabel",
+    )
+    // 中文比数字宽：两字中文（「N月」）按 20sp 会贴边，换 17sp 特殊展示字号
+    val labelStyle = if (label.hasChinese()) {
+        FreshTextTokens.weekCellChinese
+    } else {
+        FreshTextTokens.weekCell
+    }
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            // 按压反馈（自带按压源 + 选中语义 + 点击，涟漪由其取代）整体放在 clip 之前：
+            // blocked 与换组谢幕期都走 enabled=false，点击、选中与反馈一起失效
+            .pressSelectable(
+                selected = selected,
+                shape = WeekCellShape,
+                enabled = !blocked && interactionEnabled,
+                role = Role.Checkbox,
+                onClick = onClick,
+            )
+            .clip(WeekCellShape)
+            // 底色在绘制期读取：颜色动画逐帧只重绘、不重组本格
+            .drawBehind { drawRect(color = cellColor.value) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = labelStyle.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = labelColor,
+        )
     }
 }
 

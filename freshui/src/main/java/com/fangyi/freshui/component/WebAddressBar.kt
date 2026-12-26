@@ -2,7 +2,6 @@ package com.fangyi.freshui.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -201,14 +200,16 @@ fun WebAddressBar(
         }
     }
 
-    // 聚焦蓝描边：宽度与不透明度共用同一条 0→1 动画（与 SheetSearchField 同源同曲线）
-    val strokeProgress by animateFloatAsState(
+    // 聚焦蓝描边：宽度与不透明度共用同一条 0→1 动画（与 SheetSearchField 同源同曲线）。
+    // 进度只在绘制期读取（fieldStroke 与 glassSurface 的 edgeLightAlpha），动画逐帧不触发重组
+    val strokeProgress = animateFloatAsState(
         targetValue = if (inputFocused && !locked) 1f else 0f,
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
         label = "webAddressBarStroke",
     )
     val strokeColor = MaterialTheme.colorScheme.primary
-    val strokeWidth = 2.dp * strokeProgress
+    val focusStrokeProgress = remember(strokeProgress) { { strokeProgress.value } }
+    val edgeLightAlpha = remember(strokeProgress) { { 1f - strokeProgress.value } }
     // 锁定态：有状态文案或地址非空时固定为更多（不可点），否则不占位；正常态按「聚焦 / 输入内容 vs 已打开地址」判定
     val action = if (locked) {
         if (statusText != null || value.isNotBlank()) {
@@ -245,18 +246,13 @@ fun WebAddressBar(
                     state = hazeState,
                     // 聚焦时玻璃边光淡尽：边光画在内容之后（加色 Plus），
                     // 留着会罩住下面这条 2dp 蓝描边、读成「玻璃描边」
-                    edgeLightAlpha = 1f - strokeProgress,
+                    edgeLightAlpha = edgeLightAlpha,
                 )
-                .then(
-                    if (strokeWidth > 0.dp) {
-                        Modifier.border(
-                            width = strokeWidth,
-                            color = strokeColor.copy(alpha = strokeColor.alpha * strokeProgress),
-                            shape = pillShape,
-                        )
-                    } else {
-                        Modifier
-                    },
+                // 焦点描边：进度绘制期读取，进度归 0 直接跳过、不画发丝线
+                .fieldStroke(
+                    progress = focusStrokeProgress,
+                    color = strokeColor,
+                    shape = pillShape,
                 )
                 // 整行热区（padding 之前）：图标、左右内距与行内空白点下去都聚焦输入框
                 // 并拉起键盘；文本区与右侧按钮的点击被子级先消费。

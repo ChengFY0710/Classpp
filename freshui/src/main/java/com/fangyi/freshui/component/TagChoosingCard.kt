@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -224,13 +223,13 @@ fun TagChoosingCard(
         onSelectionChange(if (name in selectedNames) selectedNames - name else selectedNames + name)
     }
 
-    // 描边进度：宽度与透明度共用同一条 0→1 动画，聚焦「生长+淡入」、失焦「萎缩+淡出」严格同步
-    val strokeProgress by animateFloatAsState(
+    // 描边进度：宽度与透明度共用同一条 0→1 动画，聚焦「生长+淡入」、失焦「萎缩+淡出」严格同步。
+    // 进度只在绘制期读取（fieldStroke），动画逐帧不触发重组；进度归 0 直接跳过、不画发丝线
+    val strokeProgress = animateFloatAsState(
         targetValue = if (focused) 1f else 0f,
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
         label = "tagCardStroke",
     )
-    val strokeWidth = 2.dp * strokeProgress
     val primaryColor = MaterialTheme.colorScheme.primary
 
     // Box 兼作删除弹层的锚：Popup 在组合里落零尺寸锚点节点，须收在 Box（叠加摆放）内——
@@ -242,16 +241,10 @@ fun TagChoosingCard(
                 .fillMaxWidth()
                 .clip(SheetCardShape)
                 .background(MaterialTheme.colorScheme.surface)
-                .then(
-                    if (strokeWidth > 0.dp) {
-                        Modifier.border(
-                            width = strokeWidth,
-                            color = primaryColor.copy(alpha = primaryColor.alpha * strokeProgress),
-                            shape = SheetCardShape,
-                        )
-                    } else {
-                        Modifier
-                    },
+                .fieldStroke(
+                    progress = { strokeProgress.value },
+                    color = primaryColor,
+                    shape = SheetCardShape,
                 ),
         ) {
             // —— 输入行：间距对齐 SheetTextField（16/14 内距、60dp 行高下限），右侧颜色圆球 ——

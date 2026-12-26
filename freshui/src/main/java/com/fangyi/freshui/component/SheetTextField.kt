@@ -3,7 +3,6 @@ package com.fangyi.freshui.component
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -165,13 +164,13 @@ fun SheetTextFieldGroup(
     } else {
         MaterialTheme.colorScheme.primary
     }
-    // 描边进度：宽度与透明度共用同一条 0→1 动画，聚焦"生长+淡入"、失焦"萎缩+淡出"严格同步
-    val strokeProgress by animateFloatAsState(
+    // 描边进度：宽度与透明度共用同一条 0→1 动画，聚焦"生长+淡入"、失焦"萎缩+淡出"严格同步。
+    // 进度只在绘制期读取（fieldStroke），动画逐帧不触发重组；进度归 0 直接跳过、不画发丝线
+    val strokeProgress = animateFloatAsState(
         targetValue = if (cardFocused || anyError) 1f else 0f,
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
         label = "sheetFieldStroke",
     )
-    val strokeWidth = 2.dp * strokeProgress
 
     Column(
         modifier = modifier
@@ -179,17 +178,10 @@ fun SheetTextFieldGroup(
             .heightIn(min = SheetFieldHeight)
             .clip(SheetCardShape)
             .background(MaterialTheme.colorScheme.surface)
-            .then(
-                // 进度归 0 后干脆不挂 border：0 宽描边会被 Skia 画成 1px 发丝线而非不可见（上机踩过）
-                if (strokeWidth > 0.dp) {
-                    Modifier.border(
-                        width = strokeWidth,
-                        color = strokeColor.copy(alpha = strokeColor.alpha * strokeProgress),
-                        shape = SheetCardShape,
-                    )
-                } else {
-                    Modifier
-                },
+            .fieldStroke(
+                progress = { strokeProgress.value },
+                color = strokeColor,
+                shape = SheetCardShape,
             )
             .onFocusChanged { cardFocused = it.hasFocus },
         // 单行时把 60dp 下限多出的高度上下均摊，内容位置与旧单卡居中逐像素一致；多行无余量时不生效

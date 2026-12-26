@@ -3,7 +3,6 @@ package com.fangyi.freshui.component
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
@@ -26,7 +25,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.component.SheetCardPadding
 import com.fangyi.freshui.component.fieldTapHotZone
 import com.fangyi.freshui.motion.Motion
@@ -79,13 +77,13 @@ fun SheetTextArea(
     } else {
         MaterialTheme.colorScheme.primary
     }
-    // 描边进度：宽度与透明度共用同一条 0→1 动画，与 SheetTextField 严格同款
-    val strokeProgress by animateFloatAsState(
+    // 描边进度：宽度与透明度共用同一条 0→1 动画，与 SheetTextField 严格同款。
+    // 进度只在绘制期读取（fieldStroke），动画逐帧不触发重组；进度归 0 直接跳过、不画发丝线
+    val strokeProgress = animateFloatAsState(
         targetValue = if (focused || isError) 1f else 0f,
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
         label = "sheetTextAreaStroke",
     )
-    val strokeWidth = 2.dp * strokeProgress
     // 值区文字样式（角色样式）：空值不可见时要取它的色再置透明，故先取值（同 SheetTextField）
     val valueStyle = MaterialTheme.freshTextStyles.fieldValue
 
@@ -105,17 +103,10 @@ fun SheetTextArea(
             .fillMaxWidth()
             .clip(SheetCardShape)
             .background(MaterialTheme.colorScheme.surface)
-            .then(
-                // 进度归 0 后干脆不挂 border：0 宽描边会被 Skia 画成 1px 发丝线而非不可见（上机踩过）
-                if (strokeWidth > 0.dp) {
-                    Modifier.border(
-                        width = strokeWidth,
-                        color = strokeColor.copy(alpha = strokeColor.alpha * strokeProgress),
-                        shape = SheetCardShape,
-                    )
-                } else {
-                    Modifier
-                },
+            .fieldStroke(
+                progress = { strokeProgress.value },
+                color = strokeColor,
+                shape = SheetCardShape,
             )
             // 整行热区（padding 之前）：16 / 14 内距点下去也聚焦，不必点中文字
             .fieldTapHotZone(tapFocusRequester, keyboard)

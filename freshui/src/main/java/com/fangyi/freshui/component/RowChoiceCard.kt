@@ -1,7 +1,6 @@
 package com.fangyi.freshui.component
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -27,9 +26,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Expandable
@@ -45,6 +46,13 @@ private val RowChoiceCardContentPadding = PaddingValues(6.dp)
 
 /** 按压时选项内容的放大倍率：只放大文字（勾 + 文字内容组），不做整格缩放与白底提亮 */
 private const val RowChoicePressScale = 1.08f
+
+/** 对勾图标尺寸（槽位固定宽 24dp = 勾 18dp + 间距 6dp） */
+private val RowChoiceIconSize: Dp = 18.dp
+private val RowChoiceIconSlot: Dp = 24.dp
+
+/** 勾/文字随出现进度的半步平移量（槽位让出的一半宽度） */
+private val RowChoiceIconSlotShift: Dp = 12.dp
 
 /**
  * 行选择卡片：白卡片内一行均分的选项（如 全选 / 单周 / 双周）。
@@ -119,16 +127,13 @@ fun RowChoiceCard(
                         // 按压源与 selectable 共用：按压进度只驱动内容放大，整格不缩放、不提亮
                         val press = remember { MutableInteractionSource() }
                         val pressProgress = rememberPressProgress(press)
-                        // 对勾缩放出现/消失；占位宽同步伸缩（勾 18dp + 间距 6dp），文字位置随之平移
-                        val iconScale by animateFloatAsState(
+                        // 对勾出现进度（0..1）：勾缩放淡入、槽位与文字平移共用一条动画。
+                        // 只在绘制期读取（graphicsLayer），逐帧不重组、不重布局（取代原先用
+                        // animateDpAsState 驱动槽位宽度的做法——那会逐帧重布局并重测文字）
+                        val iconProgress = animateFloatAsState(
                             targetValue = if (selected) 1f else 0f,
                             animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
                             label = "rowChoiceIconScale",
-                        )
-                        val iconSlot by animateDpAsState(
-                            targetValue = if (selected) 24.dp else 0.dp,
-                            animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
-                            label = "rowChoiceIconSlot",
                         )
                         val textColor by animateColorAsState(
                             targetValue = if (selected) colors.primary else colors.onSurface,
@@ -159,9 +164,16 @@ fun RowChoiceCard(
                                     scaleY = s
                                 },
                             ) {
-                                // 勾的占位：宽 0→24dp 渐变推动文字平移；勾贴槽位左缘缩放，右侧留 6dp 间距
+                                // 勾的槽位固定 24dp（勾 18dp + 间距 6dp），不再逐帧改宽度：槽位与文字
+                                // 各按进度平移半步（勾偏右、文字偏左），几何上等价于「槽位 0→24dp
+                                // 把文字推开、整体居中」，但不触发重布局
                                 Box(
-                                    modifier = Modifier.width(iconSlot),
+                                    modifier = Modifier
+                                        .width(RowChoiceIconSlot)
+                                        .graphicsLayer {
+                                            translationX =
+                                                RowChoiceIconSlotShift.toPx() * (1f - iconProgress.value)
+                                        },
                                     contentAlignment = Alignment.CenterStart,
                                 ) {
                                     Icon(
@@ -169,11 +181,20 @@ fun RowChoiceCard(
                                         contentDescription = null,
                                         tint = colors.primary,
                                         modifier = Modifier
-                                            .size(18.dp)
+                                            .size(RowChoiceIconSize)
                                             .graphicsLayer {
-                                                scaleX = iconScale
-                                                scaleY = iconScale
-                                                alpha = iconScale
+                                                val p = iconProgress.value
+                                                // 复现旧「被槽位宽约束的 18dp 勾」的逐帧几何：可见宽 = min(18, 24p)，
+                                                // 再按 p 绕自身中心缩放淡入（原点贴左缘 + 平移等价于原中心缩放）
+                                                val visible = minOf(
+                                                    RowChoiceIconSize.value,
+                                                    RowChoiceIconSlot.value * p,
+                                                ).dp.toPx()
+                                                scaleX = p * visible / RowChoiceIconSize.toPx()
+                                                scaleY = p
+                                                transformOrigin = TransformOrigin(0f, 0.5f)
+                                                translationX = (1f - p) * visible / 2f
+                                                alpha = p
                                             },
                                     )
                                 }
@@ -181,6 +202,10 @@ fun RowChoiceCard(
                                     text = label,
                                     style = MaterialTheme.freshTextStyles.fieldLabel,
                                     color = textColor,
+                                    modifier = Modifier.graphicsLayer {
+                                        translationX =
+                                            -RowChoiceIconSlotShift.toPx() * (1f - iconProgress.value)
+                                    },
                                 )
                             }
                         }

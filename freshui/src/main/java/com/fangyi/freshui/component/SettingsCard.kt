@@ -283,8 +283,6 @@ private fun SettingsCardRow(
     var menuDismissedAtMillis by remember { mutableLongStateOf(0L) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    // 选择行在输入中打开菜单：这次收键盘不回滚内容（被点的行保持原位，菜单锚点不漂）
-    val imeVisible = rememberImeVisible()
     val imeRestoreGate = LocalImeRestoreGate.current
     // 行的按压反馈：Nav/Select 用 pressClickable 一行接入（内部自建按压源）；
     // Toggle 要与 toggleable 共享按压源，故手动配对（indication 置 null，涟漪由按压反馈取代）。
@@ -313,20 +311,25 @@ private fun SettingsCardRow(
                 },
             )
         else Modifier
-        is SettingsCardItem.Select -> Modifier.pressClickable(RectangleShape, shade = rowShade) {
-            if (menuExpanded) {
-                // 菜单开着：再点行 = 收起（退场动画照常播完）。点外部收起可能已在按下时
-                // 先走 ACTION_OUTSIDE，这里兜住另一种到达顺序，并记下收起时刻供防重开用
-                menuDismissedAtMillis = SystemClock.uptimeMillis()
-                menuExpanded = false
-            } else if (SystemClock.uptimeMillis() - menuDismissedAtMillis > MenuReopenGuardMillis) {
-                // 打开菜单前先收起键盘与焦点：键盘若开着，菜单会被盖住、焦点还留在原输入框上
-                // 键盘在场时登记「这次收起不回滚」：被点的行原地不动，向下展开的菜单不会跟着
-                // 内容回滚滑走（见 ImeRestoreGate）
-                if (imeVisible) imeRestoreGate?.suppressNextRestore()
-                focusManager.clearFocus()
-                keyboard?.hide()
-                menuExpanded = true
+        is SettingsCardItem.Select -> {
+            // 选择行在输入中打开菜单：这次收键盘不回滚内容（被点的行保持原位，菜单锚点不漂）。
+            // 输入法可见性只在选择行订阅——其余行型不读它，输入法动画不再牵动整卡所有行
+            val imeVisible = rememberImeVisible()
+            Modifier.pressClickable(RectangleShape, shade = rowShade) {
+                if (menuExpanded) {
+                    // 菜单开着：再点行 = 收起（退场动画照常播完）。点外部收起可能已在按下时
+                    // 先走 ACTION_OUTSIDE，这里兜住另一种到达顺序，并记下收起时刻供防重开用
+                    menuDismissedAtMillis = SystemClock.uptimeMillis()
+                    menuExpanded = false
+                } else if (SystemClock.uptimeMillis() - menuDismissedAtMillis > MenuReopenGuardMillis) {
+                    // 打开菜单前先收起键盘与焦点：键盘若开着，菜单会被盖住、焦点还留在原输入框上
+                    // 键盘在场时登记「这次收起不回滚」：被点的行原地不动，向下展开的菜单不会跟着
+                    // 内容回滚滑走（见 ImeRestoreGate）
+                    if (imeVisible) imeRestoreGate?.suppressNextRestore()
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                    menuExpanded = true
+                }
             }
         }
         // 自定义行无整行点击（尾部控件自理）

@@ -3,7 +3,6 @@ package com.fangyi.freshui.component
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -246,13 +245,15 @@ fun AiChatInputBar(
         }
     }
 
-    // 描边进度：宽度与透明度同走一条动画，聚焦生长淡入、失焦萎缩淡出，严格同步
-    val strokeProgress by animateFloatAsState(
+    // 描边进度：宽度与透明度同走一条动画，聚焦生长淡入、失焦萎缩淡出，严格同步。
+    // 进度只在绘制期读取（fieldStroke 与 glassSurface 的 edgeLightAlpha），动画逐帧不触发重组
+    val strokeProgress = animateFloatAsState(
         targetValue = if (cardFocused) 1f else 0f,
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
         label = "aiChatInputStroke",
     )
-    val strokeWidth = 2.dp * strokeProgress
+    val focusStrokeProgress = remember(strokeProgress) { { strokeProgress.value } }
+    val edgeLightAlpha = remember(strokeProgress) { { 1f - strokeProgress.value } }
 
     // 有字或有图都可发送：纯图无文字 = 图片即提问
     val canSend = enabled && !sending && (value.isNotBlank() || pendingImages.isNotEmpty())
@@ -304,23 +305,17 @@ fun AiChatInputBar(
                         state = hazeState,
                         // 聚焦时玻璃边光淡尽：边光画在内容之后（加色 Plus），
                         // 留着会罩住下面这条 2dp 主色描边、读成「玻璃描边」
-                        edgeLightAlpha = 1f - strokeProgress,
+                        edgeLightAlpha = edgeLightAlpha,
                         // 指尖光斑 / 边光指向 / 松手扩散：绘制期读状态，不重组
                         lightOrigin = inputLightOrigin,
                         spotStrength = inputSpotStrength,
                         spotSpread = inputSpotSpread,
                     )
-                    .then(
-                        // 进度归 0 后不挂 border：0 宽描边会被 Skia 画成 1px 发丝线（SheetTextField 同款）
-                        if (strokeWidth > 0.dp) {
-                            Modifier.border(
-                                width = strokeWidth,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = strokeProgress),
-                                shape = SheetCardShape,
-                            )
-                        } else {
-                            Modifier
-                        },
+                    // 焦点描边：进度绘制期读取，进度归 0 直接跳过、不画发丝线
+                    .fieldStroke(
+                        progress = focusStrokeProgress,
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = SheetCardShape,
                     )
                     // 整行热区（padding 之前）：60dp 输入卡的内距与留白点下去也聚焦。
                     // 发送中 / 禁用时没有可聚焦的输入框，不挂热区

@@ -274,11 +274,97 @@ private class MenuGeometry {
     var anchorCenter: Offset = Offset.Zero
 }
 
-/** 弹层可用的安全区（窗口四边内缩量）：系统栏 / IME / 刘海取并集，只在弹层在场时读取 */
-private data class MenuInsets(val left: Int, val top: Int, val right: Int, val bottom: Int) {
-    companion object {
-        val Zero = MenuInsets(0, 0, 0, 0)
+/** 弹层可用的安全区（窗口四边内缩量）：系统栏 / IME / 刘海取并集 */
+private data class MenuInsets(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+/**
+ * 弹层菜单定位器（B3）：实例由调用方 remember（静态参数不变不重建），安全区在
+ * [calculatePosition] 内实时读取。
+ *
+ * 读取不进组合期：菜单在场期间收起键盘动画每一帧都在改 ime，组合期读会让宿主菜单组件逐帧
+ * 重组、provider 逐帧重建、Popup 随之逐帧重布局。PopupLayout.updatePosition 把
+ * calculatePosition 包在 snapshotStateObserver 里，这里读到的 WindowInsets 状态变化仍会在
+ * 提交时触发重新定位（updateViewLayout），定位结果与旧的组合期取值一致：systemBars 与 ime
+ * 取并集（菜单不压系统栏、也不被键盘盖住），displayCutout 补横屏刘海（systemBars 不含它）。
+ */
+private class PopupMenuPositionProvider(
+    private val cardPosition: ((anchorBounds: IntRect, windowSize: IntSize, cardSize: IntSize) -> IntOffset)?,
+    private val placement: MenuPlacement,
+    private val anchor: Rect?,
+    private val anchorFraction: Offset,
+    private val shadowPaddingPx: Int,
+    private val shadowBottomPx: Int,
+    private val density: Density,
+    private val geometry: MenuGeometry,
+    private val safeBarInsets: WindowInsets,
+    private val imeBarInsets: WindowInsets,
+    private val cutoutBarInsets: WindowInsets,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val menuInsets = currentMenuInsets()
+        // Popup 内容 = 卡片 + 四周投影留白；回调只关心卡片，这里换算并扣除
+        val cardSize = IntSize(
+            width = (popupContentSize.width - shadowPaddingPx * 2).coerceAtLeast(0),
+            height = (popupContentSize.height - shadowPaddingPx - shadowBottomPx).coerceAtLeast(0),
+        )
+        // 可用区 = 窗口 − 系统栏/IME − margin；翻转与钳位都以它为准。
+        // windowSize 必须是窗口边界而不是可视区（见 Popup 的 clippingEnabled =
+        // false）：可视区已扣过 IME/系统栏，这里再按 menuInsets 扣一次会把上边界
+        // 顶进键盘上方，键盘在场时菜单卡被钳到锚点上方很远（AI 附件菜单即此形状）
+        val marginPx = with(density) { placement.margin.roundToPx() }
+        val available = IntRect(
+            left = menuInsets.left + marginPx,
+            top = menuInsets.top + marginPx,
+            right = (windowSize.width - menuInsets.right - marginPx)
+                .coerceAtLeast(menuInsets.left + marginPx),
+            bottom = (windowSize.height - menuInsets.bottom - marginPx)
+                .coerceAtLeast(menuInsets.top + marginPx),
+        )
+        val anchorRect = anchor?.roundToIntRect() ?: anchorBounds
+        val desired = cardPosition?.let { position ->
+            val card = position(anchorBounds, windowSize, cardSize)
+            IntRect(card.x, card.y, card.x + cardSize.width, card.y + cardSize.height)
+        } ?: placeMenu(placement, anchorRect, cardSize, available, density)
+        // 先按安全区钳位；卡片的最终矩形即 placeMenu/clampCard 的结果。窗口位置
+        // 扣掉留白后直接落到卡片矩形上，不再把窗口钳进屏幕：留白允许悬出屏幕外
+        // （Popup 已关裁切 / FLAG_LAYOUT_NO_LIMITS），否则越大的留白会把贴屏幕
+        // 边缘的卡片越推越靠里，且液态拖拽形变需要这圈留白当外溢余量
+        val cardRect = clampCard(desired, cardSize, available)
+        val offsetX = cardRect.left - shadowPaddingPx
+        val offsetY = cardRect.top - shadowPaddingPx
+        // 生长锚点必须按最终几何反推：位置计算写入、draw 阶段读取
+        geometry.cardRect = IntRect(
+            left = offsetX + shadowPaddingPx,
+            top = offsetY + shadowPaddingPx,
+            right = offsetX + shadowPaddingPx + cardSize.width,
+            bottom = offsetY + shadowPaddingPx + cardSize.height,
+        )
+        geometry.anchorCenter = anchorPointOf(anchorRect, anchorFraction)
+        return IntOffset(offsetX, offsetY)
     }
+
+    /** 定位时读取安全区：systemBars / displayCutout / ime 取并集（读取被 Popup 的观测器跟踪） */
+    private fun currentMenuInsets(): MenuInsets = MenuInsets(
+        left = maxOf(
+            safeBarInsets.getLeft(density, LayoutDirection.Ltr),
+            cutoutBarInsets.getLeft(density, LayoutDirection.Ltr),
+        ),
+        top = maxOf(safeBarInsets.getTop(density), cutoutBarInsets.getTop(density)),
+        right = maxOf(
+            safeBarInsets.getRight(density, LayoutDirection.Ltr),
+            cutoutBarInsets.getRight(density, LayoutDirection.Ltr),
+        ),
+        bottom = maxOf(
+            safeBarInsets.getBottom(density),
+            cutoutBarInsets.getBottom(density),
+            imeBarInsets.getBottom(density),
+        ),
+    )
 }
 
 /**
@@ -468,34 +554,15 @@ fun PopupMenuPopup(
     val shadowBottomPx = with(density) { CardShadowBottomPadding.roundToPx() }
     val geometry = remember { MenuGeometry() }
 
-    // B3：安全区在组合层取值（PopupPositionProvider 拿不到 insets）。只在弹层在场时读——
-    // 未展开的菜单若也订阅 ime，键盘动画的每一帧都会让全部菜单宿主重组（设置页一行一个
-    // 选择菜单）。systemBars 与 ime 取并集：菜单不压系统栏、也不被键盘盖住；
-    // displayCutout 补上横屏刘海（systemBars 不含它）。
-    val menuInsets = if (motion.shown) {
-        val safeInsets = WindowInsets.systemBars
-        val imeInsets = WindowInsets.ime
-        val cutoutInsets = WindowInsets.displayCutout
-        MenuInsets(
-            left = maxOf(
-                safeInsets.getLeft(density, LayoutDirection.Ltr),
-                cutoutInsets.getLeft(density, LayoutDirection.Ltr),
-            ),
-            top = maxOf(safeInsets.getTop(density), cutoutInsets.getTop(density)),
-            right = maxOf(
-                safeInsets.getRight(density, LayoutDirection.Ltr),
-                cutoutInsets.getRight(density, LayoutDirection.Ltr),
-            ),
-            bottom = maxOf(
-                safeInsets.getBottom(density),
-                cutoutInsets.getBottom(density),
-                imeInsets.getBottom(density),
-            ),
-        )
-    } else {
-        MenuInsets.Zero
-    }
-
+    // B3：安全区对象只在组合期取一次（对象身份稳定，不读逐帧变化的数值），数值改在
+    // calculatePosition 内实时读取（见 PopupMenuPositionProvider）——组合期不再订阅读 ime：
+    // 菜单在场期间收键盘动画的每一帧都会改 ime，组合期读会让本组件逐帧重组、positionProvider
+    // 逐帧重建、Popup 随之逐帧重布局。calculatePosition 的读取由 Popup 自带的
+    // snapshotStateObserver 观察（PopupLayout.updatePosition），IME / 系统栏变化仍会触发
+    // 重新定位，定位结果与旧的组合期取值一致。provider 只按静态参数 remember，不随 ime 重建。
+    val safeBarInsets = WindowInsets.systemBars
+    val imeBarInsets = WindowInsets.ime
+    val cutoutBarInsets = WindowInsets.displayCutout
     val positionProvider = remember(
         cardPosition,
         placement,
@@ -503,57 +570,25 @@ fun PopupMenuPopup(
         anchorFraction,
         shadowPaddingPx,
         shadowBottomPx,
-        menuInsets,
         density,
+        geometry,
+        safeBarInsets,
+        imeBarInsets,
+        cutoutBarInsets,
     ) {
-        object : PopupPositionProvider {
-            override fun calculatePosition(
-                anchorBounds: IntRect,
-                windowSize: IntSize,
-                layoutDirection: LayoutDirection,
-                popupContentSize: IntSize,
-            ): IntOffset {
-                // Popup 内容 = 卡片 + 四周投影留白；回调只关心卡片，这里换算并扣除
-                val cardSize = IntSize(
-                    width = (popupContentSize.width - shadowPaddingPx * 2).coerceAtLeast(0),
-                    height = (popupContentSize.height - shadowPaddingPx - shadowBottomPx).coerceAtLeast(0),
-                )
-                // 可用区 = 窗口 − 系统栏/IME − margin；翻转与钳位都以它为准。
-                // windowSize 必须是窗口边界而不是可视区（见 Popup 的 clippingEnabled =
-                // false）：可视区已扣过 IME/系统栏，这里再按 menuInsets 扣一次会把上边界
-                // 顶进键盘上方，键盘在场时菜单卡被钳到锚点上方很远（AI 附件菜单即此形状）
-                val marginPx = with(density) { placement.margin.roundToPx() }
-                val available = IntRect(
-                    left = menuInsets.left + marginPx,
-                    top = menuInsets.top + marginPx,
-                    right = (windowSize.width - menuInsets.right - marginPx)
-                        .coerceAtLeast(menuInsets.left + marginPx),
-                    bottom = (windowSize.height - menuInsets.bottom - marginPx)
-                        .coerceAtLeast(menuInsets.top + marginPx),
-                )
-                val anchorRect = anchor?.roundToIntRect() ?: anchorBounds
-                val desired = cardPosition?.let { position ->
-                    val card = position(anchorBounds, windowSize, cardSize)
-                    IntRect(card.x, card.y, card.x + cardSize.width, card.y + cardSize.height)
-                } ?: placeMenu(placement, anchorRect, cardSize, available, density)
-                // 先按安全区钳位；卡片的最终矩形即 placeMenu/clampCard 的结果。窗口位置
-                // 扣掉留白后直接落到卡片矩形上，不再把窗口钳进屏幕：留白允许悬出屏幕外
-                // （Popup 已关裁切 / FLAG_LAYOUT_NO_LIMITS），否则越大的留白会把贴屏幕
-                // 边缘的卡片越推越靠里，且液态拖拽形变需要这圈留白当外溢余量
-                val cardRect = clampCard(desired, cardSize, available)
-                val offsetX = cardRect.left - shadowPaddingPx
-                val offsetY = cardRect.top - shadowPaddingPx
-                // 生长锚点必须按最终几何反推：位置计算写入、draw 阶段读取
-                geometry.cardRect = IntRect(
-                    left = offsetX + shadowPaddingPx,
-                    top = offsetY + shadowPaddingPx,
-                    right = offsetX + shadowPaddingPx + cardSize.width,
-                    bottom = offsetY + shadowPaddingPx + cardSize.height,
-                )
-                geometry.anchorCenter = anchorPointOf(anchorRect, anchorFraction)
-                return IntOffset(offsetX, offsetY)
-            }
-        }
+        PopupMenuPositionProvider(
+            cardPosition = cardPosition,
+            placement = placement,
+            anchor = anchor,
+            anchorFraction = anchorFraction,
+            shadowPaddingPx = shadowPaddingPx,
+            shadowBottomPx = shadowBottomPx,
+            density = density,
+            geometry = geometry,
+            safeBarInsets = safeBarInsets,
+            imeBarInsets = imeBarInsets,
+            cutoutBarInsets = cutoutBarInsets,
+        )
     }
 
     // 非 focusable 弹层不收返回键（窗口没有输入焦点）：在宿主组合里补一层等价的分发

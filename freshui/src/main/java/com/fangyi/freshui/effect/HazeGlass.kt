@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -22,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asAndroidPath
@@ -523,7 +523,8 @@ internal fun HazeGlassSurface(
  * 边光（仅 Glass / Frosted，Plain 不画）：[edgeLightColor] 默认由 `(tint ?: containerColor)` 向白色混合取色，强度
  * 恒取浅色档，以加色渐变叠在内缘；传 `Color.Transparent` 关闭。Glass 分支亮线取
  * [HazeGlassButtonEdgeLightWidth]（1.2dp，柔光同比 2.16dp），磨砂分支沿用默认 1dp。
- * [edgeLightAlpha] 是边光的额外浓度系数，供聚焦态线性淡尽，避免加色边光罩住调用点后挂的 2dp 聚焦描边。
+ * [edgeLightAlpha] 是边光的额外浓度系数（绘制期读取的 lambda，逐帧动画不触发重组），供聚焦态线性淡尽，
+ * 0 = 边光与指尖光斑一并跳过，避免加色边光罩住调用点后挂的 2dp 聚焦描边。
  *
  * 采样：调用方把本组件的采样源（页面 / 浮层内容）挂 `hazeSource(state)`，[state] 传同一个
  * HazeState；材质节点必须在采样源之外（读写同一层是 GPU 反馈环，玻璃 / 磨砂会照见自己）。
@@ -547,23 +548,20 @@ fun Modifier.glassSurface(
     tint: Color? = null,
     shape: Shape = PillShape,
     edgeLightColor: Color = defaultGlassEdgeLightColor(tint ?: containerColor),
-    edgeLightAlpha: Float = 1f,
+    edgeLightAlpha: () -> Float = { 1f },
     baseColor: Color = MaterialTheme.colorScheme.background,
     lightOrigin: (() -> Offset)? = null,
     spotStrength: (() -> Float)? = null,
     spotSpread: (() -> Float)? = null,
 ): Modifier {
-    // 边光浓度由 edgeLightAlpha 统一缩放（0 = 不画：路径也不建，见 glassHighlights）
-    val scaledEdgeColor = edgeLightColor.copy(
-        alpha = edgeLightColor.alpha * edgeLightAlpha.coerceIn(0f, 1f),
-    )
     if (state == null) {
         return background(containerColor, shape).glassHighlights(
             shape = shape,
-            edgeLightColor = scaledEdgeColor,
+            edgeLightColor = edgeLightColor,
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
             spotSpread = spotSpread,
+            edgeLightAlpha = edgeLightAlpha,
             edgeLightEnabled = false,
         )
     }
@@ -571,10 +569,11 @@ fun Modifier.glassSurface(
     if (material == MaterialMode.Plain) {
         return background(containerColor, shape).glassHighlights(
             shape = shape,
-            edgeLightColor = scaledEdgeColor,
+            edgeLightColor = edgeLightColor,
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
             spotSpread = spotSpread,
+            edgeLightAlpha = edgeLightAlpha,
             edgeLightEnabled = false,
         )
     }
@@ -594,10 +593,11 @@ fun Modifier.glassSurface(
             )
             .glassHighlights(
                 shape = shape,
-                edgeLightColor = scaledEdgeColor,
+                edgeLightColor = edgeLightColor,
                 lightOrigin = lightOrigin,
                 spotStrength = spotStrength,
                 spotSpread = spotSpread,
+                edgeLightAlpha = edgeLightAlpha,
             )
     }
     val style = hazeGlassStyle(
@@ -616,10 +616,11 @@ fun Modifier.glassSurface(
         // 两者共用同一个指尖位置：边光的近端与光斑中心都指向手指。
         .glassHighlights(
             shape = shape,
-            edgeLightColor = scaledEdgeColor,
+            edgeLightColor = edgeLightColor,
             lightOrigin = lightOrigin,
             spotStrength = spotStrength,
             spotSpread = spotSpread,
+            edgeLightAlpha = edgeLightAlpha,
             // 玻璃按钮 / 胶囊边光略粗一档（亮线 1.2dp、柔光同比）；磨砂与玻璃卡仍用默认 1dp
             edgeLightWidth = HazeGlassButtonEdgeLightWidth,
         )
@@ -632,27 +633,29 @@ fun Modifier.glassSurface(
  * 与玻璃边光同源的三件事：`BlendMode.Plus` 加色、光色由玻璃染纱向白色混合
  * （[defaultGlassEdgeLightColor]：浅色白 / 深色灰）、窄亮线 + 宽软晕的纵向衰减。
  * 不同的两件事：
- * - **只画顶缘**：离屏层边界把光裁在卡缘往里 [SheetTopEdgeLightDepth] 的高度内，
+ * - **只画顶缘**：光束裁在卡缘往里 [SheetTopEdgeLightDepth] 的高度内，
  *   圆角以下不画；
  * - **横向是「一束光」**：中心最亮、整条顶边都有光，两端在 [cornerFadeWidth] 内沿圆角
  *   隐没（剖面见 [sheetTopEdgeLightFalloff]）——所以光会**一直铺到圆角上**：圆角处的
  *   横向位置 x 随弧线下降而变小，浓度随之掉到 0，裁剪高度上那 0 出头的一截本来就看不见，
  *   不会留下断口。读作一束光打在卡片顶边、沿两侧圆角散下去。
  *
- * 纵向衰减是**连续**的：先在离屏层里用横向光束渐变填满形状轮廓，再用 `DstIn` 乘上
- * 纵向 alpha 蒙版（[glassTopEdgeLightVerticalStops]，剖面见
- * [sheetTopEdgeLightVerticalFalloff]，逐像素从 1 连续衰减到 0），最后整层以 `Plus`
- * 叠回卡面。早先的五层等浓度描边只在层内平涂、层间断崖跳变，浅深卡面上都会读出
- * 一圈一圈的阶梯状白底；连续蒙版从根上消除了层间硬边。
+ * 纵向衰减是**连续**的：alpha 按横向剖面 × 纵向剖面（[sheetTopEdgeLightVerticalFalloff]，
+ * 逐像素从 1 连续衰减到 0）× 峰值逐格算进一张低分辨率位图，绘制期只做一次双线性贴图
+ * （`Plus` 加色、轮廓 Path 裁剪，与卡片四周边光 [glassCardEdgeLight] 的宽晕位图同款做法）。
+ * 早先是在 [`saveLayer`] 离屏层里「横向渐变填轮廓 → `DstIn` 纵向蒙版 → `Plus` 叠回」，
+ * 内容每滚一帧就重录一次三步离屏合成；位图把每帧固定成本压到一次贴图（宽晕与横向光束
+ * 都是低频渐变，每 dp 1.5 格的采样放大后依然平滑）。
  *
  * 浓度按卡面的**加色余量**定（见 [edgeLightHeadroomAlpha]）：加色最多把像素推到纯白，
  * 浅色卡面（`colorScheme.background` 已接近白）只剩几个百分点的余量、深色卡面几乎全余量，
  * 所以同一套配方浅色下是一条细亮边、深色下才读得出柔和光晕——与玻璃边光的深浅表现同源。
  *
- * 本层没有材质、没有内容：形状路径、横向渐变与纵向蒙版在 [drawWithCache] 里只建一次，
- * 尺寸变化（缩放补偿 / 弹出生长）才重建。宿主把它挂成**最后**一层铺满卡片
- * （`matchParentSize`）——顶栏顶段是不透明底色（渐变遮罩 / 磨砂兜底），画在顶栏下面会被
- * 整段盖掉。
+ * 本层没有材质、没有内容：光束位图与轮廓 Path 缓存在 [TopEdgeLightCache]（跨重组与尺寸
+ * 变化保留）里，只在宽度 / 光束层高 / 光色变化时才重建——半屏展开时高度逐帧变化，
+ * 宽度与 28dp 光束层高不变就复用同一张位图，不再每帧重建渐变与蒙版。宿主把它挂成**最后**
+ * 一层铺满卡片（`matchParentSize`）——顶栏顶段是不透明底色（渐变遮罩 / 磨砂兜底），
+ * 画在顶栏下面会被整段盖掉。
  *
  * [cornerFadeWidth] 是「两端沿圆角隐没」的宽度，默认取 [com.fangyi.freshui.theme.SheetShape]
  * 顶角半径的 1/3（见 [SheetTopEdgeLightCornerFadeWidth]）。圆角弧的横向位置 x 越小越靠近
@@ -677,42 +680,78 @@ internal fun Modifier.glassTopEdgeLight(
     )
     if (peak <= 0f) return this
     val light = color.copy(alpha = peak)
-    return drawWithCache {
-        val clipHeight = with(this) { SheetTopEdgeLightDepth.toPx() }
-        val layerHeight = min(clipHeight, size.height)
-        if (size.width <= 0f || layerHeight <= 0f) return@drawWithCache onDrawBehind {}
-        val fadePx = with(this) { cornerFadeWidth.toPx() }
-        val beamStops = glassTopEdgeLightStops(light, size.width, fadePx)
-        val beamBrush = Brush.horizontalGradient(
-            colorStops = beamStops,
-            startX = 0f,
-            endX = size.width,
+    // 缓存持有者跨重组保留：位图 / 轮廓 Path 只在失效条件命中时重建（见 TopEdgeLightCache）
+    val cache = remember(shape) { TopEdgeLightCache() }
+    return drawBehind {
+        cache.draw(
+            scope = this,
+            shape = shape,
+            lightColor = light,
+            cornerFadeWidthPx = cornerFadeWidth.toPx(),
         )
-        val fadeBrush = Brush.verticalGradient(
-            colorStops = glassTopEdgeLightVerticalStops(),
-            startY = 0f,
-            endY = clipHeight,
-        )
-        val outline = shape.createOutline(size, layoutDirection, this).asPath()
-        val layerPaint = Paint().apply { blendMode = BlendMode.Plus }
-        onDrawBehind {
-            val bounds = Rect(left = 0f, top = 0f, right = size.width, bottom = layerHeight)
-            val canvas = drawContext.canvas
-            canvas.saveLayer(bounds, layerPaint)
-            // 横向光束渐变填满形状轮廓（被离屏层边界裁成顶缘），再以 DstIn 乘上纵向
-            // 连续剖面——alpha 逐像素衰减，不再有层与层之间的浓度硬跳
-            drawPath(path = outline, brush = beamBrush)
-            // 蒙版向下多铺 2px：saveLayer 的离屏层边界按设备像素外扩取整，卡片拖动做
-            // 亚像素位移时层底会多出不足 1px 的像素行——不罩住的话，整卡轮廓填充的光束
-            // （未乘纵向剖面）会在光晕底部露出一条极细白线。纵向渐变在 endY 之后钳到
-            // 末色标（alpha 0），多铺的这几像素正好把外扩行清成透明
-            drawRect(
-                brush = fadeBrush,
-                topLeft = Offset.Zero,
-                size = Size(bounds.width, bounds.height + 2f),
-                blendMode = BlendMode.DstIn,
+    }
+}
+
+/**
+ * 顶缘光束的绘制缓存（[glassTopEdgeLight] 专用）：
+ * - 光束位图按「宽度 / 光束层高 / 光色 / 隐没段宽」缓存：半屏展开时卡片高度逐帧变化，
+ *   但光束层高恒为 min([SheetTopEdgeLightDepth], 卡高) = 28dp、宽度也不变，位图整段复用；
+ * - 轮廓 Path 另按尺寸缓存（高度真正变化才重建），绘制期只做一次 `clipPath` + 位图贴图。
+ * 实例由调用方 remember，跨重组与尺寸变化保留。
+ */
+private class TopEdgeLightCache {
+    private var bitmap: ImageBitmap? = null
+    private var bitmapWidthPx = -1f
+    private var bitmapHeightPx = -1f
+    private var bitmapLight: Color = Color.Unspecified
+    private var bitmapFadePx = -1f
+    private var outline: Path? = null
+    private var outlineSize: Size = Size.Unspecified
+
+    fun draw(
+        scope: DrawScope,
+        shape: Shape,
+        lightColor: Color,
+        cornerFadeWidthPx: Float,
+    ) = with(scope) {
+        val width = size.width
+        val height = size.height
+        if (width <= 0f || height <= 0f) return
+        val layerHeight = min(SheetTopEdgeLightDepth.toPx(), height)
+        if (layerHeight <= 0f) return
+        if (outlineSize != size) {
+            outline = shape.createOutline(size, layoutDirection, this).asPath()
+            outlineSize = size
+        }
+        if (bitmap == null || bitmapWidthPx != width || bitmapHeightPx != layerHeight ||
+            bitmapLight != lightColor || bitmapFadePx != cornerFadeWidthPx
+        ) {
+            bitmap = buildTopEdgeLightBitmap(
+                lightColor = lightColor,
+                peak = lightColor.alpha,
+                widthPx = width,
+                heightPx = layerHeight,
+                density = this,
+                cornerFadeWidthPx = cornerFadeWidthPx,
             )
-            canvas.restore()
+            bitmapWidthPx = width
+            bitmapHeightPx = layerHeight
+            bitmapLight = lightColor
+            bitmapFadePx = cornerFadeWidthPx
+        }
+        val image = bitmap ?: return
+        val path = outline ?: return
+        val dstWidth = width.roundToInt()
+        val dstHeight = layerHeight.roundToInt()
+        if (dstWidth <= 0 || dstHeight <= 0) return
+        clipPath(path) {
+            drawImage(
+                image = image,
+                dstOffset = IntOffset.Zero,
+                dstSize = IntSize(dstWidth, dstHeight),
+                blendMode = BlendMode.Plus,
+                filterQuality = FilterQuality.Low,
+            )
         }
     }
 }
@@ -961,10 +1000,56 @@ private fun buildCardEdgeHaloBitmap(
 private val SheetTopEdgeLightDepth: Dp = 28.dp
 
 /**
- * 纵向剖面的采样段数：剖面由 [glassTopEdgeLightVerticalStops] 采成多段线性，
- * 采样点按平方分布（靠近卡缘更密，衰减最陡的一段在 0~3dp）。
+ * 顶缘光束位图的分辨率（每 dp 采样格数）：与卡片四周宽晕同款（1.5 格/dp）——横向光束与
+ * 纵向剖面都是低频渐变，低分辨率逐格求值后绘制期双线性放大依然平滑，成本压到一张
+ * 「卡宽 × 28dp」的小图，只随宽度 / 光束层高 / 光色重建（见 [TopEdgeLightCache]）。
  */
-private const val SheetTopEdgeLightVerticalStopCount = 32
+private const val TopEdgeLightCellsPerDp = 1.5f
+
+/**
+ * 生成顶缘光束位图（光束层区域，ARGB 颜色 + alpha，尚未预乘）：每格
+ * alpha = 峰值 [`peak`] × 横向剖面 [sheetTopEdgeLightFalloff]（t 取格心横坐标 / 宽）×
+ * 纵向剖面 [sheetTopEdgeLightVerticalFalloff]（深度取格心在光束层内的纵向位置换算到
+ * 光束层高口径——与原纵向渐变把 [SheetTopEdgeLightDepth] 铺满光束层一致），RGB 统一取
+ * [lightColor]（浅色白 / 深色灰）。绘制期只做一次 `Plus` 贴图，不再有 `saveLayer` 离屏层。
+ */
+private fun buildTopEdgeLightBitmap(
+    lightColor: Color,
+    peak: Float,
+    widthPx: Float,
+    heightPx: Float,
+    density: Density,
+    cornerFadeWidthPx: Float,
+): ImageBitmap? {
+    if (widthPx <= 0f || heightPx <= 0f || peak <= 0f) return null
+    val widthDp = widthPx / density.density
+    val heightDp = heightPx / density.density
+    val bitmapWidth = (widthDp * TopEdgeLightCellsPerDp).roundToInt().coerceAtLeast(1)
+    val bitmapHeight = (heightDp * TopEdgeLightCellsPerDp).roundToInt().coerceAtLeast(1)
+    val fadeRatio = if (widthPx > 0f) cornerFadeWidthPx / widthPx else 0.5f
+    val maxDepthDp = SheetTopEdgeLightDepth.value
+    val red = (lightColor.red * 255f).roundToInt().coerceIn(0, 255)
+    val green = (lightColor.green * 255f).roundToInt().coerceIn(0, 255)
+    val blue = (lightColor.blue * 255f).roundToInt().coerceIn(0, 255)
+    val rgb = (red shl 16) or (green shl 8) or blue
+    val output = IntArray(bitmapWidth * bitmapHeight)
+    for (cy in 0 until bitmapHeight) {
+        // 与原纵向渐变的采样口径一致：位置比例 f 处的深度 = maxDepth × f
+        val depthDp = maxDepthDp * (cy + 0.5f) / bitmapHeight
+        val depthAlpha = sheetTopEdgeLightVerticalFalloff(depthDp, maxDepthDp)
+        if (depthAlpha <= 0f) continue
+        val rowBase = cy * bitmapWidth
+        for (cx in 0 until bitmapWidth) {
+            val t = (cx + 0.5f) / bitmapWidth
+            val alpha = (peak * sheetTopEdgeLightFalloff(t, fadeRatio) * depthAlpha)
+                .coerceIn(0f, 1f)
+            val a = (alpha * 255f).roundToInt()
+            if (a > 0) output[rowBase + cx] = (a shl 24) or rgb
+        }
+    }
+    return Bitmap.createBitmap(output, bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
+        .asImageBitmap()
+}
 
 /**
  * 顶缘光束的纵向浓度剖面（0..1，纯函数，便于单测）：[depthDp] 为距卡缘的深度（dp），
@@ -984,6 +1069,8 @@ internal fun sheetTopEdgeLightVerticalFalloff(depthDp: Float, maxDepthDp: Float)
 
 /** 横向剖面的采样段数：曲线折点够密就看不出接缝（同顶栏渐变遮罩的做法）。 */
 private const val SheetTopEdgeLightStopCount = 48
+
+/** 横向剖面采样段数已并入光束位图（见 [buildTopEdgeLightBitmap]），此处不再有渐变色标 */
 
 /**
  * 「两端沿圆角隐没」段（[glassTopEdgeLight] 的 `cornerFadeWidth`）的默认宽度：取
@@ -1056,38 +1143,6 @@ private fun smoothStep(t: Float): Float {
     val c = t.coerceIn(0f, 1f)
     return c * c * (3f - 2f * c)
 }
-
-/**
- * 横向剖面的色标：浓度按 [sheetTopEdgeLightFalloff] 取，RGB 保持光色不变（只降 alpha）。
- * [fadePx] 是两端隐没段宽度（px），换算成比例后与 [width] 无关地作用于每个采样点。
- */
-private fun glassTopEdgeLightStops(
-    lightColor: Color,
-    width: Float,
-    fadePx: Float,
-): Array<Pair<Float, Color>> {
-    val fadeRatio = if (width > 0f) fadePx / width else 0.5f
-    return Array(SheetTopEdgeLightStopCount + 1) { index ->
-        val t = index / SheetTopEdgeLightStopCount.toFloat()
-        t to lightColor.copy(alpha = lightColor.alpha * sheetTopEdgeLightFalloff(t, fadeRatio))
-    }
-}
-
-/**
- * 纵向剖面的色标（白色只作 alpha 载体，供 `DstIn` 乘到横向光束渐变上）：
- * 第 i 个采样点落在 `(i / N)²` 深度比例处——平方分布让卡缘附近（衰减最陡）采样更密、
- * 尾部平坦段稀疏；alpha 按 [sheetTopEdgeLightVerticalFalloff] 取，末端为 0。
- */
-private fun glassTopEdgeLightVerticalStops(): Array<Pair<Float, Color>> =
-    Array(SheetTopEdgeLightVerticalStopCount + 1) { index ->
-        val step = index / SheetTopEdgeLightVerticalStopCount.toFloat()
-        val fraction = step * step
-        val alpha = sheetTopEdgeLightVerticalFalloff(
-            depthDp = SheetTopEdgeLightDepth.value * fraction,
-            maxDepthDp = SheetTopEdgeLightDepth.value,
-        )
-        fraction to Color.White.copy(alpha = alpha)
-    }
 
 /**
  * 玻璃边光的独立绘制层（无材质、空内容）：供做缩放采样补偿的宿主把边光挂回
@@ -1251,6 +1306,10 @@ private class GlassEdgeLightPaths(
  * 这种情况（边光与光斑都由外层 [HazeGlassOutline] 画），缩放补偿逐帧改尺寸时不会再空转
  * 重建几何。
  *
+ * [edgeLightAlpha] 是边光浓度系数（绘制期读取，供聚焦态随描边进度线性淡尽，不触发重组）：
+ * 按 0..1 钳制，≤ 0 时边光与指尖光斑一并跳过（等价于传入 alpha 为 0 的边光色）；默认 1 沿用
+ * 缓存笔刷，逐帧只乘到绘制 alpha 上、不重建渐变。
+ *
  * [shape] 视为在组件生命周期内不变（调用点都传常量形状），路径按尺寸缓存；
  * 尺寸变化（弹出生长 / 缩放补偿）时 [drawWithCache] 会自动重建。
  * [edgeLightWidth] 是亮线宽度（柔光按 [HazeGlassEdgeLightSoftWidthRatio] 同比），默认
@@ -1264,6 +1323,7 @@ private fun Modifier.glassHighlights(
     spotSpread: (() -> Float)?,
     edgeLightEnabled: Boolean = true,
     edgeLightWidth: Dp = HazeGlassEdgeLightWidth,
+    edgeLightAlpha: (() -> Float)? = null,
 ): Modifier {
     val drawEdgeLight = edgeLightEnabled && edgeLightColor.alpha > 0f
     if (!drawEdgeLight && (lightOrigin == null || spotStrength == null)) return this
@@ -1290,16 +1350,20 @@ private fun Modifier.glassHighlights(
         onDrawWithContent {
             val light = lightOrigin?.invoke()
             val strength = spotStrength?.invoke() ?: 0f
-            drawGlassSpotlight(
-                paths = paths,
-                center = light,
-                lightColor = edgeLightColor,
-                strength = strength,
-                spread = spotSpread?.invoke() ?: 0f,
-                cardSize = size,
-            )
+            val edgeAlpha = edgeLightAlpha?.invoke()?.coerceIn(0f, 1f) ?: 1f
+            if (edgeAlpha > 0f) {
+                drawGlassSpotlight(
+                    paths = paths,
+                    center = light,
+                    lightColor = edgeLightColor,
+                    strength = strength,
+                    spread = spotSpread?.invoke() ?: 0f,
+                    cardSize = size,
+                    alpha = edgeAlpha,
+                )
+            }
             drawContent()
-            if (fixedBrush != null) {
+            if (fixedBrush != null && edgeAlpha > 0f) {
                 drawGlassEdgeLight(
                     paths = paths,
                     lightColor = edgeLightColor,
@@ -1309,6 +1373,7 @@ private fun Modifier.glassHighlights(
                     peak = peak,
                     fixedAxis = fixedAxis,
                     fixedBrush = fixedBrush,
+                    alpha = edgeAlpha,
                 )
             }
         }
@@ -1374,8 +1439,9 @@ private fun DrawScope.drawGlassEdgeLight(
     peak: Float,
     fixedAxis: GlassEdgeLightAxis,
     fixedBrush: Brush,
+    alpha: Float = 1f,
 ) {
-    if (lightColor.alpha <= 0f) return
+    if (lightColor.alpha <= 0f || alpha <= 0f) return
     if (cardSize.width <= 0f || cardSize.height <= 0f) return
     if (paths.coreWidth <= 0f || paths.softWidth <= 0f) return
     val weight = if (lightOrigin == null) {
@@ -1387,19 +1453,20 @@ private fun DrawScope.drawGlassEdgeLight(
     // 指向轴只在真正有权重时才需要（权重 0 时全程用固定轴的缓存笔刷）
     val directed = if (weight > 0f) glassEdgeLightAxis(cardSize, lightOrigin) else fixedAxis
     when {
-        weight <= 0f -> drawGlassEdgeBand(paths, fixedBrush)
+        weight <= 0f -> drawGlassEdgeBand(paths, fixedBrush, alpha = alpha)
         weight >= 1f -> drawGlassEdgeBand(
             paths,
             glassEdgeLightBandBrush(directed, lightColor, peak),
+            alpha = alpha,
         )
         else -> {
             // 两条轴都是加色（BlendMode.Plus），各自按权重取 alpha，叠出来就是交叉淡变：
             // 权重 0.5 时两条各半，亮度与单画一条时相当，不会出现中段变暗的凹陷
-            drawGlassEdgeBand(paths, fixedBrush, alpha = 1f - weight)
+            drawGlassEdgeBand(paths, fixedBrush, alpha = (1f - weight) * alpha)
             drawGlassEdgeBand(
                 paths,
                 glassEdgeLightBandBrush(directed, lightColor, peak),
-                alpha = weight,
+                alpha = weight * alpha,
             )
         }
     }
@@ -1457,9 +1524,10 @@ private fun DrawScope.drawGlassSpotlight(
     strength: Float,
     spread: Float,
     cardSize: Size,
+    alpha: Float = 1f,
 ) {
-    if (center == null || strength <= 0f || lightColor.alpha <= 0f) return
-    val peak = lightColor.alpha * HazeGlassSpotPeak * strength.coerceIn(0f, 1f)
+    if (center == null || strength <= 0f || lightColor.alpha <= 0f || alpha <= 0f) return
+    val peak = lightColor.alpha * alpha * HazeGlassSpotPeak * strength.coerceIn(0f, 1f)
     if (peak <= 0f) return
     drawPath(
         path = paths.outline,

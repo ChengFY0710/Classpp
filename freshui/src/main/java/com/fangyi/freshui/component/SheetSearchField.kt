@@ -2,7 +2,6 @@ package com.fangyi.freshui.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -116,23 +115,24 @@ internal fun SheetSearchField(
     }
 
     // 聚焦蓝描边：宽度与不透明度共用同一条 0→1 动画（与 SheetTextField 同源同曲线），
-    // 聚焦“生长+淡入”、失焦“萎缩+淡出”严格同步；进度归 0 后干脆不挂 border
-    // （0 宽描边会被 Skia 画成 1px 发丝线而非不可见）
-    val strokeProgress by animateFloatAsState(
+    // 聚焦“生长+淡入”、失焦“萎缩+淡出”严格同步。进度只在绘制期读取（fieldStroke 与
+    // glassSurface 的 edgeLightAlpha），动画逐帧不触发重组，进度归 0 直接跳过、不画发丝线
+    val strokeProgress = animateFloatAsState(
         targetValue = if (focused) 1f else 0f,
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
         label = "sheetSearchStroke",
     )
     val strokeColor = MaterialTheme.colorScheme.primary
-    val strokeWidth = 2.dp * strokeProgress
     // 三材质共用同一胶囊形状：kyant Capsule（Glass 轮廓精确裁切 + 光学圆弧近似）
     val pillShape = PillShape
     // 液态：按住鼓起 + 拖动拉伸 / 跟手偏移 + 指尖光斑，松手过冲回弹。三材质共用
     val liquid = rememberLiquidGlassState()
-    // 指尖光斑 / 边光指向 / 松手扩散：绘制期读状态（不重组），remember 钉住实例
+    // 指尖光斑 / 边光指向 / 松手扩散 / 聚焦描边进度：绘制期读状态（不重组），remember 钉住实例
     val lightOrigin = remember(liquid) { { liquid.light } }
     val spotStrength = remember(liquid) { { liquid.pressProgress } }
     val spotSpread = remember(liquid) { { liquid.spotSpread } }
+    val edgeLightAlpha = remember(strokeProgress) { { 1f - strokeProgress.value } }
+    val focusStrokeProgress = remember(strokeProgress) { { strokeProgress.value } }
 
     Box(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -150,22 +150,16 @@ internal fun SheetSearchField(
                     state = hazeState,
                     // 聚焦时玻璃边光随描边生长淡尽：边光画在内容之后（加色 Plus），
                     // 不淡掉会罩住下面这条 2dp 蓝描边、读成「玻璃描边」
-                    edgeLightAlpha = 1f - strokeProgress,
+                    edgeLightAlpha = edgeLightAlpha,
                     // 指尖光斑 / 边光指向 / 松手扩散：绘制期读状态，不重组
                     lightOrigin = lightOrigin,
                     spotStrength = spotStrength,
                     spotSpread = spotSpread,
                 )
-                .then(
-                    if (strokeWidth > 0.dp) {
-                        Modifier.border(
-                            width = strokeWidth,
-                            color = strokeColor.copy(alpha = strokeColor.alpha * strokeProgress),
-                            shape = pillShape,
-                        )
-                    } else {
-                        Modifier
-                    },
+                .fieldStroke(
+                    progress = focusStrokeProgress,
+                    color = strokeColor,
+                    shape = pillShape,
                 )
                 .onFocusChanged { focused = it.hasFocus }
                 // 整行热区（padding 之前）：图标、左右内距与行内空白点下去都聚焦输入框

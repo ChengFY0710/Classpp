@@ -3,7 +3,6 @@ package com.fangyi.freshui.component
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
@@ -159,13 +158,13 @@ private fun BottomCardTextField(
         }
     }
     val strokeColor = MaterialTheme.colorScheme.primary
-    // 描边进度：宽度与透明度共用同一条 0→1 动画，聚焦"生长+淡入"、失焦"萎缩+淡出"严格同步
-    val strokeProgress by animateFloatAsState(
+    // 描边进度：宽度与透明度共用同一条 0→1 动画，聚焦"生长+淡入"、失焦"萎缩+淡出"严格同步。
+    // 进度只在绘制期读取（fieldStroke），动画逐帧不触发重组；进度归 0 直接跳过、不画发丝线
+    val strokeProgress = animateFloatAsState(
         targetValue = if (focused) 1f else 0f,
         animationSpec = tween(durationMillis = Motion.FastMillis, easing = Motion.Decelerate),
         label = "bottomCardFieldStroke",
     )
-    val strokeWidth = 2.dp * strokeProgress
     val valueStyle = MaterialTheme.freshTextStyles.fieldValue
 
     Box(
@@ -175,17 +174,10 @@ private fun BottomCardTextField(
             .clip(SheetCardShape)
             // 与 SheetTextField 的唯一底色差异：背景取 background（灰底衬白卡）
             .background(MaterialTheme.colorScheme.background)
-            .then(
-                // 进度归 0 后干脆不挂 border：0 宽描边会被 Skia 画成 1px 发丝线而非不可见（原件同款）
-                if (strokeWidth > 0.dp) {
-                    Modifier.border(
-                        width = strokeWidth,
-                        color = strokeColor.copy(alpha = strokeColor.alpha * strokeProgress),
-                        shape = SheetCardShape,
-                    )
-                } else {
-                    Modifier
-                },
+            .fieldStroke(
+                progress = { strokeProgress.value },
+                color = strokeColor,
+                shape = SheetCardShape,
             )
             // 整行热区（padding 之前）：60dp 卡壳的内距与留白点下去也聚焦
             .fieldTapHotZone(tapFocusRequester, keyboard)
