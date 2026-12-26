@@ -11,87 +11,87 @@ import com.fangyi.freshui.R
 // 派生，个别档位（澎湃）可在 tokens 里直接指定覆盖；outline、secondaryGrey 与
 // onSurfaceCard 不在此定义：派生规则集中在 AccentDerivation.kt（H = 主色色相，S/L 取
 // 对应中性色；浅色 surface 恒 #FFFFFF）；outline、secondaryGrey 与 onSurfaceCard 的
-// 默认蓝保留原值。scrim 保持既有 alpha（浅 20% / 深 75%），只换暗色色相。自定义主题色
+// 默认蓝保留原值。scrim 保持既有 alpha（浅 20% / 深 75%），默认蓝保留原值、其余档饱和度较原值降低 30%、只换暗色色相。自定义主题色
 // 由 AccentSpec.Custom 按同一套规则全派生。
 // 对比度约束（primary/onPrimary ≥ 4.5:1，澎湃例外）由 ThemeAccentTest 固化。
 private val TealPrimary = Color(0xFF007C8C)
 private val TealPrimaryContainerSolid = Color(0xFFE0F1F3)
-private val TealScrim = Color(0x332A3B3D)
+private val TealScrim = Color(0x332D393A)
 
 private val GreenPrimary = Color(0xFF0C7F38)
 private val GreenPrimaryContainerSolid = Color(0xFFE1F3E7)
-private val GreenScrim = Color(0x332C3C33)
+private val GreenScrim = Color(0x332E3A33)
 
 private val PurplePrimary = Color(0xFF6B4BE0)
 private val PurplePrimaryContainerSolid = Color(0xFFEDE8FB)
-private val PurpleScrim = Color(0x332F2A3C)
+private val PurpleScrim = Color(0x33302D39)
 
 private val OrangePrimary = Color(0xFFB85600)
 private val OrangePrimaryContainerSolid = Color(0xFFF8EBDE)
-private val OrangeScrim = Color(0x333C332A)
+private val OrangeScrim = Color(0x3339332D)
 
 private val PinkPrimary = Color(0xFFD6336C)
 private val PinkPrimaryContainerSolid = Color(0xFFFAE6ED)
-private val PinkScrim = Color(0x333C2A33)
+private val PinkScrim = Color(0x33392D33)
 
 // 厦大蓝：浅色取给定的品牌 navy #204586；深色按既有惯例提亮
 private val XmuBluePrimary = Color(0xFF204586)
 private val XmuBluePrimaryContainerSolid = Color(0xFFE4E9F4)
-private val XmuBlueScrim = Color(0x332A303C)
+private val XmuBlueScrim = Color(0x332D3139)
 
 // 山大红：浅色取给定的品牌 red #86201D；深色按既有惯例提亮
 private val SduRedPrimary = Color(0xFF86201D)
 private val SduRedPrimaryContainerSolid = Color(0xFFF6E5E3)
-private val SduRedScrim = Color(0x333C2A2A)
+private val SduRedScrim = Color(0x33392D2D)
 
 // 澎湃：主色、背景、深色 surface 与次级说明文字按指定色值直接取值（浅 primary #4B80F7 /
 // 深 #4077EF，背景浅 #F3F3F3 / 深 #0F1114，深色 surface #242424，次级文字浅 #999999 /
 // 深 #959595），onPrimary 恒白、不做对比度微调
 private val HyperOsPrimary = Color(0xFF4B80F7)
 private val HyperOsPrimaryContainerSolid = Color(0xFFE9F0FE)
-private val HyperOsScrim = Color(0x332A303C)
+private val HyperOsScrim = Color(0x332D3139)
 private val HyperOsBackground = Color(0xFFF3F3F3)
 private val HyperOsSecondaryText = Color(0xFF999999)
 
 private val DarkTealPrimary = Color(0xFF4FC8D4)
 private val DarkTealOnPrimary = Color(0xFF003A40)
 private val DarkTealPrimaryContainerSolid = Color(0xFF2E464B)
-private val DarkTealScrim = Color(0xBF061011)
+private val DarkTealScrim = Color(0xBF080F0F)
 
 private val DarkGreenPrimary = Color(0xFF55CC7C)
 private val DarkGreenOnPrimary = Color(0xFF00391A)
 private val DarkGreenPrimaryContainerSolid = Color(0xFF2F4437)
-private val DarkGreenScrim = Color(0xBF07100A)
+private val DarkGreenScrim = Color(0xBF080F0A)
 
 private val DarkPurplePrimary = Color(0xFFA98BFF)
 private val DarkPurpleOnPrimary = Color(0xFF2A1060)
 private val DarkPurplePrimaryContainerSolid = Color(0xFF3B3556)
-private val DarkPurpleScrim = Color(0xBF0E0B14)
+private val DarkPurpleScrim = Color(0xBF0E0C13)
 
 private val DarkOrangePrimary = Color(0xFFF2933D)
 private val DarkOrangeOnPrimary = Color(0xFF4A2600)
 private val DarkOrangePrimaryContainerSolid = Color(0xFF4C3B2A)
-private val DarkOrangeScrim = Color(0xBF130C05)
+private val DarkOrangeScrim = Color(0xBF110C07)
 
 private val DarkPinkPrimary = Color(0xFFFF7DA0)
 private val DarkPinkOnPrimary = Color(0xFF4D0A20)
 private val DarkPinkPrimaryContainerSolid = Color(0xFF4C2F3B)
-private val DarkPinkScrim = Color(0xBF140A0D)
+private val DarkPinkScrim = Color(0xBF130B0E)
 
 private val DarkXmuBluePrimary = Color(0xFF8FB2FF)
 private val DarkXmuBlueOnPrimary = Color(0xFF0A1A40)
 private val DarkXmuBluePrimaryContainerSolid = Color(0xFF303C5C)
-private val DarkXmuBlueScrim = Color(0xBF0B0E14)
+private val DarkXmuBlueScrim = Color(0xBF0C0E13)
 
 private val DarkSduRedPrimary = Color(0xFFFF8A80)
 private val DarkSduRedOnPrimary = Color(0xFF450B08)
 private val DarkSduRedPrimaryContainerSolid = Color(0xFF4A2B29)
-private val DarkSduRedScrim = Color(0xBF140B0A)
+private val DarkSduRedScrim = Color(0xBF130C0B)
 
 private val DarkHyperOsPrimary = Color(0xFF4077EF)
 private val DarkHyperOsOnPrimary = Color(0xFFFFFFFF)
 private val DarkHyperOsPrimaryContainerSolid = Color(0xFF344260)
-private val DarkHyperOsScrim = Color(0xBF080B12)
+private val DarkHyperOsScrim = Color(0xBF0A0C10)
 private val DarkHyperOsBackground = Color(0xFF0F1114)
 private val DarkHyperOsSurface = Color(0xFF242424)
 private val DarkHyperOsSecondaryText = Color(0xFF959595)

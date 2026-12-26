@@ -142,14 +142,14 @@ private const val LightContainerSolidAlpha = 0.12f
 /** 深色选中底的固定 S/L：落在现有九档深色实色 S 19–32% / L 22–31% 的区间内 */
 private const val DarkContainerSolidSaturation = 0.25f
 private const val DarkContainerSolidLightness = 0.26f
-/** 浅色压暗遮罩：反推自九档 #2A333C 一族（H 取主色、S 17.6%、L 20%，alpha 固定 20%） */
-private const val LightScrimSaturation = 0.176f
+/** 浅色压暗遮罩：反推自九档 #2D3339 一族（H 取主色、S 12.32%、L 20%，alpha 固定 20%） */
+private const val LightScrimSaturation = 0.1232f
 private const val LightScrimLightness = 0.20f
 private const val LightScrimAlpha = 0x33 / 255f
-/** 深色压暗遮罩：反推自九档近黑（S 随种子收缩到 30–60%、L ≈ 5%，alpha 固定 75%） */
-private const val DarkScrimSaturationScale = 0.5f
-private const val DarkScrimSaturationMin = 0.30f
-private const val DarkScrimSaturationMax = 0.60f
+/** 深色压暗遮罩：反推自九档近黑（S 随种子收缩到 21–42%、L ≈ 5%，alpha 固定 75%） */
+private const val DarkScrimSaturationScale = 0.35f
+private const val DarkScrimSaturationMin = 0.21f
+private const val DarkScrimSaturationMax = 0.42f
 private const val DarkScrimLightness = 0.05f
 private const val DarkScrimAlpha = 0xBF / 255f
 /** 深色主色上的前景：色相化深色（九档深色 onPrimary 的 S 71–100%、L 11–22%） */
