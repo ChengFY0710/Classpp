@@ -703,7 +703,7 @@ private fun UpdateReleaseCard(
     // 头部行按压反馈：白卡内浅色压暗 / 深色提亮（同 SettingsCard 行）
     val rowShade = if (MaterialTheme.isDarkTheme) PressShade.Brighten else PressShade.Darken
     // chevron 旋转：固定一张 down 图转 180° 当 up 用，与 Expandable 高度动画同一条
-    // 弹簧（expandSpring），同帧启动、同帧收尾（TagChoosingCard 课程区同款）
+    // 果冻曲线（expandSpring），同帧启动、同帧收尾（TagChoosingCard 课程区同款）
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = Motion.expandSpring(),

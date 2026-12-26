@@ -334,8 +334,9 @@ internal fun <T : Any> SettingsCardRows(
  * [rememberBlurRevealState] + [blurRevealLayer] 驱动，节点常驻到谢幕播完才移除
  * （先谢幕、再收桌，同 RevealExpandable）。
  *
- * 入场：槽位先以内容全透明的状态按 [Motion.expandSpring] 张开（尾部约 1.5% 过冲、
- * 轻微回弹），走到接近全高（[RevealStartFraction]）后内容再模糊浮现。退场：内容先播
+ * 入场：槽位先以内容全透明的状态按 [Motion.expandSpring] 张开（PopupMenuCard 同款两段
+ * 果冻曲线：上升 200ms 冲到峰值、回程 240ms 落回，回弹长于展开），走到接近全高
+ * （[RevealStartFraction]）后内容再模糊浮现。退场：内容先播
  * [Motion.BlurRevealExitMillis] 模糊谢幕（槽位保持全高），播完槽位按
  * [Motion.collapseSpring] 收拢，其余行跟随合拢。
  */
@@ -360,8 +361,8 @@ private fun SettingsCardRowSlot(
     val targetVisible = entry.visible
     LaunchedEffect(targetVisible) {
         if (targetVisible) {
-            // 让位与 app 的展开动画 Expandable 同一条欠阻尼弹簧：尾部约 1.5% 过冲，
-            // 卡片张开带轻微回弹；吸附阈值按比例单位折算，落定无跳变
+            // 让位与 app 的展开动画 Expandable 同一条果冻曲线（上升 200ms + 回程 240ms），
+            // 卡片张开带果冻回弹、终点精确落 1
             if (entry.fraction.value < 1f) {
                 launch {
                     entry.fraction.animateTo(
@@ -371,8 +372,8 @@ private fun SettingsCardRowSlot(
                 }
             }
             if (!contentVisible) {
-                // 弹簧没有固定时长：让位走到接近全高再让内容浮现（沿用 RevealExpandable
-                // 「让位将尽、顺势浮现」的错峰口径）；槽位已在阈值之上则立即续播
+                // 让位走到接近全高再让内容浮现（沿用 RevealExpandable「让位将尽、顺势浮现」
+                // 的错峰口径）；槽位已在阈值之上则立即续播
                 snapshotFlow { entry.fraction.value }.first { it >= RevealStartFraction }
                 contentVisible = true
             }

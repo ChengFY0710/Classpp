@@ -12,7 +12,8 @@ import androidx.compose.ui.Modifier
 /**
  * 内容区展开/收起动画（可复用）：[content] 的高度按 [Motion.expandSpring] 展开、
  * 按 [Motion.collapseSpring] 收起，供「头部行可点、下方内容折叠」类组件（标签选择卡
- * 课程区等）复用。iOS 风格：弹簧收尾轻微过冲，内容不加淡入淡出、全程实色窗帘式
+ * 课程区等）复用。展开走弹层菜单 PopupMenuCard 同款果冻曲线（上升 200ms 冲到峰值、
+ * 回程 240ms 临界阻尼落回，回弹长于展开），内容不加淡入淡出、全程实色窗帘式
  * 揭示（同 iOS DisclosureGroup）。
  *
  * 两条关键机制（官方 expandVertically/AnimatedVisibility 的测量语义）：
@@ -23,7 +24,7 @@ import androidx.compose.ui.Modifier
  *   裁切显示（窗帘式揭示）——FlowRow 等换行布局在整个动画过程中排版稳定，
  *   动画只动外框、不逐帧挤压重排。
  *
- * 规格：进场走 [Motion.expandSpring]（欠阻尼弹簧，尾部过冲约总高的 1.5%），退场走
+ * 规格：进场走 [Motion.expandSpring]（两段果冻曲线，峰值过冲约 7%、回程 240ms），退场走
  * [Motion.collapseSpring]（临界阻尼、不过冲——向 0 收束欠冲到负高度有布局风险，
  * 且被裁剪在 0 也看不见）；从上缘拉开（expandFrom = Top），与卡片内自上而下的
  * 展开方向一致。

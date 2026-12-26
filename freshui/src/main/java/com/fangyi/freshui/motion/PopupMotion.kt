@@ -1,8 +1,13 @@
 package com.fangyi.freshui.motion
 
+import androidx.compose.animation.core.AnimationVector
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.FloatAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.TwoWayConverter
+import androidx.compose.animation.core.VectorizedFiniteAnimationSpec
+import androidx.compose.animation.core.VectorizedFloatAnimationSpec
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberTransition
@@ -209,6 +214,76 @@ internal fun popupEnterJellySamples(
         samples += total.toInt() to 1f
     }
     return samples
+}
+
+/**
+ * 通用展开果冻动画（任意 T，按 initial → target 的差值缩放）：与 [popupEnterJelly] 同款
+ * 两段解析曲线（上升 200ms 欠阻尼 spring 到峰值 → 回程 240ms 临界阻尼落回），回程长于上升；
+ * 归一化到 0→1（startScale = 0 口径，峰值过冲约 7%），任意类型经向量化后逐分量按同一曲线
+ * 插值，中途反向从当前值接着播、无跳帧。供 [Motion.expandSpring] 使用。
+ */
+internal class ExpandJellySpec<T>(
+    private val timing: PopupEnterTiming = PopupEnterDefaultTiming,
+) : FiniteAnimationSpec<T> {
+    override fun <V : AnimationVector> vectorize(
+        converter: TwoWayConverter<T, V>,
+    ): VectorizedFiniteAnimationSpec<V> = VectorizedFloatAnimationSpec(ExpandJellyFloatSpec(timing))
+}
+
+/** [ExpandJellySpec] 的标量曲线：逐分量按归一化果冻曲线在 initial 与 target 之间插值 */
+private class ExpandJellyFloatSpec(
+    timing: PopupEnterTiming,
+) : FloatAnimationSpec {
+    private val samples = popupEnterJellySamples(startScale = 0f, timing)
+    private val durationNanos = timing.totalMillis * 1_000_000L
+
+    /** 播放时刻对应的归一化进度（0→峰值→1），在采样点之间线性插值 */
+    private fun curveAt(playTimeNanos: Long): Float {
+        if (playTimeNanos <= 0L) return samples.first().second
+        if (playTimeNanos >= durationNanos) return 1f
+        val millis = playTimeNanos / 1_000_000f
+        val index = (millis / PopupEnterSampleIntervalMillis).toInt()
+            .coerceIn(0, samples.lastIndex - 1)
+        val (t0, v0) = samples[index]
+        val (t1, v1) = samples[index + 1]
+        val fraction = if (t1 > t0) ((millis - t0) / (t1 - t0)).coerceIn(0f, 1f) else 0f
+        return v0 + (v1 - v0) * fraction
+    }
+
+    override fun getValueFromNanos(
+        playTimeNanos: Long,
+        initialValue: Float,
+        targetValue: Float,
+        initialVelocity: Float,
+    ): Float {
+        val progress = curveAt(playTimeNanos)
+        return initialValue + (targetValue - initialValue) * progress
+    }
+
+    override fun getVelocityFromNanos(
+        playTimeNanos: Long,
+        initialValue: Float,
+        targetValue: Float,
+        initialVelocity: Float,
+    ): Float {
+        // 1ms 中心差分求归一化曲线的变化率（每秒），再按差值缩放
+        val deltaNanos = 1_000_000L
+        val slope = (curveAt(playTimeNanos + deltaNanos) - curveAt(playTimeNanos - deltaNanos)) /
+            (2f * deltaNanos / 1_000_000_000f)
+        return (targetValue - initialValue) * slope
+    }
+
+    override fun getDurationNanos(
+        initialValue: Float,
+        targetValue: Float,
+        initialVelocity: Float,
+    ): Long = durationNanos
+
+    override fun getEndVelocity(
+        initialValue: Float,
+        targetValue: Float,
+        initialVelocity: Float,
+    ): Float = 0f
 }
 
 /**

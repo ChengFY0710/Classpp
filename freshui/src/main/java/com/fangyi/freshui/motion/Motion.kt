@@ -212,22 +212,19 @@ object Motion {
     /**
      * 容器高度/进出场 tween 的通用时长：待办顶栏特殊胶囊进出场、动作行让位、通知卡
      * 与重复设置结束卡的内容高度过渡共用（进场配 [Decelerate]、退场配 [Accelerate]）。
-     * 内容区展开/收起（Expandable）已改用 iOS 风格弹簧，见 [expandSpring] /
-     * [collapseSpring]。
+     * 内容区展开走果冻回弹曲线 [expandSpring]，收起走 [collapseSpring]。
      */
     const val ExpandMillis = 300
 
     /**
-     * 内容区展开弹簧（Expandable 高度动画，iOS 风格）：欠阻尼（ζ=0.8）中低刚度，
-     * 收尾过冲约总高的 1.5%（小内容区约 1~2dp）——卡片底缘先多撑一点再落定，
-     * 贴近 iOS 系统展开手感；感知时长约 0.4s，与旧 300ms tween 同档。
+     * 内容区展开动画（Expandable 高度动画）：直接参考弹层菜单 PopupMenuCard 的出现动画
+     * （[ExpandJellySpec] / [popupEnterJelly] 同款两段解析曲线）——上升段欠阻尼 spring
+     * （ζ=0.64）在 200ms 冲到峰值（过冲约 7%），回程段临界阻尼用 240ms 落回 1：
+     * 回弹时长大于展开时长、下坡更缓更舒适。
      * 内容不加淡入淡出（窗帘式揭示、全程实色，同 iOS DisclosureGroup）。
-     * 配套变化（chevron 旋转、周边让位）必须同用本弹簧，同帧启动、同帧落定。
+     * 配套变化（chevron 旋转、周边让位）必须同用本曲线，同帧启动、同帧落定。
      */
-    fun <T> expandSpring(): FiniteAnimationSpec<T> = spring(
-        dampingRatio = 0.8f,
-        stiffness = Spring.StiffnessMediumLow,
-    )
+    fun <T> expandSpring(): FiniteAnimationSpec<T> = ExpandJellySpec()
 
     /**
      * 内容区收起弹簧：临界阻尼（无过冲）——欠阻尼向 0 收束会过冲到负高度，被裁剪
@@ -240,19 +237,14 @@ object Motion {
     )
 
     /**
-     * [expandSpring] 的归一化比例（0..1）重载：曲线完全一致，只把吸附阈值改为显式
-     * 传入——弹簧默认阈值 0.01 在像素单位上不可见，但在**高度比例**上意味着收尾一帧
-     * 吸附掉总高的 1%~1.5%（机理见 [settle] 的 KDoc）：多行合计数百 dp 的槽位堆叠
-     * 会一帧跳变数个 dp，肉眼可见地顿一下。比例单位须传「不足一像素」的值
-     * （如 `0.5f / 像素高`）。
+     * [expandSpring] 的 Float 重载：曲线与无参版本完全一致（PopupMenuCard 同款两段果冻
+     * 曲线，上升 200ms + 回程 240ms，终点精确落 1、无弹簧吸附跳变）；[visibilityThreshold]
+     * 仅为既有调用与二进制兼容保留，不再影响曲线。
      */
-    fun expandSpring(visibilityThreshold: Float): FiniteAnimationSpec<Float> = spring(
-        dampingRatio = 0.8f,
-        stiffness = Spring.StiffnessMediumLow,
-        visibilityThreshold = visibilityThreshold,
-    )
+    @Suppress("UNUSED_PARAMETER")
+    fun expandSpring(visibilityThreshold: Float): FiniteAnimationSpec<Float> = ExpandJellySpec()
 
-    /** [collapseSpring] 的比例重载：曲线与 [collapseSpring] 一致，吸附阈值语义同 [expandSpring] 的比例重载。 */
+    /** [collapseSpring] 的 Float 重载：曲线与 [collapseSpring] 一致，只把吸附阈值改为显式传入。 */
     fun collapseSpring(visibilityThreshold: Float): FiniteAnimationSpec<Float> = spring(
         dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = Spring.StiffnessMediumLow,
