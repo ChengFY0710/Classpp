@@ -934,6 +934,12 @@ fun AiChatOverlay(
             val scrimColor = MaterialTheme.colorScheme.background
             val scrimExtendPx = with(density) { BottomScrimExtend.toPx() }
             val scrimStops = remember(scrimColor) { bottomScrimStops(scrimColor) }
+            // 渐隐画笔与色标同建（按缩放后的 scrimStops / 上溢高度 remember）：竖向渐变的
+            // 末端默认 +∞ 会自动落到绘制尺寸高度（与 endY = size.height 同值），ShaderBrush
+            // 内部按尺寸缓存 shader——原来每次绘制都新建一笔 Brush，逐帧重绘时白分配
+            val scrimBrush = remember(scrimStops, scrimExtendPx) {
+                Brush.verticalGradient(colorStops = scrimStops, startY = -scrimExtendPx)
+            }
             // 思考期间（光场出现）底部渐隐遮罩淡出、思考结束后淡回：与光场进场 / 退场
             // 共用同一套时长与缓动，两者同帧衔接；系统关闭动画时直接切换
             val thinking = visible && sending
@@ -963,11 +969,7 @@ fun AiChatOverlay(
                     .drawBehind {
                         if (scrimAlpha <= 0f) return@drawBehind
                         drawRect(
-                            brush = Brush.verticalGradient(
-                                colorStops = scrimStops,
-                                startY = -scrimExtendPx,
-                                endY = size.height,
-                            ),
+                            brush = scrimBrush,
                             topLeft = Offset(0f, -scrimExtendPx),
                             size = Size(size.width, size.height + scrimExtendPx),
                             alpha = scrimAlpha,

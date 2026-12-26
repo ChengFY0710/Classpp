@@ -90,7 +90,7 @@ internal fun SchoolPickerSheet(
     val focusManager = LocalFocusManager.current
     // 学校行按显示名首字母分组：名称走 schoolText 随系统语言切换，中文名没有拉丁字母时
     // 退回学校 id 的首字母（id 按拼音缩写约定）；组标题只由字母决定，与注册序无关。
-    // 显示名只解析一次，同时供分组、搜索与行文字使用
+    // 显示名只解析一次，同时供分组、搜索与行文字使用（文案随系统语言，须在组合期解析）
     val entries = schools.map { spec ->
         val name = schoolText(spec.displayName)
         SchoolPickerEntry(
@@ -99,18 +99,24 @@ internal fun SchoolPickerSheet(
             letter = schoolGroupLetter(name, spec.id),
         )
     }
-    // 搜索匹配显示名 / 学校 id / 组标题（输入单个字母即筛该字母组），大小写不敏感
+    // 搜索匹配显示名 / 学校 id / 组标题（输入单个字母即筛该字母组），大小写不敏感。
+    // 过滤与分组按「映射结果 + 搜索词」remember（entries 为 data class 列表，内容未变即命中）：
+    // 逐键输入不重复做全量过滤与分组
     val keyword = query.trim()
-    val filtered = if (keyword.isEmpty()) {
-        entries
-    } else {
-        entries.filter { entry ->
-            entry.name.contains(keyword, ignoreCase = true) ||
-                entry.spec.id.contains(keyword, ignoreCase = true) ||
-                entry.letter.equals(keyword, ignoreCase = true)
+    val filtered = remember(entries, keyword) {
+        if (keyword.isEmpty()) {
+            entries
+        } else {
+            entries.filter { entry ->
+                entry.name.contains(keyword, ignoreCase = true) ||
+                    entry.spec.id.contains(keyword, ignoreCase = true) ||
+                    entry.letter.equals(keyword, ignoreCase = true)
+            }
         }
     }
-    val groups = groupInAlphabetOrder(filtered, letterOf = { it.letter })
+    val groups = remember(filtered) {
+        groupInAlphabetOrder(filtered, letterOf = { it.letter })
+    }
 
     // 返回键关浮层（与其余浮层一致的两段式：visible 复位后播退场，播完才卸载）
     BackHandler(enabled = visible) {

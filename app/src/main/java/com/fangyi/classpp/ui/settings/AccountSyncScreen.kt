@@ -1334,6 +1334,11 @@ private fun SyncPreviewSheet(
     LaunchedEffect(current) {
         current?.let { selected = it.newItems.mapTo(mutableSetOf()) { item -> item.todo.id } }
     }
+    // 新增项按课程分组只随 plan 变化重算：勾选只改 selected，不重新分组重建整表
+    //（分组键是归一化的 todo.sourceDetail，与改造前一致；courseName 不读）
+    val newItemGroups = remember(current) {
+        current?.newItems?.groupBy { item -> item.todo.sourceDetail.orEmpty() }.orEmpty()
+    }
 
     val summaryFormat = stringResource(R.string.sync_preview_summary)
     val restoreFormat = stringResource(R.string.sync_preview_restore)
@@ -1362,110 +1367,146 @@ private fun SyncPreviewSheet(
         onDismiss = onDismiss,
         visible = visible,
         onDismissed = onDismissed,
-    ) {
-        val p = current ?: return@OverlaySheet
-        Column(verticalArrangement = Arrangement.spacedBy(SheetSectionSpacingBetween)) {
+        // lazy 内容模式：顶层块各占一个 item（块间 18dp 由后续块自身顶部内距承担，
+        // 首块汇总紧跟顶栏留白），新增项按课程分组每组一个 item——只组合视口内的块
+        lazyContent = lazyContent@{
+            val p = current ?: return@lazyContent
             // 顶部汇总：条数随勾选实时变化，SheetInfoBanner 的等宽数字避免整行居中抖动
-            SheetInfoBanner(text = summaryFormat.format(selected.size, p.skippedTotal))
+            item(key = SyncPreviewSummaryKey) {
+                SheetInfoBanner(text = summaryFormat.format(selected.size, p.skippedTotal))
+            }
             if (p.restoreCount > 0) {
-                SheetInfoBanner(text = restoreFormat.format(p.restoreCount))
+                item(key = SyncPreviewRestoreKey) {
+                    SheetInfoBanner(
+                        text = restoreFormat.format(p.restoreCount),
+                        modifier = Modifier.padding(top = SheetSectionSpacingBetween),
+                    )
+                }
             }
             if (p.vanishedItems.isNotEmpty()) {
-                SheetInfoBanner(text = vanishedFormat.format(p.vanishedItems.size))
+                item(key = SyncPreviewVanishedBannerKey) {
+                    SheetInfoBanner(
+                        text = vanishedFormat.format(p.vanishedItems.size),
+                        modifier = Modifier.padding(top = SheetSectionSpacingBetween),
+                    )
+                }
                 // 逐条列出将被标记完成的待办：只读完成态（划线置灰、勾选框选中），
                 // 课程名走来源徽标，避免与新增项按课程分组的标题重复
-                CardSection(title = stringResource(R.string.sync_preview_vanished_title)) {
-                    p.vanishedItems.forEach { item ->
-                        val deadline = deadlineText(
-                            item.todo.deadlineDate,
-                            item.todo.deadlineMinute,
-                        )
-                        NoteCard(
-                            title = item.todo.name,
-                            deadline = deadline.takeIf { it.isNotEmpty() },
-                            tags = item.todo.tags,
-                            sourceLabel = item.todo.sourceDetail?.takeIf { it.isNotBlank() }
-                                ?: fallbackGroupLabel,
-                            flagColor = item.todo.urgency.takeIf { it != TodoUrgency.None }?.flagColor(),
-                            completed = true,
-                            // 只读展示：勾选框纯展示，不接完成切换
-                            selected = false,
-                        )
+                item(key = SyncPreviewVanishedListKey) {
+                    CardSection(
+                        title = stringResource(R.string.sync_preview_vanished_title),
+                        modifier = Modifier.padding(top = SheetSectionSpacingBetween),
+                    ) {
+                        p.vanishedItems.forEach { item ->
+                            val deadline = deadlineText(
+                                item.todo.deadlineDate,
+                                item.todo.deadlineMinute,
+                            )
+                            NoteCard(
+                                title = item.todo.name,
+                                deadline = deadline.takeIf { it.isNotEmpty() },
+                                tags = item.todo.tags,
+                                sourceLabel = item.todo.sourceDetail?.takeIf { it.isNotBlank() }
+                                    ?: fallbackGroupLabel,
+                                flagColor = item.todo.urgency.takeIf { it != TodoUrgency.None }?.flagColor(),
+                                completed = true,
+                                // 只读展示：勾选框纯展示，不接完成切换
+                                selected = false,
+                            )
+                        }
                     }
                 }
             }
             if (p.reactivatedItems.isNotEmpty()) {
-                SheetInfoBanner(text = reopenedFormat.format(p.reactivatedItems.size))
+                item(key = SyncPreviewReactivatedKey) {
+                    SheetInfoBanner(
+                        text = reopenedFormat.format(p.reactivatedItems.size),
+                        modifier = Modifier.padding(top = SheetSectionSpacingBetween),
+                    )
+                }
             }
             // 截止时间非空但解析失败：单条不阻断导入，但要让用户看到接口可能已变化。
             // 用可换行的文本块而不是单行横幅，长文案不会被省略号截断。
             if (p.deadlineUnparseableCount > 0) {
-                CardSection {
-                    Text(
-                        text = stringResource(
-                            R.string.sync_deadline_unparseable,
-                            p.deadlineUnparseableCount,
-                        ),
-                        style = FreshTextTokens.settingsDescription,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                    )
+                item(key = SyncPreviewDeadlineErrorKey) {
+                    CardSection(modifier = Modifier.padding(top = SheetSectionSpacingBetween)) {
+                        Text(
+                            text = stringResource(
+                                R.string.sync_deadline_unparseable,
+                                p.deadlineUnparseableCount,
+                            ),
+                            style = FreshTextTokens.settingsDescription,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                        )
+                    }
                 }
             }
             // 没有任何可见内容时才显示空态；只有消失/回滚条目时由上面的卡片/横幅承载
             if (p.newItems.isEmpty() && p.vanishedItems.isEmpty() &&
                 p.reactivatedItems.isEmpty() && p.restoreCount == 0
             ) {
-                CardSection {
-                    Text(
-                        text = stringResource(R.string.sync_preview_empty),
-                        style = FreshTextTokens.settingsDescription,
-                        color = MaterialTheme.freshColors.secondaryText,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                    )
+                item(key = SyncPreviewEmptyKey) {
+                    CardSection(modifier = Modifier.padding(top = SheetSectionSpacingBetween)) {
+                        Text(
+                            text = stringResource(R.string.sync_preview_empty),
+                            style = FreshTextTokens.settingsDescription,
+                            color = MaterialTheme.freshColors.secondaryText,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                        )
+                    }
                 }
             }
-            if (p.newItems.isNotEmpty()) {
-                // 按课程分组（组间留缝，组内逐条勾选行）；组序 = 远端返回序。
-                // 分组键是归一化的 todo.sourceDetail（与改造前一致；courseName 不读）
-                p.newItems.groupBy { item -> item.todo.sourceDetail.orEmpty() }
-                    .forEach { (course, items) ->
-                        CardSection(
-                            title = course.ifEmpty { fallbackGroupLabel },
-                        ) {
-                            SettingsCard(
-                                items = items.map { item ->
-                                    SettingsCardItem.Custom(
-                                        label = item.todo.name,
-                                        description = deadlineText(
-                                            item.todo.deadlineDate,
-                                            item.todo.deadlineMinute,
-                                        ),
-                                        trailing = {
-                                            Checkbox(
-                                                checked = item.todo.id in selected,
-                                                onCheckedChange = { checked ->
-                                                    selected = if (checked) {
-                                                        selected + item.todo.id
-                                                    } else {
-                                                        selected - item.todo.id
-                                                    }
-                                                },
-                                            )
-                                        },
-                                    )
-                                },
-                            )
-                        }
+            // 按课程分组（组间留缝，组内逐条勾选行）；组序 = 远端返回序
+            newItemGroups.forEach { (course, items) ->
+                item(key = SyncPreviewGroupKeyPrefix + course) {
+                    CardSection(
+                        title = course.ifEmpty { fallbackGroupLabel },
+                        modifier = Modifier.padding(top = SheetSectionSpacingBetween),
+                    ) {
+                        SettingsCard(
+                            items = items.map { item ->
+                                SettingsCardItem.Custom(
+                                    label = item.todo.name,
+                                    description = deadlineText(
+                                        item.todo.deadlineDate,
+                                        item.todo.deadlineMinute,
+                                    ),
+                                    trailing = {
+                                        Checkbox(
+                                            checked = item.todo.id in selected,
+                                            onCheckedChange = { checked ->
+                                                selected = if (checked) {
+                                                    selected + item.todo.id
+                                                } else {
+                                                    selected - item.todo.id
+                                                }
+                                            },
+                                        )
+                                    },
+                                )
+                            },
+                        )
                     }
+                }
             }
-        }
-    }
+        },
+    )
 }
+
+// 同步预览 lazy 列表的稳定 key（item 重排 / 增删时保持各块状态不串位）
+private const val SyncPreviewSummaryKey = "sync_preview_summary"
+private const val SyncPreviewRestoreKey = "sync_preview_restore"
+private const val SyncPreviewVanishedBannerKey = "sync_preview_vanished_banner"
+private const val SyncPreviewVanishedListKey = "sync_preview_vanished_list"
+private const val SyncPreviewReactivatedKey = "sync_preview_reactivated"
+private const val SyncPreviewDeadlineErrorKey = "sync_preview_deadline_error"
+private const val SyncPreviewEmptyKey = "sync_preview_empty"
+private const val SyncPreviewGroupKeyPrefix = "sync_preview_group:"
 
 /** 截止预览文本：北京时间口径的「M月d日 HH:mm」（IsoDate + 当天分钟数） */
 @Composable

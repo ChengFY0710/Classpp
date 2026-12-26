@@ -90,6 +90,8 @@ import com.fangyi.classpp.data.withMatchedCourseTag
 import com.fangyi.classpp.ui.LocalToday
 import com.fangyi.classpp.ui.LocalTodayState
 import com.fangyi.classpp.ui.components.BottomFadeScrim
+import com.fangyi.classpp.ui.components.StayMounted
+import com.fangyi.classpp.ui.components.StayMountedValue
 import com.fangyi.freshui.component.ActionRow
 import com.fangyi.freshui.component.ActionRowItem
 import com.fangyi.freshui.component.EmptyState
@@ -741,12 +743,10 @@ fun ScheduleScreen(
             var adjustCourseId by rememberSaveable { mutableStateOf("") }
             var adjustFromWeek by rememberSaveable { mutableStateOf(0) }
             var adjustExistingId by rememberSaveable { mutableStateOf("") }
-            // 调课列表浮层（设置 → 设置调课）：可见性 + 挂载态两段式
+            // 调课列表浮层（设置 → 设置调课）：可见性驱动两段式挂载（闸门在 StayMounted）
             var adjustListVisible by rememberSaveable { mutableStateOf(false) }
-            var adjustListMounted by remember { mutableStateOf(false) }
-            // 整天调休浮层（设置 → 设置调休）：可见性 + 挂载态两段式
+            // 整天调休浮层（设置 → 设置调休）：可见性驱动两段式挂载（闸门在 StayMounted）
             var dayAdjustVisible by rememberSaveable { mutableStateOf(false) }
-            var dayAdjustMounted by remember { mutableStateOf(false) }
             // 课程剪贴板：被复制课程的完整快照。不随编辑会话/课表清除——退出编辑再进、
             // 甚至切换课表后仍可粘贴；源课被删不受影响（快照语义），再复制即覆盖
             var copiedEntry by rememberSaveable(stateSaver = CopiedEntrySaver) {
@@ -1846,15 +1846,14 @@ fun ScheduleScreen(
             }
 
             // 交替课程选择弹窗：同格多门时才出现（见 onEditClick），选完开那一门的编辑面板。
-            // 挂载与可见性分离（同浮层两段式关闭）：选完/关闭先播淡出，播完（onDismissed）才卸载
-            var chooserMounted by remember { mutableStateOf(false) }
+            // 挂载与可见性分离（同浮层两段式关闭，闸门收在 StayMounted）：选完/关闭先播淡出，
+            // 播完（onDismissed）才卸载
             val chooserVisible = editSession != null && chooserCourses.size > 1
-            if (chooserVisible) chooserMounted = true
-            if (chooserMounted) {
+            StayMounted(chooserVisible) { onDismissed ->
                 AlternatePickerDialog(
                     courses = chooserCourses,
                     visible = chooserVisible,
-                    onDismissed = { chooserMounted = false },
+                    onDismissed = onDismissed,
                     onDismiss = { chooserSourceId = "" },
                     onPick = { entry ->
                         chooserSourceId = ""
@@ -1868,14 +1867,12 @@ fun ScheduleScreen(
             // 导入课表浮层家族（入口浮层 + AI/教务/拾光/Wakeup/JSON/剪贴板子流程与
             // 确认框 + 教务课表网页页）已抽出为 ScheduleImportSheets，挂在本页末尾
             //（编辑栏「导入」与空态新建浮层「导入」卡两个入口共用，见彼处注释）
-            var switcherMounted by remember { mutableStateOf(false) }
-            if (switcherVisible) switcherMounted = true
-            if (switcherMounted) {
+            StayMounted(switcherVisible) { onDismissed ->
                 // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
                 ScheduleOverlayTheme(overlayDarkTheme) {
                     ScheduleSwitcherSheet(
                         visible = switcherVisible,
-                        onDismissed = { switcherMounted = false },
+                        onDismissed = onDismissed,
                         schedules = schedulesState.value,
                         activeScheduleId = schedule.id,
                         // 「新建」= 打开表单浮层（复用 NewScheduleSheet）；盖上来时本浮层经
@@ -1892,13 +1889,11 @@ fun ScheduleScreen(
             }
             // 新建表单浮层：叠在切换课表之上（同待办详情→编辑的接线与动效）。
             // 确认创建 → 关表单回列表再走切换（脏则弹确认）；取消/返回只收表单
-            var switcherCreateMounted by remember { mutableStateOf(false) }
-            if (switcherCreateVisible) switcherCreateMounted = true
-            if (switcherCreateMounted) {
+            StayMounted(switcherCreateVisible) { onDismissed ->
                 ScheduleOverlayTheme(overlayDarkTheme) {
                     NewScheduleSheet(
                         visible = switcherCreateVisible,
-                        onDismissed = { switcherCreateMounted = false },
+                        onDismissed = onDismissed,
                         onDismiss = { switcherCreateVisible = false },
                         onConfirm = onCreateConfirm,
                     )
@@ -1906,11 +1901,9 @@ fun ScheduleScreen(
             }
 
             // 课表设置浮层：内容自设置页迁入（改即时提交仓库，失败 Toast）。
-            // 挂载与可见性分离（同切换课表浮层的两段式关闭）：关闭先播浮层出场动画，
-            // 播完（onDismissed）才真正卸载
-            var settingsSheetMounted by remember { mutableStateOf(false) }
-            if (settingsSheetVisible) settingsSheetMounted = true
-            if (settingsSheetMounted) {
+            // 挂载与可见性分离（同切换课表浮层的两段式关闭，闸门收在 StayMounted）：
+            // 关闭先播浮层出场动画，播完（onDismissed）才真正卸载
+            StayMounted(settingsSheetVisible) { onDismissed ->
                 // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
                 ScheduleOverlayTheme(overlayDarkTheme) {
                     ScheduleSettingsSheet(
@@ -1921,18 +1914,12 @@ fun ScheduleScreen(
                         adjustments = editSession?.adjustments ?: schedule.adjustments,
                         repository = repository,
                         visible = settingsSheetVisible,
-                        onDismissed = { settingsSheetMounted = false },
+                        onDismissed = onDismissed,
                         onDismiss = { settingsSheetVisible = false },
                         onCoursesMerged = { merged -> editSession?.replaceAll(merged) },
                         onAdjustmentsMerged = { merged -> editSession?.replaceAdjustments(merged) },
-                        onOpenAdjustments = {
-                            adjustListMounted = true
-                            adjustListVisible = true
-                        },
-                        onOpenDayAdjust = {
-                            dayAdjustMounted = true
-                            dayAdjustVisible = true
-                        },
+                        onOpenAdjustments = { adjustListVisible = true },
+                        onOpenDayAdjust = { dayAdjustVisible = true },
                         extraCovered = adjustListVisible || adjustCourseId.isNotEmpty() ||
                             dayAdjustVisible,
                     )
@@ -1983,10 +1970,10 @@ fun ScheduleScreen(
             )
 
             // 设置 → 设置调课：列表叠在设置浮层之上（画在设置之后）
-            // visible 是 saveable：旋转恢复出 visible=true 时 mounted 必须跟上，
-            // 否则列表不渲染、设置浮层还因 extraCovered 停在「被覆盖」的缩小态
-            if (adjustListVisible) adjustListMounted = true
-            if (adjustListMounted) {
+            // visible 是 saveable：旋转恢复出 visible=true 时 StayMounted 直接渲染（挂载闸门
+            // 由 mounted || visible 派生），否则列表不渲染、设置浮层还因 extraCovered 停在
+            // 「被覆盖」的缩小态
+            StayMounted(adjustListVisible) { onDismissed ->
                 // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
                 ScheduleOverlayTheme(overlayDarkTheme) {
                     AdjustmentListSheet(
@@ -1994,7 +1981,7 @@ fun ScheduleScreen(
                         schedule = effectiveSchedule,
                         covered = adjustCourseId.isNotEmpty(),
                         onDismiss = { adjustListVisible = false },
-                        onDismissed = { adjustListMounted = false },
+                        onDismissed = onDismissed,
                         onEdit = { adjustment ->
                             adjustCourseId = adjustment.courseId
                             adjustFromWeek = adjustment.fromWeek
@@ -2012,9 +1999,7 @@ fun ScheduleScreen(
             } else {
                 null
             }
-            var mountedAdjustRequest by remember { mutableStateOf<AdjustRequest?>(null) }
-            if (adjustRequest != null) mountedAdjustRequest = adjustRequest
-            mountedAdjustRequest?.let { request ->
+            StayMountedValue(adjustRequest) { request, onDismissed ->
                 key(request) {
                     // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
                     ScheduleOverlayTheme(overlayDarkTheme) {
@@ -2029,7 +2014,7 @@ fun ScheduleScreen(
                                 adjustFromWeek = 0
                                 adjustExistingId = ""
                             },
-                            onDismissed = { mountedAdjustRequest = null },
+                            onDismissed = onDismissed,
                             onConfirm = { adjustment ->
                                 if (editSession?.adjustments?.any { it.id == adjustment.id } == true) {
                                     editSession.updateAdjustment(adjustment.id, adjustment)
@@ -2056,8 +2041,7 @@ fun ScheduleScreen(
             // 整天调休浮层：设置 → 调休。确认只写编辑草稿（课程/调课同批保存），
             // 与单次调课面板一致；收场动画期间用 mounted 快照保持内容稳定。
             // 初值：原周 = 当前浏览周；原星期 = 浏览今周时取今天，否则周一
-            if (dayAdjustVisible) dayAdjustMounted = true
-            if (dayAdjustMounted) {
+            StayMounted(dayAdjustVisible) { onDismissed ->
                 // OverlaySheet 家族跟应用主题（见 ScheduleOverlayTheme）
                 ScheduleOverlayTheme(overlayDarkTheme) {
                     DayAdjustSheet(
@@ -2066,7 +2050,7 @@ fun ScheduleScreen(
                         initialWeek = week.coerceIn(1, schedule.totalWeeks.coerceAtLeast(1)),
                         initialDay = if (week == todayWeek) todayIso.isoDayOfWeek() else 1,
                         onDismiss = { dayAdjustVisible = false },
-                        onDismissed = { dayAdjustMounted = false },
+                        onDismissed = onDismissed,
                         onConfirm = { upserts, removals ->
                             val session = editSession
                             if (session != null) {

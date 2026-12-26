@@ -2,10 +2,10 @@ package com.fangyi.classpp.ui.ai
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,7 +23,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.ai.AiConversation
-import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.ConfirmDialogCard
 import com.fangyi.freshui.component.DialogPillButton
 import com.fangyi.freshui.component.FadeOverlayDialog
@@ -33,7 +32,7 @@ import com.fangyi.freshui.component.SheetImeBehavior
 import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressFeedback
-import com.fangyi.freshui.theme.SheetSectionSpacingBetween
+import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.freshTextStyles
 
 /**
@@ -102,22 +101,26 @@ internal fun AiConversationsSheet(
         // 采样输入统一走 Behind（hazeSources()），叠加态两条模糊链的 z 序采样互不干扰。
         // 列表没有输入框，键盘不必让位
         imeBehavior = SheetImeBehavior.IgnoreIme,
-    ) {
-        // 对话卡是直接排成一列的同型卡列表：整列收进一个无题 CardSection（组内 10dp 卡间距）
-        Column(verticalArrangement = Arrangement.spacedBy(SheetSectionSpacingBetween)) {
-            CardSection {
-                sorted.forEach { conversation ->
-                    ConversationCard(
-                        conversation = conversation,
-                        displayName = conversation.title.ifBlank { defaultName },
-                        isActive = conversation.id == activeConversationId,
-                        onClick = { if (conversation.id != activeConversationId) onSwitch(conversation.id) },
-                        onDelete = { deletingId = conversation.id },
-                    )
-                }
+        // lazy 内容模式：对话卡每张一个 item（只组合视口内的卡），卡间 10dp 由 item 底部
+        // 内距承担（末项不垫）——对话很多时不再挂载即组合全部卡片
+        lazyContent = {
+            itemsIndexed(
+                items = sorted,
+                key = { _, conversation -> conversation.id },
+            ) { index, conversation ->
+                ConversationCard(
+                    conversation = conversation,
+                    displayName = conversation.title.ifBlank { defaultName },
+                    isActive = conversation.id == activeConversationId,
+                    modifier = Modifier.padding(
+                        bottom = if (index == sorted.lastIndex) 0.dp else CardSectionSpacing,
+                    ),
+                    onClick = { if (conversation.id != activeConversationId) onSwitch(conversation.id) },
+                    onDelete = { deletingId = conversation.id },
+                )
             }
-        }
-    }
+        },
+    )
 
     // 删除确认框：挂在 OverlaySheet 调用之后（画到浮层卡片之上），后注册 BackHandler——
     // 返回键先到它：取消/返回只关确认框、留在浮层，关掉后才轮到浮层的关闭。
@@ -150,8 +153,9 @@ private fun ConversationCard(
     isActive: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    SheetCard(onClick = onClick) {
+    SheetCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
         Text(
             text = displayName,
             style = MaterialTheme.freshTextStyles.fieldLabel.copy(

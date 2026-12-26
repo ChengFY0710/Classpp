@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.Schedule
-import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.ConfirmDialogCard
 import com.fangyi.freshui.component.DialogPillButton
 import com.fangyi.freshui.component.FadeOverlayDialog
@@ -41,12 +41,12 @@ import com.fangyi.freshui.component.SheetTopAction
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.motion.pressFeedback
+import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
 import com.fangyi.freshui.theme.SettingsCardShape
 import com.fangyi.freshui.theme.SheetFieldHeight
-import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 
@@ -109,24 +109,28 @@ internal fun ScheduleSwitcherSheet(
         onDismissed = onDismissed,
         // 列表没有输入框，键盘不必让位（表单浮层自己走 ContentScroll）
         imeBehavior = SheetImeBehavior.IgnoreIme,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(SheetSectionSpacingBetween)) {
-            // 课表卡是直接排成一列的同型卡列表：整列收进一个无题 CardSection（组内 10dp 卡间距）；
-            // 「导出当前课表」行卡排在列表最底部，是该组的一员而非钉底工具栏
-            CardSection {
-                schedules.forEach { schedule ->
-                    ScheduleCard(
-                        schedule = schedule,
-                        isActive = schedule.id == activeScheduleId,
-                        onClick = { if (schedule.id != activeScheduleId) onSwitch(schedule.id) },
-                        onDelete = { deletingId = schedule.id },
-                    )
-                }
-                // 导出当前课表：整份课表 → pretty JSON 文件（系统文件选择器选保存位置）
+        // lazy 内容模式：课表卡每张一个 item（只组合视口内的卡），组内 10dp 卡间距由
+        // item 底部内距承担（末张课表卡片垫 10dp 接「导出当前课表」行卡，末项不垫）——
+        // 「导出当前课表」行卡排在列表最底部，是该组的一员而非钉底工具栏
+        lazyContent = {
+            itemsIndexed(
+                items = schedules,
+                key = { _, schedule -> schedule.id },
+            ) { _, schedule ->
+                ScheduleCard(
+                    schedule = schedule,
+                    isActive = schedule.id == activeScheduleId,
+                    modifier = Modifier.padding(bottom = CardSectionSpacing),
+                    onClick = { if (schedule.id != activeScheduleId) onSwitch(schedule.id) },
+                    onDelete = { deletingId = schedule.id },
+                )
+            }
+            // 导出当前课表：整份课表 → pretty JSON 文件（系统文件选择器选保存位置）
+            item(key = SwitcherExportKey) {
                 ExportCurrentScheduleRow(onClick = onExport)
             }
-        }
-    }
+        },
+    )
 
     // 删除确认框：挂在 OverlaySheet 调用之后（画到浮层卡片之上），后注册 BackHandler——
     // 返回键先到它：取消/返回只关确认框、留在浮层，关掉后才轮到浮层的关闭。
@@ -149,6 +153,9 @@ internal fun ScheduleSwitcherSheet(
     }
 }
 
+// lazy 列表「导出当前课表」item 的稳定 key（课表卡用课表 id）
+private const val SwitcherExportKey = "switcher_export"
+
 /** 一张课表卡：名称 + 学期起止 + 删除；当前课表名称主色高亮、删除键左侧带对勾（点击切换） */
 @Composable
 private fun ScheduleCard(
@@ -156,8 +163,9 @@ private fun ScheduleCard(
     isActive: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    SheetCard(onClick = onClick) {
+    SheetCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = schedule.name,

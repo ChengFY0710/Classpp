@@ -9,18 +9,19 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,6 +36,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.fangyi.classpp.R
@@ -55,6 +57,7 @@ import com.fangyi.freshui.motion.pressFeedback
 import com.fangyi.freshui.theme.DayImageCellShape
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalStatusBarHeight
+import com.fangyi.freshui.theme.PageHorizontalSpacing
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
@@ -95,14 +98,13 @@ private const val EmptyStateLiftFraction = 0.10f
  * 相册 URI 是临时授权、跨重启失效，所以选择结果先拷贝进应用内部存储（[DayImageStore]，
  * IO 线程解码转正压缩）再入列——浮层只管选择流程，状态与落盘由日程页持有。
  *
- * 网格不写死列数：按内容区可用宽除以 [MinCellWidth] 动态求列数，单元宽扣除间隙均分
- * （FlowRow 而非 LazyVerticalGrid——OverlaySheet 的滚动内容列自带 verticalScroll，
- * 懒网格放进去会被无限高度约束测量直接崩溃）。
+ * 网格不写死列数：按内容区可用宽除以 [MinCellWidth] 动态求列数，单元宽扣除间隙均分。
+ * 浮层走 OverlaySheet 的 lazy 内容模式：网格按行分块、每行一个 item（只组合视口内的行），
+ * 行内每格以文件名作 key——图片很多时也不再挂载时一次组合全部格子。
  *
  * 两段式关闭同既有浮层：[onDismiss]（关闭按钮 / 遮罩 / 下拉 / 点图选中）只翻转 visible，
  * 出场动画播完回调 [onDismissed]，调用方此刻才把浮层移出组合。
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun DayImageSheet(
     visible: Boolean,
@@ -148,6 +150,14 @@ fun DayImageSheet(
         }
     }
 
+    // 网格列数与单元宽（lazy 列表 DSL 内不是组合上下文，在组合期先算好）：
+    // 内容区可用宽 = 窗口宽 − 浮层左右页边距（与列模式 BoxWithConstraints 的 maxWidth 同口径），
+    // 列数按均分后单格不超 MinCellWidth 的最小值求、且至少 1 列
+    val containerWidth = LocalWindowInfo.current.containerDpSize.width
+    val gridWidth = (containerWidth - PageHorizontalSpacing * 2).coerceAtLeast(0.dp)
+    val gridColumns = (gridWidth / MinCellWidth).toInt().coerceAtLeast(1)
+    val gridCellWidth = (gridWidth - GridSpacing * (gridColumns - 1)) / gridColumns
+
     OverlaySheet(
         title = stringResource(R.string.day_image_sheet_title),
         confirmLabel = stringResource(R.string.day_image_import),
@@ -172,59 +182,91 @@ fun DayImageSheet(
         // 采样源交给容器（同 TodoGroupsSheet）：顶栏磨砂与叠在浮层上的长按菜单同源
         hazeState = sheetHazeState,
         modifier = modifier,
-    ) {
-        if (images.isEmpty()) {
-            // 空图库：复用通用空态（图标 + 标题 + 描述），引导从顶栏「导入」添加。
-            // 垂直居中于浮层可见内容区（顶栏下缘 ↔ 导航栏上缘）：滚动内容列给子项的
-            // 纵向约束无界，撑不满整屏，改按窗口容器高度扣除状态栏、顶栏与导航栏让位
-            // 算出内容区高度，在等高的 Box 里居中放置
-            val windowSize = LocalWindowInfo.current.containerDpSize
-            val emptyAreaHeight = (windowSize.height - LocalStatusBarHeight.current -
-                TopBarHeight - LocalNavigationBarHeight.current).coerceAtLeast(0.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(emptyAreaHeight),
-                contentAlignment = Alignment.Center,
-            ) {
-                EmptyState(
-                    icon = FreshIcons.ImageRegular,
-                    title = stringResource(R.string.day_image_empty_title),
-                    description = stringResource(R.string.day_image_empty_desc),
-                    modifier = Modifier.offset(y = -(emptyAreaHeight * EmptyStateLiftFraction)),
-                )
+        // lazy 内容模式：图片网格按行分块、每行一个 item（只组合视口内的行），行内每格以
+        // 文件名为 key 保持身份——删除一张图只重建所在行，其余行不重载；末行不足一列补空位
+        lazyContent = {
+            if (images.isEmpty()) {
+                // 空图库：复用通用空态（图标 + 标题 + 描述），引导从顶栏「导入」添加。
+                // 垂直居中于浮层可见内容区（顶栏下缘 ↔ 导航栏上缘）：滚动内容列给子项的
+                // 纵向约束无界，撑不满整屏，改按窗口容器高度扣除状态栏、顶栏与导航栏让位
+                // 算出内容区高度，在等高的 Box 里居中放置
+                item(key = DayImageEmptyKey) {
+                    val windowSize = LocalWindowInfo.current.containerDpSize
+                    val emptyAreaHeight = (windowSize.height - LocalStatusBarHeight.current -
+                        TopBarHeight - LocalNavigationBarHeight.current).coerceAtLeast(0.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(emptyAreaHeight),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyState(
+                            icon = FreshIcons.ImageRegular,
+                            title = stringResource(R.string.day_image_empty_title),
+                            description = stringResource(R.string.day_image_empty_desc),
+                            modifier = Modifier.offset(y = -(emptyAreaHeight * EmptyStateLiftFraction)),
+                        )
+                    }
+                }
+            } else {
+                // 开关卡（与下方网格 16dp，对照设计稿）；卡片到顶栏的留白由
+                // OverlaySheet 的 TopBarHeight 余量承担。整行可点切换，整行按压反馈铺满卡片
+                item(key = DayImageSwitchesKey) {
+                    SettingsCard(
+                        hazeState = sheetHazeState,
+                        items = listOf(
+                            SettingsCardItem.Toggle(
+                                label = stringResource(R.string.day_image_random_title),
+                                description = stringResource(R.string.day_image_random_desc),
+                                checked = randomEnabled,
+                                onCheckedChange = onRandomChange,
+                            ),
+                            SettingsCardItem.Toggle(
+                                label = stringResource(R.string.day_image_parallax_title),
+                                description = stringResource(R.string.day_image_parallax_desc),
+                                checked = parallaxEnabled,
+                                onCheckedChange = onParallaxChange,
+                            ),
+                        ),
+                        modifier = Modifier.padding(bottom = DayImageGridTopGap),
+                    )
+                }
+                // 网格列数与单元宽在组合期算好（lazy 列表 DSL 内不是组合上下文）：
+                // 内容区可用宽 = 窗口宽 − 浮层左右页边距，与列模式下 BoxWithConstraints 同口径
+                val rows = images.chunked(gridColumns)
+                itemsIndexed(
+                    items = rows,
+                    // 行内容作为 key：删除一张图后内容未变的行复用原 item，不重载
+                    key = { _, row -> DayImageRowKeyPrefix + row.joinToString("|") },
+                ) { rowIndex, row ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = if (rowIndex == rows.lastIndex) 0.dp else GridSpacing),
+                        horizontalArrangement = Arrangement.spacedBy(GridSpacing),
+                    ) {
+                        row.forEach { name ->
+                            key(name) {
+                                DayImageCell(
+                                    name = name,
+                                    cellWidth = gridCellWidth,
+                                    onSelect = onSelect,
+                                    onLongClick = { selectedName, anchor ->
+                                        menuTarget = MenuTarget(selectedName, anchor)
+                                        menuVisible = true
+                                    },
+                                )
+                            }
+                        }
+                        // 末行不足一列时补空位：保持每格同宽、左对齐
+                        repeat(gridColumns - row.size) {
+                            Spacer(Modifier.width(gridCellWidth))
+                        }
+                    }
+                }
             }
-        } else {
-            // 开关卡（与下方网格 16dp，对照设计稿）；卡片到顶栏的留白由
-            // OverlaySheet 的 TopBarHeight 余量承担。整行可点切换，整行按压反馈铺满卡片
-            SettingsCard(
-                hazeState = sheetHazeState,
-                items = listOf(
-                    SettingsCardItem.Toggle(
-                        label = stringResource(R.string.day_image_random_title),
-                        description = stringResource(R.string.day_image_random_desc),
-                        checked = randomEnabled,
-                        onCheckedChange = onRandomChange,
-                    ),
-                    SettingsCardItem.Toggle(
-                        label = stringResource(R.string.day_image_parallax_title),
-                        description = stringResource(R.string.day_image_parallax_desc),
-                        checked = parallaxEnabled,
-                        onCheckedChange = onParallaxChange,
-                    ),
-                ),
-            )
-            Spacer(Modifier.height(16.dp))
-            DayImageGrid(
-                images = images,
-                onSelect = onSelect,
-                onLongClick = { name, anchor ->
-                    menuTarget = MenuTarget(name, anchor)
-                    menuVisible = true
-                },
-            )
-        }
-    }
+        },
+    )
 
     menuTarget?.let { target ->
         ImageMenuPopup(
@@ -244,50 +286,47 @@ fun DayImageSheet(
     }
 }
 
-/** 图片网格：按可用宽动态求列数，单元宽扣除 12dp 间隙均分，横纵间距一致；
- *  单击选中，长按弹上下文菜单（[onLongClick] 带该图窗口坐标作菜单锚点） */
+/** 网格单格：单元宽扣除 12dp 间隙均分，单击选中，长按弹上下文菜单（[onLongClick] 带该图窗口坐标作菜单锚点） */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DayImageGrid(
-    images: List<String>,
+private fun DayImageCell(
+    name: String,
+    cellWidth: Dp,
     onSelect: (String) -> Unit,
     onLongClick: (String, Rect) -> Unit,
 ) {
     val context = LocalContext.current
-    // 内容区自带页边距（OverlaySheet 的 PageHorizontalSpacing），这里只管网格内部规格
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val columns = (maxWidth / MinCellWidth).toInt().coerceAtLeast(1)
-        val cellWidth = (maxWidth - GridSpacing * (columns - 1)) / columns
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(GridSpacing),
-            verticalArrangement = Arrangement.spacedBy(GridSpacing),
-        ) {
-            images.forEach { name ->
-                val press = remember { MutableInteractionSource() }
-                val bounds = remember(name) { BoundsHolder() }
-                AsyncImage(
-                    model = DayImageStore.imageFile(context, name),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    // 按压反馈手动配对（长按菜单要 combinedClickable，pressClickable 只接单击），
-                    // 反馈与 clip 的相对位置同 pressClickable 惯例：反馈在外侧（放大不被裁掉）、
-                    // 提亮轮廓与圆角对齐
-                    modifier = Modifier
-                        .width(cellWidth)
-                        .aspectRatio(CellAspectRatio)
-                        .onGloballyPositioned { bounds.value = it.boundsInWindow() }
-                        .pressFeedback(press, DayImageCellShape)
-                        .clip(DayImageCellShape)
-                        .combinedClickable(
-                            interactionSource = press,
-                            indication = null,
-                            onClick = { onSelect(name) },
-                            onLongClick = { onLongClick(name, bounds.value) },
-                        ),
-                )
-            }
-        }
-    }
+    val press = remember { MutableInteractionSource() }
+    val bounds = remember(name) { BoundsHolder() }
+    AsyncImage(
+        model = DayImageStore.imageFile(context, name),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        // 按压反馈手动配对（长按菜单要 combinedClickable，pressClickable 只接单击），
+        // 反馈与 clip 的相对位置同 pressClickable 惯例：反馈在外侧（放大不被裁掉）、
+        // 提亮轮廓与圆角对齐
+        modifier = Modifier
+            .width(cellWidth)
+            .aspectRatio(CellAspectRatio)
+            .onGloballyPositioned { bounds.value = it.boundsInWindow() }
+            .pressFeedback(press, DayImageCellShape)
+            .clip(DayImageCellShape)
+            .combinedClickable(
+                interactionSource = press,
+                indication = null,
+                onClick = { onSelect(name) },
+                onLongClick = { onLongClick(name, bounds.value) },
+            ),
+    )
 }
+
+// 网格与开关卡的间距（对照设计稿）
+private val DayImageGridTopGap = 16.dp
+
+// lazy 列表稳定 key（空态 / 开关卡常驻，行 key 由行内容拼出——见 lazyContent）
+private const val DayImageEmptyKey = "day_image_empty"
+private const val DayImageSwitchesKey = "day_image_switches"
+private const val DayImageRowKeyPrefix = "day_image_row:"
 
 /** 菜单上缘压进图片底缘的量：菜单贴着图片长出来，而不是悬空在下方（同课表右键菜单） */
 private val MenuOverlap = 12.dp

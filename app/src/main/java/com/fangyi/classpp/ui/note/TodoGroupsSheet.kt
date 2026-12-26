@@ -240,18 +240,23 @@ internal fun TodoGroupsSheet(
     // 与日期轮等其他 Bottom* 弹卡的磨砂玻璃质感不一致
     val sheetHazeState = rememberHazeState()
 
-    val displayGroups = if (editing) draft else groups
+    val displayGroups = remember(editing, draft, groups) { if (editing) draft else groups }
     // 标签合并视图：课程标签（只读）作锁定前缀 + 用户标签。课程标签只展示**有待办挂载**的
     // （空课程标签不占位，与用户标签「建了就在」不同——它是派生行，随挂载出现/消失）；与
     // 用户标签重名时跳过课程标签（GroupCard 的 id 须唯一，用户标签可编辑、以它为准）。
-    // 写回 [onTagsChange] 时只取用户标签（entry 非空，原样带颜色），课程标签不入库
-    val userTagNames = tags.mapTo(mutableSetOf()) { it.name }
-    val mergedTags = courseTags
-        .filter { name -> todos.any { name in it.tags } }
-        .filterNot { it in userTagNames }
-        .map { TagRow(name = it, isCourse = true, entry = null) } +
-        tags.map { TagRow(name = it.name, isCourse = false, entry = it) }
-    val displayTags = if (tagEditing) tagDraft else mergedTags
+    // 写回 [onTagsChange] 时只取用户标签（entry 非空，原样带颜色），课程标签不入库。
+    // 按依赖 remember：拖拽重排、勾选、输入草稿时不再重扫全部待办
+    val mergedTags = remember(courseTags, todos, tags) {
+        val userTagNames = tags.mapTo(mutableSetOf()) { it.name }
+        courseTags
+            .filter { name -> todos.any { name in it.tags } }
+            .filterNot { it in userTagNames }
+            .map { TagRow(name = it, isCourse = true, entry = null) } +
+            tags.map { TagRow(name = it.name, isCourse = false, entry = it) }
+    }
+    val displayTags = remember(tagEditing, tagDraft, mergedTags) {
+        if (tagEditing) tagDraft else mergedTags
+    }
 
     fun exitEdit() {
         editing = false
@@ -317,16 +322,19 @@ internal fun TodoGroupsSheet(
     // 逾期判定的"此刻"：当天日期取 [LocalToday]（跨零点自动跳天，同 TodoList）；分钟由宿主
     // 分钟级对表下发（页面停留跨过截止分钟，逾期计数也随之更新）
     val today = LocalToday
-    // 状态行计数用展开口径（[statusTodos]，见参数注释）：数字与点入专项页看到的卡片数一致
-    val statusCounts = buildTodoStatusCounts(statusTodos, today, nowMinute)
+    // 状态行计数用展开口径（[statusTodos]，见参数注释）：数字与点入专项页看到的卡片数一致。
+    // 按依赖 remember：拖拽重排 / 勾选等草稿操作不重算全部计数
+    val statusCounts = remember(statusTodos, today, nowMinute) {
+        buildTodoStatusCounts(statusTodos, today, nowMinute)
+    }
     val completedCount = statusCounts.completed
     val incompleteCount = statusCounts.incomplete
     val overdueCount = statusCounts.overdue
     val totalCount = todos.size
     // 已置顶 = pinned 标记计数（数据层已有该字段，与归档/最近删除的恒 0 占位不同）
-    val pinnedCount = todos.count { it.pinned }
+    val pinnedCount = remember(todos) { todos.count { it.pinned } }
     // 未分组 = group == null（引用完整性由仓库归一化维护，读侧无需容错）
-    val ungroupedCount = todos.count { it.group == null }
+    val ungroupedCount = remember(todos) { todos.count { it.group == null } }
 
     // 置顶按钮三态（读草稿 + 选中集，编辑态内每次变化重组刷新）
     val currentPinAction = pinAction(displayGroups, selectedIds)

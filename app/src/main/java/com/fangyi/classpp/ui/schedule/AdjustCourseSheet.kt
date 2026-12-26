@@ -126,21 +126,45 @@ internal fun AdjustCourseSheet(
         // 调休生成的覆盖卡被编辑时保留覆盖标记，否则改一次目标就会被判成冲突
         overridesExisting = existing?.overridesExisting ?: false,
     )
+    // 校验与覆盖课次只看课次几何（周 / 星期 / 起始节 / 节数），与教师、地点文本无关：
+    // 按几何字段 remember 一份校验输入，输入教师 / 地点时每个按键不再重跑整张课表的
+    // 冲突校验与覆盖扫描
+    val validationTarget = remember(
+        adjustmentId,
+        course.id,
+        sourceWeek,
+        targetWeek,
+        targetDay,
+        targetStartSlot,
+        span,
+        existing?.overridesExisting,
+    ) {
+        CourseAdjustment(
+            id = adjustmentId,
+            courseId = course.id,
+            fromWeek = sourceWeek,
+            toWeek = targetWeek,
+            toDayOfWeek = targetDay,
+            toStartSlot = targetStartSlot,
+            toSpan = span,
+            overridesExisting = existing?.overridesExisting ?: false,
+        )
+    }
 
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val weekdayNames = stringArrayResource(R.array.weekdays)
-    val validationError = remember(candidate, schedule) {
-        findAdjustmentError(schedule, candidate)
+    val validationError = remember(validationTarget, schedule) {
+        findAdjustmentError(schedule, validationTarget)
     }
     val errorText = validationError
         ?.takeIf { touched || existing != null }
         ?.toMessage(context)
     // 覆盖卡（调休生成）落到有课的时间：列出会被覆盖的课次，确认后它们当周不再显示、
     // 数据保留，删除本条调课即还原
-    val coveredNames = remember(candidate, schedule) {
-        if (candidate.overridesExisting && candidate.toSpan >= 1) {
-            schedule.coveredOccurrences(candidate).map { it.course.name }.distinct()
+    val coveredNames = remember(validationTarget, schedule) {
+        if (validationTarget.overridesExisting && validationTarget.toSpan >= 1) {
+            schedule.coveredOccurrences(validationTarget).map { it.course.name }.distinct()
         } else {
             emptyList()
         }
