@@ -464,7 +464,8 @@ private fun AlternateTitleStack(
         }
     }
     val primaryColor = MaterialTheme.colorScheme.primary
-    val spacerColor = MaterialTheme.colorScheme.onPrimaryContainer
+    // 垫片色 10% 不透明度
+    val spacerColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f)
     val topCardModifier = if (stackable) {
         Modifier.pressClickable(
             shape = SheetCardShape,
