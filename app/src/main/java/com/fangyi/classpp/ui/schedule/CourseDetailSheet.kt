@@ -339,6 +339,13 @@ private val SpacerExposedHeight = 6.dp
 /** 垫片淡出区间占展开进度的前 35%：展开初期淡出，收起末段淡入 */
 private const val SpacerFadeFraction = 0.35f
 
+/**
+ * 收起弹簧的吸附阈值（进度比例单位）：默认 0.01 会在动画末帧吸附掉展开增量的 1%
+ * （数百 px 的堆叠高度约 1~3dp 跳变，下方跟随让位的内容会明显闪跳一下）；压到 0.0002
+ * 后末帧残余不足 0.5px，收尾平滑落位。
+ */
+private const val StackCollapseVisibilityThreshold = 0.0002f
+
 private fun spacerAlpha(progress: Float): Float =
     (1f - progress / SpacerFadeFraction).coerceIn(0f, 1f)
 
@@ -445,8 +452,9 @@ private fun AlternateTitleStack(
     val progress = remember { Animatable(0f) }
     val progressState = remember(progress) { progress.asState() }
     val targetExpanded = expanded && stackable
-    // 展开走 PopupMenuCard 同款果冻曲线（峰值 200ms + 回程 240ms），收起走 collapseSpring；
-    // 中途反向时 LaunchedEffect 重启、从当前进度接着播，不跳帧
+    // 展开走 PopupMenuCard 同款果冻曲线（峰值 200ms + 回程 240ms），收起走 collapseSpring
+    // （吸附阈值按进度比例压到极小，避免末帧高度跳变）；中途反向时 LaunchedEffect 重启、
+    // 从当前进度接着播，不跳帧
     LaunchedEffect(targetExpanded) {
         if (targetExpanded) {
             if (progress.value != 1f) {
@@ -459,7 +467,7 @@ private fun AlternateTitleStack(
         } else if (progress.value != 0f) {
             progress.animateTo(
                 targetValue = 0f,
-                animationSpec = Motion.collapseSpring(),
+                animationSpec = Motion.collapseSpring(StackCollapseVisibilityThreshold),
             )
         }
     }
