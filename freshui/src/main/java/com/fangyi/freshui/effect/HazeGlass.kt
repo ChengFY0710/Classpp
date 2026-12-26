@@ -487,7 +487,9 @@ internal val HazeGlassButtonTintAlpha: Float = 0.70f
  * 采样降到约 0.79x，且宽模糊走「降采样副本」链（源先缩小约 5 倍、模糊后再放大叠回），
  * 而玻璃卡的形状跟卡补偿会逐帧改节点几何，采样相位每帧漂移，文字这类高频背景在进出场
  * 与拖拽动画里会闪；Quality 为全分辨率输入采样 + 平台全分辨率模糊链，无降采样相位抖动。
- * 按钮 / 胶囊的几何不逐帧重排（走 `glassSurface` 的 Balanced），不在此列。
+ * 按钮 / 胶囊的几何不逐帧重排（`glassSurface` 不显式指定档位，继承
+ * [dev.chrisbanes.haze.LocalHazePerformanceMode]：默认 Balanced，浮层位移 / 缩放动画期经
+ * [HazeMotionPerformanceScope] 降到 Performance），不在此列。
  */
 @Composable
 internal fun HazeGlassSurface(
@@ -554,6 +556,11 @@ internal fun HazeGlassSurface(
  * 指尖（液态）参数三材质共用、绘制阶段才求值，null 即既有观感：[lightOrigin] 同时
  * 决定边光渐变轴近端与光斑中心，[spotStrength] 为光斑强度 0..1，[spotSpread] 为松手
  * 扩散进度 0..1。
+ *
+ * 性能档：Frosted / Glass 两个材质分支都不显式传 `performanceMode`，继承
+ * [dev.chrisbanes.haze.LocalHazePerformanceMode]（未提供时即默认 Balanced，与既有观感一致）；
+ * 浮层容器在位移 / 缩放动画期经 [HazeMotionPerformanceScope] 把它降到 Performance，
+ * 动画结束恢复 Balanced，静止观感不变。
  */
 @Composable
 fun Modifier.glassSurface(
@@ -603,7 +610,6 @@ fun Modifier.glassSurface(
             .hazeBlur(
                 input = hazeSources(state),
                 style = frostedStyle,
-                performanceMode = HazePerformanceMode.Balanced,
             )
             .glassHighlights(
                 shape = shape,
@@ -624,7 +630,6 @@ fun Modifier.glassSurface(
         .hazeGlass(
             input = hazeSources(state),
             style = style,
-            performanceMode = HazePerformanceMode.Balanced,
         )
         // 光斑在内容之下（否则文字/图标一起被加色洗白），边光在内容之上；
         // 两者共用同一个指尖位置：边光的近端与光斑中心都指向手指。

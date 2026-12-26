@@ -3,8 +3,12 @@ package com.fangyi.freshui.effect
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -12,10 +16,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.theme.freshColors
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeSourceRetention
 import dev.chrisbanes.haze.HazeSourceSelection
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.LocalHazePerformanceMode
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import kotlin.math.abs
@@ -172,4 +178,38 @@ internal fun hazeCardStyle(
             noiseFactor(0f)
         }
     }
+}
+
+/**
+ * 动画期 Haze 性能档作用域（[com.fangyi.freshui.component.OverlaySheet] /
+ * [com.fangyi.freshui.component.BottomSelectSheet] 的入场、收场、叠放后退、拖拽阶段用）：
+ * [active] 读取到 true（浮层位移 / 缩放动画或拖拽进行中）时，把子树的
+ * [LocalHazePerformanceMode] 降到 [HazePerformanceMode.Performance]——输入采样 0.79x → 0.5x
+ * （像素量约 1/2.5），Glass 半分辨率模糊副本 sigma 3.5 → 3；动画结束恢复
+ * [HazePerformanceMode.Balanced]，静止画面与未包本作用域时逐像素一致。
+ *
+ * 被包住的 Haze 效果不显式传 `performanceMode`（传 null 继承本地下发），由 Haze 节点观察
+ * 本地值变化并自行重解析。浮层位移 / 整卡缩放时源与效果同层移动、局部采样相位不变，
+ * 动画中降档不会出现形状跟卡补偿玻璃卡那种逐帧相位漂移的闪烁（那类玻璃卡仍固定 Quality）。
+ *
+ * [active] 与它读取的状态都收在 [derivedStateOf] 里观察：只有布尔结果翻转才触发本函数重组
+ * 并下发新本地值，外层浮层及内容不随之重组。
+ */
+@Composable
+internal fun HazeMotionPerformanceScope(
+    active: () -> Boolean,
+    content: @Composable () -> Unit,
+) {
+    val currentActive = rememberUpdatedState(active)
+    val animating by remember {
+        derivedStateOf { currentActive.value() }
+    }
+    CompositionLocalProvider(
+        LocalHazePerformanceMode provides if (animating) {
+            HazePerformanceMode.Performance
+        } else {
+            HazePerformanceMode.Balanced
+        },
+        content = content,
+    )
 }
