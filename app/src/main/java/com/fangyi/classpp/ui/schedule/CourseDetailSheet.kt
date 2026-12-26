@@ -1,7 +1,9 @@
 package com.fangyi.classpp.ui.schedule
 
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,13 +60,20 @@ import com.fangyi.classpp.ui.note.repeatCardText
 import com.fangyi.classpp.ui.note.deadlineDaysLeft
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.PopupEnterDefaultTiming
+import com.fangyi.freshui.motion.PopupEnterTiming
 import com.fangyi.freshui.motion.PressShade
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.isDarkTheme
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * 课程详情浮层：浏览态点课程卡弹出，只读展示课程名 / 上课位置（周几、节次、时间）、
@@ -334,11 +343,86 @@ private fun spacerAlpha(progress: Float): Float =
     (1f - progress / SpacerFadeFraction).coerceIn(0f, 1f)
 
 /**
+ * 展开果冻曲线：直接参考弹层菜单 PopupMenuCard 的出现动画（PopupMotion 的 popupEnterJelly
+ * 同款两段解析曲线）——上升段按欠阻尼 spring（ζ = 0.64）冲到峰值，回程段临界阻尼衰减落回 1。
+ * 时间轴复用 [PopupEnterDefaultTiming]：峰值 200ms、回程 240ms，回弹时长大于展开时长，
+ * 回程拉长不推迟峰值、过冲幅度只由阻尼比决定。
+ *
+ * [start] 传当前进度：中途反向点击从当前进度接着展开，不跳帧。
+ */
+private fun stackEnterJelly(
+    start: Float,
+    timing: PopupEnterTiming = PopupEnterDefaultTiming,
+): FiniteAnimationSpec<Float> {
+    val samples = stackEnterJellySamples(start, timing)
+    return keyframes {
+        durationMillis = samples.last().first
+        samples.forEach { (millis, value) ->
+            value at millis using LinearEasing
+        }
+    }
+}
+
+/** 进场上升段的阻尼比：与 PopupMotion 的果冻曲线一致（峰值过冲约 7%） */
+private const val JellyEnterDampingRatio = 0.64f
+
+/** 果冻曲线采样间隔：与 PopupMotion 一致，60Hz 下约 2 帧一个点、120Hz 下约 1 帧一个点 */
+private const val JellySampleIntervalMillis = 8
+
+/** [stackEnterJelly] 的采样表：上升段欠阻尼 spring 自然响应，回程段临界阻尼衰减 + smoothstep 终点修正 */
+private fun stackEnterJellySamples(
+    start: Float,
+    timing: PopupEnterTiming,
+): List<Pair<Int, Float>> {
+    val zeta = JellyEnterDampingRatio.toDouble()
+    val oscillation = sqrt(1.0 - zeta * zeta)
+    // 峰值时刻反推上升段刚度：ωd = π / peak，过冲幅度只由 ζ 决定
+    val peakSeconds = (timing.peakMillis / 1000.0).coerceAtLeast(0.001)
+    val dampedOmega = PI / peakSeconds
+    val omega = dampedOmega / oscillation
+    val decay = zeta * omega
+    val step = 1.0 - start
+    val peakValue = 1.0 + step * exp(-PI * zeta / oscillation)
+    val returnDeviation = peakValue - 1.0
+    val returnSeconds = (timing.returnMillis / 1000.0).coerceAtLeast(0.001)
+    val returnEndDecay = (1.0 + omega * returnSeconds) * exp(-omega * returnSeconds)
+
+    fun rise(seconds: Double): Double =
+        1.0 - step * exp(-decay * seconds) *
+            (cos(dampedOmega * seconds) + (decay / dampedOmega) * sin(dampedOmega * seconds))
+
+    fun settle(seconds: Double): Double {
+        val x = omega * seconds
+        val decayed = (1.0 + x) * exp(-x)
+        val progress = (seconds / returnSeconds).coerceIn(0.0, 1.0)
+        val endCorrection =
+            returnEndDecay * (3.0 * progress * progress - 2.0 * progress * progress * progress)
+        return 1.0 + returnDeviation * (decayed - endCorrection)
+    }
+
+    val total = timing.totalMillis.toLong()
+    val samples = ArrayList<Pair<Int, Float>>((total / JellySampleIntervalMillis).toInt() + 2)
+    var millis = 0L
+    while (millis <= total) {
+        val seconds = millis / 1000.0
+        val value = if (seconds <= peakSeconds) rise(seconds) else settle(seconds - peakSeconds)
+        samples += millis.toInt() to value.toFloat()
+        millis += JellySampleIntervalMillis
+    }
+    if (samples.last().first.toLong() == total) {
+        samples[samples.lastIndex] = total.toInt() to 1f
+    } else {
+        samples += total.toInt() to 1f
+    }
+    return samples
+}
+
+/**
  * 交替课程标题卡堆叠：顶部卡片固定在顶部、绘制在最上层；[cards] 数量 > 1 时底部垫一个
  * 与顶部卡同高同圆角、左右各内缩 30dp 的 `onPrimaryContainer` 垫片并支持点击展开 / 收起，
  * 无交替课程时保持单卡原样。
  *
- * 展开 / 收起由同一条进度驱动（[updateTransition] + [Motion.expandSpring] /
+ * 展开 / 收起由同一条进度驱动（展开走 [stackEnterJelly] 果冻曲线、收起走
  * [Motion.collapseSpring]，中途反向从当前进度继续）：容器布局高度在「顶部卡 + 垫片露出」
  * 与「全部卡片 + 卡间距」之间连续插值；其余卡片放进起点在顶部卡下缘的裁剪区，随进度从
  * 顶部卡背后依次向下滑出。进度只在 layout / graphicsLayer 阶段读取，不触发逐帧重组；
@@ -358,16 +442,27 @@ private fun AlternateTitleStack(
     val topCard = cards.firstOrNull() ?: return
     val stackable = cards.size > 1
     val extraCards = cards.drop(1)
-    val transition = updateTransition(
-        targetState = expanded && stackable,
-        label = "AlternateTitleStack",
-    )
-    val progress = transition.animateFloat(
-        transitionSpec = {
-            if (targetState) Motion.expandSpring() else Motion.collapseSpring()
-        },
-        label = "AlternateTitleStackProgress",
-    ) { target -> if (target) 1f else 0f }
+    val progress = remember { Animatable(0f) }
+    val progressState = remember(progress) { progress.asState() }
+    val targetExpanded = expanded && stackable
+    // 展开走 PopupMenuCard 同款果冻曲线（峰值 200ms + 回程 240ms），收起走 collapseSpring；
+    // 中途反向时 LaunchedEffect 重启、从当前进度接着播，不跳帧
+    LaunchedEffect(targetExpanded) {
+        if (targetExpanded) {
+            if (progress.value != 1f) {
+                progress.stop()
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = stackEnterJelly(progress.value),
+                )
+            }
+        } else if (progress.value != 0f) {
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = Motion.collapseSpring(),
+            )
+        }
+    }
     val primaryColor = MaterialTheme.colorScheme.primary
     val spacerColor = MaterialTheme.colorScheme.onPrimaryContainer
     val topCardModifier = if (stackable) {
@@ -388,13 +483,13 @@ private fun AlternateTitleStack(
             Box(
                 modifier = Modifier
                     .graphicsLayer {
-                        alpha = if (stackable) spacerAlpha(progress.value) else 0f
+                        alpha = if (stackable) spacerAlpha(progressState.value) else 0f
                     }
                     .clip(SheetCardShape)
                     .background(spacerColor),
             )
             // 其余交替卡：起点在顶部卡下缘的裁剪区，随进度向下滑出（z 序在顶部卡之下）
-            ExtraTitleCardsLayer(progress = progress) {
+            ExtraTitleCardsLayer(progress = progressState) {
                 extraCards.forEach { card ->
                     key(card.course.id) {
                         CourseTitleInfoCard(
@@ -446,7 +541,7 @@ private fun AlternateTitleStack(
                 maxHeight = Constraints.Infinity,
             ),
         )
-        val p = if (stackable) progress.value else 0f
+        val p = if (stackable) progressState.value else 0f
         val exposedPx = if (stackable) SpacerExposedHeight.roundToPx() else 0
         // 收起态 = 顶部卡 + 垫片露出；展开态 = 顶部卡 + 展开增量（extras 裁剪区高度），
         // 两态随进度连续插值，下方内容平滑让位
