@@ -357,6 +357,10 @@ fun CourseGrid(
     // 网格线改取 onPrimaryContainer，露出根层的背景图（见 background 槽）；
     // 课程卡另按 cardFrost 走位图裁剪磨砂
     backgroundImageVisible: Boolean = false,
+    // 日期带顶部横线（顶栏底缘）仅随网格线开关显示：有背景图且顶栏展开为渐变模糊时
+    // 为 true（渐变磨砂底缘渐隐到 0，关掉网格线时横线压在照片上会显得突兀），
+    // 其余情况为 false（恒画）
+    dateBandTopLineOnlyWhenGridLines: Boolean = false,
     // 根层背景图（自定义图片 / 跟随日程页台历图）：画在网格与旧周快照之下、随本组件
     // 根容器一起被顶栏 Haze 采样，折叠后顶栏模糊能采到图片
     background: (@Composable () -> Unit)? = null,
@@ -384,6 +388,8 @@ fun CourseGrid(
     val showCourseNoteOnCard = showCourseNote.value
     // 网格线显隐：同 showTeacher 在本组件读取一次，向下传纯布尔
     val showGridLinesOnGrid = showGridLines.value
+    // 日期带顶部横线（顶栏底缘）：默认恒画，仅渐变模糊顶栏场景随网格线开关显示
+    val dateBandTopLineVisible = !dateBandTopLineOnlyWhenGridLines || showGridLinesOnGrid
     // 课表样式：同 showTeacher 在本组件读取一次，向下传纯枚举
     val cardStyleOnCard = cardStyle.value
     // 卡片圆角：同 showTeacher 在本组件读取一次，向下传纯 Dp（圆角只影响卡片自身绘制，
@@ -486,6 +492,7 @@ fun CourseGrid(
                 cardFrost = cardFrost,
                 showDates = showDates,
                 dateBandHeight = dateBandHeight,
+                dateBandTopLineVisible = dateBandTopLineVisible,
                 editProgress = editProgress,
                 addCardsMounted = addCardsMounted,
                 editMode = editMode,
@@ -542,6 +549,7 @@ fun CourseGrid(
                         listState = state,
                         showDates = showDates,
                         dateBandHeight = dateBandHeight,
+                        dateBandTopLineVisible = dateBandTopLineVisible,
                         editProgress = editProgress,
                         addCardsMounted = addCardsMounted,
                         editMode = editMode,
@@ -618,6 +626,7 @@ private fun WeekExitLayer(
     cardFrost: ScheduleCardFrost?,
     showDates: Boolean,
     dateBandHeight: Dp,
+    dateBandTopLineVisible: Boolean,
     editProgress: State<Float>,
     addCardsMounted: Boolean,
     editMode: Boolean,
@@ -691,6 +700,7 @@ private fun WeekExitLayer(
                     listState = listState,
                     showDates = showDates,
                     dateBandHeight = dateBandHeight,
+                    dateBandTopLineVisible = dateBandTopLineVisible,
                     editProgress = editProgress,
                     addCardsMounted = addCardsMounted,
                     editMode = editMode,
@@ -751,6 +761,7 @@ private fun WeekPage(
     showDates: Boolean,
     // 日期带高度（浏览态与编辑态一致；叠加层 Spacer 同步）
     dateBandHeight: Dp,
+    dateBandTopLineVisible: Boolean,
     editProgress: State<Float>,
     addCardsMounted: Boolean,
     editMode: Boolean,
@@ -800,6 +811,7 @@ private fun WeekPage(
                     showGridLines = showGridLines,
                     backgroundImageVisible = backgroundImageVisible,
                     height = dateBandHeight,
+                    topLineVisible = dateBandTopLineVisible,
                     highlightDate = content.highlightDate,
                     highlightIsToday = content.highlightIsToday,
                     termStartDate = content.termStartDate,
@@ -968,6 +980,8 @@ private fun WeekPage(
  * 翻页途中页右缘的接缝竖线由本带自己补（页级 drawBehind 补的那段会被带的底色盖住），
  * 画在自身 drawBehind 内 ⇒ 与带内其它竖线一同渐隐，不会在滚过顶栏后留一截浮线；
  * 开关同样取自派生后的布尔 state，避免拖动中逐帧重录本层指令。
+ * 顶部横线（顶栏底缘）例外：默认不随「显示网格线」开关，恒画，随本带渐隐一起淡出；
+ * 有背景图且顶栏展开为渐变模糊时改为随网格线开关显示。
  *
  * [height] 为日期带高度（浏览与编辑态均为 [DateBandHeight]）；滚出顶栏时由
  * 滚动偏移驱动淡出与裁剪。
@@ -980,6 +994,8 @@ private fun DateBand(
     showGridLines: Boolean,
     backgroundImageVisible: Boolean,
     height: Dp,
+    // 顶部横线（顶栏底缘）是否绘制：有背景图且顶栏展开为渐变模糊时仅随网格线开关显示
+    topLineVisible: Boolean,
     highlightDate: Date,
     highlightIsToday: Boolean,
     termStartDate: Date?,
@@ -1026,19 +1042,22 @@ private fun DateBand(
             // 网格线画在 graphicsLayer 之后（更内层），随日期带渐隐一起淡出；
             // 画在 background 之后，线条压在带底色之上
             .drawBehind {
-                if (!showGridLines) return@drawBehind
                 val stroke = GridLineWidth.toPx()
+                // 顶部横线（顶栏底缘）：不随「显示网格线」开关，恒画，随日期带渐隐一起淡出；
+                // 仅渐变模糊顶栏场景（有背景图）随网格线开关显示；底部不画（与首行之间无线）
+                if (topLineVisible) {
+                    drawLine(
+                        outline,
+                        Offset(0f, stroke / 2),
+                        Offset(size.width, stroke / 2),
+                        strokeWidth = stroke,
+                    )
+                }
+                if (!showGridLines) return@drawBehind
                 // 各列内部边界（共 days-1 条）；末列右界即页右缘，与接缝线同一条故不重复画
                 columnDividerXs(size.width, days).forEach { x ->
                     drawLine(outline, Offset(x, 0f), Offset(x, size.height), strokeWidth = stroke)
                 }
-                // 顶部横线：星期行与网格的分隔线；底部不画（与首行之间无线）
-                drawLine(
-                    outline,
-                    Offset(0f, stroke / 2),
-                    Offset(size.width, stroke / 2),
-                    strokeWidth = stroke,
-                )
                 // 右缘接缝竖线：仅在翻页途中出现，与下方课程行的补线接成一条（同一 x、同一笔宽）
                 if (seamVisible.value) {
                     val x = size.width - stroke / 2f

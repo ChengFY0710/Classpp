@@ -554,6 +554,10 @@ fun ScheduleScreen(
         derivedStateOf { scheduleBackground.value.topBarBlurStyle }
     }
     val backgroundImageVisible = backgroundMode != ScheduleBackgroundMode.None
+    // 顶栏底缘横线（日期带顶部）：有背景图且顶栏展开为渐变模糊时仅随网格线开关显示
+    //（渐变磨砂底缘渐隐到 0，关掉网格线时横线压在照片上会显得突兀）
+    val dateBandTopLineOnlyWhenGridLines = backgroundImageVisible &&
+        backgroundTopBarBlurStyle == ScheduleTopBarBlurStyle.Gradient
     // 预模糊位图：IO 线程烘焙背景档/卡片档纹理，模糊度去抖（见 ScheduleBackgroundBlur.kt）。
     // 不再有全屏 RenderEffect 与逐卡 Haze 模糊，绘制期只贴图。[blurredBackground] 是
     // 稳定 State：烘焙完成只重构背景层自身与各卡绘制，不触发本屏/网格整树重组
@@ -1210,6 +1214,8 @@ fun ScheduleScreen(
                     // 背景图在场：网格底/日期带让出底色，根层画背景图（与网格同处
                     // 本组件的 Haze 采样节点，折叠顶栏模糊能采到图片）
                     backgroundImageVisible = backgroundImageVisible,
+                    // 顶栏底缘横线：有背景图且顶栏展开为渐变模糊时仅随网格线开关显示
+                    dateBandTopLineOnlyWhenGridLines = dateBandTopLineOnlyWhenGridLines,
                     background = backgroundLayer,
                     // 有背景图时课程卡磨砂：预模糊位图 + 背景层窗口位置（见 ScheduleCardFrost）
                     cardFrost = cardFrost,
