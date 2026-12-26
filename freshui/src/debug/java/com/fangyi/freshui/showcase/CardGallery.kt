@@ -34,6 +34,7 @@ import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
+import com.fangyi.freshui.component.TitleInfoCard
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.BlurReveal
 import com.fangyi.freshui.motion.BlurText
@@ -54,6 +55,29 @@ import com.fangyi.freshui.theme.freshTextStyles
  */
 @Composable
 internal fun CardGallery() {
+    ShowcaseSection("TitleInfoCard 标题信息卡") {
+        TitleInfoCard(
+            title = "毛泽东思想和中国特色社会主义理论体系概论",
+            infos = listOf("周四", "第 3 节", "14:30 - 16:10"),
+        )
+        TitleInfoCard(
+            title = "户口乔迁材料报送",
+            infos = listOf("高等数学", "实验报告"),
+            infoColors = listOf(
+                MaterialTheme.colorScheme.primary,
+                MaterialTheme.freshColors.urgentOrange,
+            ),
+            onActionClick = {},
+            actionContentDescription = "更多",
+        )
+        TitleInfoCard(
+            title = "没有标签的待办",
+            infos = emptyList(),
+            onActionClick = {},
+            actionContentDescription = "更多",
+        )
+    }
+
     ShowcaseSection("SheetInfoCard 信息卡") {
         SheetInfoCard(
             entries = listOf(

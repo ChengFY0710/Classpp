@@ -2,9 +2,7 @@ package com.fangyi.classpp.ui.schedule
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -34,9 +32,9 @@ import com.fangyi.freshui.component.NoteCard
 import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
-import com.fangyi.freshui.component.SheetInfoPillRow
 import com.fangyi.freshui.component.SheetTextArea
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.component.TitleInfoCard
 import com.fangyi.classpp.ui.note.cardTimeText
 import com.fangyi.classpp.ui.note.currentMinuteOfDay
 import com.fangyi.classpp.ui.note.deadlineCardText
@@ -44,7 +42,6 @@ import com.fangyi.classpp.ui.note.deadlineColor
 import com.fangyi.classpp.ui.note.repeatCardText
 import com.fangyi.classpp.ui.note.deadlineDaysLeft
 import com.fangyi.freshui.icon.FreshIcons
-import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.isDarkTheme
 
@@ -67,10 +64,10 @@ import com.fangyi.freshui.theme.isDarkTheme
  * 本层经 covered 缩小后退）——所点副本的分期日期随 todo.dates 首位带入，详情浮层的截止行
  * 按它折算当期口径；null（预览等无宿主场景）保持不可点。
  *
- * 正文按浮层内容规范排版：课程名与位置信息胶囊行（星期 / 节次 / 起止时间，
- * [SheetInfoPillRow]）保持裸元素，信息卡、备注、待办卡列表各收进
- * 一个无题 [CardSection]（后两者是列表，组内卡间距走 CardSection 默认的 10dp）；
- * 顶层块间距走 [SheetSectionSpacingBetween]。
+ * 正文按浮层内容规范排版：标题信息卡（课程名 + 分割线 + 星期 / 节次 / 起止时间，
+ * [TitleInfoCard]）、信息卡、备注、待办卡列表各收进一个无题 [CardSection]
+ * （后两者是列表，组内卡间距走 CardSection 默认的 10dp）；顶层块间距走
+ * [SheetSectionSpacingBetween]。
  *
  * 备注没有显式保存按钮（设计稿顶栏只有"关闭"）：**任意关闭路径**（关闭胶囊 / 系统返回 /
  * 下拉 / 点遮罩）都会先经 [onNoteSave] 落盘再关，输入不丢；调用方负责实际持久化与去重。
@@ -151,7 +148,8 @@ fun CourseDetailSheet(
     )
 
     OverlaySheet(
-        title = stringResource(R.string.detail_title),
+        // 顶栏标题置空：课程名已由正文标题信息卡承担
+        title = "",
         // 左上「新建」蓝胶囊（待办分组浮层顶栏同款）：请求打开新建课程待办浮层
         confirmLabel = stringResource(R.string.detail_create_todo),
         confirmIcon = FreshIcons.AddCircle,
@@ -169,15 +167,13 @@ fun CourseDetailSheet(
         onDismissed = onDismissed,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(/**SheetSectionSpacingBetween 课程详情卡片单独设置，其余统一使用SheetSectionSpacingBetween变量**/10.dp)) {
-            Text(
-                text = entry.name,
-                style = FreshTextTokens.detailTitle,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp),
-            )
-            // 位置信息胶囊行（星期 / 节次 / 起止时间）：与课程名同为裸元素、不包分组
-            //（浮层规范里的直接文本例外），左缘比课程名再内缩 3dp
-            SheetInfoPillRow(values = listOf(weekdayName, slotLabel, timeRange))
+            // 标题信息卡：课程名 + 分割线 + 位置信息（星期 / 节次 / 起止时间，| 分隔）
+            CardSection {
+                TitleInfoCard(
+                    title = entry.name,
+                    infos = listOf(weekdayName, slotLabel, timeRange),
+                )
+            }
             // 教师 / 地点留空的字段不显示假数据；两者全空且无周数时不出现
             val infoEntries = buildList {
                 if (displayTeacher.isNotBlank()) {

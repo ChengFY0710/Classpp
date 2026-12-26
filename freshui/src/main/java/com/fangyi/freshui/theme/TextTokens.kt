@@ -38,6 +38,8 @@ object FreshTextTokens {
     val displayDateMark = TextStyle(fontSize = 52.sp, fontWeight = FontWeight.Black, fontFamily = SerifDisplay, lineHeight = 24.sp, letterSpacing = 0.sp)
     /** 详情页标题（课程/待办）：23sp SemiBold，与 [pageTitle] 同为 UI 最大常规档。 */
     val detailTitle = TextStyle(fontSize = 23.sp, fontWeight = FontWeight.SemiBold, fontFamily = FreshSans, lineHeight = 28.sp, letterSpacing = 0.sp)
+    /** 标题信息卡标题（`TitleInfoCard`）：与 [detailTitle] 同字号字重，字距放宽到 0.5sp，卡内大标题更舒展。 */
+    val titleInfoCardTitle = detailTitle.copy(letterSpacing = 0.5.sp)
     /** 浮层顶栏标题：20sp SemiBold。 */
     val sheetTitle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = FreshSans)
     /** 浮层顶栏标题自动缩小的最小字号：两侧胶囊间放不下时逐档缩到此为止（12sp 常规最小档）。 */

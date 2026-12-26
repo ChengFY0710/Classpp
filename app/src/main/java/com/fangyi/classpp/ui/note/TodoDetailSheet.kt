@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,10 +60,9 @@ import com.fangyi.freshui.component.SettingsCardwithIcon
 import com.fangyi.freshui.component.SettingsCardwithIconItem
 import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
-import com.fangyi.freshui.component.SheetPill
-import com.fangyi.freshui.component.SheetPillRow
 import com.fangyi.freshui.component.SheetTextArea
 import com.fangyi.freshui.component.SheetTopAction
+import com.fangyi.freshui.component.TitleInfoCard
 import com.fangyi.freshui.component.SwipeAction
 import com.fangyi.freshui.component.SwipeCoordinator
 import com.fangyi.classpp.ui.components.customRuleText
@@ -75,7 +72,6 @@ import com.fangyi.classpp.ui.components.flagLabel
 import com.fangyi.classpp.ui.components.labelText
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
-import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.NoteCardShape
 import com.fangyi.freshui.theme.RowCardPaddingHorizontal
 import com.fangyi.freshui.theme.RowCardPaddingVertical
@@ -86,20 +82,14 @@ import com.fangyi.freshui.theme.freshTextStyles
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 
-/** 标题行「更多」按钮边长：与 detailTitle 行高（28sp）等高，顶对齐下视觉居中于标题首行 */
-private val TitleMoreIconSize = 28.dp
-
-/** 标题与「更多」按钮的间距 */
-private val TitleMoreSpacing = 12.dp
-
-/** 更多菜单卡顶缘与按钮底缘的间距（同 TodoTopBar 排序菜单节奏） */
+/** 更多菜单卡顶缘与「更多」文字按钮底缘的间距（同 TodoTopBar 排序菜单节奏） */
 private val TitleMenuGap = 12.dp
 
 /**
  * 待办详情浮层：点待办卡弹出，结构对标 [com.fangyi.classpp.ui.schedule.CourseDetailSheet]——
- * 正文为待办标题、标题下方的标签行（[SheetPill] 胶囊：几何与字排同课程详情的
- * [com.fangyi.classpp.ui.components.SheetInfoPillRow] 信息胶囊，配色取传入的标签色、
- * 与列表卡同源；空标签不渲染）、四行只读信息
+ * 正文为标题信息卡（待办名 + 分割线 + 标签描述：描述按传入的标签色着色、与列表卡同源，
+ * 空标签不显示描述；描述行最右侧固定显示「更多」图标按钮（ic_more_horizontal），点击呼出
+ * 原标题行图标按钮的更多菜单）、四行只读信息
  * （[SheetInfoCard]：截止日期 / 紧急程度 / 待办时间 / 待办地点，四行常显，
  * 空值显灰「无」）、备注输入（[SheetTextArea]）、「步骤」分组（列表走 [NoteCard]
  * 右侧勾选框、支持向右滑呼出删除动作卡（双阈值手势见
@@ -119,7 +109,7 @@ private val TitleMenuGap = 12.dp
  * 紧急程度走 [flagColor]（非常紧急红 / 很紧急橙 / 紧急黄 / 不紧急绿 / 无档灰）；
  * 时间与地点保持默认 primary。
  *
- * 正文按浮层内容规范排版：标题行、标签行、信息卡与备注同收进一个无题 [CardSection]
+ * 正文按浮层内容规范排版：标题信息卡、信息卡与备注同收进一个无题 [CardSection]
  * （组内走 CardSection 默认节奏）；顶层块间距走 [SheetSectionSpacingBetween]。
  *
  * 顶栏左「编辑」右「关闭」：编辑把**最新快照**（备注 trim 后、可尚未落盘）经 [onEdit] 交回调用方，
@@ -206,7 +196,7 @@ internal fun TodoDetailSheet(
     // 前保持内容在场；打开时详情缩小后退（covered 见 OverlaySheet 参数）
     var completionRequested by remember { mutableStateOf(false) }
     var completionMounted by remember { mutableStateOf(false) }
-    // 标题行更多菜单的展开态；倒计时开关是持久化状态（Todo.countdown），这里只读不存
+    // 标题信息卡「更多」菜单的展开态；倒计时开关是持久化状态（Todo.countdown），这里只读不存
     var moreExpanded by remember { mutableStateOf(false) }
     // haze 采样源：自建后同时交给本浮层容器（顶栏磨砂）与叠在其上的输入弹卡
     // （弹卡背景模糊）——两者必须同一个实例，否则弹卡按默认平底渲染（见 BottomTextFieldCard KDoc）
@@ -228,7 +218,8 @@ internal fun TodoDetailSheet(
     val focusManager = LocalFocusManager.current
 
     OverlaySheet(
-        title = stringResource(R.string.todo_detail_title),
+        // 顶栏标题置空：待办名已由正文标题信息卡承担
+        title = "",
         confirmLabel = stringResource(R.string.detail_edit),
         confirmIcon = FreshIcons.CircleEdit,
         onConfirm = {
@@ -256,35 +247,20 @@ internal fun TodoDetailSheet(
             // 「今天」在组合期取一次：下面 [listOfNotNull] 的 let 不是组合上下文，值先落地
             val noneText = stringResource(R.string.deadline_card_none)
             val today = LocalToday
-            // 标题行、标签行、四行信息卡与备注输入收进同一个无题 CardSection：标题与标签
-            // 不再是裸元素，组内间距统一走 CardSection 默认节奏（10dp）
+            // 标题信息卡（待办名 + 分割线 + 标签描述与「更多」图标按钮）、四行信息卡与备注
+            // 输入收进同一个无题 CardSection，组内间距统一走 CardSection 默认节奏（10dp）
             CardSection {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp),
-                    // 顶对齐：标题换行长高时「更多」按钮钉在首行右侧不动
-                    //（按钮 28dp = detailTitle 行高，首行内视觉居中）
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Text(
-                        text = todo.name,
-                        style = FreshTextTokens.detailTitle,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        // 避让按钮：占满剩余宽度，过长自动换行
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(TitleMoreSpacing))
-                    // 菜单锚点：弹层挂在按钮的 Box 内，锚点窗口坐标即按钮窗口坐标（PopupMenuPopup 约定）
-                    Box {
-                        Icon(
-                            imageVector = FreshIcons.MoreCircle,
-                            contentDescription = stringResource(R.string.cd_todo_more),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .size(TitleMoreIconSize)
-                                .pressClickable(CircleShape, onClick = { moreExpanded = true }),
-                        )
+                // 描述行各标签按各自颜色着色（与列表卡同源；缺配色回落主题 Primary），
+                // 分隔符 | 始终走 secondaryText
+                val fallbackTagColor = MaterialTheme.colorScheme.primary
+                TitleInfoCard(
+                    title = todo.name,
+                    infos = todo.tags,
+                    infoColors = todo.tags.map { tagColors[it] ?: fallbackTagColor },
+                    onActionClick = { moreExpanded = true },
+                    actionContentDescription = stringResource(R.string.cd_todo_more),
+                    // 菜单槽位挂在「更多」图标按钮的 Box 内（PopupMenuPopup 以按钮命中区为锚点）
+                    actionMenu = {
                         TitleMoreMenu(
                             expanded = moreExpanded,
                             onDismiss = { moreExpanded = false },
@@ -310,25 +286,8 @@ internal fun TodoDetailSheet(
                             onCountdownToggle = onCountdownToggle,
                             onArchive = onArchive,
                         )
-                    }
-                }
-                if (todo.tags.isNotEmpty()) {
-                    // 标签色与列表卡同源（tagColors 缺席的名字回落主题 Primary）；胶囊几何走浮层
-                    // 信息行同款 [SheetPillRow] / [SheetPill]——与课程详情标题下的胶囊严格同形
-                    //（全圆角、12/8 内距、14sp 字排、10dp 间距），只有配色换成 NoteCard 的
-                    // 标签色（10% 底 + 标签色文字）
-                    val fallbackTagColor = MaterialTheme.colorScheme.primary
-                    SheetPillRow {
-                        todo.tags.forEach { tag ->
-                            val color = tagColors[tag] ?: fallbackTagColor
-                            SheetPill(
-                                text = tag,
-                                containerColor = color.copy(alpha = 0.1f),
-                                contentColor = color,
-                            )
-                        }
-                    }
-                }
+                    },
+                )
                 // 四行常显：截止日期与紧急程度是结构化字段（未设也占位），时间/地点同理——
                 // 值一律右对齐走 fieldValue，空值占位灰字「无」（noneText 见上方共用声明）；
                 // 行首图标同 NoteCard 属性行（闹钟/旗/时钟/定位针），尺寸与着色见 [InfoRowIcon]
@@ -587,7 +546,7 @@ private fun SwipeCollapseBackHandler(coordinator: SwipeCoordinator) {
 }
 
 /**
- * 标题行「更多」菜单（本文件私有）：[PopupMenuPopup] 共享弹层宿主——投影留白、安全区
+ * 标题信息卡「更多」图标按钮的菜单（本文件私有）：[PopupMenuPopup] 共享弹层宿主——投影留白、安全区
  * 钳位、自动翻转与 scale/alpha 进出场由宿主处理；卡片右缘对齐锚点（按钮）右缘、顶缘与
  * 按钮底缘留 [TitleMenuGap]，下方放不下时自动翻到按钮上方；生长锚点按最终落位反推。
  *
