@@ -90,7 +90,7 @@
     });
 
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', currentTheme() === 'dark' ? '#0F1114' : '#F2F4F6');
+    if (meta) meta.setAttribute('content', currentTheme() === 'dark' ? '#101113' : '#F3F4F5');
   }
 
   function setTheme(mode) {

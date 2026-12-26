@@ -8,10 +8,11 @@ import androidx.compose.ui.graphics.Color
 // 主题色：种子色度过低（近灰）时按比例收掉中性色的色度，避免灰主题把页面底染成暖灰。
 
 // ===== 页面背景的 HSL 固定端 =====
-// S/L 与中性底一致：浅 #F2F4F6（S 18.18% / L 95.69%）、深 #0F1114（S 14.29% / L 6.86%）
-private const val BackgroundSaturationLight = 2f / 11f
+// S/L 固定取中性底（饱和度较原中性底减半，背景更接近中性）：浅 S 9.09% / L 95.69%
+// （默认蓝派生 #F3F4F5）、深 S 7.14% / L 6.86%（默认蓝派生 #101113）
+private const val BackgroundSaturationLight = 1f / 11f
 private const val BackgroundLightnessLight = 244f / 255f
-private const val BackgroundSaturationDark = 1f / 7f
+private const val BackgroundSaturationDark = 1f / 14f
 private const val BackgroundLightnessDark = 17.5f / 255f
 
 // ===== 深色卡片面（surface）的 HSL 固定端 =====

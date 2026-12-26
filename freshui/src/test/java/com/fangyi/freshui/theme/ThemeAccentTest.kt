@@ -39,8 +39,8 @@ class ThemeAccentTest {
     @Test
     fun backgroundsFollowHslRule() {
         // 非默认档也必须是「H 取主色、S/L 取中性底」：绿色主色 H≈143° 的结果
-        assertEquals(Color(0xFFF2F6F4), ThemeAccent.Green.background(false))
-        assertEquals(Color(0xFF0F1411), ThemeAccent.Green.background(true))
+        assertEquals(Color(0xFFF3F5F4), ThemeAccent.Green.background(false))
+        assertEquals(Color(0xFF101311), ThemeAccent.Green.background(true))
     }
 
     @Test

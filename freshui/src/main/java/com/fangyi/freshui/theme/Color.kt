@@ -2,7 +2,7 @@ package com.fangyi.freshui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// 品牌：蓝 #0077FF（Primary 即其微调版，见下行）/ 黑 #000000 / 白 #FFFFFF / 背景浅灰 #F2F4F6（浅色专用）
+// 品牌：蓝 #0077FF（Primary 即其微调版，见下行）/ 黑 #000000 / 白 #FFFFFF / 背景浅灰 #F3F4F5（浅色专用）
 // Primary 微调为 #006FEF，使白字对比度达到 4.65:1（WCAG AA）
 // 主题色九档色板见 ThemeAccent.kt；默认蓝档即复用本文件的 Primary 家族
 internal val Primary = Color(0xFF006FEF)
@@ -21,7 +21,7 @@ internal val PrimaryContainerSolid = Color(0xFFE2EDFB)
 internal val DarkPrimaryContainerSolid = Color(0xFF394C67)
 
 // 默认蓝档页面底；其余主题色由 ThemeAccent.background() 按 HSL 派生（H 取主色，S/L 同本值）
-internal val Background = Color(0xFFF2F4F6)
+internal val Background = Color(0xFFF3F4F5)
 
 // 浅色卡片面恒为白色，不随主题色
 internal val Surface = Color(0xFFFFFFFF)
@@ -163,7 +163,7 @@ internal val DarkPrimaryContainer = Color(0x45479CFF)
 internal val DarkOnPrimaryContainer = Color(0x339AA2AC)
 
 // 默认蓝档深色页面底；其余主题色由 ThemeAccent.background() 按 HSL 派生（H 取主色，S/L 同本值）
-internal val DarkBackground = Color(0xFF0F1114)
+internal val DarkBackground = Color(0xFF101113)
 
 // 默认蓝档深色卡片面；其余主题色由 ThemeAccent.surface() 按 HSL 派生（H 取主色，S/L 同本值）
 internal val DarkSurface = Color(0xFF292D32)

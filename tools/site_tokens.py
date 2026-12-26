@@ -34,8 +34,8 @@ OUT = ROOT / "site/css/tokens.css"
 f32 = np.float32
 
 # ===== ThemeAccent.kt 的 HSL 固定端（分数原样照抄，不约简）=====
-BACKGROUND_S_LIGHT = (f32(2) / f32(11), f32(244) / f32(255))
-BACKGROUND_S_DARK = (f32(1) / f32(7), f32(17.5) / f32(255))
+BACKGROUND_S_LIGHT = (f32(1) / f32(11), f32(244) / f32(255))
+BACKGROUND_S_DARK = (f32(1) / f32(14), f32(17.5) / f32(255))
 SECONDARY_TEXT_S_LIGHT = (f32(9) / f32(159), f32(175.5) / f32(255))
 SECONDARY_TEXT_S_DARK = (f32(15) / f32(243), f32(133.5) / f32(255))
 SURFACE_S_DARK = f32(9) / f32(91)
@@ -180,7 +180,7 @@ ACCENT_LABELS = {
 # ===== golden：docs/颜色使用规范.md 附录 A.3 与 Color.kt 的实测值 =====
 GOLDEN = {
     "blue": {
-        "background": ("#F2F4F6", "#0F1114"),
+        "background": ("#F3F4F5", "#101113"),
         "surface": ("#FFFFFF", "#292D32"),
         "secondary-text": ("#ABAFB4", "#7E858D"),
         "secondary-grey": ("#60656C", "#C3C7CA"),
