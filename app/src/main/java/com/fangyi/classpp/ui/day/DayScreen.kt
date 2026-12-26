@@ -120,6 +120,7 @@ import com.fangyi.classpp.data.model.RepeatType
 import com.fangyi.classpp.data.model.Schedule
 import com.fangyi.classpp.data.model.TimeText
 import com.fangyi.classpp.data.occurrencesOn
+import com.fangyi.classpp.data.weekOf
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.classpp.data.model.TodoGroup
 import com.fangyi.classpp.data.model.TodoTimeKind
@@ -417,6 +418,9 @@ private fun DayScreenContent(
     //（两段式约定同课表页，宿主块见底部挂载处）
     var detailTargetId by rememberSaveable { mutableStateOf("") }
     var detailAdjustmentId by rememberSaveable { mutableStateOf("") }
+    // 参考周 = 被点卡片所在日期所属教学周（schedule.weekOf(viewDate)），
+    // 供详情交替课程判定是否本周在课（0 = 未记录，按全组非本周处理）
+    var detailWeek by rememberSaveable { mutableIntStateOf(0) }
     var detailMounted by remember { mutableStateOf<CourseEntry?>(null) }
     // 待办详情浮层：被点待办 id + 所点条目的分期日期（ISO 文本，空 = 非逐期卡）——
     // 点待办提醒卡行/时间轴待办卡进入；条目从原始待办列表反查（id 不随分期展开变化），
@@ -1703,6 +1707,8 @@ private fun DayScreenContent(
                                                 onCourseClick = { courseId, adjustmentId ->
                                                     detailTargetId = courseId
                                                     detailAdjustmentId = adjustmentId.orEmpty()
+                                                    // 被点卡片属于当前页 viewDate 那一周：参考周按它换算
+                                                    detailWeek = scheduleState?.value?.weekOf(viewDate) ?: 0
                                                 },
                                             )
                                         }
@@ -1782,6 +1788,7 @@ private fun DayScreenContent(
                     visible = detailEntry != null,
                     entry = detail,
                     schedule = schedule,
+                    referenceWeek = detailWeek,
                     todos = courseTodos,
                     // 调课卡进入：位置胶囊显示目标周/节次，信息卡补「原 周X 第a-b节」
                     adjustment = detailAdjustment,
@@ -1816,6 +1823,8 @@ private fun DayScreenContent(
                     onDismiss = {
                         detailTargetId = ""
                         detailAdjustmentId = ""
+                        // detailWeek 不随关闭清零：退场动画期间浮层仍按原参考周渲染，
+                        // 下一次点课卡时会被新查看周覆盖
                     },
                     onDismissed = { detailMounted = null },
                 )

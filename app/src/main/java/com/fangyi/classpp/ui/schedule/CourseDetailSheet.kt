@@ -1,9 +1,15 @@
 package com.fangyi.classpp.ui.schedule
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
@@ -12,10 +18,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.fangyi.classpp.R
+import com.fangyi.classpp.data.AlternateCourseCard
+import com.fangyi.classpp.data.alternateCourseCards
 import com.fangyi.classpp.data.checkInPercent
 import com.fangyi.classpp.data.isOverdue
 import com.fangyi.classpp.data.model.CourseAdjustment
@@ -42,8 +57,14 @@ import com.fangyi.classpp.ui.note.deadlineColor
 import com.fangyi.classpp.ui.note.repeatCardText
 import com.fangyi.classpp.ui.note.deadlineDaysLeft
 import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.PressShade
+import com.fangyi.freshui.motion.pressClickable
+import com.fangyi.freshui.theme.CardSectionSpacing
+import com.fangyi.freshui.theme.SheetCardShape
 import com.fangyi.freshui.theme.SheetSectionSpacingBetween
 import com.fangyi.freshui.theme.isDarkTheme
+import kotlin.math.roundToInt
 
 /**
  * 课程详情浮层：浏览态点课程卡弹出，只读展示课程名 / 上课位置（周几、节次、时间）、
@@ -69,6 +90,22 @@ import com.fangyi.freshui.theme.isDarkTheme
  * （后两者是列表，组内卡间距走 CardSection 默认的 10dp）；顶层块间距走
  * [SheetSectionSpacingBetween]。
  *
+ * 交替课程堆叠：存在交替课程（`schedule.courses` 内与 [entry] 原位置同一天 span 相交的
+ * 课程，含自身，组大小 > 1）时，标题信息卡升级为可展开的卡片堆叠——顶部卡底部垫一个
+ * `onPrimaryContainer` 小圆角矩形，卡片可点（按压反馈 + 弹簧单进度展开 / 收起）展开其余
+ * 交替卡；排序口径见 [alternateCourseCards]（active 降序 → 是否 entry 降序 → 原列表顺序），
+ * 本周在课的那门排第一，全组都不在课时当前 [entry] 排第一。非本周卡（`activeThisWeek` 为
+ * false）在描述开头以 Primary 色标「非本周」；每张卡显示各自课程名与各自位置，[entry] 卡在
+ * 调课场景下沿用调课目标位置，其余交替卡显示各自原位置。无交替课程时保持单卡原样
+ * （无垫片、无点击、无按压反馈）。
+ *
+ * [referenceWeek] 为打开详情时的查看周（必传）：组内各课是否在课经
+ * `occurrencesForWeek(referenceWeek)` 判定，与课表卡片「本周是否上课」同一口径；
+ * 0 或超出学期范围时全组视为非本周。从调课卡进入（[adjustment] 非空）且
+ * `referenceWeek == adjustment.toWeek` 时，[entry] 强制视为本周在课（排第一、不带「非本周」），
+ * 但交替组仍按 [entry] 原课程的星期 / 节次 / 跨度判定、不按调课目标位置重新分组；原交替组
+ * 只有 [entry] 自身时即使调课目标位置有其他课也不启用堆叠。
+ *
  * 备注没有显式保存按钮（设计稿顶栏只有"关闭"）：**任意关闭路径**（关闭胶囊 / 系统返回 /
  * 下拉 / 点遮罩）都会先经 [onNoteSave] 落盘再关，输入不丢；调用方负责实际持久化与去重。
  *
@@ -87,6 +124,8 @@ fun CourseDetailSheet(
     visible: Boolean,
     entry: CourseEntry,
     schedule: Schedule,
+    // 打开详情时的查看周（0 或学期外 = 全组视为非本周），用于判定交替组内各课是否在课
+    referenceWeek: Int,
     onDismiss: () -> Unit,
     onDismissed: () -> Unit,
     onNoteSave: (String) -> Unit,
@@ -123,29 +162,26 @@ fun CourseDetailSheet(
     val tagColors = remember(schedule, dark) { schedule.courseTagColors(dark) }
 
     // 位置信息胶囊行：与 AddCoursePanel 的构造同源（星期数组 + 节次 + 起止时间）。
-    // 从调课卡进来时显示**目标**位置；[entry] 保持原课程，备注保存仍写回原条目。
+    // 从调课卡进来时顶部 entry 卡显示**目标**位置，其余交替卡显示各自原位置；
+    // [entry] 保持原课程，备注保存仍写回原条目。
     // 教师/地点同样取调课卡的有效值（单次课次可单独更换）。
     val weekdays = stringArrayResource(R.array.weekdays)
     val displayTeacher = adjustment?.teacher ?: entry.teacher
     val displayLocation = adjustment?.location ?: entry.location
-    val displayDay = adjustment?.toDayOfWeek ?: entry.dayOfWeek
-    val displayStart = adjustment?.toStartSlot ?: entry.startSlot
-    val displaySpan = adjustment?.toSpan ?: entry.span
-    val displayEnd = displayStart + displaySpan - 1
-    val weekdayName = weekdays[(displayDay - 1).coerceIn(weekdays.indices)]
-    val slotLabel = if (displaySpan == 1) {
-        stringResource(R.string.slot_format, displayStart)
-    } else {
-        stringResource(R.string.slot_range_format, displayStart, displayEnd)
+    // 交替课程堆叠：组内各课在 referenceWeek 是否在课走 occurrencesForWeek 同口径；
+    // 调课卡进入且查看周 == 调课目标周时 entry 强制视为本周在课（见 alternateCourseCards）
+    val alternateCards = remember(schedule, entry, referenceWeek, adjustment) {
+        schedule.alternateCourseCards(
+            entry = entry,
+            referenceWeek = referenceWeek,
+            entryAdjustedThisWeek = adjustment != null && referenceWeek == adjustment.toWeek,
+        )
     }
-    val slots = schedule.slots
-    val startDef = slots[(displayStart - 1).coerceIn(slots.indices)]
-    val endDef = slots[(displayEnd - 1).coerceIn(slots.indices)]
-    val timeRange = stringResource(
-        R.string.time_range_format,
-        startDef.startTime,
-        endDef.endTime,
-    )
+    val stackable = alternateCards.size > 1
+    // 展开态：默认收起，随浮层重建（调用方按 detail.id key）自然复位；
+    // 交替组变回单卡时也随 key 复位，数据回流后重新变多不会自己弹开
+    var expanded by remember(entry.id, stackable) { mutableStateOf(false) }
+    val notThisWeekLabel = stringResource(R.string.detail_not_this_week)
 
     OverlaySheet(
         // 顶栏标题置空：课程名已由正文标题信息卡承担
@@ -167,11 +203,18 @@ fun CourseDetailSheet(
         onDismissed = onDismissed,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(/**SheetSectionSpacingBetween 课程详情卡片单独设置，其余统一使用SheetSectionSpacingBetween变量**/10.dp)) {
-            // 标题信息卡：课程名 + 分割线 + 位置信息（星期 / 节次 / 起止时间，| 分隔）
+            // 标题信息卡：课程名 + 分割线 + 位置信息（星期 / 节次 / 起止时间，| 分隔）。
+            // 存在交替课程时为可展开堆叠（垫片 + 单进度弹簧 + 裁剪滑出），无交替保持单卡
             CardSection {
-                TitleInfoCard(
-                    title = entry.name,
-                    infos = listOf(weekdayName, slotLabel, timeRange),
+                AlternateTitleStack(
+                    cards = alternateCards,
+                    entry = entry,
+                    adjustment = adjustment,
+                    schedule = schedule,
+                    weekdays = weekdays,
+                    notThisWeekLabel = notThisWeekLabel,
+                    expanded = expanded,
+                    onToggleExpanded = { expanded = !expanded },
                 )
             }
             // 教师 / 地点留空的字段不显示假数据；两者全空且无周数时不出现
@@ -279,3 +322,237 @@ fun CourseDetailSheet(
  */
 private fun Todo.occurrenceKey(): Pair<String, String> =
     id to (dates.firstOrNull()?.toString().orEmpty())
+
+/** 顶部卡片下方垫片：左右各距卡片 30dp、与原卡同高同圆角，顶部藏在卡片背后，底部露出 6dp */
+private val SpacerHorizontalInset = 30.dp
+private val SpacerExposedHeight = 6.dp
+
+/** 垫片淡出区间占展开进度的前 35%：展开初期淡出，收起末段淡入 */
+private const val SpacerFadeFraction = 0.35f
+
+private fun spacerAlpha(progress: Float): Float =
+    (1f - progress / SpacerFadeFraction).coerceIn(0f, 1f)
+
+/**
+ * 交替课程标题卡堆叠：顶部卡片固定在顶部、绘制在最上层；[cards] 数量 > 1 时底部垫一个
+ * 与顶部卡同高同圆角、左右各内缩 30dp 的 `onPrimaryContainer` 垫片并支持点击展开 / 收起，
+ * 无交替课程时保持单卡原样。
+ *
+ * 展开 / 收起由同一条进度驱动（[updateTransition] + [Motion.expandSpring] /
+ * [Motion.collapseSpring]，中途反向从当前进度继续）：容器布局高度在「顶部卡 + 垫片露出」
+ * 与「全部卡片 + 卡间距」之间连续插值；其余卡片放进起点在顶部卡下缘的裁剪区，随进度从
+ * 顶部卡背后依次向下滑出。进度只在 layout / graphicsLayer 阶段读取，不触发逐帧重组；
+ * 裁剪只作用于额外卡片区域，顶部卡不被裁剪（按压放大时四边不被切平）。
+ */
+@Composable
+private fun AlternateTitleStack(
+    cards: List<AlternateCourseCard>,
+    entry: CourseEntry,
+    adjustment: CourseAdjustment?,
+    schedule: Schedule,
+    weekdays: Array<String>,
+    notThisWeekLabel: String,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+) {
+    val topCard = cards.firstOrNull() ?: return
+    val stackable = cards.size > 1
+    val extraCards = cards.drop(1)
+    val transition = updateTransition(
+        targetState = expanded && stackable,
+        label = "AlternateTitleStack",
+    )
+    val progress = transition.animateFloat(
+        transitionSpec = {
+            if (targetState) Motion.expandSpring() else Motion.collapseSpring()
+        },
+        label = "AlternateTitleStackProgress",
+    ) { target -> if (target) 1f else 0f }
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val spacerColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val topCardModifier = if (stackable) {
+        Modifier.pressClickable(
+            shape = SheetCardShape,
+            shade = if (MaterialTheme.isDarkTheme) PressShade.Brighten else PressShade.Darken,
+            role = Role.Button,
+            onClick = onToggleExpanded,
+        )
+    } else {
+        Modifier
+    }
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            // 垫片：z 序最底（与原卡同高同圆角，主体藏在顶部卡片背后、底部露出 6dp），
+            // 展开初期淡出、收起末段淡入
+            Box(
+                modifier = Modifier
+                    .graphicsLayer {
+                        alpha = if (stackable) spacerAlpha(progress.value) else 0f
+                    }
+                    .clip(SheetCardShape)
+                    .background(spacerColor),
+            )
+            // 其余交替卡：起点在顶部卡下缘的裁剪区，随进度向下滑出（z 序在顶部卡之下）
+            ExtraTitleCardsLayer(progress = progress) {
+                extraCards.forEach { card ->
+                    key(card.course.id) {
+                        CourseTitleInfoCard(
+                            card = card,
+                            entry = entry,
+                            adjustment = adjustment,
+                            schedule = schedule,
+                            weekdays = weekdays,
+                            notThisWeekLabel = notThisWeekLabel,
+                            primaryColor = primaryColor,
+                            markInactive = stackable,
+                        )
+                    }
+                }
+            }
+            // 顶部卡片：始终固定在顶部、绘制层级最高；仅交替组 > 1 时可点
+            CourseTitleInfoCard(
+                card = topCard,
+                entry = entry,
+                adjustment = adjustment,
+                schedule = schedule,
+                weekdays = weekdays,
+                notThisWeekLabel = notThisWeekLabel,
+                primaryColor = primaryColor,
+                markInactive = stackable,
+                modifier = topCardModifier,
+            )
+        },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val topPlaceable = measurables[2].measure(
+            Constraints(
+                minWidth = width,
+                maxWidth = width,
+                minHeight = 0,
+                maxHeight = Constraints.Infinity,
+            ),
+        )
+        // 垫片与原卡同高：测量放在顶部卡之后，直接取顶部卡实测高度
+        val spacerWidth = (width - SpacerHorizontalInset.roundToPx() * 2).coerceAtLeast(0)
+        val spacerPlaceable = measurables[0].measure(
+            Constraints.fixed(spacerWidth, topPlaceable.height),
+        )
+        val extrasPlaceable = measurables[1].measure(
+            Constraints(
+                minWidth = width,
+                maxWidth = width,
+                minHeight = 0,
+                maxHeight = Constraints.Infinity,
+            ),
+        )
+        val p = if (stackable) progress.value else 0f
+        val exposedPx = if (stackable) SpacerExposedHeight.roundToPx() else 0
+        // 收起态 = 顶部卡 + 垫片露出；展开态 = 顶部卡 + 展开增量（extras 裁剪区高度），
+        // 两态随进度连续插值，下方内容平滑让位
+        val containerHeight = (
+            topPlaceable.height +
+                exposedPx * (1f - p) +
+                extrasPlaceable.height
+            ).roundToInt().coerceAtLeast(0)
+        layout(width, containerHeight) {
+            spacerPlaceable.place(
+                x = (width - spacerPlaceable.width) / 2,
+                y = topPlaceable.height + SpacerExposedHeight.roundToPx() - spacerPlaceable.height,
+            )
+            extrasPlaceable.place(0, topPlaceable.height)
+            topPlaceable.place(0, 0)
+        }
+    }
+}
+
+/**
+ * 额外交替卡的裁剪层：自身高度 = 展开增量 × 进度（0 时高度 0、完全不可见），
+ * 子卡按展开态的最终纵向位置排布（首张前留一个 [CardSectionSpacing]），每张卡的
+ * translationY 从「完全藏在裁剪区上沿之上」随同一进度插值到 0，不单独跑弹簧。
+ */
+@Composable
+private fun ExtraTitleCardsLayer(
+    progress: State<Float>,
+    content: @Composable () -> Unit,
+) {
+    Layout(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clipToBounds(),
+        content = content,
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val cardConstraints = Constraints(
+            minWidth = width,
+            maxWidth = width,
+            minHeight = 0,
+            maxHeight = Constraints.Infinity,
+        )
+        val placeables = measurables.map { it.measure(cardConstraints) }
+        val spacing = CardSectionSpacing.roundToPx()
+        val tops = IntArray(placeables.size)
+        var totalHeight = 0
+        placeables.forEachIndexed { index, placeable ->
+            // 首张额外卡前也留一个卡间距：totalHeight = 展开态总高 - 顶部卡高
+            tops[index] = totalHeight + spacing
+            totalHeight = tops[index] + placeable.height
+        }
+        val clipHeight = (totalHeight * progress.value).roundToInt().coerceAtLeast(0)
+        layout(width, clipHeight) {
+            placeables.forEachIndexed { index, placeable ->
+                val top = tops[index]
+                val cardHeight = placeable.height
+                placeable.placeWithLayer(0, top) {
+                    translationY = -(1f - progress.value) * (top + cardHeight)
+                }
+            }
+        }
+    }
+}
+
+/** 单张交替课程标题卡：各自课程名 + 各自位置信息，非本周项在描述开头以 Primary 色标「非本周」 */
+@Composable
+private fun CourseTitleInfoCard(
+    card: AlternateCourseCard,
+    entry: CourseEntry,
+    adjustment: CourseAdjustment?,
+    schedule: Schedule,
+    weekdays: Array<String>,
+    notThisWeekLabel: String,
+    primaryColor: Color,
+    markInactive: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val course = card.course
+    // 调课卡进入时只有 entry 自身沿用调课目标位置，其余交替卡显示各自原位置
+    val cardAdjustment = if (course.id == entry.id) adjustment else null
+    val day = cardAdjustment?.toDayOfWeek ?: course.dayOfWeek
+    val start = cardAdjustment?.toStartSlot ?: course.startSlot
+    val span = cardAdjustment?.toSpan ?: course.span
+    val end = start + span - 1
+    val weekdayName = weekdays[(day - 1).coerceIn(weekdays.indices)]
+    val slotLabel = if (span == 1) {
+        stringResource(R.string.slot_format, start)
+    } else {
+        stringResource(R.string.slot_range_format, start, end)
+    }
+    val slots = schedule.slots
+    val startDef = slots[(start - 1).coerceIn(slots.indices)]
+    val endDef = slots[(end - 1).coerceIn(slots.indices)]
+    val timeRange = stringResource(R.string.time_range_format, startDef.startTime, endDef.endTime)
+    val inactive = markInactive && !card.activeThisWeek
+    val infos = buildList {
+        if (inactive) add(notThisWeekLabel)
+        add(weekdayName)
+        add(slotLabel)
+        add(timeRange)
+    }
+    TitleInfoCard(
+        title = course.name,
+        infos = infos,
+        // 只给第 0 项「非本周」着色，其余项与分隔符沿用 secondaryText
+        infoColors = if (inactive) listOf(primaryColor) else emptyList(),
+        modifier = modifier,
+    )
+}

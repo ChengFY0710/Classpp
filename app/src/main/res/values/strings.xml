@@ -623,6 +623,7 @@
     <string name="course_adjusted_name_description_full">%1$s，已调课，原 %2$s %3$s</string>
     <string name="detail_adjust_label">调课</string>
     <string name="detail_adjust_from">原 %1$s %2$s</string>
+    <string name="detail_not_this_week">非本周</string>
     <!-- 调休（课表编辑态）：设置 → 调课与调休 → 设置调休 -->
     <string name="day_adjust_sheet_title">调休</string>
     <string name="day_adjust_section_source">原上课日</string>

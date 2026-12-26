@@ -1,6 +1,9 @@
 package com.fangyi.classpp.data
 
+import com.fangyi.classpp.data.model.CourseAdjustment
 import com.fangyi.classpp.data.model.CourseColor
+import com.fangyi.classpp.data.model.WeekPattern
+import com.fangyi.classpp.data.model.WeekSegment
 import com.fangyi.classpp.data.model.firstUnusedColor
 import com.fangyi.classpp.data.model.overlappingCourses
 import com.fangyi.classpp.data.model.weeksTakenByOthers
@@ -131,5 +134,157 @@ class AlternationTest {
             testCourse(id = "c$index", day = 1, startSlot = 5, color = color)
         }
         assertEquals(CourseColor.entries.first(), full.firstUnusedColor(1, 5, 5))
+    }
+
+    // ---------- 详情浮层的交替课程堆叠排序（alternateCourseCards） ----------
+
+    private fun singleWeek(week: Int): WeekPattern =
+        WeekPattern(listOf(WeekSegment(week, week)))
+
+    @Test
+    fun alternateCourseCardsReturnsOnlySelfWhenNoAlternates() {
+        val schedule = testSchedule(courses = listOf(odd, otherDay, otherSlot))
+        assertEquals(
+            listOf(AlternateCourseCard(odd, activeThisWeek = true)),
+            schedule.alternateCourseCards(odd, referenceWeek = 1),
+        )
+    }
+
+    @Test
+    fun alternateCourseCardsPutsActiveCourseFirstAcrossOddAndEvenWeeks() {
+        val schedule = testSchedule(courses = listOf(odd, even))
+        assertEquals(
+            listOf(
+                AlternateCourseCard(odd, activeThisWeek = true),
+                AlternateCourseCard(even, activeThisWeek = false),
+            ),
+            schedule.alternateCourseCards(odd, referenceWeek = 1),
+        )
+        assertEquals(
+            listOf(
+                AlternateCourseCard(even, activeThisWeek = true),
+                AlternateCourseCard(odd, activeThisWeek = false),
+            ),
+            schedule.alternateCourseCards(odd, referenceWeek = 2),
+        )
+        // 从非本周的 entry 进入：本周在课的另一门仍排第一，entry 退居其后并标非本周
+        assertEquals(
+            listOf(
+                AlternateCourseCard(odd, activeThisWeek = true),
+                AlternateCourseCard(even, activeThisWeek = false),
+            ),
+            schedule.alternateCourseCards(even, referenceWeek = 1),
+        )
+    }
+
+    @Test
+    fun alternateCourseCardsKeepsOriginalOrderAmongInactiveCourses() {
+        val first = testCourse(id = "a", day = 1, weeks = singleWeek(1))
+        val second = testCourse(id = "b", day = 1, weeks = singleWeek(2))
+        val third = testCourse(id = "c", day = 1, weeks = singleWeek(3))
+        val schedule = testSchedule(courses = listOf(first, second, third))
+        assertEquals(
+            listOf(
+                AlternateCourseCard(second, activeThisWeek = true),
+                AlternateCourseCard(first, activeThisWeek = false),
+                AlternateCourseCard(third, activeThisWeek = false),
+            ),
+            schedule.alternateCourseCards(first, referenceWeek = 2),
+        )
+    }
+
+    @Test
+    fun alternateCourseCardsPutsEntryFirstAndMarksAllInactiveWhenNobodyMeets() {
+        val first = testCourse(id = "a", day = 1, weeks = singleWeek(1))
+        val second = testCourse(id = "b", day = 1, weeks = singleWeek(2))
+        val schedule = testSchedule(courses = listOf(first, second))
+        val cards = schedule.alternateCourseCards(second, referenceWeek = 5)
+        assertEquals(
+            listOf(
+                AlternateCourseCard(second, activeThisWeek = false),
+                AlternateCourseCard(first, activeThisWeek = false),
+            ),
+            cards,
+        )
+        assertTrue(cards.none { it.activeThisWeek })
+    }
+
+    @Test
+    fun alternateCourseCardsGroupsCrossPeriodWithContinuationCourse() {
+        val spanning = testCourse(id = "span", day = 1, startSlot = 2, span = 2, weeks = oddWeeks())
+        val continuation = testCourse(id = "cont", day = 1, startSlot = 3, weeks = evenWeeks())
+        val neighbor = testCourse(id = "other", day = 1, startSlot = 1)
+        val schedule = testSchedule(courses = listOf(spanning, continuation, neighbor))
+        assertEquals(
+            listOf(
+                AlternateCourseCard(continuation, activeThisWeek = true),
+                AlternateCourseCard(spanning, activeThisWeek = false),
+            ),
+            schedule.alternateCourseCards(spanning, referenceWeek = 2),
+        )
+    }
+
+    @Test
+    fun alternateCourseCardsMarksAllInactiveOutsideTermWeeks() {
+        val beyond = testCourse(id = "beyond", day = 1, weeks = WeekPattern.everyWeek(20))
+        val schedule = testSchedule(courses = listOf(odd, beyond))
+        for (week in listOf(0, -1, 17)) {
+            val cards = schedule.alternateCourseCards(odd, referenceWeek = week)
+            assertEquals(
+                "week $week should mark all inactive",
+                listOf(
+                    AlternateCourseCard(odd, activeThisWeek = false),
+                    AlternateCourseCard(beyond, activeThisWeek = false),
+                ),
+                cards,
+            )
+        }
+    }
+
+    @Test
+    fun alternateCourseCardsAdjustedEntryIsForcedActiveInTargetWeek() {
+        val entry = testCourse(id = "odd", day = 1, weeks = oddWeeks())
+        val mate = testCourse(id = "mate", day = 1, weeks = singleWeek(2))
+        // 第 2 周不在 entry 的常规单周规律内，但调课卡调入第 2 周：entry 强制视为在课且排第一
+        val adjustment = CourseAdjustment(
+            id = "a1",
+            courseId = entry.id,
+            fromWeek = 1,
+            toWeek = 2,
+            toDayOfWeek = 3,
+            toStartSlot = 2,
+            toSpan = 1,
+        )
+        val targetWeekSchedule = testSchedule(
+            courses = listOf(entry, mate),
+            adjustments = listOf(adjustment),
+        )
+        assertEquals(
+            listOf(
+                AlternateCourseCard(entry, activeThisWeek = true),
+                AlternateCourseCard(mate, activeThisWeek = true),
+            ),
+            targetWeekSchedule.alternateCourseCards(
+                entry,
+                referenceWeek = 2,
+                entryAdjustedThisWeek = true,
+            ),
+        )
+        // 另一门在参考周不上课时：entry 仍强制在课排第一，另一门按常规周标记非本周
+        val laterSchedule = testSchedule(
+            courses = listOf(entry, mate),
+            adjustments = listOf(adjustment.copy(toWeek = 6)),
+        )
+        assertEquals(
+            listOf(
+                AlternateCourseCard(entry, activeThisWeek = true),
+                AlternateCourseCard(mate, activeThisWeek = false),
+            ),
+            laterSchedule.alternateCourseCards(
+                entry,
+                referenceWeek = 6,
+                entryAdjustedThisWeek = true,
+            ),
+        )
     }
 }

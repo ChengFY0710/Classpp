@@ -4,6 +4,7 @@ import com.fangyi.classpp.data.model.CourseAdjustment
 import com.fangyi.classpp.data.model.CourseEntry
 import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.classpp.data.model.Schedule
+import com.fangyi.classpp.data.model.overlappingCourses
 
 /**
  * 某门课在某周课表中的一次呈现。
@@ -128,6 +129,58 @@ fun List<CourseEntry>.occurrencesForWeek(
 /** 第 [week] 周的全部课次（学期边界与调课/覆盖规则见列表版同名扩展），课表自带起止日 */
 fun Schedule.occurrencesForWeek(week: Int): List<CourseOccurrence> =
     courses.occurrencesForWeek(week, termStart, termEnd, adjustments)
+
+/**
+ * 交替课程堆叠卡的一项：组内课程 + 该课程在参考周是否在课（[activeThisWeek]）。
+ * 课程详情浮层按 [Schedule.alternateCourseCards] 的顺序渲染，非本周项在标题卡描述开头
+ * 以 Primary 色标「非本周」。
+ */
+data class AlternateCourseCard(
+    val course: CourseEntry,
+    val activeThisWeek: Boolean,
+)
+
+/**
+ * 课程详情交替课程堆叠的排序口径：返回 [entry] 所在交替组（同一天 span 相交，含自身）的
+ * 全部成员及各自在 [referenceWeek] 是否在课，按「active 降序 → 是否 entry 降序 → 原列表
+ * 顺序」排好。
+ *
+ * - 交替组恒按 [entry] 原课程的星期 / 起始节 / 跨度判定（调课卡不按调课目标位置重新分组）；
+ * - active 与课表卡片「本周是否上课」同一口径：`occurrencesForWeek(referenceWeek)` 中存在
+ *   该课程的 active 课次（含调入本周的调课卡）；[referenceWeek] 为 0 或超出 `1..totalWeeks`
+ *   时全组视为非本周；
+ * - [entryAdjustedThisWeek] 为 true（调课卡详情且 referenceWeek == 调课目标周）时 [entry]
+ *   强制视为本周在课：即使常规周规律不含该周也排第一、不带「非本周」。
+ */
+fun Schedule.alternateCourseCards(
+    entry: CourseEntry,
+    referenceWeek: Int,
+    entryAdjustedThisWeek: Boolean = false,
+): List<AlternateCourseCard> {
+    val group = courses.overlappingCourses(entry.dayOfWeek, entry.startSlot, entry.endSlot)
+        .let { members -> if (members.any { it.id == entry.id }) members else members + entry }
+    val activeIds: Set<String> = if (referenceWeek in 1..totalWeeks) {
+        occurrencesForWeek(referenceWeek)
+            .filter { it.active }
+            .mapTo(HashSet()) { it.course.id }
+    } else {
+        emptySet()
+    }
+    val order = group.withIndex().associate { (index, course) -> course.id to index }
+    return group
+        .map { course ->
+            AlternateCourseCard(
+                course = course,
+                activeThisWeek = (entryAdjustedThisWeek && course.id == entry.id) ||
+                    course.id in activeIds,
+            )
+        }
+        .sortedWith(
+            compareByDescending<AlternateCourseCard> { it.activeThisWeek }
+                .thenByDescending { it.course.id == entry.id }
+                .thenBy { order[it.course.id] ?: Int.MAX_VALUE },
+        )
+}
 
 /**
  * [date] 这一天真正要上的课（含调课），按起始节排序。日视图、上课提醒与"下一节课"

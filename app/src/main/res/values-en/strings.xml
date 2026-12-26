@@ -498,6 +498,7 @@
     <string name="course_adjusted_name_description_full">%1$s, rescheduled class, originally %2$s %3$s</string>
     <string name="detail_adjust_label">Rescheduled</string>
     <string name="detail_adjust_from">Originally %1$s %2$s</string>
+    <string name="detail_not_this_week">Not this week</string>
     <!-- Day move (schedule edit mode): Settings → Rescheduling & Holidays → Adjust Holidays -->
     <string name="day_adjust_sheet_title">Move Day</string>
     <string name="day_adjust_section_source">Source day</string>

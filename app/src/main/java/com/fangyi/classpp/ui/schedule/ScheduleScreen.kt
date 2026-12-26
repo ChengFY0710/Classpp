@@ -731,9 +731,11 @@ fun ScheduleScreen(
             // alternateSourceId 已上提到页面顶层（统一切换路径要复位它们），此处照旧读写
             // 课程详情浮层：被点课程 id（浏览态点课卡进入）；空 = 未打开。
             // 编辑态点课卡仍开编辑面板，路由见 onEditClick；条目从当前课表反查。
-            // 点的是调课卡时另外记住调课 id：详情展示目标时间并补一行原课次
+            // 点的是调课卡时另外记住调课 id：详情展示目标时间并补一行原课次。
+            // detailWeek = 点击时当前显示周（headerWeek），作详情交替课程判定的参考周
             var detailTargetId by rememberSaveable { mutableStateOf("") }
             var detailAdjustmentId by rememberSaveable { mutableStateOf("") }
+            var detailWeek by rememberSaveable { mutableIntStateOf(0) }
             // 调课编辑面板：课程 id + 原课次周 + 已有调课 id（空 = 新建）。
             // 与 AddCoursePanel 同款「id 状态 → 请求 → 两段式挂载」，旋转重建后仍能恢复
             var adjustCourseId by rememberSaveable { mutableStateOf("") }
@@ -854,6 +856,9 @@ fun ScheduleScreen(
                     if (session == null) {
                         detailTargetId = courseId
                         detailAdjustmentId = adjustmentId ?: ""
+                        // 参考周 = 当前显示周（跨多周跳转期间 headerWeek 冻结在旧周，
+                        // 与用户眼前这页一致）
+                        detailWeek = headerWeek
                     } else if (adjustmentId != null) {
                         // 点调课卡：直接编辑这条调课（而不是课程本身）
                         val adjustment = session.adjustments.firstOrNull { it.id == adjustmentId }
@@ -1517,6 +1522,7 @@ fun ScheduleScreen(
                             visible = detailEntry != null,
                             entry = detail,
                             schedule = schedule,
+                            referenceWeek = detailWeek,
                             todos = courseTodos,
                             adjustment = detailAdjustment,
                             // 新建课程待办浮层、待办详情浮层（待办卡点进，走下方宿主块）盖上
@@ -1565,6 +1571,8 @@ fun ScheduleScreen(
                             onDismiss = {
                                 detailTargetId = ""
                                 detailAdjustmentId = ""
+                                // detailWeek 不随关闭清零：退场动画期间浮层仍按原参考周渲染，
+                                // 下一次点课卡时会被新查看周覆盖
                             },
                             onDismissed = { detailMounted = null },
                         )
