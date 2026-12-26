@@ -255,7 +255,9 @@ enum class AiAuroraAnchor { Full, Center }
  * - 退场（[Motion.AiAuroraExitMillis]，[Motion.Accelerate]）：光斑回落到基准位，
  *   整片光场下沉并淡出，相位冻结、不留跳变；退场播完卸载本层，空闲不保留全屏
  *   离屏图层；
- * - 空闲（[active] = false 且退场播完）：完全不绘制，不保留静态彩色底。
+ * - 空闲（[active] = false 且退场播完）：完全不绘制，不保留静态彩色底；
+ * - 被遮住（[paused] = true，宿主浮层被上层浮层盖住时传入）：保持当前画面、停止
+ *   推进相位的帧循环（不再逐帧重绘整卡光场），解除后从冻结相位继续。
  *
  * 实现约束：
  * - 不挂 `Modifier.blur`：径向渐变自带软边，避免 API 31+ 与整层离屏的开销；
@@ -283,6 +285,8 @@ fun AiThinkingAurora(
     modifier: Modifier = Modifier,
     // 光场构图锚点：默认整卡弥散光场（AI 对话浮层），Center = 围绕内容中线的环绕光场
     anchor: AiAuroraAnchor = AiAuroraAnchor.Full,
+    // 被上层浮层盖住时的暂停门控：冻结相位、停掉帧循环（保持当前画面，零重绘）
+    paused: Boolean = false,
 ) {
     val palettes = MaterialTheme.freshColors.aiAuroraPalettes
     val blobs = remember(anchor) { auroraBlobs(anchor) }
@@ -353,8 +357,8 @@ fun AiThinkingAurora(
         }
     }
 
-    LaunchedEffect(active, animationsEnabled) {
-        if (!active || !animationsEnabled) return@LaunchedEffect
+    LaunchedEffect(active, animationsEnabled, paused) {
+        if (!active || !animationsEnabled || paused) return@LaunchedEffect
         var last = withFrameNanos { it }
         var pendingNanos = 0L
         while (true) {

@@ -843,6 +843,8 @@ fun AiChatOverlay(
         }
     }
 
+    // 管理浮层 / 详情 / 编辑浮层叠上来时本层缩小后退；同时作为思考光场的暂停门控
+    val covered = conversationsVisible || detailTodoId != "" || editTodoId != ""
     OverlaySheet(
         // 标题置空：对话浮层不显示顶栏标题，只保留左右两颗胶囊
         title = "",
@@ -869,7 +871,7 @@ fun AiChatOverlay(
             onDismissed()
         },
         // 管理浮层/详情/编辑浮层叠上来时本层缩小后退
-        covered = conversationsVisible || detailTodoId != "" || editTodoId != "",
+        covered = covered,
         onScrollStateReady = { chatScroll.value = it },
         bottomScrim = false,
         // 空态（未配置 / 无消息）里内容列没有输入框：不参与键盘让位——键盘弹起时尾部
@@ -900,6 +902,8 @@ fun AiChatOverlay(
                     // 只在思考 / 回答期间出现：整片淡入并缓慢游走、轮换配色，结束后
                     // 下沉淡出并停掉帧循环；收起浮层同样触发退场
                     active = visible && sending,
+                    // 被上层浮层盖住时暂停帧循环：保持当前画面，不再逐帧重绘整卡光场
+                    paused = covered,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
