@@ -214,12 +214,15 @@ fun ExampleCard(
   `有效材质 != Plain` 管材质底材、染色、内容色、投影档与采样源门控；`有效材质 == Glass`
   只决定材质底材是否走 Haze Glass（折射 / 玻璃光学 / 玻璃卡形状跟卡补偿）。形状不再按材质
   分叉：三材质共用同一个 kyant shapes 形状（`glassSurface` / `hazeGlassStyle` 单一
-  `shape: Shape`，默认 `PillShape` 即 kyant `Capsule`）——Glass 经 `effect/HazeGlass.kt` 的
-  `toHazeGlassOpticsShape` 映射为 Haze 圆弧光学形状 `ContinuousCurvatureShape`
-  （`style = Circular`，折射 / 遮罩等光学按圆弧圆角近似，走轻量圆角着色器；Haze 内置
-  specular / ambient / rim 关闭，边光沿原始 kyant 轮廓居中描边并裁到内侧），精确外轮廓由原始
-  kyant 形状 `createOutline` 裁切（`glassSurface` 的 Glass 分支 `.clip(shape)`、
-  `PopupGlassCard` 外壳 `graphicsLayer` clip），磨砂 / 普通直接用形状自己的 `createOutline`；
+  `shape: Shape`，默认 `PillShape` 即 kyant `Capsule`）——Glass 的可见外轮廓只由原始 kyant
+  形状 `createOutline` 裁切（`glassSurface` 的 Glass 分支 `.clip(shape)`、`PopupGlassCard`
+  外壳 `graphicsLayer` clip）与沿 kyant 轮廓的自绘边光决定：`hazeGlassStyle` 固定
+  `shaderSilhouette(false)`，关掉着色器按光学形状生成的轮廓 coverage 与 edgeSoftness 过渡
+  （避免圆弧 SDF 在 kyant 连续曲率圆角内侧切出透明弧、把圆角读成圆弧）；`effect/HazeGlass.kt`
+  的 `toHazeGlassOpticsShape` 映射成的 Haze `ContinuousCurvatureShape`（`style = Circular`，
+  走轻量圆角着色器）只用于内部折射梯度 / 光学计算，不引入 Curvature 精确着色器的首帧开销
+  （Haze 内置 specular / ambient / rim 关闭，边光沿原始 kyant 轮廓居中描边并裁到内侧），
+  磨砂 / 普通直接用形状自己的 `createOutline`；
   旧 `ContinuousRoundedCornerShape` / `RoundedCornerShape` 仍兼容，其它 `Shape` 明确抛
   `IllegalArgumentException`（不静默回退到其它形状）。`Glass` 与 `Frosted` 都需要 Haze
   采样源，`Plain` 不挂。
@@ -227,7 +230,7 @@ fun ExampleCard(
   用 `background(containerColor, shape)` 实心底；`Frosted`
   用 `clip(shape)` + `background(baseColor, shape)` + `hazeBlur(hazeFrostedStyle(HazeGlassBlurRadius, 解析后的 tint))`；
   `Glass` 走 Haze Glass 底材（`.clip(shape)` 精确轮廓 + `shape` 经 `toHazeGlassOpticsShape`
-  映射为圆弧光学形状）。三态都画
+  映射为内部光学圆弧形状 + `shaderSilhouette(false)` 由外层 clip 裁形）。三态都画
   指尖光斑（`glassHighlights`，同一 `shape` 上）；**边光仅 Glass / Frosted 绘制，Plain 不画**。`PopupGlassCard`
   同样按有效材质选择玻璃 / 磨砂 / 白卡：玻璃必须同时有 `glassStyle`，磨砂用 `blurStyle`（默认
   `hazeFrostedCardStyle()`：`HazeGlassCardBlurRadius` + `glassTint`，保留与玻璃同口径的
@@ -235,7 +238,7 @@ fun ExampleCard(
   `HazeGlassOutline`），边光由 `edgeLightEnabled = material != Plain` 开关。`hazeGlassStyle`
   的 `cornerScale` 在 Style 求值块内逐帧读取并缩放 kyant 圆角参数（`RoundedRectangle` 缩放
   `cornerRadius`、`UnevenRoundedRectangle` 逐角缩放 `cornerRadii`、`Capsule` 半径由尺寸决定
-  不缩放参数），再映射为圆弧光学形状 `ContinuousCurvatureShape(style = Circular)`。
+  不缩放参数），再映射为内部光学圆弧形状 `ContinuousCurvatureShape(style = Circular)`。
 - **边光仅玻璃 / 磨砂；按压放大、液态拖拽形变回弹三材质共用**：
   - 边光：`glassSurface` 的 `glassHighlights(edgeLightEnabled = …)`、`HazeGlassOutline`
     （`PopupGlassCard` 按有效材质传 `edgeLightEnabled`）、`glassTopEdgeLight`、

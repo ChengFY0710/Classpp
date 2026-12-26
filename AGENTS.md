@@ -33,12 +33,15 @@
   材质底材、染色、内容色、投影档与采样门控；`== Glass` 只决定材质底材是否走 Haze Glass
   （折射 / 玻璃光学 / 玻璃卡形状跟卡补偿）。形状三材质共用同一个 kyant shapes 形状
   （`glassSurface` / `hazeGlassStyle` 单一 `shape: Shape`，默认 `PillShape` 即 kyant `Capsule`）：
-  Glass 的精确外轮廓由原始 kyant 形状 `createOutline` 裁切（`glassSurface` 的 Glass 分支
-  `.clip(shape)`、`PopupGlassCard` 外壳 `graphicsLayer` clip），光学着色器只走
-  `effect/HazeGlass.kt` 的 `toHazeGlassOpticsShape` 映射成的 Haze `ContinuousCurvatureShape`
-  （style 固定 `Circular`，只影响折射 / 遮罩等光学，走轻量圆角着色器；Haze 内置
-  specular / ambient / rim 关闭，Glass 与磨砂共用原始 kyant 形状的同一套自绘边光，描边沿
-  原轮廓居中绘制并裁到轮廓内侧）；磨砂 / 普通
+  Glass 的可见外轮廓只由原始 kyant 形状 `createOutline` 裁切（`glassSurface` 的 Glass 分支
+  `.clip(shape)`、`PopupGlassCard` 外壳 `graphicsLayer` clip）与沿 kyant 轮廓的自绘边光决定：
+  `hazeGlassStyle` 固定 `shaderSilhouette(false)`，关掉着色器按光学形状生成的轮廓 coverage 与
+  edgeSoftness 过渡（否则圆弧 SDF 会在 kyant 连续曲率圆角内侧切出透明弧、把圆角读成圆弧）；
+  `effect/HazeGlass.kt` 的 `toHazeGlassOpticsShape` 映射成的 `ContinuousCurvatureShape`
+  （style 固定 `Circular`，走轻量圆角着色器）只用于内部折射梯度 / 光学计算，与
+  AndroidLiquidGlass 同一分工（外轮廓精确裁切、内部光学保持圆弧近似，不引入 Curvature
+  精确着色器的首帧开销；Haze 内置 specular / ambient / rim 关闭，Glass 与磨砂共用原始 kyant
+  形状的同一套自绘边光，描边沿原轮廓居中绘制并裁到轮廓内侧）；磨砂 / 普通
   直接用形状自己的 `createOutline`；旧 `ContinuousRoundedCornerShape` / `RoundedCornerShape`
   仍兼容，其它 Shape 明确抛 `IllegalArgumentException`（不静默回退到其它形状）。
   禁止再拿 `hazeState != null` 当玻璃开关。
@@ -64,8 +67,8 @@
   `drawGlassEdgeLight`——加色 `BlendMode.Plus` + 左上→右下定向渐变、光色随染色取色，
   Haze 固定白 rim 已关闭）；形状在 `hazeGlassStyle` 内逐帧按 `cornerScale` 缩放 kyant 圆角参数
   （`RoundedRectangle` 缩放 `cornerRadius`、`UnevenRoundedRectangle` 逐角缩放 `cornerRadii`、
-  `Capsule` 半径由尺寸决定不缩放参数），再映射为圆弧光学形状 `ContinuousCurvatureShape`
-  （`style = Circular`，轮廓仍由原始 kyant 形状裁切）——缩放动画期间圆角始终等于
+  `Capsule` 半径由尺寸决定不缩放参数），再映射为内部光学的圆弧形状 `ContinuousCurvatureShape`
+  （`style = Circular`，可见轮廓仍由原始 kyant 形状裁切）——缩放动画期间圆角始终等于
   `cornerRadius × cornerScale`，与 `PopupGlassCard` 的采样补偿同源；
   按钮与胶囊底材一律用 `glassSurface` + `glassPressFeedback`（同一交互源，液态状态共用），
   玻璃卡用 `HazeGlassSurface`。不得在调用点自行拼 `Modifier.hazeGlass`，也不得再引入

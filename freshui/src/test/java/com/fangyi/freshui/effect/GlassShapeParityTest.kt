@@ -32,7 +32,9 @@ import org.junit.Test
  * 形状映射测试：kyant shapes 1.2.1 的 [RoundedRectangle] / [UnevenRoundedRectangle] / [Capsule] /
  * [Rectangle] 映射成 Haze 圆弧光学形状 [ContinuousCurvatureShape]（`style = Circular`）后，
  * 圆角尺寸 / 方向 / 钳制与原始形状的标称圆角（`corners()`）一致；同时锁定原始 kyant 形状的
- * `createOutline` 仍生成精确连续曲率裁切路径，Glass 外轮廓由它裁切。
+ * `createOutline` 仍生成精确连续曲率裁切路径，Glass 可见外轮廓由它裁切（`hazeGlassStyle` 的
+ * `shaderSilhouette(false)` 让着色器不再输出自己的轮廓遮罩），映射出的圆弧光学形状只用于
+ * 内部折射梯度。
  *
  * 本地单测里 android.jar 的 `android.graphics.Path` 是桩，路径命令靠 `src/test/java/android/graphics/Path.java`
  * 的最小替身录制（moveTo / lineTo / cubicTo / close），因此这里能读取 kyant 生成的路径命令。
@@ -78,7 +80,8 @@ class GlassShapeParityTest {
             ContinuousCurvatureShape(0.dp, style = CurvatureCornerStyle.Circular),
             Rectangle.toHazeGlassOpticsShape(),
         )
-        // 光学形状必须固定走圆弧：即使输入是 kyant Continuous 也不保留三段贝塞尔变体。
+        // 内部光学形状必须固定走圆弧：即使输入是 kyant Continuous 也不保留三段贝塞尔变体
+        // （可见轮廓由外层精确 kyant clip 裁切，不依赖着色器复刻曲率）。
         val mapped = RoundedRectangle(8.dp).toHazeGlassOpticsShape()
         assertTrue("kyant 形状应映射为 ContinuousCurvatureShape", mapped is ContinuousCurvatureShape)
         assertEquals(CurvatureCornerStyle.Circular, (mapped as ContinuousCurvatureShape).style)
