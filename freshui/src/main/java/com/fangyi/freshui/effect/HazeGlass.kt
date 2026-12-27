@@ -108,15 +108,15 @@ import kotlin.math.roundToInt
  *   材质，背后文字出现「轮廓清晰的残影」；边缘折射四项在 regular（0.7 / 0.15 / 48dp /
  *   Edge(20dp)）基础上略抬一档（[HazeGlassRefractionStrength] /
  *   [HazeGlassRefractionHeightFraction] / [HazeGlassRefractionDisplacement] /
- *   [HazeGlassRefractionEdgeWidth]），增强透镜玻璃感；
+ *   [HazeGlassRefractionEdgeWidth]），抬高一档增强透镜玻璃感；
  * - 染纱：默认取 `freshColors.glassTint`（含 alpha）——浅色白 50% 奶白，深色纯黑 50%
  *   压暗；[tint] 非空时用调用方颜色（如导航选中蓝玻璃，浓度已烘进 alpha）；
  * - specular / ambient：Haze 内置 specular 与 ambient（fresnel 边缘提亮）一律关闭
  *   （强度 0）——Glass 的边光只由自绘层提供，与磨砂材质同一套边光观感；
- *   色散打开一档轻微强度（[HazeGlassChromaticAberrationStrength] 0.04，与 clear 预设同档），
- *   给边缘折射添一点玻璃感；
- * - contrast / whitePoint / chromaMultiplier 固定中性值（0 / 0 / 1），
- *   不再继承内建预设的深浅差异；
+ *   色散关闭（chromaticAberrationStrength 0，不产生边缘彩边，也省去色散区域的额外采样）；
+ * - contrast / whitePoint 固定中性值（0 / 0），不再继承内建预设的深浅差异；
+ *   chromaMultiplier 取上限 [HazeGlassChromaMultiplier]（2.0）补回白 / 黑纱 50% 压掉的彩度
+ *   （在染纱之前作用于折射采样色，饱和色由 shader 按 sRGB 色域夹紧、不会溢出）；
  * - 描边：显式关掉 regular 内置的黑色 edgeOutline 与 edgeShadow（透明 + 0dp）——
  *   Haze 的 edgeOutline 画在形状外侧，会被外层形状 clip 裁掉；
  * - 边光：Haze 内置 rim 颜色固定白（`vec3(highlight)`）、沿边只有上下权重，无颜色变化，
@@ -194,8 +194,8 @@ fun hazeGlassStyle(
                     refractionProfile = RefractionProfile.Edge(HazeGlassRefractionEdgeWidth),
                 )
             }
-            // 轻微色散：只作边缘折射点缀，过大易出彩边
-            chromaticAberrationStrength(HazeGlassChromaticAberrationStrength)
+            // 关闭色散：不要边缘彩边，也省去色散区域（边缘折射带内）的额外纹理采样
+            chromaticAberrationStrength(0f)
             // 采样透明区补底色：Haze 玻璃输出 α 跟随采样 α，源在玻璃背后没有内容时
             // （顶栏下方未滚到内容、卡片留白）整块材质会是透明的——底色不补，染色就
             // 完全看不见、按钮只剩一圈描边。null = 不补（卡面子层自绘底色，如弹层玻璃卡）
@@ -206,11 +206,11 @@ fun hazeGlassStyle(
             // 同一套自绘边光，不额外叠一层 Haze 内部边缘高光；折射保持不变
             specularIntensity(0f)
             ambientResponse(0f)
-            // 解耦 Haze 内建预设对系统 uiMode 的依赖：固定中性对比度 / 白点 / 彩度，
-            // 去掉深色预设的 -0.31 / -0.23 / 1.25（会把玻璃往灰里压）
+            // 解耦 Haze 内建预设对系统 uiMode 的依赖：固定中性对比度 / 白点，
+            // 去掉深色预设的 -0.31 / -0.23；彩度取上限补回染纱压掉的彩度
             contrast(0f)
             whitePoint(0f)
-            chromaMultiplier(1f)
+            chromaMultiplier(HazeGlassChromaMultiplier)
             // 去掉黑色描边与暗边；Haze rim 固定白、无颜色变化，也一并关掉——
             // 边光由自绘层补齐（drawGlassEdgeLight）
             edgeOutline(Color.Transparent, 0.dp)
@@ -324,16 +324,22 @@ val HazeGlassCardBlurRadius: Dp = 10.dp
 internal val HazeGlassCornerRadius: Dp = 16.dp
 
 /**
- * 玻璃边缘折射四项（在 [GlassOptics.regular] 的 0.7 / 0.15 / 48dp / Edge(20dp) 基础上略抬一档，
- * 增强透镜玻璃感；上限参考 clear 预设 0.85 / 0.35 / 56dp / Edge(28dp)）。
+ * 玻璃边缘折射四项：在 [GlassOptics.regular]（0.7 / 0.15 / 48dp / Edge(20dp)）基础上抬高一档，
+ * 增强透镜玻璃感——强度取 clear 预设同档 0.85，位移上限 72dp（有效最大位移
+ * 0.85 × 72dp ≈ 61dp，此前 0.75 × 50dp = 37.5dp），边缘带宽 24dp（略宽于 regular 的 20dp，
+ * 弯折区向内多铺一点）；heightFraction 只参与光照（specular / ambient 已关），保持 0.20。
  */
-private const val HazeGlassRefractionStrength = 0.75f
+private const val HazeGlassRefractionStrength = 0.85f
 private const val HazeGlassRefractionHeightFraction = 0.20f
-private val HazeGlassRefractionDisplacement: Dp = 50.dp
-private val HazeGlassRefractionEdgeWidth: Dp = 22.dp
+private val HazeGlassRefractionDisplacement: Dp = 72.dp
+private val HazeGlassRefractionEdgeWidth: Dp = 24.dp
 
-/** 轻微色散强度（与 clear 预设同档 0.04）：只作边缘折射点缀，再大容易出彩色边。 */
-private const val HazeGlassChromaticAberrationStrength = 0.04f
+/**
+ * 玻璃材质彩度倍率（在染纱之前作用于折射采样色）：白 / 黑纱 50% 会把彩度压掉一半，
+ * 取 Freshaze 允许的上限 2.0 尽量拉回（对齐 liquid-glass frosted 面「奶白但彩度高」的观感；
+ * 白纱 50% 后淡色约回到原始彩度，饱和色由 shader 按 sRGB 色域夹紧、不会溢出）。
+ */
+private const val HazeGlassChromaMultiplier = 2f
 
 /** 自绘边光：内缘亮线宽（外侧柔光按 [HazeGlassEdgeLightSoftWidthRatio] 加宽再叠一遍）。 */
 private val HazeGlassEdgeLightWidth = 1.dp
