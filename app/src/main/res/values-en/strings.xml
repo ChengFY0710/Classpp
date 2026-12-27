@@ -420,7 +420,7 @@
     <string name="material_frosted">Frosted</string>
     <string name="material_plain">Plain</string>
     <string name="liquid_softness_label">Drag softness</string>
-    <string name="liquid_softness_desc">Drag deformation and rebound for popup menus, stiffer left, softer right</string>
+    <string name="liquid_softness_desc">Drag deformation and rebound for menus, cards and capsules, stiffer left, softer right</string>
     <string name="liquid_softness_default">Standard</string>
     <string name="liquid_softness_value">%1$d%%</string>
     <string name="section_days">Days per week</string>
