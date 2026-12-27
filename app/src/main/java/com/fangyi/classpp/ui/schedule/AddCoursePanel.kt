@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.fangyi.classpp.AppToasts
@@ -56,7 +55,6 @@ import com.fangyi.freshui.component.SelectionGrid
 import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.component.SheetInfoBanner
-import com.fangyi.freshui.component.SheetInfoPillRow
 import com.fangyi.freshui.component.SheetTextField
 import com.fangyi.freshui.component.SheetTextFieldGroup
 import com.fangyi.freshui.component.SheetTextFieldItem
@@ -96,8 +94,7 @@ import dev.chrisbanes.haze.rememberHazeState
  * - 顶栏 = 左确认 / 中标题 / 右取消（编辑态删除），背景对滚动内容做渐变模糊并收敛在圆角内；
  * - 表单控件全部抽成可复用组件（输入框/行选择/浮层选择/颜色选择卡片）；
  * - 表单内容按浮层内容规范排版：顶层块一律 [CardSection]——课程名单卡与
- *   「教师/地点」两行合并卡同收在一个无题分组，其余是带题分组；位置信息胶囊行
- *   （星期 / 节次 / 起止时间，[SheetInfoPillRow]）是唯一的裸元素（规范里的直接文本例外）。
+ *   「教师/地点」两行合并卡同收在一个无题分组，其余是带题分组。
  *   顶层块间距走 [SheetSectionSpacingBetween]（18dp），组内卡间距由 CardSection 默认值负责。
  *
  * **生命周期**：[visible] 为 true 时面板从底部滑入；关闭流程是两段式——所有关闭入口
@@ -196,21 +193,6 @@ fun AddCoursePanel(
         (minSlot..maxSlot).map { id -> id to stringResource(R.string.slot_format, id) }
     }
 
-    val weekdays = stringArrayResource(R.array.weekdays)
-    val weekdayName = weekdays[(day - 1).coerceIn(weekdays.indices)]
-    val slotLabel = if (endSlotId == startSlotId) {
-        stringResource(R.string.slot_format, startSlotId)
-    } else {
-        stringResource(R.string.slot_range_format, startSlotId, endSlotId)
-    }
-    // 恢复的节次理论上不越界，仍钳一下防进程重建后的极端情况
-    val startDef = schedule.slots[(startSlotId - 1).coerceIn(schedule.slots.indices)]
-    val endDef = schedule.slots[(endSlotId - 1).coerceIn(schedule.slots.indices)]
-    val timeRange = stringResource(
-        R.string.time_range_format,
-        startDef.startTime,
-        endDef.endTime,
-    )
     // 已选周 → 周模式：提交时作为 CourseEntry.weeks 落库
     val weeks = weeksFromSelection(selectedWeeks)
 
@@ -481,10 +463,6 @@ fun AddCoursePanel(
         hazeState = sheetHazeState,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(SheetSectionSpacingBetween)) {
-            // 位置信息胶囊行（星期 / 节次 / 起止时间）：浮层规范里的"直接文本"例外，
-            // 不包分组——三枚白底胶囊代替原来的「当前：…」灰字行
-            SheetInfoPillRow(values = listOf(weekdayName, slotLabel, timeRange))
-
             // 课程名单卡 + 教师/地点两行合并卡：同收一个无题分组，组内 10dp 卡间距。
             // 合并卡整卡描边：任一教师/地点行聚焦时整卡蓝框（行间切换不闪断）
             CardSection {
