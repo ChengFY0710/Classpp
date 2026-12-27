@@ -197,7 +197,7 @@ fun PopupMenuCard(
         shape = MenuShape,
         // 有材质（玻璃 / 磨砂）：44dp 柔影压住背景；普通白卡：原 36dp
         shadowElevation = if (hasMaterial) 44.dp else 36.dp,
-        spotShadowColor = Color.Black.copy(alpha = 0.15f),
+        spotShadowColor = Color.Black.copy(alpha = 0.24f),
         hazeState = hazeState,
         // 玻璃配方（含 API 31+ 门控）：弹层玻璃卡取更深一档模糊（10dp）；cornerScale
         // 接同一缩放值——玻璃形状跟卡补偿，圆角逐帧取 20dp × s 保持贴合。
