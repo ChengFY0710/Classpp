@@ -49,11 +49,11 @@ fun hazeSources(state: HazeState): HazeInput.Sources =
         retention = HazeSourceRetention.KeepLastFrame,
     )
 
-/** 顶栏磨砂的 tint 默认浓度（[hazeTopBarStyle] 的 `tintAlpha` 默认值）。 */
-const val HazeTopBarTintAlpha = 0.30f
+/** 顶栏磨砂的 tint 默认浓度（[hazeTopBarStyle] 的 `tintAlpha` 默认值，36%）。 */
+const val HazeTopBarTintAlpha = 0.36f
 
 /**
- * 顶栏渐变磨砂：默认顶部最强、向下线性渐弱（vertical 1→0 + LinearEasing），磨砂 tint 30%。
+ * 顶栏渐变磨砂：默认顶部最强、向下线性渐弱（vertical 1→0 + LinearEasing），磨砂 tint 36%。
  *
  * 1.x 的 `hazeEffect { blurRadius = ...; progressive = ...; tints = ... }` 在 2.0 改为
  * 不可变、可共享的 [HazeBlurStyle]：属性写入变成 Style 函数，tint 由 [HazeColorEffect] 工厂创建。
@@ -61,7 +61,7 @@ const val HazeTopBarTintAlpha = 0.30f
  * （设置 / 待办 / 日程等静态顶栏与 Preview）。
  * [endIntensity] 是渐变**底部**的模糊强度：null / 0 即默认的「上实下虚」；传 1 则整块
  * 均匀满强度（课表页有背景图且选均匀模糊时，展开态取 1、随折叠进度渐回 0）。
- * [tintAlpha] 是 tint 染色浓度：默认 [HazeTopBarTintAlpha]（30%）；课表页顶栏压在
+ * [tintAlpha] 是 tint 染色浓度：默认 [HazeTopBarTintAlpha]（36%）；课表页顶栏压在
  * 背景图上时不再叠白/黑纱，改由 [brightness] 对采样背景做乘性亮度（浅色提亮 / 深色压暗），
  * 保留照片自身的色彩与对比、观感不发灰。
  *
@@ -78,7 +78,7 @@ const val HazeTopBarTintAlpha = 0.30f
  */
 @Composable
 fun hazeTopBarStyle(
-    radius: Dp = 18.dp,
+    radius: Dp = 12.dp,
     opacity: State<Float>? = null,
     endIntensity: State<Float>? = null,
     tintAlpha: Float = HazeTopBarTintAlpha,

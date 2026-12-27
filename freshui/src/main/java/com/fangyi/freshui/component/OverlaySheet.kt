@@ -1208,7 +1208,7 @@ private fun OverlaySheetTopBar(
                     .height(TopBarHeight + TopBarBlurOverhang)
                     .hazeBlur(
                         input = hazeSources(hazeState),
-                        style = hazeTopBarStyle(radius = 18.dp, opacity = blurProgress),
+                        style = hazeTopBarStyle(opacity = blurProgress),
                     ),
             )
         }

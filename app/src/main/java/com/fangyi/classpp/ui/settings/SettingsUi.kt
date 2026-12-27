@@ -270,7 +270,7 @@ internal fun SettingsTopBar(
                         // 透明、背后就是页面底色（观感与实底一致），内容滚入后只由模糊层
                         // 随进度渐显收边，不出现实色遮罩
                         if (hazeActive) {
-                            // 转场性能规格：18dp + 下采样档（Balanced = Fixed(0.5)）——整页覆盖层
+                            // 转场性能规格：12dp + 下采样档（Balanced = Fixed(0.5)）——整页覆盖层
                             // 转场逐帧重合成毛玻璃，模糊预算必须收紧（高半径 + 全分辨率 progressive
                             // 的 GPU 成本压不住帧预算）
                             Modifier.hazeBlur(

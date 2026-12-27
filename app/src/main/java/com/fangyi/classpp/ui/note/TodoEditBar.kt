@@ -120,7 +120,7 @@ internal fun TodoEditBar(
                 modifier = Modifier
                     .matchParentSize()
                     .topBarBlurOverhang()
-                    // TodoTopBar 同款渐变模糊：18dp + 下采样档（Balanced = Fixed(0.5)）
+                    // TodoTopBar 同款渐变模糊：12dp + 下采样档（Balanced = Fixed(0.5)）
                     .hazeBlur(
                         input = hazeSources(hazeState),
                         style = hazeTopBarStyle(opacity = blurProgress),

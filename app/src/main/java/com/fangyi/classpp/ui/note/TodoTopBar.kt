@@ -268,7 +268,7 @@ internal enum class TodoSpecialSection(
  * horizontalScroll（[rubberBandHorizontalScroll]）——分组不足一行、本无滚动范围时
  * 也能拉出橡皮筋，任何状态下滑动都有反馈。
  *
- * 材质：顶栏容器叠设置页同款的整条渐变模糊（SettingsTopBar 配方：18dp + 半分辨率
+ * 材质：顶栏容器叠设置页同款的整条渐变模糊（SettingsTopBar 配方：12dp + 半分辨率
  * 输入 + 垂直渐变 mask，顶部最强向下渐弱，不叠同色实底遮罩）——
  * 模糊层从屏幕顶铺下，状态栏区域沉浸式覆盖；[pillHazeState] 为 null（默认，如
  * @Preview / 无采样源）时胶囊一律实心 surface（选中 primary），与课表页 WeekPill
@@ -399,7 +399,7 @@ internal fun TodoTopBar(
                         modifier = Modifier
                             .matchParentSize()
                             .topBarBlurOverhang()
-                            // 设置页顶栏同款渐变模糊：18dp + 下采样档（Balanced = Fixed(0.5)）
+                            // 设置页顶栏同款渐变模糊：12dp + 下采样档（Balanced = Fixed(0.5)）
                             // ——整页覆盖层转场逐帧重合成毛玻璃，模糊预算必须收紧
                             .hazeBlur(
                                 input = hazeSources(hazeState),

@@ -818,7 +818,10 @@ fun ScheduleHeader(
                     Modifier.hazeBlur(
                         input = hazeSources(hazeState),
                         style = hazeTopBarStyle(
+                            // 课表页顶栏不参与其余顶栏的 12dp / 36% tint 统一档：
+                            // 半径 25dp，无背景图时 tint 保持原 30%
                             radius = 25.dp,
+                            tintAlpha = 0.30f,
                             opacity = hazeAlpha,
                             endIntensity = hazeEndIntensity,
                             brightness = if (overImage) overImageBrightness else 0f,
