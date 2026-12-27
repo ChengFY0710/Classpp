@@ -45,12 +45,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** 轨道高度与滑块尺寸同 [FreshSwitch]：32 胶囊、24 圆球、4 内边距（行程 = 轨道宽 − 32） */
-private val TrackHeight = 32.dp
-private val ThumbSize = 24.dp
+/** 轨道高度与滑块尺寸同 [FreshSwitch]：28 胶囊、20 圆球、4 内边距（行程 = 轨道宽 − 28） */
+private val TrackHeight = 28.dp
+private val ThumbSize = 20.dp
 private val ThumbInset = 4.dp
 
-/** 默认值标记小球直径：明显小于滑块、又能在 32dp 轨道上读得清 */
+/** 默认值标记小球直径：明显小于滑块、又能在 28dp 轨道上读得清 */
 private val MarkerSize = 8.dp
 
 /** 默认值标记小球的黑色透明度：浅 10% / 深 36%（深浅分档，仅本组件私有，不进 theme） */

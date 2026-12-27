@@ -24,10 +24,10 @@ import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.theme.PillShape
 import com.fangyi.freshui.theme.freshColors
 
-/** 轨道尺寸对齐 M3 Switch 默认：52 x 32 胶囊、滑块 24、四周内边距 4（滑动行程 20） */
+/** 轨道尺寸：52 x 28 胶囊、滑块 20、四周内边距 4（滑动行程 24） */
 private val TrackWidth = 52.dp
-private val TrackHeight = 32.dp
-private val ThumbSize = 24.dp
+private val TrackHeight = 28.dp
+private val ThumbSize = 20.dp
 private val ThumbInset = 4.dp
 
 /**
