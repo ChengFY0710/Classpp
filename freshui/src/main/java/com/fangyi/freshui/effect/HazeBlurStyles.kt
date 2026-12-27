@@ -120,6 +120,27 @@ fun hazeTopBarStyle(
 }
 
 /**
+ * 顶栏渐进模糊的渐显距离：内容进入顶栏底缘后，再滚动这么多距离模糊从 0 渐显到 1。
+ * 各页顶栏共用同一档（课表页顶栏按自己的日期带高度渐显，不取本值）。
+ */
+val TopBarBlurFadeDistance: Dp = 24.dp
+
+/**
+ * 顶栏渐进模糊的滚动进度（0..1，纯函数供单测与各宿主共用）：
+ * [enteredPx] 是内容已进入顶栏下方的有效位移（px，<= 0 表示内容还没到顶栏底缘），
+ * 到 [fadeDistancePx] 时完全显现。中间用 Hermite smoothstep（两端导数为 0），
+ * 起止处没有透明度折角；[fadeDistancePx] 非正时退化为阶跃。
+ *
+ * 进度为 0 时顶栏不挂 `hazeBlur`（Haze 在 style alpha 为 0 时也会跳过模糊准备与绘制），
+ * 内容滚入顶栏下方才开始渐显，静止在顶部时不产生任何模糊开销。
+ */
+fun topBarBlurProgress(enteredPx: Float, fadeDistancePx: Float): Float {
+    if (fadeDistancePx <= 0f) return if (enteredPx > 0f) 1f else 0f
+    val t = (enteredPx / fadeDistancePx).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/**
  * 磨砂材质（[com.fangyi.freshui.theme.MaterialMode.Frosted]）的普通高斯模糊样式：
  * 仅模糊 + 染色，不掺折射 / 色散 / 边光等玻璃光学。[tint] 由调用方按玻璃同一口径解析好
  * （玻璃按钮取显式 tint 或 `containerColor × HazeGlassButtonTintAlpha`，玻璃卡取

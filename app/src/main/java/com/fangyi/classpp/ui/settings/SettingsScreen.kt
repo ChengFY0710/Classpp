@@ -55,6 +55,7 @@ import com.fangyi.freshui.motion.PageOverlayTransition
 import com.fangyi.freshui.motion.PageOverlayTransitionState
 import com.fangyi.freshui.motion.ProvideOverscroll
 import com.fangyi.freshui.motion.blockScrollWhile
+import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
 import com.fangyi.freshui.motion.rememberPageOverlayTransitionState
 import com.fangyi.freshui.motion.rubberBandVerticalScroll
 import com.fangyi.classpp.ui.schedule.CardHeightScales
@@ -294,9 +295,6 @@ fun SettingsScreen(
     // 「默认首页」三选一（同 cardHeights 的透传纪律）
     defaultHome: State<DefaultHomePage> = mutableStateOf(DefaultHomePage.Timetable),
     onDefaultHomeChange: (DefaultHomePage) -> Unit = {},
-    // 浮层顶栏模糊开关（同 cardHeights 的透传纪律）
-    overlayTopBarBlur: State<Boolean> = mutableStateOf(false),
-    onOverlayTopBarBlurChange: (Boolean) -> Unit = {},
     // 液态拖拽软硬程度（同 cardHeights 的透传纪律；兜底值与偏好默认一致为标准手感）
     liquidSoftness: State<Float> = mutableStateOf(Motion.LiquidSoftnessDefault),
     onLiquidSoftnessChange: (Float) -> Unit = {},
@@ -684,8 +682,6 @@ fun SettingsScreen(
                                                 onShowOverdueTodosChange = onShowOverdueTodosChange,
                                                 defaultHome = defaultHome,
                                                 onDefaultHomeChange = onDefaultHomeChange,
-                                                overlayTopBarBlur = overlayTopBarBlur,
-                                                onOverlayTopBarBlurChange = onOverlayTopBarBlurChange,
                                                 liquidSoftness = liquidSoftness,
                                                 onLiquidSoftnessChange = onLiquidSoftnessChange,
                                                 settingsTransforming = settingsTransforming,
@@ -789,6 +785,9 @@ private fun SettingsHomePage(
             val density = LocalDensity.current
             // 滚动状态上提：冻结键要读滚动位置，隐藏态停录后滚动变化会让旧帧失配
             val scrollState = rememberScrollState()
+            // 显式过滚动实例：顶栏渐进模糊要把过滚动算进内容位移（与子页标题渐显同口径），
+            // 再交给 rubberBandVerticalScroll（默认参数即同一套弹簧与阻尼）
+            val overscrollEffect = rememberOffsetOverscrollEffect()
             // 滚动位置不跨次留存：设置关闭（退场播完、整页停在屏外）后滚回顶部，
             // 下次打开总是从第一张入口卡开始。代价见 ResetScrollWhenHidden 的 KDoc：
             // 归零会让关闭前录的冻结帧失配，进场那一趟顶栏走实时绘制（顶部无内容可糊，
@@ -862,7 +861,7 @@ private fun SettingsHomePage(
                             .blockScrollWhile(settingsTransforming)
                             // 橡皮筋增强版 verticalScroll：入口卡不足一屏的大屏上也能拉出
                             // 橡皮筋（ui.motion 的 rubberBandVerticalScroll）
-                            .rubberBandVerticalScroll(scrollState)
+                            .rubberBandVerticalScroll(scrollState, overscrollEffect)
                             .padding(horizontal = PageHorizontalSpacing)
                             .padding(
                                 // 首项距顶栏留 TopBarContentGap（页自有节奏），尾部余量与浮层同源
@@ -924,6 +923,7 @@ private fun SettingsHomePage(
                 title = stringResource(R.string.settings_root_title),
                 onBack = onClose,
                 hazeState = if (hazeActive) hazeState else null,
+                blurProgress = rememberSettingsTopBarBlurProgress(scrollState, overscrollEffect),
                 freezeKey = freezeKey,
                 recordWhen = { hazeActive },
                 isTransforming = settingsTransforming,

@@ -1017,6 +1017,7 @@ private fun AccountSyncContent(
                 // 避免 Haze 按窗口坐标重采样移动中的中间态几何
                 isTransforming = { settingsTransforming() || loginTransition.isTransforming },
                 titleAlpha = rememberSettingsTitleAlpha(scrollState, overscrollEffect),
+                blurProgress = rememberSettingsTopBarBlurProgress(scrollState, overscrollEffect),
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .pageOverlayParallax(loginTransition)

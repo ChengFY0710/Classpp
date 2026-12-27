@@ -192,9 +192,6 @@ fun PersonalizationScreen(
     // 「默认首页」三选一（State 实例透传纪律同上，值只在 GeneralSection 叶子内读）
     defaultHome: State<DefaultHomePage> = mutableStateOf(DefaultHomePage.Timetable),
     onDefaultHomeChange: (DefaultHomePage) -> Unit = {},
-    // 浮层顶栏模糊开关（State 实例透传纪律同上，值只在 ColorModeSection 叶子内读）
-    overlayTopBarBlur: State<Boolean> = mutableStateOf(false),
-    onOverlayTopBarBlurChange: (Boolean) -> Unit = {},
     // 液态拖拽软硬程度（State 实例透传纪律同上，值只在 LiquidSoftnessCard 叶子内读；
     // 兜底值与偏好默认一致为标准手感）
     liquidSoftness: State<Float> = mutableStateOf(Motion.LiquidSoftnessDefault),
@@ -307,7 +304,6 @@ fun PersonalizationScreen(
                             showGridLines.value,
                             scheduleCardStyle.value,
                             materialMode.value,
-                            overlayTopBarBlur.value,
                             liquidSoftness.value,
                             todoMasonry.value,
                             showOverdueTodos.value,
@@ -349,8 +345,6 @@ fun PersonalizationScreen(
                         materialPickerMounted = true
                         materialPickerVisible = true
                     },
-                    overlayTopBarBlur = overlayTopBarBlur,
-                    onOverlayTopBarBlurChange = onOverlayTopBarBlurChange,
                     liquidSoftness = liquidSoftness,
                     onLiquidSoftnessChange = onLiquidSoftnessChange,
                 )
@@ -403,6 +397,7 @@ fun PersonalizationScreen(
                 recordWhen = { hazeActive },
                 isTransforming = settingsTransforming,
                 titleAlpha = rememberSettingsTitleAlpha(scrollState, overscrollEffect),
+                blurProgress = rememberSettingsTopBarBlurProgress(scrollState, overscrollEffect),
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .onGloballyPositioned { coords ->
@@ -1256,10 +1251,7 @@ private fun AgendaSection(
  * 保存流程：选色卡「保存自定义颜色」→ 选色卡退场 → 颜色命名输入卡 → 确认保存并自动应用。
  * 同组下方为「材质」选择行（[materialMode] / [onMaterialModeClick]，行尾显示当前材质名，
  * 点行唤起 [MaterialModeSelectCard] 三选一：玻璃 / 磨砂 / 普通；持久化见
- * MaterialPreferences）。「浮层顶栏模糊」开关（[overlayTopBarBlur] /
- * [onOverlayTopBarBlurChange]，开启时 OverlaySheet 顶栏在非普通材质下用 Haze 渐变模糊，
- * 关闭或普通材质用 Background 同色渐变遮罩；持久化见 OverlayTopBarPreferences）与其同卡：
- * 两者同属材质观感；普通材质下该开关置灰且不生效，但保留底层偏好。
+ * MaterialPreferences）。
  * 材质卡下方为独立一张「拖拽软硬」滑条卡（[liquidSoftness] / [onLiquidSoftnessChange]，
  * 见 [LiquidSoftnessCard]）：0 最硬 … 1 最软、默认 0.5 标准手感，三材质共用。
  */
@@ -1272,8 +1264,6 @@ private fun ColorModeSection(
     onThemeAccentClick: () -> Unit,
     materialMode: State<MaterialMode>,
     onMaterialModeClick: () -> Unit,
-    overlayTopBarBlur: State<Boolean>,
-    onOverlayTopBarBlurChange: (Boolean) -> Unit,
     liquidSoftness: State<Float>,
     onLiquidSoftnessChange: (Float) -> Unit,
 ) {
@@ -1301,22 +1291,13 @@ private fun ColorModeSection(
                 ),
             ),
         )
-        // 独立一张卡片：模式行与开关分开（组内卡间距 10dp，见 CardSection）；
-        // 材质选择行与顶栏模糊开关同属材质观感，收在同一卡
-        val topBarBlurActive = materialMode.value != MaterialMode.Plain
+        // 独立一张卡片：模式行与材质行分开（组内卡间距 10dp，见 CardSection）
         SettingsCard(
             items = listOf(
                 SettingsCardItem.Nav(
                     label = stringResource(R.string.material_style),
                     value = stringResource(materialMode.value.labelRes()),
                     onClick = onMaterialModeClick,
-                ),
-                SettingsCardItem.Toggle(
-                    label = stringResource(R.string.overlay_topbar_blur),
-                    description = stringResource(R.string.overlay_topbar_blur_desc),
-                    checked = topBarBlurActive && overlayTopBarBlur.value,
-                    onCheckedChange = onOverlayTopBarBlurChange,
-                    enabled = topBarBlurActive,
                 ),
             ),
         )

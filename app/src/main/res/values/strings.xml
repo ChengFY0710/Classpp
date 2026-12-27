@@ -548,8 +548,6 @@
     <string name="liquid_softness_desc">拖拽弹出菜单的形变回弹力度，左硬右软</string>
     <string name="liquid_softness_default">标准</string>
     <string name="liquid_softness_value">%1$d%%</string>
-    <string name="overlay_topbar_blur">浮层顶栏模糊</string>
-    <string name="overlay_topbar_blur_desc">浮层顶栏的渐变模糊，仅玻璃与磨砂材质生效，较耗性能，低端机建议关闭</string>
     <string name="section_days">每周上课天数</string>
     <string name="section_slots">节数与时间</string>
     <string name="section_display">显示</string>

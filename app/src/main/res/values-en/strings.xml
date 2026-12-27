@@ -423,8 +423,6 @@
     <string name="liquid_softness_desc">Drag deformation and rebound for popup menus, stiffer left, softer right</string>
     <string name="liquid_softness_default">Standard</string>
     <string name="liquid_softness_value">%1$d%%</string>
-    <string name="overlay_topbar_blur">Overlay top bar blur</string>
-    <string name="overlay_topbar_blur_desc">Gradient blur for overlay top bars, Glass and Frosted only, heavier on performance, best off on low-end devices</string>
     <string name="section_days">Days per week</string>
     <string name="section_slots">Slots and times</string>
     <string name="section_display">Display</string>

@@ -3,7 +3,7 @@
 > **模块**：`:freshui`（目录 `freshui/`，namespace `com.fangyi.freshui`，Android Library）
 > **消费方**：`:app` 是唯一业务宿主；`:consumer-check` 是公开 API 的传递性编译探针
 > **展示画廊**：子模块 `:freshui:web`（目录 `web/`，Compose Multiplatform / Wasm，独立构建、不进 Android AAR），见 [web/README.md](web/README.md)
-> **基线**：2026-12-26 —— `component/` 下 55 个源文件、54 个 public `@Composable` 声明（含 `Modifier` 扩展）、114 个图标、46 组中英文文案、33 个测试类 / 238 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
+> **基线**：2026-12-26 —— `component/` 下 55 个源文件、54 个 public `@Composable` 声明（含 `Modifier` 扩展）、114 个图标、46 组中英文文案、34 个测试类 / 243 个 `@Test`（数字由 `DocBaselineTest` 对源码实测校验）
 > **规范**：[组件库 API 规范](../docs/组件库API规范.md)是公开 API 的唯一约束；颜色 / 字体 / 间距分别见 [颜色使用规范](../docs/颜色使用规范.md)、[字体使用规范](../docs/字体使用规范.md)、[间距使用规范](../docs/间距使用规范.md)
 
 ---
@@ -52,7 +52,7 @@ freshui/
 ├── src/main/res/values{,-en}/strings.xml    # 库自有文案，46 键中英一一对应
 ├── src/debug/java/com/fangyi/freshui/showcase/
 │   └── FreshShowcase.kt + 5 个 Gallery + ShowcaseScaffold # 6 组 × 深浅 = 12 个 @Preview，不进 release AAR
-├── src/test/java/com/fangyi/freshui/        # 33 个测试类：守卫 + 组件 / 动效行为单测
+├── src/test/java/com/fangyi/freshui/        # 34 个测试类：守卫 + 组件 / 动效行为单测
 └── web/                                     # :freshui:web 子模块：FreshUI 展示画廊网页（Kotlin/Wasm，见 web/README.md）
 ```
 
@@ -161,6 +161,7 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 
 - `hazeSources(state)` 固定 `HazeSourceSelection.Behind`，**禁用 `All`**；
 - `hazeTopBarStyle`（以及库内 `hazeCardStyle`）构造可复用 `HazeBlurStyle`——2.1 按 identity 比较，必须 `remember`，动态值以 `State` 传入；
+- 顶栏渐进模糊默认不挂：内容滚入顶栏下方才渐显，进度用 `topBarBlurProgress`（渐显距离 `TopBarBlurFadeDistance`）算、`opacity` 传入 `hazeTopBarStyle`，进度 0 时不挂 `hazeBlur`（课表页顶栏按自己的日期带进度）；
 - 菜单弹层退场保持活采样，调用方不要按退场把采样源置 null。
 
 ---
@@ -175,7 +176,7 @@ AGP 9 的 `R` 不跨模块传递：库文案在 `com.fangyi.freshui.R`，app 侧
 
 `src/debug/.../showcase/` 是视觉回归基线：`FreshShowcase` 提供基础控件、表单、浮层、弹卡与菜单、卡片、液态玻璃六组预览，每组深浅各一（12 个 `@Preview`）。预览不进 release AAR；`ShowcaseCoverageTest` 保证每个 public `@Composable` 都在预览中出现（行为型 API 有白名单），并反查预览里的库 import 没有野指针。
 
-测试侧共 33 个类 / 238 个 `@Test`，其中 6 类守卫覆盖 token 使用、边界与文档基线：
+测试侧共 34 个类 / 243 个 `@Test`，其中 6 类守卫覆盖 token 使用、边界与文档基线：
 
 | 守卫 | 约束 |
 |---|---|

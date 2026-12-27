@@ -20,7 +20,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,8 +46,10 @@ import com.fangyi.classpp.data.model.IsoDate
 import com.fangyi.freshui.component.CardSection
 import com.fangyi.freshui.component.SettingsCard
 import com.fangyi.freshui.component.SettingsCardItem
+import com.fangyi.freshui.effect.TopBarBlurFadeDistance
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.topBarBlurProgress
 import com.fangyi.freshui.motion.FreezeFrame
 import com.fangyi.freshui.motion.OffsetOverscrollEffect
 import com.fangyi.freshui.motion.blurRevealLayer
@@ -134,19 +138,44 @@ internal fun rememberSettingsTitleAlpha(
 }
 
 /**
+ * 设置页顶栏渐进模糊的滚动进度（0..1，绘制期读取、滚动零重组）：
+ * 有效位移 = `scrollState.value − overscrollEffect.currentOffset.y`（与标题渐显同口径），
+ * 再扣掉内容首项距顶栏底缘的空隙 [TopBarContentGap]——滚动还落在空隙里时顶栏背后
+ * 还没有内容，进度保持 0（不挂 Haze）；内容进入顶栏底缘后按 [TopBarBlurFadeDistance]
+ * 渐显到 1，回滚对称淡出。返回的 State 实例稳定（Style 只按身份比较，不逐帧重建）。
+ */
+@Composable
+internal fun rememberSettingsTopBarBlurProgress(
+    scrollState: ScrollState,
+    overscrollEffect: OffsetOverscrollEffect? = null,
+): State<Float> {
+    val density = LocalDensity.current
+    val gapPx = with(density) { TopBarContentGap.toPx() }
+    val fadePx = with(density) { TopBarBlurFadeDistance.toPx() }
+    return remember(scrollState, overscrollEffect, gapPx, fadePx) {
+        derivedStateOf {
+            val overscrollPx = overscrollEffect?.currentOffset?.y ?: 0f
+            topBarBlurProgress(scrollState.value - overscrollPx - gapPx, fadePx)
+        }
+    }
+}
+
+/**
  * 设置页顶栏：左侧圆形返回按钮 + 居中加粗标题。
  *
  * 返回按钮叠放在 TopAppBar 之上、不进 navigationIcon 槽位：
- * [hazeState] 非空时对顶栏背后的滚动内容做背景模糊——顶部最强、向下渐弱（渐变模糊），
- * 与 ScheduleHeader 同一套 Haze 规格，兜底色画在模糊层之下；
- * null（如 @Preview）时退化为不透明背景。
+ * [hazeState] 非空且内容已滚入顶栏下方（[blurProgress] > 0）时对顶栏背后的滚动内容做
+ * 背景模糊——顶部最强、向下渐弱（渐变模糊），与 ScheduleHeader 同一套 Haze 规格。
+ * 模糊路径**不叠同色实底遮罩**：静止在顶部（进度 0）时不挂 Haze、整条顶栏透明
+ * （背后就是页面底色，观感与实底一致），内容滚入后只由模糊层随进度渐显收边；
+ * [hazeState] 为 null（如 @Preview / 不挂顶栏模糊的网页页）时维持同色不透明底。
  *
  * 玻璃返回按钮（[buttonHazeState] 非空且玻璃材质开启）改 Haze Glass 底 + Q弹按压放大
  * （pressScale：采样内容裁进圆形，表面叠原 surface 染色——白玻璃；软弹簧果冻过冲按压）；
  * 默认与顶栏磨砂同一采样源（页面滚动内容），按钮在顶栏层、不在采样节点内，玻璃不会
  * 照见自己。null（默认，如 @Preview / 无采样源）维持原实心底 + pressFeedback。
  *
- * 冻结（[freezeKey] 非空时启用）：只把**背景层**（兜底色 + Haze）包进
+ * 冻结（[freezeKey] 非空时启用）：只把**背景层**（Haze 模糊 / 无采样源时的同色底）包进
  * [transitionFreeze]，标题与玻璃返回按钮不入冻结层——玻璃采样必须保持实时。设置页
  * 覆盖层转场时整帧重放就位帧，避免 Haze 在移动页面上逐帧重采样；[recordWhen] 由宿主
  * 用「覆盖层活跃或启动预热帧」门控，隐藏态不录制（Haze 已卸载，录到的是无模糊平底色）。
@@ -183,6 +212,9 @@ internal fun SettingsTopBar(
     trailingAction: SettingsTopBarAction? = null,
     titleAlpha: () -> Float = { 1f },
     hazeState: HazeState? = null,
+    // 顶栏渐进模糊进度（0..1）：内容滚入顶栏下方才渐显；null / 0 时不挂 hazeBlur
+    // （各屏传 rememberSettingsTopBarBlurProgress，静态无滚动的加载页不传）
+    blurProgress: State<Float>? = null,
     // 玻璃圆钮的采样状态：默认与顶栏磨砂同源（设置各屏正文列就是采样源）；
     // WebView 一类「只录底色」的页面单独传自己的采样状态，避免顺带开顶栏磨砂
     buttonHazeState: HazeState? = hazeState,
@@ -193,6 +225,11 @@ internal fun SettingsTopBar(
     // 冻结资源：顶栏常驻组合（设置页各屏都是覆盖层内容），实例随之常驻
     val freezeLayer = rememberGraphicsLayer()
     val freezeFrame = remember { FreezeFrame() }
+    // 顶栏渐进模糊：内容滚入顶栏下方（blurProgress > 0）才挂 hazeBlur，静止在顶部
+    // 不产生模糊开销；跨过 0 才重组一次，进度变化由 Style 内的 State 读取、逐帧不重组
+    val hazeActive by remember(blurProgress) {
+        derivedStateOf { (blurProgress?.value ?: 0f) > 0f }
+    }
     // 预 warm 就绪信号：宿主在子页首次打开时清零等待，本顶栏完成有尺寸的布局即置真
     //（只在布局变化时回调，不逐帧写；写同值不触发失效）
     val measured = LocalSettingsTopBarMeasured.current
@@ -223,20 +260,26 @@ internal fun SettingsTopBar(
                         Modifier
                     },
                 )
-                // 兜底色：与页面同色，画在模糊层之下（背后无内容时逐帧一致）
-                .background(MaterialTheme.colorScheme.background)
                 .then(
                     if (hazeState != null) {
-                        // 转场性能规格：18dp + 下采样档（Balanced = Fixed(0.5)）——整页覆盖层
-                        // 转场逐帧重合成毛玻璃，模糊预算必须收紧（高半径 + 全分辨率 progressive
-                        // 的 GPU 成本压不住帧预算）
-                        Modifier.hazeBlur(
-                            input = hazeSources(hazeState),
-                            style = hazeTopBarStyle(),
-                            performanceMode = HazePerformanceMode.Balanced,
-                        )
+                        // 纯渐变模糊：不叠同色实底遮罩——静止在顶部（不挂 Haze）时整条顶栏
+                        // 透明、背后就是页面底色（观感与实底一致），内容滚入后只由模糊层
+                        // 随进度渐显收边，不出现实色遮罩
+                        if (hazeActive) {
+                            // 转场性能规格：18dp + 下采样档（Balanced = Fixed(0.5)）——整页覆盖层
+                            // 转场逐帧重合成毛玻璃，模糊预算必须收紧（高半径 + 全分辨率 progressive
+                            // 的 GPU 成本压不住帧预算）
+                            Modifier.hazeBlur(
+                                input = hazeSources(hazeState),
+                                style = hazeTopBarStyle(opacity = blurProgress),
+                                performanceMode = HazePerformanceMode.Balanced,
+                            )
+                        } else {
+                            Modifier
+                        }
                     } else {
-                        Modifier
+                        // 无采样源（预览 / WebView 等不挂顶栏模糊的页面）：维持同色不透明底
+                        Modifier.background(MaterialTheme.colorScheme.background)
                     },
                 ),
         )

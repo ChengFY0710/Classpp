@@ -71,7 +71,6 @@ import com.fangyi.classpp.ui.ai.AiChatDraft
 import com.fangyi.classpp.ui.ai.AiChatOverlay
 import com.fangyi.classpp.ui.ai.MaxImagesPerMessage
 import com.fangyi.freshui.component.LocalMenuOutsideTap
-import com.fangyi.freshui.component.LocalOverlayTopBarBlur
 import com.fangyi.freshui.motion.LocalLiquidSoftness
 import com.fangyi.freshui.component.MenuOutsideTapRegistry
 import com.fangyi.freshui.component.menuOutsideTapDismiss
@@ -121,7 +120,6 @@ import com.fangyi.classpp.ui.settings.LiquidSoftnessPreferences
 import com.fangyi.classpp.ui.settings.LocalSettingsFreezeEpoch
 import com.fangyi.classpp.ui.settings.MaterialPreferences
 import com.fangyi.classpp.ui.settings.LocalSettingsTopBarMeasured
-import com.fangyi.classpp.ui.settings.OverlayTopBarPreferences
 import com.fangyi.classpp.ui.settings.SettingsScreen
 import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.FreshTheme
@@ -388,8 +386,6 @@ class MainActivity : ComponentActivity() {
         val savedLiquidSoftness = LiquidSoftnessPreferences.load(this)
         // 待办收集箱「瀑布流视图」开关：同为 SharedPreferences 真源，冷启动读一次
         val savedTodoMasonry = TodoInboxPreferences.loadMasonryView(this)
-        // 浮层顶栏模糊开关：同为 SharedPreferences 真源，冷启动读一次
-        val savedOverlayTopBarBlur = OverlayTopBarPreferences.load(this)
         // 日程页「其他日期显示逾期待办」开关：同为 SharedPreferences 真源，冷启动读一次
         val savedShowOverdueTodos = AgendaPreferences.loadShowOverdueTodos(this)
         // 「默认首页」三选一：同为 SharedPreferences 真源，冷启动读一次（决定初始落页）
@@ -498,9 +494,6 @@ class MainActivity : ComponentActivity() {
             // 待办收集箱「瀑布流视图」开关状态：同 showTeacher（prefs 真源、回调即时落盘）；
             // State 实例透传给待办页，收集箱布局在叶子内读值
             val todoMasonryState = remember { mutableStateOf(savedTodoMasonry) }
-            // 浮层顶栏模糊开关状态：同 showTeacher（prefs 真源、回调即时落盘）；
-            // 经 LocalOverlayTopBarBlur 在组合根部下发，OverlaySheet 顶栏在叶子内读值
-            val overlayTopBarBlurState = remember { mutableStateOf(savedOverlayTopBarBlur) }
             // 日程页「其他日期显示逾期待办」开关状态：同 showTeacher（prefs 真源、
             // 回调即时落盘）；State 实例同时喂个性化页开关与日程页两张提醒卡的候选口径
             val showOverdueTodosState = remember { mutableStateOf(savedShowOverdueTodos) }
@@ -511,15 +504,14 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.Light -> false
                 ThemeMode.Dark -> true
             }
-            // 材质模式与浮层顶栏模糊开关：组合根部下发，FreshUI 组件经 LocalMaterialMode /
-            // LocalOverlayTopBarBlur 读取；读 .value，翻转自根部重组（与 themeMode 同拍）
+            // 材质模式：组合根部下发，FreshUI 组件经 LocalMaterialMode 读取；读 .value，
+            // 翻转自根部重组（与 themeMode 同拍）
             // 非 focusable 菜单的「点外部收起」注册表：菜单展开时向窗口根部的按下观察层
             // 登记，窗口内任意按下即收起（部分机型非焦点弹窗收不到 ACTION_OUTSIDE，
             // 见 MenuOutsideTap 的 KDoc）
             val menuOutsideTap = remember { MenuOutsideTapRegistry() }
             CompositionLocalProvider(
                 LocalMaterialMode provides materialModeState.value,
-                LocalOverlayTopBarBlur provides overlayTopBarBlurState.value,
                 LocalLiquidSoftness provides liquidSoftnessState,
                 LocalMenuOutsideTap provides menuOutsideTap,
             ) {
@@ -851,12 +843,6 @@ class MainActivity : ComponentActivity() {
                         { enabled: Boolean ->
                             todoMasonryState.value = enabled
                             TodoInboxPreferences.saveMasonryView(this@MainActivity, enabled)
-                        }
-                    }
-                    val onSettingsOverlayTopBarBlurChange = remember {
-                        { enabled: Boolean ->
-                            overlayTopBarBlurState.value = enabled
-                            OverlayTopBarPreferences.save(this@MainActivity, enabled)
                         }
                     }
                     val onSettingsShowOverdueTodosChange = remember {
@@ -1503,9 +1489,6 @@ class MainActivity : ComponentActivity() {
                                 todoMasonry = todoMasonryState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
                                 onTodoMasonryChange = onSettingsTodoMasonryChange,
-                                overlayTopBarBlur = overlayTopBarBlurState,
-                                // 只改内存即时生效 + 即时落盘（同 showTeacher）
-                                onOverlayTopBarBlurChange = onSettingsOverlayTopBarBlurChange,
                                 showOverdueTodos = showOverdueTodosState,
                                 // 只改内存即时生效 + 即时落盘（同 showTeacher）
                                 onShowOverdueTodosChange = onSettingsShowOverdueTodosChange,

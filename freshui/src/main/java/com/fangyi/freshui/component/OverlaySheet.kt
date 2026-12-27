@@ -40,6 +40,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,11 +77,14 @@ import androidx.compose.ui.util.lerp
 import com.fangyi.freshui.component.clearFocusOnTap
 import com.fangyi.freshui.component.rememberImeVisible
 import com.fangyi.freshui.effect.HazeMotionPerformanceScope
+import com.fangyi.freshui.effect.TopBarBlurFadeDistance
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.topBarBlurProgress
 import com.fangyi.freshui.motion.Motion
 import com.fangyi.freshui.motion.ProvideOverscroll
 import com.fangyi.freshui.motion.RubberBandLazyColumn
+import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
 import com.fangyi.freshui.motion.rubberBandVerticalScroll
 import com.fangyi.freshui.theme.LocalNavigationBarHeight
 import com.fangyi.freshui.theme.LocalNavigationBarInsets
@@ -139,39 +144,6 @@ private class DragSnapSlot {
  * 对齐到内容区时使用（背景层本身铺满整卡，不吃这一高度）。
  */
 val TopBarHeight = 78.dp
-
-/**
- * 顶栏（[OverlaySheetTopBar]）渐变遮罩态的底缘渐隐高度：内容从顶栏下滚过时被同色
- * 渐变遮罩柔和淡出，是遮罩的视觉收边（磨砂态由 hazeBlur 自己的 progressive 收边）。
- * 只定渐隐带的高度，形状由 [topBarScrimColorStops] 的平滑曲线决定。
- * 78dp 顶栏里留 20dp 不透明段（拖拽条一带），渐隐从按钮行上沿就开始。
- */
-private val TopBarFadeHeight = 58.dp
-
-/**
- * 顶栏渐变遮罩的采样段数：把 smoothstep 曲线采成多段线性。段数够密时相邻段斜率差
- * 不足一像素，看不出接缝；20 段摊在 [TopBarFadeHeight] 里每段不足 3dp。
- */
-private const val TopBarFadeStepCount = 20
-
-/**
- * 顶栏渐变遮罩的色标：顶段 Background 实色（按钮/标题可读），渐隐带内 alpha 按
- * smoothstep 从 1 收到 0。
- *
- * 不用「实色 → 实色 → 透明」的三点线性渐变：线性渐变的渐隐起点斜率突变成 -1，
- * 文字从下面滚过时会在起点读出一条横线（Mach band），收尾处又按满速掉到 0，
- * 遮罩底缘更显硬。smoothstep 两端斜率都为零，起止都看不出边界；末标 alpha 仍取 0、
- * RGB 保持 background（只降 alpha，避免渐透过程发灰），文字到顶栏底缘完整淡出、
- * 不留半截。
- */
-private fun topBarScrimColorStops(background: Color): Array<Pair<Float, Color>> {
-    val fadeStart = 1f - TopBarFadeHeight / TopBarHeight
-    return Array(TopBarFadeStepCount + 1) { index ->
-        val y = index / TopBarFadeStepCount.toFloat()
-        val t = ((y - fadeStart) / (1f - fadeStart)).coerceIn(0f, 1f)
-        y to background.copy(alpha = 1f - t * t * (3f - 2f * t))
-    }
-}
 
 /**
  * 顶栏胶囊固定高度 = 默认图标 30dp + 上下 padding 各 8dp（[SheetPillButton] 的自然高）。
@@ -239,31 +211,19 @@ val LocalOverlayBottomHazeState = staticCompositionLocalOf<HazeState?> { null }
 val LocalOverlayContentHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 /**
- * 「浮层顶栏模糊」开关的组合本地下发：开启且当前材质为玻璃 / 磨砂（含 API 31+ 门控）时
- * OverlaySheet 顶栏用 Haze 渐变模糊；关闭（默认）、普通材质或设备能力不可用（API < 31）时 = Background
- * 同色渐变遮罩。它是材质内的细分开关，不改变 [com.fangyi.freshui.theme.LocalMaterialMode]。
- * 开关复用于全部浮层，逐层传参会穿透大量调用签名——组合根部提供（MainActivity 用
- * 「个性化 → 外观 → 浮层顶栏模糊」的即时值提供，读 .value，翻转自根部重组，与
- * LocalMaterialMode 同一模式）、任意深处读取；未提供（预览等）时默认关闭 = 渐变遮罩。
- * 持久化见 ui.settings.OverlayTopBarPreferences。
- */
-val LocalOverlayTopBarBlur = staticCompositionLocalOf { false }
-
-/**
  * 浮层卡片容器：贯穿整个 app 的浮层设计元素。
  *
  * 结构：全屏遮罩（点按关闭）→ 距顶 [topInset] 定位 → 上圆角 [SheetShape] 卡片撑到屏幕底。
  * 顶栏（拖拽条 + 居中标题 + 确认/动作双胶囊，[confirmAtEnd] 可对调左右）叠在滚动内容之上，
- * 两种收边效果随 [LocalOverlayTopBarBlur] 开关与当前材质切换：关闭（默认）、普通材质或
- * 设备能力不可用（API < 31）= Background 同色渐变遮罩，顶段不透明、底缘按 smoothstep 平滑渐隐
- * （[TopBarFadeHeight]）；开启、玻璃 / 磨砂材质且本浮层参与 Haze 时 = 原来的渐变模糊
- * （不透明兜底 + hazeBlur，与设置页顶栏同规格）。滚动内容从顶栏下滚过时柔和
- * 淡出/模糊，由 Surface 的 shape clip 收敛在圆角内，不溢出卡片。
+ * 收边与页面顶栏同一套纯渐变模糊：只画 hazeBlur、不叠任何实色 / 渐变遮罩（与设置页顶栏
+ * 同规格），内容滚入顶栏下方后随进度渐显、静止在顶部时不挂 Haze、整条顶栏透明（背后就是
+ * 卡片底色）。滚动内容从顶栏下滚过时柔和模糊，由 Surface 的 shape clip 收敛在圆角内，
+ * 不溢出卡片。
  *
  * 卡片顶边还叠一层「顶缘光束」（[com.fangyi.freshui.effect.glassTopEdgeLight]）：复用
  * 玻璃边光的加色描边（窄亮线 + 宽软晕、光色同玻璃染纱向白混合），中心最亮、整条顶边都有
  * 光、两端沿 36dp 圆角散尽，读作一束光打在浮层顶边上。它是卡片里**最后**一张子层
- * （顶栏顶段不透明，画在顶栏之下会被整段盖掉），空内容、无指针输入，不影响顶栏按钮的
+ * （顶栏顶段不透明，画在顶栏之下会被盖掉），空内容、无指针输入，不影响顶栏按钮的
  * 点击与下拉手势。
  *
  * 进出场与拖拽关闭由组件自己完成：
@@ -419,6 +379,9 @@ fun OverlaySheet(
     val materialButtonsEnabled = currentMaterialMode() != MaterialMode.Plain
     val glassButtonHazeState = if (materialButtonsEnabled) sheetHazeState else null
     val scrollState = rememberScrollState()
+    // 显式过滚动实例：顶栏渐进模糊要把过滚动（内容不足一屏时整块橡皮筋上推）也算进
+    // 内容进入顶栏下方的有效位移，再交给内容列的 rubberBandVerticalScroll / RubberBandLazyColumn
+    val overscrollEffect = rememberOffsetOverscrollEffect()
     // B5：内容列用户滚动信号——打开中的弹层菜单（非 focusable 不消费外部触摸）据此收起，
     // 避免锚点行滚走后菜单停在冻结的窗口坐标上
     val menuScrollSignal = remember { MenuScrollSignal() }
@@ -432,6 +395,42 @@ fun OverlaySheet(
         if (!isLazyMode) currentOnScrollStateReady?.invoke(scrollState)
     }
     val density = LocalDensity.current
+    // lazy 内容模式的列表状态上提到容器层：顶栏渐进模糊要读它的滚动进度。
+    // 模式在单个浮层实例内固定（见 KDoc），条件 remember 的结构稳定
+    val resolvedLazyState = if (isLazyMode) lazyState ?: rememberLazyListState() else null
+    // 顶栏渐进模糊进度（0..1）：内容滚入顶栏下方才渐显，静止在顶部不挂 Haze。
+    // 非 lazy 模式内容列首项是 TopBarHeight 占位、lazy 模式由 contentPadding 留出同样
+    // 高度，滚动量本身就是「已进入顶栏下方」的有效位移，无需再扣空隙；内容不足一屏时
+    // 列表滚不动，向上拉动走橡皮筋过滚动（currentOffset.y 为负）把整块内容拉进顶栏下方，
+    // 用「滚动量 − 过滚动偏移」并入口径（向下过滚动为正会抵消，不会误触发）。
+    // 派生 State 在 Style 块 / 绘制期读取，滚动不触发重组
+    val topBarBlurFadePx = with(density) { TopBarBlurFadeDistance.toPx() }
+    val topBarBlurProgressState = remember(
+        scrollState,
+        resolvedLazyState,
+        overscrollEffect,
+        topBarBlurFadePx,
+    ) {
+        derivedStateOf {
+            val overscrollPx = overscrollEffect.currentOffset.y
+            val lazyList = resolvedLazyState
+            if (lazyList != null) {
+                if (lazyList.firstVisibleItemIndex == 0) {
+                    topBarBlurProgress(
+                        lazyList.firstVisibleItemScrollOffset - overscrollPx,
+                        topBarBlurFadePx,
+                    )
+                } else {
+                    1f
+                }
+            } else {
+                topBarBlurProgress(
+                    scrollState.value - overscrollPx,
+                    topBarBlurFadePx,
+                )
+            }
+        }
+    }
     // 距屏幕顶端 = 全 app 统一的稳定状态栏高度（见 ui.theme 的 ProvideStableWindowInsets：
     // 跨应用转场 / 小窗期间不跟随系统栏高度瞬变，避免浮层上下跳）；调用方显式传 topInset
     // 时用传入值。键盘弹起仍不改变浮层位置——让位只发生在滚动内容末尾
@@ -871,7 +870,7 @@ fun OverlaySheet(
                                 // lazy 内容模式：整张卡片内只有这一个 LazyColumn 滚动容器
                                 //（不再叠任何 verticalScroll）。顶部留白/尾部余量折算成
                                 // contentPadding，滚动范围与列模式逐像素一致
-                                val lazyListState = lazyState ?: rememberLazyListState()
+                                val lazyListState = requireNotNull(resolvedLazyState)
                                 // 键盘余量在 LazyColumn 测量期经 calculateBottomPadding 读取：
                                 // 内距实例保持不变，逐帧余量变化只触发列表重测量、不重组浮层
                                 val contentPadding = remember(bottomInsetDp, density, tailReserve) {
@@ -910,6 +909,7 @@ fun OverlaySheet(
                                                 .clearFocusOnTap(),
                                             state = lazyListState,
                                             contentPadding = contentPadding,
+                                            overscrollEffect = overscrollEffect,
                                             content = lazyContent,
                                         )
                                         // 内容覆盖槽：滚动容器之后、顶栏之前（同 Box 内），
@@ -930,7 +930,7 @@ fun OverlaySheet(
                                     modifier = scrollSourceModifier
                                         // 橡皮筋增强版 verticalScroll：内容不足一屏（如课程详情等
                                         // 短浮层）时也能拉出橡皮筋（ui.motion 的 rubberBandVerticalScroll）
-                                        .rubberBandVerticalScroll(scrollState)
+                                        .rubberBandVerticalScroll(scrollState, overscrollEffect)
                                         // 点空白（卡片间隙/留白/尾部余量）取消聚焦收起键盘：
                                         // SheetTextField / SheetTextArea 一族的通用宿主行为
                                         .clearFocusOnTap()
@@ -983,6 +983,7 @@ fun OverlaySheet(
                                 confirmAtEnd = confirmAtEnd,
                                 hazeState = sheetHazeState,
                                 buttonHazeState = glassButtonHazeState,
+                                blurProgress = topBarBlurProgressState,
                                 dragModifier = topBarDragModifier,
                                 // 顶栏空白/标题也属于「卡片留白」：点击清焦收键盘
                                 //（与内容列的 clearFocusOnTap 一致；拖拽越过触摸阈值时
@@ -1043,8 +1044,8 @@ fun OverlaySheet(
                             // 顶缘光束：把玻璃边光的观感搬到卡片顶边（见 effect 的
                             // glassTopEdgeLight）——加色、光色由玻璃染纱向白混合、窄亮线 + 宽软晕，
                             // 中心最亮、整条顶边都有光，两端沿 36dp 圆角的弧线散尽，读作「一束光
-                            // 打在浮层顶边上」。必须是本层最后一张卡片子层：顶栏顶段是不透明底色
-                            // （渐变遮罩 / 磨砂兜底），画在顶栏之下会被整段盖掉。空内容、
+                            // 打在浮层顶边上」。必须是本层最后一张卡片子层：顶栏顶段不透明
+                            // （渐变遮罩；磨砂路径为满强度模糊的顶段），画在顶栏之下会被盖掉。空内容、
                             // 无指针输入，不参与命中测试，压在顶栏胶囊之外的那一截也不挡点击。
                             Box(
                                 modifier = Modifier
@@ -1138,11 +1139,9 @@ internal fun SheetTopBarTitleRow(
 
 /**
  * 顶栏：拖拽条 + 确认胶囊 + 居中标题 + 动作胶囊（默认左确认右动作，[confirmAtEnd] 时对调）。
- * 底材随「浮层顶栏模糊」开关（[LocalOverlayTopBarBlur]）二选一：
- * - 开启且 [hazeState] 非空：原来的 Haze 渐变磨砂（不透明兜底 + hazeBlur，1→0 渐变，
- *   tint 见 [hazeTopBarStyle]）；
- * - 其余（默认）：Background 同色渐变遮罩（顶段不透明、底缘 [TopBarFadeHeight] 内按
- *   smoothstep 平滑收干净）。
+ * 底材是纯 Haze 渐变模糊（只画 hazeBlur、不叠任何实色 / 渐变遮罩，1→0 渐变，tint 见
+ * [hazeTopBarStyle]）：只在内容滚入顶栏下方（[blurProgress] > 0）后挂载并随进度渐显，
+ * 静止在顶部时不挂 Haze、整条顶栏透明（背后就是卡片底色）。
  * 按钮与标题画在底材之上保持清晰；整层被 Surface 裁进浮层圆角。
  * 整条顶栏是下拉关闭的手势区（[dragModifier] 挂垂直拖拽），按钮点击不受影响；两侧胶囊
  * 启用 [SheetPillButton] 的 `liquidDeform`（`claimDrag`）：拖拽胶囊时形变由胶囊接管，
@@ -1164,6 +1163,8 @@ private fun OverlaySheetTopBar(
     // 顶栏磨砂的采样源（与浮层内容列 / 钉底槽同源）
     hazeState: HazeState,
     buttonHazeState: HazeState? = null,
+    // 顶栏渐进模糊进度（0..1）：内容滚入顶栏下方才渐显；0 时不挂 hazeBlur
+    blurProgress: State<Float>,
     dragModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
 ) {
@@ -1183,38 +1184,25 @@ private fun OverlaySheetTopBar(
     }
     val actionContentColor =
         if (buttonHazeState != null) rightAction.contentColorGlass else rightAction.contentColor
-    // 顶栏底材二选一（见 KDoc）：玻璃 / 磨砂材质（含 API 31+ 门控）+ 顶栏模糊开关开启
-    // → 渐变模糊；普通材质或开关关闭 → 渐变遮罩。
-    // 遮罩：顶段不透明保证按钮/标题可读，底缘 [TopBarFadeHeight] 内按 smoothstep 平滑
-    // 收干净（[topBarScrimColorStops]），滚动内容从顶栏下滚过时完整淡出、起止处无硬边
-    val background = MaterialTheme.colorScheme.background
-    val topBarScrim = remember(background) {
-        Brush.verticalGradient(colorStops = topBarScrimColorStops(background))
-    }
-    val blurHazeState = if (
-        LocalOverlayTopBarBlur.current &&
-        currentMaterialMode() != MaterialMode.Plain
-    ) {
-        hazeState
-    } else {
-        null
+    // 纯渐变模糊：只在内容滚入顶栏下方后挂 Haze，进度 0（静止在顶部）不产生模糊开销，
+    // 跨过 0 才重组一次挂载；进度变化由 Style 内的 State 读取，逐帧不重组。
+    // 不叠同色实底 / 渐变遮罩——静止时整条顶栏透明（背后就是卡片底色），
+    // 内容滚入后只由模糊层随进度渐显收边
+    val hazeActive by remember(blurProgress) {
+        derivedStateOf { blurProgress.value > 0f }
     }
     Column(
         modifier = modifier
             .fillMaxWidth()
             .height(TopBarHeight)
             .then(
-                if (blurHazeState != null) {
-                    // 磨砂：不透明兜底（haze 的渐进模糊是「均匀模糊层 × 渐变透明度」的
-                    // 混合，兜底带透明度会让锐利内容透出、与模糊层叠成重影）+ 渐变模糊
-                    Modifier
-                        .background(background)
-                        .hazeBlur(
-                            input = hazeSources(blurHazeState),
-                            style = hazeTopBarStyle(radius = 18.dp),
-                        )
+                if (hazeActive) {
+                    Modifier.hazeBlur(
+                        input = hazeSources(hazeState),
+                        style = hazeTopBarStyle(radius = 18.dp, opacity = blurProgress),
+                    )
                 } else {
-                    Modifier.background(topBarScrim)
+                    Modifier
                 },
             )
             .then(dragModifier),

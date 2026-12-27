@@ -35,10 +35,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +49,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -112,7 +115,9 @@ import com.fangyi.freshui.component.SwipeCoordinator
 import com.fangyi.freshui.component.ChecklistCard
 import com.fangyi.freshui.component.ChecklistItem
 import com.fangyi.classpp.ui.components.labelText
+import com.fangyi.freshui.effect.TopBarBlurFadeDistance
 import com.fangyi.freshui.effect.activeMaterialMode
+import com.fangyi.freshui.effect.topBarBlurProgress
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.CrossPages
 import com.fangyi.freshui.motion.Motion
@@ -125,6 +130,7 @@ import com.fangyi.freshui.motion.RubberBandLazyVerticalStaggeredGrid
 import com.fangyi.freshui.motion.TabTransitionState
 import com.fangyi.freshui.motion.blurRevealLayer
 import com.fangyi.freshui.motion.rememberBlurRevealState
+import com.fangyi.freshui.motion.rememberOffsetOverscrollEffect
 import com.fangyi.classpp.ui.schedule.courseTagColors
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.CardSectionTitleSpacing
@@ -317,6 +323,10 @@ fun TodoScreen(
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var tagActive by rememberSaveable { mutableStateOf(false) }
     val hazeState = rememberHazeState()
+    // 顶栏渐进模糊进度（0..1）：当前页列表内容滚入顶栏下方才渐显（默认 0 不挂 Haze）。
+    // 各页列表在 CrossPages 里各自上报当前页进度（见 TodoList / TodoInboxContent）；
+    // 切页时先归零，避免上一页的滚动位残留在顶栏上
+    val topBarBlurState = remember { mutableFloatStateOf(0f) }
     // 顶栏胶囊的玻璃：与整条顶栏的磨砂同一采样源（下面的 hazeSource 内容节点）——
     // 列表从顶栏下滚过，玻璃才有东西可折射；顶栏胶囊在采样节点之外，玻璃不会照见自己。
     // 材质开关（含 API 31+）在下发胶囊状态时门控（关闭传 null，内容色才能回退）
@@ -749,6 +759,11 @@ fun TodoScreen(
     val inboxActive = inboxView && !todoEditing &&
         special != TodoSpecialSection.Trash && special != TodoSpecialSection.Archived
     val todoPageKey = if (inboxActive) TodoPageKeyInboxPrefix + todoPageBaseKey else todoPageBaseKey
+    // 切页（含视图切换）先把顶栏模糊进度归零：新页的列表组合后会立刻上报自己的进度，
+    // 空页 / 无列表分支则保持 0（不挂 Haze）
+    LaunchedEffect(todoPageKey) {
+        topBarBlurState.floatValue = 0f
+    }
     // 最近删除页与已归档页恒走列表、固定按删除/归档时刻倒序：顶栏视图块与排序块都置灰
     // 不可点。进入这两页时顺手收起可能残留的视图/排序菜单（弹层是 Popup，不受动作块
     // 置灰约束，状态不清理会在离开该页后重新弹出）；最近删除页另补跑一次到期清理——
@@ -1028,6 +1043,9 @@ fun TodoScreen(
                     modifier = Modifier.matchParentSize(),
                 ) { pageKey ->
                     val page = pageKey.toTodoPageIdentity()
+                    // 当前页才驱动顶栏渐进模糊：退场中的旧页继续渲染自己的内容，
+                    // 但不再上报滚动进度（避免旧页滚动位覆盖新页）
+                    val pageActive = pageKey == todoPageKey
                     // 过滤与排序按输入记忆化：非「全部」页原先每次重组都生成新 List，
                     // 让下游 buildTodoSections / LazyColumn 内容 lambda 全部无法跳过
                     val pageTodos = remember(
@@ -1074,6 +1092,14 @@ fun TodoScreen(
                     // 判空用 pageTodos（未按分类显隐过滤）：用户把四类全隐藏时页面虽空，
                     // 但并不是「没有待办」，仍维持原空白行为
                     if (page.special == null && page.tag == null && pageTodos.isEmpty()) {
+                        // 空态也当内容处理：向上拉动（橡皮筋上推）时空态被拉进顶栏下方，
+                        // 顶栏模糊随向上位移渐显；静止 / 下拉时保持 0
+                        val emptyOverscroll = rememberOffsetOverscrollEffect()
+                        ReportEmptyStateBlurProgress(
+                            overscrollEffect = emptyOverscroll,
+                            active = pageActive,
+                            blurState = topBarBlurState,
+                        )
                         // 空态也放进橡皮筋滚动容器：内容不足一屏时 RubberBandLazyColumn
                         // 走兜底面，整页下拉/上推都能拉出回弹，与有卡片时的列表手感一致。
                         // 空态落在窗口正中间（横向、纵向都居中）
@@ -1081,6 +1107,7 @@ fun TodoScreen(
                             modifier = Modifier.fillMaxSize(),
                             onPullRelease = if (pullSyncActive) onPullRelease else null,
                             pullProgress = pullProgress,
+                            overscrollEffect = emptyOverscroll,
                         ) {
                             item(key = "groupEmptyState") {
                                 Box(
@@ -1101,10 +1128,19 @@ fun TodoScreen(
                     // 回收站空页保留顶部保留期提示条，位置与列表 contentPadding 对齐
                     val emptySection = page.special
                     if (emptySection != null && pageTodos.isEmpty()) {
+                        // 空态也当内容处理：向上拉动（橡皮筋上推）时空态被拉进顶栏下方，
+                        // 顶栏模糊随向上位移渐显；静止 / 下拉时保持 0
+                        val emptyOverscroll = rememberOffsetOverscrollEffect()
+                        ReportEmptyStateBlurProgress(
+                            overscrollEffect = emptyOverscroll,
+                            active = pageActive,
+                            blurState = topBarBlurState,
+                        )
                         RubberBandLazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             onPullRelease = if (pullSyncActive) onPullRelease else null,
                             pullProgress = pullProgress,
+                            overscrollEffect = emptyOverscroll,
                         ) {
                             item(key = "specialEmptyState") {
                                 Box(modifier = Modifier.fillParentMaxSize()) {
@@ -1167,6 +1203,8 @@ fun TodoScreen(
                             onToggleCompleted = { todo, completed ->
                                 toggleTodoCompleted(todo, completed, false)
                             },
+                            topBarBlurState = topBarBlurState,
+                            topBarBlurActive = pageActive,
                             modifier = Modifier.fillMaxSize(),
                         )
                         return@CrossPages
@@ -1260,6 +1298,8 @@ fun TodoScreen(
                         },
                         onPullRelease = if (pullSyncActive) onPullRelease else null,
                         pullProgress = pullProgress,
+                        topBarBlurState = topBarBlurState,
+                        topBarBlurActive = pageActive,
                         onTodoClick = openTodoDetail,
                     )
                 }
@@ -1585,6 +1625,8 @@ fun TodoScreen(
                         // 对齐交由 AnimatedContent（TopCenter）负责，本体铺满宽度即可
                         modifier = Modifier,
                         hazeState = hazeState,
+                        // 顶栏渐进模糊：当前页列表滚入顶栏下方才渐显（默认 0 不挂 Haze）
+                        blurProgress = topBarBlurState,
                         // 胶囊与顶栏磨砂同一采样源，但材质（含 API 31+）要先在宿主侧门控：
                         // 玻璃 / 磨砂都下发状态（内容色走 onPrimaryGlass），普通材质传 null
                         pillHazeState = if (
@@ -1611,6 +1653,7 @@ fun TodoScreen(
                         onUnpin = onUnpinSelected,
                         onConfirm = exitTodoEdit,
                         hazeState = hazeState,
+                        blurProgress = topBarBlurState,
                     )
                 }
             }
@@ -2064,6 +2107,32 @@ internal fun buildTodoSections(
     )
 }
 
+/**
+ * 空态页的顶栏渐进模糊上报：空态也当内容处理——向上过滚动（橡皮筋上推，
+ * [OffsetOverscrollEffect.currentOffset].y 为负）时空态被拉进顶栏下方，顶栏模糊按
+ * 向上位移渐显；静止 / 下拉时保持 0。只在当前页上报，切走时由宿主归零。
+ * [overscrollEffect] 必须传给该页的 RubberBandLazyColumn（其 `overscrollEffect` 参数），
+ * 保证读到的就是实际移动空态的实例。
+ */
+@Composable
+private fun ReportEmptyStateBlurProgress(
+    overscrollEffect: OffsetOverscrollEffect,
+    active: Boolean,
+    blurState: MutableFloatState,
+) {
+    val density = LocalDensity.current
+    val fadePx = with(density) { TopBarBlurFadeDistance.toPx() }
+    LaunchedEffect(overscrollEffect, active, blurState, fadePx) {
+        if (!active) return@LaunchedEffect
+        snapshotFlow {
+            topBarBlurProgress(
+                (-overscrollEffect.currentOffset.y).coerceAtLeast(0f),
+                fadePx,
+            )
+        }.collect { blurState.floatValue = it }
+    }
+}
+
 /** 收集箱视图的卡片间距：两列之间与同列上下卡之间都取 10dp（需求定值） */
 private val InboxCardSpacing = 10.dp
 
@@ -2113,6 +2182,9 @@ private fun TodoInboxContent(
     onPullRelease: ((effect: OffsetOverscrollEffect, pullPx: Float) -> Unit)? = null,
     // 下拉进度登记：透传给瀑布流容器（「松手后同步」提示绘制期读取）
     pullProgress: OverscrollPullProgress? = null,
+    // 顶栏渐进模糊：当前页网格滚动进度上报到宿主（非当前页不上报）
+    topBarBlurState: MutableFloatState? = null,
+    topBarBlurActive: Boolean = false,
     onTodoClick: (Todo) -> Unit,
     onToggleCompleted: (Todo, Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -2127,6 +2199,10 @@ private fun TodoInboxContent(
     // SaveableStateProvider 按页面 key 保活（列表视图与收集箱视图各存各的滚动位）
     val gridState = rememberLazyStaggeredGridState()
     if (sections.isEmpty()) {
+        // 空结果没有滚动网格，顶栏模糊保持关闭（清空 / 切换后归零上一帧进度）
+        LaunchedEffect(topBarBlurActive, topBarBlurState) {
+            if (topBarBlurActive) topBarBlurState?.floatValue = 0f
+        }
         if (emptyHint != null) {
             Box(
                 modifier = modifier
@@ -2156,6 +2232,35 @@ private fun TodoInboxContent(
             end = PageHorizontalSpacing,
         )
     }
+    // 顶栏渐进模糊：内容进入顶栏底缘（滚动量扣掉 ListTopSpacing 空隙）才开始渐显；
+    // 内容不足一屏时网格滚不动，向上拉动走橡皮筋过滚动（currentOffset.y 为负）把整块
+    // 内容拉进顶栏下方，用「滚动量 − 过滚动偏移」并入口径（向下过滚动为正会抵消）。
+    // 只在当前页上报，snapshotFlow 只在进度值变化时写宿主 State（饱和后零发射）
+    val density = LocalDensity.current
+    val blurGapPx = with(density) { ListTopSpacing.toPx() }
+    val blurFadePx = with(density) { TopBarBlurFadeDistance.toPx() }
+    val overscrollEffect = rememberOffsetOverscrollEffect()
+    LaunchedEffect(
+        gridState,
+        overscrollEffect,
+        topBarBlurActive,
+        topBarBlurState,
+        blurGapPx,
+        blurFadePx,
+    ) {
+        if (!topBarBlurActive || topBarBlurState == null) return@LaunchedEffect
+        snapshotFlow {
+            val overscrollPx = overscrollEffect.currentOffset.y
+            if (gridState.firstVisibleItemIndex == 0) {
+                topBarBlurProgress(
+                    gridState.firstVisibleItemScrollOffset - overscrollPx - blurGapPx,
+                    blurFadePx,
+                )
+            } else {
+                1f
+            }
+        }.collect { topBarBlurState.floatValue = it }
+    }
     RubberBandLazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(2),
         state = gridState,
@@ -2165,6 +2270,7 @@ private fun TodoInboxContent(
         verticalItemSpacing = InboxCardSpacing,
         onPullRelease = onPullRelease,
         pullProgress = pullProgress,
+        overscrollEffect = overscrollEffect,
     ) {
         sections.forEach { (section, group) ->
             item(
@@ -2627,6 +2733,9 @@ private fun TodoList(
     onPullRelease: ((effect: OffsetOverscrollEffect, pullPx: Float) -> Unit)? = null,
     // 下拉进度登记：透传给橡皮筋列表容器（「松手后同步」提示绘制期读取）
     pullProgress: OverscrollPullProgress? = null,
+    // 顶栏渐进模糊：当前页列表滚动进度上报到宿主（非当前页不上报）
+    topBarBlurState: MutableFloatState? = null,
+    topBarBlurActive: Boolean = false,
     onTodoClick: (todo: Todo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -2655,6 +2764,35 @@ private fun TodoList(
     // 列表状态提升到本组件（RubberBandLazyColumn 本有默认参数，显式传入）：勾选路由要读
     // layoutInfo 判定「飞入已完成组」的落点可见性（见 onCardToggleCompleted）
     val listState = rememberLazyListState()
+    // 顶栏渐进模糊：内容进入顶栏底缘（滚动量扣掉 ListTopSpacing 空隙）才开始渐显；
+    // 内容不足一屏时列表滚不动，向上拉动走橡皮筋过滚动（currentOffset.y 为负）把整块
+    // 内容拉进顶栏下方，用「滚动量 − 过滚动偏移」并入口径（向下过滚动为正会抵消）。
+    // 只在当前页上报，snapshotFlow 只在进度值变化时写宿主 State（饱和后零发射）
+    val density = LocalDensity.current
+    val blurGapPx = with(density) { ListTopSpacing.toPx() }
+    val blurFadePx = with(density) { TopBarBlurFadeDistance.toPx() }
+    val overscrollEffect = rememberOffsetOverscrollEffect()
+    LaunchedEffect(
+        listState,
+        overscrollEffect,
+        topBarBlurActive,
+        topBarBlurState,
+        blurGapPx,
+        blurFadePx,
+    ) {
+        if (!topBarBlurActive || topBarBlurState == null) return@LaunchedEffect
+        snapshotFlow {
+            val overscrollPx = overscrollEffect.currentOffset.y
+            if (listState.firstVisibleItemIndex == 0) {
+                topBarBlurProgress(
+                    listState.firstVisibleItemScrollOffset - overscrollPx - blurGapPx,
+                    blurFadePx,
+                )
+            } else {
+                1f
+            }
+        }.collect { topBarBlurState.floatValue = it }
+    }
     // 列表内距记忆化：状态栏/导航栏 inset 与顶栏、编辑条让位量都没变的帧（勾选、折叠、
     // 数据刷新）保持同一实例，滚动容器与其中所有卡片才判得出「参数没变」，不必整列重排
     val listContentPadding = remember(
@@ -2727,6 +2865,7 @@ private fun TodoList(
         contentPadding = listContentPadding,
         onPullRelease = onPullRelease,
         pullProgress = pullProgress,
+        overscrollEffect = overscrollEffect,
     ) {
         if (deletedCards) {
             // 最近删除页：顶部固定一条保留期说明（满 30 天自动彻底删除，见仓库

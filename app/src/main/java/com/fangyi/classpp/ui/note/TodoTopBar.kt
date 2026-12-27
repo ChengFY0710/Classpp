@@ -35,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -266,7 +268,7 @@ internal enum class TodoSpecialSection(
  * 也能拉出橡皮筋，任何状态下滑动都有反馈。
  *
  * 材质：顶栏容器叠设置页同款的整条渐变模糊（SettingsTopBar 配方：18dp + 半分辨率
- * 输入 + 垂直渐变 mask，顶部最强向下渐弱，兜底色 background 画在模糊层之下）——
+ * 输入 + 垂直渐变 mask，顶部最强向下渐弱，不叠同色实底遮罩）——
  * 模糊层从屏幕顶铺下，状态栏区域沉浸式覆盖；[pillHazeState] 为 null（默认，如
  * @Preview / 无采样源）时胶囊一律实心 surface（选中 primary），与课表页 WeekPill
  * 浮在毛玻璃顶栏上同一套材质关系；非空且玻璃材质开启时三种胶囊（分组/特殊分组/更多）
@@ -331,6 +333,8 @@ internal fun TodoTopBar(
     onCategoryClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
+    // 顶栏渐进模糊进度（0..1）：当前页列表内容滚入顶栏下方才渐显；null / 0 时不挂 hazeBlur
+    blurProgress: State<Float>? = null,
     // 顶栏胶囊的玻璃采样状态（非空 = 分组/特殊分组/更多三处胶囊走玻璃底 + Q弹按压，
     // 见 topBarPillMaterial）：宿主传列表内容列的 HazeState 并按材质开关（含 API 31+）
     // 门控（开着传同一状态、关闭传 null），null（默认）= 原实心底实现
@@ -363,12 +367,17 @@ internal fun TodoTopBar(
     val transitionFreezeLayer = rememberGraphicsLayer()
     val overlayTransform = LocalPageOverlayTransform.current
     val hasFreezeSource = tabTransition != null || overlayTransform != null
+    // 顶栏渐进模糊：内容滚入顶栏下方（blurProgress > 0）才挂 hazeBlur，静止在顶部
+    // 不产生模糊开销；跨过 0 才重组一次，进度变化由 Style 内的 State 读取、逐帧不重组
+    val hazeActive by remember(blurProgress) {
+        derivedStateOf { (blurProgress?.value ?: 0f) > 0f }
+    }
     CompositionLocalProvider(LocalOverscrollFactory provides overscrollFactory) {
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                // 转场冻结层包在兜底色与 hazeBlur 之外（最外层 draw）：录制帧才是
-                // 「兜底色 + 模糊 + 内容」的完整栏面，转场期间整条重放、不重采样
+                // 转场冻结层包在背景层与 hazeBlur 之外（最外层 draw）：录制帧才是
+                // 「模糊 + 内容」的完整栏面，转场期间整条重放、不重采样
                 .then(
                     if (hasFreezeSource) {
                         Modifier.transitionFreeze(transitionFreezeLayer) {
@@ -379,19 +388,24 @@ internal fun TodoTopBar(
                         Modifier
                     },
                 )
-                // 兜底色：与页面同色，画在模糊层之下（背后无内容时逐帧一致）
-                .background(MaterialTheme.colorScheme.background)
+                // 纯渐变模糊：不叠同色实底遮罩——静止在顶部（不挂 Haze）时整条顶栏透明、
+                // 背后就是页面底色（观感与实底一致），内容滚入后只由模糊层随进度渐显收边
                 .then(
                     if (hazeState != null) {
-                        // 设置页顶栏同款渐变模糊：18dp + 下采样档（Balanced = Fixed(0.5)）
-                        // ——整页覆盖层转场逐帧重合成毛玻璃，模糊预算必须收紧
-                        Modifier.hazeBlur(
-                            input = hazeSources(hazeState),
-                            style = hazeTopBarStyle(),
-                            performanceMode = HazePerformanceMode.Balanced,
-                        )
+                        if (hazeActive) {
+                            // 设置页顶栏同款渐变模糊：18dp + 下采样档（Balanced = Fixed(0.5)）
+                            // ——整页覆盖层转场逐帧重合成毛玻璃，模糊预算必须收紧
+                            Modifier.hazeBlur(
+                                input = hazeSources(hazeState),
+                                style = hazeTopBarStyle(opacity = blurProgress),
+                                performanceMode = HazePerformanceMode.Balanced,
+                            )
+                        } else {
+                            Modifier
+                        }
                     } else {
-                        Modifier
+                        // 无采样源（预览等不挂顶栏模糊的场景）：维持同色不透明底
+                        Modifier.background(MaterialTheme.colorScheme.background)
                     },
                 ),
         ) {

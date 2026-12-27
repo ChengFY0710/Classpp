@@ -952,9 +952,16 @@ fun RubberBandLazyColumn(
     onPullRelease: ((effect: OffsetOverscrollEffect, pullPx: Float) -> Unit)? = null,
     /** 下拉进度登记（见 [OverscrollPullProgress]）；null = 不登记 */
     pullProgress: OverscrollPullProgress? = null,
+    /**
+     * 显式过滚动实例（宿主需要读取 [OffsetOverscrollEffect.currentOffset] 时传入，同
+     * [rubberBandVerticalScroll] 的 `overscrollEffect` 参数）：兜底路径（内容不足一屏）
+     * 使用该实例，列表可滚时仍走列表自带手势层与独立实例；null = 环境工厂实例（原行为）
+     */
+    overscrollEffect: OffsetOverscrollEffect? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    val effect = rememberOverscrollEffect()
+    val environmentEffect = rememberOverscrollEffect()
+    val effect = overscrollEffect ?: environmentEffect
     // 兜底路径之外、列表自带手势层用的效果实例：与兜底实例分开持有（两个 remember 各
     // 建一个），两条路径切换时不会出现同一实例被两处同时挂载
     val listEffect = rememberOverscrollEffect()
@@ -1060,9 +1067,16 @@ fun RubberBandLazyVerticalStaggeredGrid(
     onPullRelease: ((effect: OffsetOverscrollEffect, pullPx: Float) -> Unit)? = null,
     /** 下拉进度登记（见 [OverscrollPullProgress]）；null = 不登记 */
     pullProgress: OverscrollPullProgress? = null,
+    /**
+     * 显式过滚动实例（宿主需要读取 [OffsetOverscrollEffect.currentOffset] 时传入，同
+     * [RubberBandLazyColumn] 的 `overscrollEffect` 参数）：兜底路径（内容不足一屏）使用
+     * 该实例，网格可滚时仍走网格自带手势层与独立实例；null = 环境工厂实例（原行为）
+     */
+    overscrollEffect: OffsetOverscrollEffect? = null,
     content: LazyStaggeredGridScope.() -> Unit,
 ) {
-    val effect = rememberOverscrollEffect()
+    val environmentEffect = rememberOverscrollEffect()
+    val effect = overscrollEffect ?: environmentEffect
     // 兜底路径之外、网格自带手势层用的效果实例：与兜底实例分开持有（两个 remember 各
     // 建一个），两条路径切换时不会出现同一实例被两处同时挂载
     val gridEffect = rememberOverscrollEffect()

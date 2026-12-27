@@ -407,6 +407,7 @@ fun DataManagementScreen(
                 recordWhen = { hazeActive },
                 isTransforming = settingsTransforming,
                 titleAlpha = rememberSettingsTitleAlpha(scrollState, overscrollEffect),
+                blurProgress = rememberSettingsTopBarBlurProgress(scrollState, overscrollEffect),
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .onGloballyPositioned { coords ->

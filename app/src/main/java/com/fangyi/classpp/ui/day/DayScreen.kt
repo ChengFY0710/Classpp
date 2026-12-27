@@ -138,8 +138,11 @@ import com.fangyi.classpp.ui.components.DayTimeline
 import com.fangyi.classpp.ui.components.DayTodoAlert
 import com.fangyi.freshui.component.LoadingOverlay
 import com.fangyi.freshui.icon.FreshIcons
+import com.fangyi.freshui.effect.TopBarBlurFadeDistance
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.topBarBlurProgress
+
 import com.fangyi.freshui.motion.BlurText
 import com.fangyi.freshui.motion.DragDirection
 import com.fangyi.freshui.motion.DragDirectionLock
@@ -740,6 +743,32 @@ private fun DayScreenContent(
     }
 
     val listState = rememberLazyListState()
+    // 内容列表的显式过滚动实例：内容不足一屏时列表滚不动，向上拉动走橡皮筋过滚动把整块
+    // 内容拉进顶栏下方，顶栏渐进模糊要把这份位移一并计入
+    val listOverscrollEffect = remember(scope) {
+        OffsetOverscrollEffect(
+            animationScope = scope,
+            animationSpec = OffsetOverscrollEffect.DefaultAnimationSpec,
+            maxFraction = OffsetOverscrollEffect.DefaultMaxFraction,
+        )
+    }
+    // 日程顶栏渐进模糊进度（0..1）：内容列表首项是顶栏高的 spacer，滚动量本身就是内容
+    // 进入顶栏下方的有效位移；内容不足一屏时并入口径「滚动量 − 过滚动偏移」（向下过滚动
+    // 为正会抵消）；内容进入顶栏底缘后渐显，静止在顶部 / 02 态不挂 Haze
+    val dayTopBarBlurFadePx = with(density) { TopBarBlurFadeDistance.toPx() }
+    val dayTopBarBlurProgress = remember(listState, listOverscrollEffect, dayTopBarBlurFadePx) {
+        derivedStateOf {
+            val overscrollPx = listOverscrollEffect.currentOffset.y
+            if (listState.firstVisibleItemIndex == 0) {
+                topBarBlurProgress(
+                    listState.firstVisibleItemScrollOffset - overscrollPx,
+                    dayTopBarBlurFadePx,
+                )
+            } else {
+                1f
+            }
+        }
+    }
     val dragDistancePx = with(density) { DayDragDistance.toPx() }
     val flingThresholdPx = with(density) { DayFlingVelocity.toPx() }
     // 02↔04 的跟手统一由根级 pointerInput 驱动（见下方）：02 恒由根级接管（内容区
@@ -1610,6 +1639,7 @@ private fun DayScreenContent(
                                 contentPadding = remember(navBarDp) {
                                     PaddingValues(bottom = navBarDp.dp + NavReserve)
                                 },
+                                overscrollEffect = listOverscrollEffect,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .offset {
@@ -1735,6 +1765,7 @@ private fun DayScreenContent(
                     contentAlpha = { dayFrame.value.topBarContentAlpha },
                     backgroundAlpha = { dayFrame.value.topBarBackgroundAlpha },
                     translationYDp = { dayFrame.value.topBarTranslationY },
+                    blurProgress = dayTopBarBlurProgress,
                     hazeState = contentHazeState,
                     // 预挂载时 alpha=0 但 clickable 仍会吞点击、挡住 02 卡片的点按重播：
                     // 只在顶栏真正可见（collapse>0）时挂聊天入口的指针输入
@@ -2562,10 +2593,12 @@ private fun DayImageLayer(
 /**
  * 日程页顶栏：整条渐变模糊 + 单行日期标题 + 行尾 AI 对话入口。
  *
- * 背景与内容拆成两层：背景（页面底色 + Haze）固定在顶栏位置，只随
+ * 背景与内容拆成两层：背景（Haze 渐变模糊，不叠同色实底遮罩）固定在顶栏位置，只随
  * [backgroundAlpha] 淡入淡出；内容层独立使用 [contentAlpha] 与 [translationYDp]，
  * 02→04 先淡入下移，04→02 后淡出上移。所有进度在 graphicsLayer 的绘制阶段读取，
  * 跟手进出场不触发重组；Haze 采样内容卡（[hazeState]），与待办顶栏同一配方。
+ * 顶栏渐进模糊只在内容滚入顶栏下方（[blurProgress] > 0）且背景已淡入（[backgroundAlpha] > 0）
+ * 时挂载：静止在顶部 / 02 预挂载态不产生模糊开销，滚动渐显由 Style 内的 State 驱动。
  * 标题左侧 33dp、23sp SemiBold / onSurface / -0.3sp，与 ScheduleHeader 的日期行一致。
  *
  * [interactive] = false（02 态预挂载）：两层 alpha 均为 0，不可见；此时不挂聊天入口的
@@ -2579,10 +2612,16 @@ private fun DayTopBar(
     contentAlpha: () -> Float,
     backgroundAlpha: () -> Float,
     translationYDp: () -> Float,
+    blurProgress: State<Float>,
     hazeState: HazeState,
     interactive: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // 顶栏渐进模糊：内容滚入顶栏下方（blurProgress > 0）且背景可见才挂 hazeBlur，
+    // 静止在顶部 / 02 预挂载态不产生模糊开销；跨过 0 才重组一次，进度变化逐帧不重组
+    val hazeActive by remember(blurProgress, backgroundAlpha) {
+        derivedStateOf { blurProgress.value > 0f && backgroundAlpha() > 0f }
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -2591,15 +2630,22 @@ private fun DayTopBar(
             .then(if (interactive) Modifier else Modifier.clearAndSetSemantics { }),
     ) {
         // 背景层固定在顶栏位置，只做透明度：晚于内容出现、早于内容消失，不参与位移。
+        // 只画渐变模糊、不叠同色实底遮罩：静止在顶部 / 02 预挂载态不画任何东西，
+        // 内容滚入后由模糊层随进度渐显收边
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = backgroundAlpha() }
-                .background(MaterialTheme.colorScheme.background)
-                .hazeBlur(
-                    input = hazeSources(hazeState),
-                    style = hazeTopBarStyle(),
-                    performanceMode = HazePerformanceMode.Balanced,
+                .then(
+                    if (hazeActive) {
+                        Modifier.hazeBlur(
+                            input = hazeSources(hazeState),
+                            style = hazeTopBarStyle(opacity = blurProgress),
+                            performanceMode = HazePerformanceMode.Balanced,
+                        )
+                    } else {
+                        Modifier
+                    },
                 ),
         )
         // 内容层：淡入/淡出 + 上下位移；04 停在原位，02 方向缩回上方。

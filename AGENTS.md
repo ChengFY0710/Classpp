@@ -55,8 +55,11 @@
 - 指尖光斑（`glassHighlights` 光斑）、Q 弹按压放大（`glassPressFeedback` 统一走 `pressScale`）
   与液态拖拽形变回弹（`rememberLiquidGlassState` / `liquidGlassLayer` / `liquidGlassGesture`）
   三材质共用，不按材质或 `hazeState` 门控（Plain 与 API<31 同样生效）；采样门控只决定材质
-  底材是否挂载，不得用来关闭这些效果。`OverlaySheet` 顶栏模糊
-  （`LocalOverlayTopBarBlur`）是材质内细分开关：仅非普通材质生效，普通材质走渐变遮罩。
+  底材是否挂载，不得用来关闭这些效果。
+- 顶栏渐进模糊（设置页 / 待办 / 日程 / `OverlaySheet` 顶栏，课表页除外）默认不挂载：
+  内容滚入顶栏下方才挂 `hazeBlur` 并随滚动进度渐显（`topBarBlurProgress` /
+  `TopBarBlurFadeDistance`），静止在顶部不产生模糊开销；只画模糊、不叠任何实色或渐变遮罩，
+  不受材质模式与开关门控。
 - 禁用 `HazeSourceSelection.All`。所有 `HazeInput.Sources` 一律使用 `HazeSourceSelection.Behind`
   （Haze 2 默认值）：只采样 z 序位于最近祖先 hazeSource 之后的源（无匹配祖先时回退为全部源），
   避免无视 z 序把前景 / 效果自身内容采进模糊。

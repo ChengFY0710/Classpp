@@ -14,6 +14,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,8 +61,8 @@ internal val EditBarRowSpace = EditBarTopPadding + EditActionBarHeight
  * 五个动作块等距一行（各占一等份），每块为"图标在上、文字在下"的纵向组合，
  * 几何规格（图标、标签间距、内距、行高）与课表编辑顶栏（ScheduleEditBar）共用
  * ui/theme 的 Spacing.kt；14sp Medium 标签、1.10 按压放大、10dp 圆角按压形状也同款。
- * 背景与 [TodoTopBar] 同一套兜底色 + Haze 渐变模糊——
- * 列表滚动到顶栏之下时透出毛玻璃。
+ * 背景与 [TodoTopBar] 同一套 Haze 渐变模糊（不叠同色实底遮罩）——
+ * 列表滚动到顶栏之下时渐变模糊渐显。
  *
  * 动作即时落库（见 TodoScreen 的 onDeleteSelected / onPinSelected / onUnpinSelected /
  * onMovePick），[onConfirm] 只负责退出编辑——不设「取消」，系统返回同语义。「移动」经
@@ -85,22 +89,34 @@ internal fun TodoEditBar(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
+    // 顶栏渐进模糊进度（0..1）：列表内容滚入顶栏下方才渐显；null / 0 时不挂 hazeBlur
+    blurProgress: State<Float>? = null,
 ) {
+    // 顶栏渐进模糊：内容滚入顶栏下方（blurProgress > 0）才挂 hazeBlur，静止在顶部
+    // 不产生模糊开销；跨过 0 才重组一次，进度变化由 Style 内的 State 读取、逐帧不重组
+    val hazeActive by remember(blurProgress) {
+        derivedStateOf { (blurProgress?.value ?: 0f) > 0f }
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            // 兜底色：与页面同色，画在模糊层之下（背后无内容时与常规顶栏逐帧一致）
-            .background(MaterialTheme.colorScheme.background)
+            // 纯渐变模糊：不叠同色实底遮罩——静止在顶部（不挂 Haze）时整条顶栏透明、
+            // 背后就是页面底色（观感与实底一致），内容滚入后只由模糊层随进度渐显收边
             .then(
                 if (hazeState != null) {
-                    // TodoTopBar 同款渐变模糊：18dp + 下采样档（Balanced = Fixed(0.5)）
-                    Modifier.hazeBlur(
-                        input = hazeSources(hazeState),
-                        style = hazeTopBarStyle(),
-                        performanceMode = HazePerformanceMode.Balanced,
-                    )
+                    if (hazeActive) {
+                        // TodoTopBar 同款渐变模糊：18dp + 下采样档（Balanced = Fixed(0.5)）
+                        Modifier.hazeBlur(
+                            input = hazeSources(hazeState),
+                            style = hazeTopBarStyle(opacity = blurProgress),
+                            performanceMode = HazePerformanceMode.Balanced,
+                        )
+                    } else {
+                        Modifier
+                    }
                 } else {
-                    Modifier
+                    // 无采样源（预览等不挂顶栏模糊的场景）：维持同色不透明底
+                    Modifier.background(MaterialTheme.colorScheme.background)
                 },
             )
             .windowInsetsPadding(LocalStatusBarInsets.current),

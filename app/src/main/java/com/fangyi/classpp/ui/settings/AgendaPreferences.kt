@@ -5,7 +5,7 @@ import com.fangyi.classpp.data.preferences.UiPrefs
 
 /**
  * 日程页提醒卡「其他日期显示逾期待办」开关持久化：SharedPreferences 单键存储
- * （模式同 [OverlayTopBarPreferences]）。
+ * （模式同其它单键偏好对象）。
  *
  * 开启时 [com.fangyi.classpp.ui.components.DayTodoAlert] 保留原口径：相对查看日已逾期
  * （截止早于查看日）的未完成待办在任何日期都始终在场；关闭（默认）时只显示查看日起
