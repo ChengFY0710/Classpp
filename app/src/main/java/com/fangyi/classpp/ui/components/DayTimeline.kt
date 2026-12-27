@@ -243,6 +243,10 @@ private fun DayTimelineBody(
         modifier = Modifier
             .fillMaxWidth()
             .height(timelineHeight)
+            // 时间轴区域铺页面底色（画在 Haze 采样源内侧）：时间轴主体大多是透明留白，
+            // 底色留在外层会让它在顶栏采样源里成为透明像素——输出 α 跟随采样 α，
+            // 滚到顶栏下方时模糊层近乎透明，锐利的网格线/刻度文字直接透出来
+            .background(MaterialTheme.colorScheme.background)
             .drawBehind {
                 val stroke = GridLineWidth.toPx()
                 // 首尾横线全宽，笔迹整体落在容器内（与课表页首/末线同口径）
