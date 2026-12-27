@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
@@ -27,11 +29,14 @@ import com.fangyi.freshui.component.ConfirmDialogCard
 import com.fangyi.freshui.component.DialogPillButton
 import com.fangyi.freshui.component.FadeOverlayDialog
 import com.fangyi.freshui.component.LoadingOverlay
+import com.fangyi.freshui.component.MenuGravity
+import com.fangyi.freshui.component.MenuPlacement
 import com.fangyi.freshui.component.OverlaySheet
 import com.fangyi.freshui.component.PinnedSheetSearchField
 import com.fangyi.freshui.component.PopupMenuCard
 import com.fangyi.freshui.component.PopupMenuContent
 import com.fangyi.freshui.component.PopupMenuItem
+import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetPillButton
@@ -176,11 +181,11 @@ internal fun OverlaySheetGallery() {
 }
 
 /**
- * 浮层陈列（弹卡与菜单）：四种底部弹卡、磨砂菜单卡、加载层。
+ * 浮层陈列（弹卡与菜单）：四种底部弹卡、菜单卡、锚定菜单弹层、加载层。
  *
- * [com.fangyi.freshui.component.PopupMenuPopup] 是带锚点定位的 `Popup` 窗口，静态预览不渲染窗口
- * 内容（与既有预览一致），这里用同源的 [PopupMenuContent] 展示视觉；定位、外点收起、返回键
- * 与磨砂采样的接线契约写在它的 KDoc。
+ * [PopupMenuPopup] 是带锚点定位的 `Popup` 窗口：静态预览不渲染窗口内容，所以这里同时给出
+ * 同源的 [PopupMenuContent] 静态陈列与可交互的锚定菜单（点击卡片弹出、外点收起）。
+ * 定位、外点收起、返回键与磨砂采样的接线契约写在它的 KDoc。
  */
 @Composable
 internal fun OverlayMenuGallery() {
@@ -198,6 +203,33 @@ internal fun OverlayMenuGallery() {
             ),
         ),
     )
+
+    ShowcaseSection("PopupMenuPopup 锚定菜单") {
+        var expanded by remember { mutableStateOf(false) }
+        var anchor by remember { mutableStateOf<Rect?>(null) }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { coordinates ->
+                    if (coordinates.isAttached) anchor = coordinates.boundsInWindow()
+                },
+        ) {
+            SheetCard(modifier = Modifier.fillMaxWidth(), onClick = { expanded = true }) {
+                Text(
+                    text = "点我打开锚定菜单（自动翻转与安全区钳位）",
+                    style = MaterialTheme.freshTextStyles.fieldLabel,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        PopupMenuPopup(
+            expanded = expanded,
+            onDismiss = { expanded = false },
+            sections = menuSections,
+            anchor = anchor,
+            placement = MenuPlacement(gravity = MenuGravity.BottomStart),
+        )
+    }
 
     ShowcaseSection("PopupMenuCard / PopupMenuContent 菜单卡") {
         // 菜单内容自带 verticalScroll，陈列页外层也是纵向滚动容器：给一个有限的最大高度，

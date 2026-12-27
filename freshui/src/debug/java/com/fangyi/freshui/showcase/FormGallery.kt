@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,6 +35,7 @@ import com.fangyi.freshui.component.WebAddressBar
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
+import kotlin.math.roundToInt
 
 /**
  * 表单陈列：输入框、搜索、地址栏、单选/多选、设置卡、分组卡、标签选择、分组标题。
@@ -120,6 +122,34 @@ internal fun FormGallery() {
             selectedIndex = selected,
             onSelect = { selected = it },
         )
+        var range by remember { mutableStateOf(0) }
+        RowChoiceCard(
+            options = listOf("自定义范围", "不限"),
+            selectedIndex = range,
+            onSelect = { range = it },
+            // 展开内容：选中「自定义范围」时在选项行下方展开，换选即收起
+            expandContent = if (range == 0) {
+                {
+                    SheetCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "展开内容：自定义范围设置（随选项展开 / 收起）",
+                            style = MaterialTheme.freshTextStyles.noteProperty,
+                        )
+                    }
+                }
+            } else {
+                null
+            },
+        )
+    }
+
+    ShowcaseSection("SelectCard 单选") {
+        var picked by remember { mutableStateOf(setOf(0)) }
+        SelectCard(
+            options = listOf("仅一次", "每天", "每周"),
+            selectedIndices = picked,
+            onSelectionChange = { picked = it },
+        )
     }
 
     ShowcaseSection("SelectCard 多选卡") {
@@ -187,6 +217,33 @@ internal fun FormGallery() {
                         )
                     },
                     onClick = {},
+                ),
+            ),
+        )
+    }
+
+    ShowcaseSection("SettingsCard 滑块组") {
+        var first by remember { mutableFloatStateOf(0.4f) }
+        var second by remember { mutableFloatStateOf(0.7f) }
+        SettingsCard(
+            items = listOf(
+                SettingsCardItem.SliderGroup(
+                    label = "滑块组",
+                    description = "多行「当前值 + 滑条」，值槽与滑条按 1:3 分宽",
+                    lines = listOf(
+                        SettingsCardItem.SliderGroup.Line(
+                            value = first,
+                            onValueChange = { first = it },
+                            valueText = "${(first * 100).roundToInt()}%",
+                            defaultValue = 0.5f,
+                        ),
+                        SettingsCardItem.SliderGroup.Line(
+                            value = second,
+                            onValueChange = { second = it },
+                            valueText = "${(second * 100).roundToInt()}%",
+                            defaultValue = 0.5f,
+                        ),
+                    ),
                 ),
             ),
         )

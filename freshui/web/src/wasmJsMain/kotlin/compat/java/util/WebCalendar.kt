@@ -14,6 +14,20 @@ class GregorianCalendar {
         (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 }
 
+/**
+ * Web 兼容垫片：`BottomDateSelectCard` 用 `TimeZone.getDefault().getOffset(now)` 把当前时刻
+ * 折算成本地日。与 [Calendar] 的 UTC 口径保持一致，偏移恒为 0。
+ */
+class TimeZone private constructor() {
+    fun getOffset(millis: Long): Int = 0
+
+    companion object {
+        private val utc = TimeZone()
+
+        fun getDefault(): TimeZone = utc
+    }
+}
+
 class Calendar internal constructor(
     private val year: Int,
     /** 与 java.util.Calendar 一致：0 = 一月。 */

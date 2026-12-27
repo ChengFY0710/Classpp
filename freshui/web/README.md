@@ -2,7 +2,7 @@
 
 > **模块**：`:freshui:web`（目录 `freshui/web/`，`:freshui` 的子工程，Kotlin Multiplatform `wasmJs` 目标；独立构建，不进 Android AAR）
 > **产物**：静态站点（`index.html` + `freshuiGallery.js` + Skiko / 应用 wasm），用 Compose Multiplatform 渲染到浏览器 canvas
-> **内容**：FreshUI 组件库的展示画廊 —— 品牌标题、六个分组的完整陈列、深浅主题与九档主题色实时切换、中英文切换
+> **内容**：FreshUI 组件库的展示画廊 —— App 式五页签（首页 / 图标 / 主题 / 文字 / 设置）与七个组件分组详情页、深浅主题与九档预设及自定义主题色实时切换、普通 / 磨砂 / 玻璃三态材质、中英文切换
 
 ---
 
@@ -13,8 +13,8 @@
 | 来源 | 作用 |
 |---|---|
 | `freshui/src/main/java` | 组件、主题、动效、图标全部原样参与 wasm 编译（两处例外：`motion/TiltParallax.kt` 为纯 Android 重力传感器视差且用 JVM `@Volatile`，`theme/Fonts.kt` 由 `compat/.../theme/WebFonts.kt` 同名替换，wasm 侧排除） |
-| `freshui/src/debug/java` | 六组陈列（`BasicControlsGallery` / `FormGallery` / `OverlaySheetGallery` / `OverlayMenuGallery` / `CardGallery` / `LiquidGlassShowcase`）原样复用，Android Studio 预览与网页画廊共用同一份陈列源码 |
-| `freshui/web/src/wasmJsMain/kotlin/web/` | 画廊页面自身：壳、侧栏 / 顶栏导航、主题与主题色切换、中英切换（只消费 FreshUI 公开组件与 token） |
+| `freshui/src/debug/java` | 七组陈列（`BasicControlsGallery` / `FormGallery` / `OverlaySheetGallery` / `OverlayMenuGallery` / `CardGallery` / `MotionGallery` / `LiquidGlassShowcase`）原样复用，Android Studio 预览与网页画廊共用同一份陈列源码 |
+| `freshui/web/src/wasmJsMain/kotlin/web/` | 画廊页面自身：App 式外壳（顶栏、宽屏左侧 rail、紧凑屏底部胶囊导航）、五页签与分组详情页、主题 / 主题色 / 语言状态（只消费 FreshUI 公开组件与 token） |
 | `freshui/web/src/wasmJsMain/kotlin/compat/` | Android 专属 API 的最小 Web 兼容层（见第 3 节） |
 | `freshui/web/src/wasmJsMain/kotlin/generated/` | `tools/gen_web_resources.py` 从 `freshui/src/main/res` 生成的 `R` / 文案表 / 字体字节，不要手改 |
 
@@ -79,6 +79,12 @@ python freshui/web/tools/gen_web_resources.py
 - 读取 `values/strings.xml` 与 `values-en/strings.xml`（校验两边键一致）→ `WebResources` 的 zh / en 映射与 `R.string.*` 常量；
 - 读取 `font/source_han_serif_heavy_subset.otf` → `WebFontData.serifSubsetBase64`。
 
+图标页的 FreshIcons 目录 `web/GalleryIcons.kt` 同样由脚本生成（wasm 侧无法反射枚举 `FreshIcons` 常量），`FreshIcons` 增删图标后重跑：
+
+```bash
+python freshui/web/tools/gen_gallery_icons.py
+```
+
 **默认字体 MiSans**：Compose Web 用 Skia 画布自绘文字，读不到浏览器本地安装的 MiSans，而且 Skia 自带 Roboto 作为默认字体——只靠字体回退表会让中文走回退、英文与数字仍留在 Roboto。因此 FreshUI 的文字 token（`FreshTextTokens`）与 `Typography` 15 个槽位都显式引用内部字族 `FreshSans`：Android 端它是 `FontFamily.Default`（行为不变），Web 端由被排除的库文件 `theme/Fonts.kt` 的替代实现 `compat/com/fangyi/freshui/theme/WebFonts.kt` 指向 MiSans 字族（展示衬线 `SerifDisplay` 与等宽代码字族保持原样）。画廊把 MiSans 官方字体按展示用字子集化（Regular / Medium / Semibold，每个字重约 170 KB）后自托管在 `freshui/web/src/wasmJsMain/resources/fonts/misans/`（原始字体不入库，许可与说明见 `resources/fonts/LICENSE-MiSans.txt`）；`GalleryFont.preload()` 在首帧前取回三个字重的字节，`index.html` 的 `@font-face` 让加载占位也使用同一套子集，页脚按许可要求标注「界面字体：MiSans（小米）」。子集只覆盖画廊现有文案，改动画廊文案（新增汉字）后需要重跑子集脚本，缺字会回退 Noto Sans SC：
 
 ```bash
@@ -100,27 +106,40 @@ python freshui/web/tools/fetch_fallback_fonts.py
 
 | 文件 | 内容 |
 |---|---|
-| `Main.kt` | `main()` 入口（`ComposeViewport`）、`GalleryApp`（首帧前取回 MiSans 字体字节、深浅主题 + 主题色状态 → `FreshTheme`、首帧后撤加载占位）、`GalleryScaffold`（宽屏 ≥ 800dp 左侧 284dp 侧栏 + 右侧居中的 430dp 手机宽内容列；窄屏顶栏 + 单列滚动；滚动定位与当前分组高亮）、`GalleryContent` |
+| `Main.kt` | `main()` 入口（`ComposeViewport`）、`GalleryApp`（首帧前取回 MiSans 字体字节、主题模式 + 主题色 + 三态材质状态 → `FreshTheme` / `LocalMaterialMode`、首帧后撤加载占位）、`GalleryScaffold`（仿 miuix 示例的 App 式外壳：宽屏 ≥ 800dp 左侧常驻 `GalleryRail` + 居中的 430dp 内容列；紧凑屏单列内容 + 底部 `GalleryBottomChrome`；页签切换走 `CrossPages`，分组详情走 `PageOverlayTransition` 覆盖层转场；`detailStack` 详情栈与各页签滚动位保留）、`GalleryTabHost` |
 | `GalleryFont.kt` | `GalleryFont.preload()` 取同源 `fonts/misans/` 三个字重的字节，`loadFontFamily()` 装配成 MiSans `FontFamily` 供 `WebFonts.kt` 的 `FreshSans` 使用 |
-| `GalleryData.kt` | 六个分组的标题、图标与 `content`（直接调用各 Gallery 函数），`tr(zh, en)` 文案辅助 |
-| `GalleryChrome.kt` | `BrandMark`、`GallerySidebar`（分组导航 + 用 `SettingsCard` / `ColorSwatchCard` / `RowChoiceCard` 承载深色模式 / 主题色 / 语言）、`MobileHeader`、`AccentSwatches`、`LanguageToggle` |
-| `GalleryContent.kt` | `GalleryHero`（品牌标题）、`CategoryHeader`、`GalleryFooter` |
+| `GalleryData.kt` | `GalleryThemeMode`（跟随系统 / 浅色 / 深色）、`GalleryTab` 五页签（首页 / 图标 / 主题 / 文字 / 设置）、`GalleryGroup` 七个组件分组（标题、描述、图标与 `content`，直接调用各 Gallery 函数）、`tr(zh, en)` 文案辅助 |
+| `GalleryChrome.kt` | `BrandMark`、`GalleryPageScaffold`（内容列挂 `hazeSource` 并滚到顶栏下方 + 顶栏叠其上）、`GalleryTopBar`（64dp 居中标题 + 内容滚入时渐进模糊 + 详情页玻璃返回圆钮）、`GalleryRail`（宽屏 96dp 左侧导航栏）、`GalleryBottomChrome` / `GalleryBottomBar` / `GalleryBottomScrim`（底栏五胶囊 + 渐变遮罩 + 顶余量） |
+| `GalleryPages.kt` | `HomePage`（内联基础控件陈列 + 「组件分组」`SettingsCardwithIcon` 导航卡）、`GroupDetailPage`（返回圆钮 + 复用 `src/debug` 陈列正文）、`IconPage`（FreshIcons 首字母分组四列网格）、`ThemePage`（浅 / 深预览卡、跟随系统、九档主题色色板、自定义主题色 `AccentSpec.Custom` 种子色板、颜色 token 列表）、`TextStylePage`（FreshTextTokens 分组样例）、`SettingsPage`（语言切换、关于头卡、技术栈与字体署名） |
+| `GalleryIcons.kt` | 图标页的 FreshIcons 目录（114 项），由 `tools/gen_gallery_icons.py` 从 `FreshIcons.kt` 生成，不要手改 |
 
 排版口径：
 
-- **极简陈列**：不堆统计数字、长简介、分组摘要与小节说明，只保留品牌标题、分组标题与小节标题；
-  组件直接摆在页面背景上（与 App 设置页 / 浮层一致），共享陈列骨架 `ShowcaseScaffold` 直接复用
-  `CardSection` 的分组节奏，不再套统一展示卡；
+- **App 式五页签**（同 miuix 示例 `example/shared`）：首页内联演示 + 分组导航行推入详情页，图标 / 主题 /
+  文字 / 设置各占一个顶层页签；顶栏叠在内容之上（高 64dp，居中标题 `freshTextStyles.topBarTitle`，
+  内容首项从「顶栏 + 18dp」开始并滚到顶栏下方），滚动时做库一贯的渐进模糊（见交互说明）；
 - **宽度**：内容列上限 430dp（贴近 App 402dp 手机设计稿），宽屏两侧留白居中；弹卡 / 菜单 / 待办卡 /
   底栏等组件按手机宽度呈现；
 - **间距**：横向页边距走 `PageHorizontalSpacing`（12dp），组间走 `SettingsSectionSpacing`（18dp），
-  分组间 32dp 区块间距，卡片内 / 卡间节奏由 `CardSection` 与各组件自带规格决定。
+  卡片内 / 卡间节奏由 `CardSection` 与各组件自带规格决定。
 
 交互说明：
 
-- **主题 / 主题色**：`FreshTheme(darkTheme, accent)` 驱动全部组件；侧栏色板直接使用库内
-  `ColorSwatchCard`，九档预设取 `ThemeAccent.entries`（唯一直接读 `primary` 的「主题色选择器」场景）；
-- **语言**：`WebResources.language` 是 Compose 状态，切换后页面自有文案与库内 `stringResource` 文案一起重组；
-- **导航**：各分组在滚动内容中的纵坐标由 `onGloballyPositioned` 记录，点击侧栏 / 胶囊时 `animateScrollTo` 定位；`activeId` 随滚动位置变化高亮当前分组；
-- **首屏归位**：陈列里的 `BottomTextFieldCard` 首次组合会主动请求焦点，可能把外层滚动容器带离顶部，`GalleryScaffold` 在首轮聚焦落定后执行一次 `scrollTo(0)`；
-- **材质模式**：画廊用 `LocalMaterialMode provides MaterialMode.Plain`，浮层示例走不透明卡面回退（与宿主普通材质一致），「液态玻璃」分组展示的是自绘高光层与形变量级。
+- **主题 / 主题色**：`FreshTheme(darkTheme, accent)` 驱动全部组件；主题页色板直接使用库内
+  `ColorSwatchCard`，九档预设取 `ThemeAccent.entries`，自定义种子色板演示 `AccentSpec.Custom` 全派生
+  （唯一直接读 `primary` 的「主题色选择器」场景）；浅 / 深预览卡与「跟随系统」开关控制
+  `GalleryThemeMode`（默认浅色）；
+- **语言**：`WebResources.language` 是 Compose 状态，设置页 `RowChoiceCard` 切换后页面自有文案与库内
+  `stringResource` 文案一起重组；
+- **页面切换（库一贯做法）**：页签之间走 `CrossPages` + `Motion.PageJumpCross`（旧页原位沉退、
+  新页延迟后浮入）；分组详情走 `PageOverlayTransition`（覆盖页右缘滑入 + 底层视差让位 + 压暗遮罩 +
+  转场期左缘圆角），覆盖层盖住底栏、底栏留在下层页面世界里不卸载；宽屏 rail 常驻；
+- **底栏**：紧凑屏 `GalleryBottomChrome` = 渐变遮罩（高 `LocalNavigationBarHeight + NavReserve +
+  GradientOverhang`，同 App `BottomFadeScrim`）+ `BottomNavBar` 五胶囊（顶部留 `NavBarTransitionHeadroom`，
+  `zIndex` 压在最上）；胶囊材质随全局三态材质切换；
+- **顶栏**：叠在内容之上、内容滚入顶栏下方时做渐进模糊（`topBarBlurProgress` +
+  `TopBarBlurFadeDistance`，`hazeTopBarStyle(opacity)`，`Modifier.topBarBlurOverhang()`，不叠实色 / 渐变
+  遮罩，不受材质模式门控，静止在顶部不挂 Haze）；详情页返回圆钮走 `glassSurface(hazeState)` 按有效材质
+  出底 + Q 弹按压 / 液态形变；
+- **首屏归位**：陈列里的 `BottomTextFieldCard` 首次组合会主动请求焦点，可能把外层滚动容器带离顶部，`GalleryScaffold` 在首轮聚焦落定后把各页签滚动位 `scrollTo(0)`；
+- **材质模式**：根部 `LocalMaterialMode provides materialMode` 默认磨砂（同宿主 App 默认），主题页「材质」可在普通 / 磨砂 / 玻璃三态间切换；每页内容列挂 `hazeSource(pageHazeState)`（底色画进源内侧，顶栏与底栏共用），底部 `BottomNavBar` 消费同一状态（普通材质传 null），切到磨砂 / 玻璃时胶囊与顶栏返回圆钮实时出材质；「液态玻璃」分组的三态材质样例各自用局部 `LocalMaterialMode` + 独立 `HazeState` 采样彩色底纹并排对照（静态预览无采样源时退化为普通）。

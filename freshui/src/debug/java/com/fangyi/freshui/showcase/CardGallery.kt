@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.component.ActionRow
 import com.fangyi.freshui.component.ActionRowItem
@@ -29,29 +28,29 @@ import com.fangyi.freshui.component.ChecklistCard
 import com.fangyi.freshui.component.ChecklistItem
 import com.fangyi.freshui.component.NavTabItem
 import com.fangyi.freshui.component.NoteCard
+import com.fangyi.freshui.component.NoteCardSwipe
 import com.fangyi.freshui.component.NoteCardSwipeLayer
 import com.fangyi.freshui.component.SheetCard
 import com.fangyi.freshui.component.SheetInfoBanner
 import com.fangyi.freshui.component.SheetInfoCard
 import com.fangyi.freshui.component.SheetInfoEntry
+import com.fangyi.freshui.component.SwipeAction
+import com.fangyi.freshui.component.SwipeCoordinator
 import com.fangyi.freshui.component.TitleInfoCard
 import com.fangyi.freshui.icon.FreshIcons
-import com.fangyi.freshui.motion.BlurReveal
-import com.fangyi.freshui.motion.BlurText
-import com.fangyi.freshui.motion.RevealExpandable
 import com.fangyi.freshui.theme.CardSectionSpacing
 import com.fangyi.freshui.theme.FreshTextTokens
 import com.fangyi.freshui.theme.freshColors
 import com.fangyi.freshui.theme.freshTextStyles
 
 /**
- * 卡片陈列：信息卡、校验横幅、待办清单卡、可滑卡壳、待办卡片、AI 输入条、通用行卡、
- * 底部导航，以及动效原语的演示：BlurReveal（模糊浮现 / 消失）、BlurText（文字交叉模糊）
- * 与 RevealExpandable（先让位、再模糊浮现的两段式展开）。
+ * 卡片陈列：信息卡、校验横幅、待办清单卡、可滑卡壳、待办卡片（含侧滑动作）、AI 输入条、
+ * 通用行卡与底部导航。
  *
  * 组件直接摆在页面背景上（与 App 的待办 / 日程页一致），不再套统一展示卡。
- * [NoteCardSwipeLayer] 只在有 [com.fangyi.freshui.component.NoteCardSwipe] 时暴露左滑动作；
- * 静态预览传 null，展示的就是无手势的纯卡壳。
+ * 动效原语（BlurReveal / BlurText / RevealExpandable / 液态拖拽等）集中在
+ * [MotionGallery]。`NoteCardSwipeLayer(swipe = null)` 展示无手势的纯卡壳；
+ * `NoteCard(swipe = ...)` 展示侧滑呼出删除 / 置顶动作卡。
  */
 @Composable
 internal fun CardGallery() {
@@ -404,72 +403,51 @@ internal fun CardGallery() {
         }
     }
 
-    ShowcaseSection("BlurReveal 模糊浮现 / 消失") {
-        var shown by remember { mutableStateOf(true) }
-        BlurReveal(visible = shown) {
-            SheetCard(modifier = Modifier.fillMaxWidth(), onClick = { shown = false }) {
-                Text(
-                    text = "点我消失",
-                    style = MaterialTheme.freshTextStyles.fieldLabel,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-        BlurReveal(visible = !shown) {
-            SheetCard(modifier = Modifier.fillMaxWidth(), onClick = { shown = true }) {
-                Text(
-                    text = "点我浮现",
-                    style = MaterialTheme.freshTextStyles.fieldLabel,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-    }
-
-    ShowcaseSection("RevealExpandable 让位后模糊浮现") {
-        var shown by remember { mutableStateOf(false) }
-        SheetCard(modifier = Modifier.fillMaxWidth(), onClick = { shown = !shown }) {
-            Text(
-                text = if (shown) "点我收起" else "点我展开",
-                style = MaterialTheme.freshTextStyles.fieldLabel,
-                color = MaterialTheme.colorScheme.onSurface,
+    ShowcaseSection("NoteCard 侧滑动作") {
+        val coordinator = remember { SwipeCoordinator() }
+        val deleteAction = SwipeAction(
+            icon = FreshIcons.Delete,
+            tint = MaterialTheme.colorScheme.error,
+            activeColor = MaterialTheme.colorScheme.error,
+            onActiveColor = MaterialTheme.colorScheme.onError,
+            contentDescription = "删除",
+            onAction = {},
+        )
+        val pinAction = SwipeAction(
+            icon = FreshIcons.Pin,
+            tint = MaterialTheme.colorScheme.primary,
+            activeColor = MaterialTheme.colorScheme.primary,
+            onActiveColor = MaterialTheme.colorScheme.onPrimary,
+            contentDescription = "置顶",
+            onAction = {},
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(CardSectionSpacing),
+        ) {
+            NoteCard(
+                title = "左滑呼出删除，右滑呼出置顶",
+                time = "12:30",
+                tags = listOf("待办标签"),
+                onCheckedChange = {},
+                swipe = NoteCardSwipe(
+                    key = "swipe-demo-1",
+                    coordinator = coordinator,
+                    delete = deleteAction,
+                    pin = pinAction,
+                ),
             )
-        }
-        RevealExpandable(expanded = shown) {
-            SheetCard(modifier = Modifier.fillMaxWidth(), onClick = {}) {
-                Text(
-                    text = "内容卡",
-                    style = MaterialTheme.freshTextStyles.fieldLabel,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-        SheetCard(modifier = Modifier.fillMaxWidth(), onClick = {}) {
-            Text(
-                text = "邻居卡",
-                style = MaterialTheme.freshTextStyles.fieldLabel,
-                color = MaterialTheme.colorScheme.onSurface,
+            NoteCard(
+                title = "同一时刻只有一张卡展开",
+                time = "12:30",
+                onCheckedChange = {},
+                swipe = NoteCardSwipe(
+                    key = "swipe-demo-2",
+                    coordinator = coordinator,
+                    delete = deleteAction,
+                    pin = null,
+                ),
             )
-        }
-    }
-
-    ShowcaseSection("BlurText 文字交叉模糊") {
-        var index by remember { mutableIntStateOf(0) }
-        val words = listOf("高等数学", "大学物理", "线性代数与解析几何")
-        SheetCard(modifier = Modifier.fillMaxWidth(), onClick = { index = (index + 1) % words.size }) {
-            BlurText(
-                text = words[index],
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            ) { value, textModifier ->
-                Text(
-                    text = value,
-                    modifier = textModifier,
-                    style = MaterialTheme.freshTextStyles.fieldLabel,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                )
-            }
         }
     }
 

@@ -1,58 +1,54 @@
 package com.fangyi.freshui.web
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeViewport
+import androidx.compose.ui.zIndex
+import com.fangyi.freshui.component.NavReserve
+import com.fangyi.freshui.motion.CrossPages
+import com.fangyi.freshui.motion.Motion
+import com.fangyi.freshui.motion.PageOverlayTransition
+import com.fangyi.freshui.motion.rememberPageOverlayTransitionState
 import com.fangyi.freshui.theme.AccentSpec
 import com.fangyi.freshui.theme.FreshTheme
 import com.fangyi.freshui.theme.LocalMaterialMode
 import com.fangyi.freshui.theme.MaterialMode
-import com.fangyi.freshui.theme.PageHorizontalSpacing
-import com.fangyi.freshui.theme.SettingsSectionSpacing
 import com.fangyi.freshui.theme.ThemeAccent
+import com.fangyi.freshui.theme.currentMaterialMode
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.browser.document
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** 画廊内容列最大宽度：贴近 App 手机页宽（402dp 设计稿 + 页边距），桌面端两侧留白居中。 */
 private val GalleryContentMaxWidth = 430.dp
 
-/** 宽屏断点：侧栏（284dp）+ 手机宽内容列（430dp）能完整容纳的最小窗口宽度。 */
+/** 宽屏断点：左侧导航栏（96dp）+ 手机宽内容列能完整容纳的最小窗口宽度（同 miuix 示例的 rail 断点）。 */
 private val WideLayoutBreakpoint = 800.dp
 
 /**
@@ -79,13 +75,16 @@ fun main() {
 
 /**
  * 展示画廊根组件：先在首帧前取回 MiSans 字体字节（FreshUI 的 FreshSans 显式指向它），
- * 再持有深浅主题与主题色两个页面级状态，交给 [FreshTheme] 驱动全部 FreshUI 组件。
+ * 再持有主题模式、主题色与三态材质三个页面级状态，交给 [FreshTheme] 与
+ * [LocalMaterialMode] 驱动全部 FreshUI 组件。
  * 语言状态在 [WebResources] 里（中英切换会让页面与库内 `stringResource` 文案一起重组）。
  */
 @Composable
 fun GalleryApp() {
-    var darkTheme by remember { mutableStateOf(false) }
+    var themeMode by remember { mutableStateOf(GalleryThemeMode.Light) }
     var accent by remember { mutableStateOf<AccentSpec>(AccentSpec.Preset(ThemeAccent.Blue)) }
+    // 三态材质（普通 / 磨砂 / 玻璃）：默认磨砂，与宿主 App 默认一致；主题页可切换
+    var materialMode by remember { mutableStateOf(MaterialMode.Frosted) }
     var fontsReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         // 首帧绘制文字前必须取回 MiSans 子集：FreshSans 的 LoadedFont 在首次解析时同步读取
@@ -97,59 +96,71 @@ fun GalleryApp() {
         document.getElementById("freshui-loading")?.remove()
     }
     if (!fontsReady) return
+    val darkTheme = when (themeMode) {
+        GalleryThemeMode.System -> isSystemInDarkTheme()
+        GalleryThemeMode.Light -> false
+        GalleryThemeMode.Dark -> true
+    }
     FreshTheme(darkTheme = darkTheme, accent = accent) {
-        // 画廊示例统一走普通材质（不透明卡面回退，不挂 Haze 效果）
-        CompositionLocalProvider(LocalMaterialMode provides MaterialMode.Plain) {
+        CompositionLocalProvider(LocalMaterialMode provides materialMode) {
             GalleryScaffold(
                 darkTheme = darkTheme,
+                themeMode = themeMode,
+                onThemeModeChange = { themeMode = it },
                 accent = accent,
-                onDarkThemeChange = { darkTheme = it },
                 onAccentChange = { accent = it },
+                materialMode = materialMode,
+                onMaterialModeChange = { materialMode = it },
             )
         }
     }
 }
 
 /**
- * 页面骨架：宽屏（≥ 800dp）左侧固定侧栏 + 右侧居中的手机宽内容列，窄屏顶栏 + 单列滚动。
- * 侧栏与页面同底色，两种形态共用同一套滚动状态、分组坐标表与当前分组判定。
+ * 页面骨架（库一贯做法，同 App 的页面世界 + 设置页覆盖层）：
+ * - 页签切换走 [CrossPages]（层级交叉：旧页原位沉退、新页延迟后浮入，[Motion.PageJumpCross]）；
+ * - 分组详情走 [PageOverlayTransition]（覆盖页右缘滑入 + 底层视差让位 + 压暗遮罩 + 左缘圆角），
+ *   覆盖层盖住底栏，底栏留在下层页面世界里不卸载；
+ * - 宽屏（≥ 800dp）：左侧常驻 [GalleryRail] + 居中的手机宽内容列；
+ * - 紧凑屏：底部 [GalleryBottomChrome]（渐变遮罩 + `BottomNavBar` 五胶囊，材质随全局设置）；
+ * - 页面内容列作为采样源（`hazeSource`）：顶栏渐进模糊（不受材质模式门控）与底栏材质共用。
  */
 @Composable
 private fun GalleryScaffold(
     darkTheme: Boolean,
+    themeMode: GalleryThemeMode,
+    onThemeModeChange: (GalleryThemeMode) -> Unit,
     accent: AccentSpec,
-    onDarkThemeChange: (Boolean) -> Unit,
     onAccentChange: (AccentSpec) -> Unit,
+    materialMode: MaterialMode,
+    onMaterialModeChange: (MaterialMode) -> Unit,
 ) {
-    val categories = remember { galleryCategories() }
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val offsets = remember { mutableStateMapOf<String, Int>() }
-    val density = LocalDensity.current
-    val probeOffsetPx = with(density) { 140.dp.roundToPx() }
-    val scrollPadPx = with(density) { PageHorizontalSpacing.roundToPx() }
-
-    val activeId by remember(categories) {
-        derivedStateOf {
-            val threshold = scrollState.value + probeOffsetPx
-            categories.lastOrNull { (offsets[it.id] ?: Int.MAX_VALUE) <= threshold }?.id
-                ?: categories.first().id
-        }
+    val groups = remember { galleryGroups() }
+    var selectedTab by remember { mutableStateOf(GalleryTab.Home) }
+    val detailStack = remember { mutableStateListOf<String>() }
+    // 每个页签各自持有滚动位：切页签返回后停在原位置（CrossPages 的状态保活 + 外部滚动位）
+    val tabScrollStates = remember { GalleryTab.entries.associateWith { ScrollState(0) } }
+    val currentGroup = detailStack.lastOrNull()?.let { id -> groups.firstOrNull { it.id == id } }
+    // 覆盖层退场动画期间仍要渲染内容：记住最近一次打开的分组
+    var lastGroup by remember { mutableStateOf<GalleryGroup?>(null) }
+    if (currentGroup != null) lastGroup = currentGroup
+    // 页面采样源：顶栏渐进模糊始终可用（不受材质模式门控），底栏材质按有效材质门控
+    val pageHazeState = rememberHazeState()
+    val useMaterial = currentMaterialMode() != MaterialMode.Plain
+    val overlayState = rememberPageOverlayTransitionState()
+    val selectTab: (GalleryTab) -> Unit = { tab ->
+        detailStack.clear()
+        selectedTab = tab
     }
-    val scrollToCategory: (String) -> Unit = { id ->
-        val target = ((offsets[id] ?: 0) - scrollPadPx).coerceAtLeast(0)
-        scope.launch { scrollState.animateScrollTo(target) }
-    }
-    val scrollToTop: () -> Unit = {
-        scope.launch { scrollState.animateScrollTo(0) }
-    }
+    val openGroup: (GalleryGroup) -> Unit = { group -> detailStack.add(group.id) }
+    val popDetail: () -> Unit = { detailStack.removeLastOrNull() }
 
     // 陈列里的底部输入卡（BottomTextFieldCard）等组件在首次组合时会主动请求焦点，
     // Compose 会把获得焦点的节点滚进视口——浏览器端外层滚动容器因此被带离顶部。
-    // 等首轮聚焦与滚动动画落定后把页面归位到顶部（只做一次）。
-    LaunchedEffect(scrollState) {
+    // 等首轮聚焦与滚动动画落定后把各页签滚动位归位到顶部（只做一次）。
+    LaunchedEffect(Unit) {
         repeat(4) { withFrameNanos { } }
-        scrollState.scrollTo(0)
+        tabScrollStates.values.forEach { it.scrollTo(0) }
     }
 
     BoxWithConstraints(
@@ -157,130 +168,168 @@ private fun GalleryScaffold(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        if (maxWidth >= WideLayoutBreakpoint) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                GallerySidebar(
-                    categories = categories,
-                    activeId = activeId,
-                    darkTheme = darkTheme,
-                    accent = accent,
-                    onDarkThemeChange = onDarkThemeChange,
-                    onAccentChange = onAccentChange,
-                    onSelectCategory = scrollToCategory,
-                    onScrollTop = scrollToTop,
-                    modifier = Modifier
-                        .width(284.dp)
-                        .fillMaxHeight(),
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(scrollState),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
+        val wide = maxWidth >= WideLayoutBreakpoint
+        PageOverlayTransition(
+            visible = currentGroup != null,
+            state = overlayState,
+            modifier = Modifier.fillMaxSize(),
+            behind = {
+                if (wide) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        GalleryRail(
+                            tabs = GalleryTab.entries,
+                            selectedTab = selectedTab,
+                            onSelect = selectTab,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            GalleryTabHost(
+                                selectedTab = selectedTab,
+                                tabScrollStates = tabScrollStates,
+                                darkTheme = darkTheme,
+                                themeMode = themeMode,
+                                onThemeModeChange = onThemeModeChange,
+                                accent = accent,
+                                onAccentChange = onAccentChange,
+                                materialMode = materialMode,
+                                onMaterialModeChange = onMaterialModeChange,
+                                pageHazeState = pageHazeState,
+                                bottomInset = 0.dp,
+                                onOpenGroup = openGroup,
+                                modifier = Modifier
+                                    .widthIn(max = GalleryContentMaxWidth)
+                                    .fillMaxWidth()
+                                    .fillMaxHeight(),
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter,
                     ) {
-                        GalleryContent(
-                            categories = categories,
-                            offsets = offsets,
-                            offsetBasePx = { 0 },
+                        // 页面内容视口铺满整屏、直接滚到底栏胶囊下方（同 App 页面世界）：
+                        // 不在宿主上做底部内缩，底部余量由各页滚动列尾部（bottomInset）承担
+                        GalleryTabHost(
+                            selectedTab = selectedTab,
+                            tabScrollStates = tabScrollStates,
+                            darkTheme = darkTheme,
+                            themeMode = themeMode,
+                            onThemeModeChange = onThemeModeChange,
+                            accent = accent,
+                            onAccentChange = onAccentChange,
+                            materialMode = materialMode,
+                            onMaterialModeChange = onMaterialModeChange,
+                            pageHazeState = pageHazeState,
+                            bottomInset = NavReserve,
+                            onOpenGroup = openGroup,
                             modifier = Modifier
                                 .widthIn(max = GalleryContentMaxWidth)
                                 .fillMaxWidth()
-                                .padding(horizontal = PageHorizontalSpacing),
-                            compact = false,
+                                .fillMaxHeight(),
+                        )
+                        // 底栏压在页面之上（zIndex 最大）：详情覆盖层滑入时连它一起盖住
+                        GalleryBottomChrome(
+                            selectedTab = selectedTab,
+                            onSelect = selectTab,
+                            hazeState = if (useMaterial) pageHazeState else null,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .zIndex(Float.MAX_VALUE),
                         )
                     }
                 }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                MobileHeader(
-                    categories = categories,
-                    activeId = activeId,
-                    darkTheme = darkTheme,
-                    accent = accent,
-                    onDarkThemeChange = onDarkThemeChange,
-                    onAccentChange = onAccentChange,
-                    onSelectCategory = scrollToCategory,
-                    onScrollTop = scrollToTop,
-                    modifier = Modifier
-                        .widthIn(max = GalleryContentMaxWidth)
-                        .fillMaxWidth(),
-                )
-                var contentTopInScroll by remember { mutableIntStateOf(0) }
-                GalleryContent(
-                    categories = categories,
-                    offsets = offsets,
-                    offsetBasePx = { contentTopInScroll },
-                    modifier = Modifier
-                        .widthIn(max = GalleryContentMaxWidth)
-                        .fillMaxWidth()
-                        .onGloballyPositioned { coordinates ->
-                            if (coordinates.isAttached) {
-                                contentTopInScroll = coordinates.positionInParent().y.roundToInt()
+            },
+            overlay = {
+                val group = lastGroup
+                if (group != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        key(group.id) {
+                            Box(
+                                modifier = Modifier
+                                    .widthIn(max = GalleryContentMaxWidth)
+                                    .fillMaxWidth()
+                                    .fillMaxHeight(),
+                            ) {
+                                GroupDetailPage(
+                                    group = group,
+                                    hazeState = pageHazeState,
+                                    onBack = popDetail,
+                                )
                             }
                         }
-                        .padding(horizontal = PageHorizontalSpacing),
-                    compact = true,
-                )
-            }
-        }
+                    }
+                }
+            },
+        )
     }
 }
 
-/**
- * 滚动内容本体：品牌标题（窄屏省略，顶栏已有品牌）+ 六个分组（组头 + 复用 `freshui/src/debug`
- * 的陈列内容）+ 页脚。每个分组外层记录自己在滚动内容里的纵坐标（[offsets]），供导航点击
- * 滚动定位与当前分组高亮；分组内节奏走 `SettingsSectionSpacing`（18dp，同 App 组间）。
- */
+/** 页签页面宿主：库一贯的层级交叉切页（[CrossPages] + [Motion.PageJumpCross]）。 */
 @Composable
-private fun GalleryContent(
-    categories: List<GalleryCategory>,
-    offsets: MutableMap<String, Int>,
-    offsetBasePx: () -> Int,
+private fun GalleryTabHost(
+    selectedTab: GalleryTab,
+    tabScrollStates: Map<GalleryTab, ScrollState>,
+    darkTheme: Boolean,
+    themeMode: GalleryThemeMode,
+    onThemeModeChange: (GalleryThemeMode) -> Unit,
+    accent: AccentSpec,
+    onAccentChange: (AccentSpec) -> Unit,
+    materialMode: MaterialMode,
+    onMaterialModeChange: (MaterialMode) -> Unit,
+    pageHazeState: HazeState,
+    bottomInset: Dp,
+    onOpenGroup: (GalleryGroup) -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
 ) {
-    Column(modifier = modifier) {
-        if (!compact) {
-            Spacer(Modifier.height(SettingsSectionSpacing))
-            GalleryHero()
-        }
-        categories.forEach { category ->
-            Spacer(
-                Modifier.height(
-                    if (compact && category === categories.first()) {
-                        SettingsSectionSpacing
-                    } else {
-                        GalleryCategorySpacing
-                    },
-                ),
+    CrossPages(
+        selectedKey = selectedTab,
+        spec = Motion.PageJumpCross,
+        modifier = modifier,
+    ) { tab ->
+        when (tab) {
+            GalleryTab.Home -> HomePage(
+                scrollState = tabScrollStates.getValue(GalleryTab.Home),
+                hazeState = pageHazeState,
+                bottomInset = bottomInset,
+                onOpenGroup = onOpenGroup,
             )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onGloballyPositioned { coordinates ->
-                        if (coordinates.isAttached) {
-                            offsets[category.id] =
-                                coordinates.positionInParent().y.roundToInt() + offsetBasePx()
-                        }
-                    },
-                verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
-            ) {
-                CategoryHeader(category)
-                category.content()
-            }
+            GalleryTab.Icons -> IconPage(
+                scrollState = tabScrollStates.getValue(GalleryTab.Icons),
+                hazeState = pageHazeState,
+                bottomInset = bottomInset,
+            )
+            GalleryTab.Theme -> ThemePage(
+                darkTheme = darkTheme,
+                themeMode = themeMode,
+                onThemeModeChange = onThemeModeChange,
+                accent = accent,
+                onAccentChange = onAccentChange,
+                materialMode = materialMode,
+                onMaterialModeChange = onMaterialModeChange,
+                scrollState = tabScrollStates.getValue(GalleryTab.Theme),
+                hazeState = pageHazeState,
+                bottomInset = bottomInset,
+            )
+            GalleryTab.Typography -> TextStylePage(
+                scrollState = tabScrollStates.getValue(GalleryTab.Typography),
+                hazeState = pageHazeState,
+                bottomInset = bottomInset,
+            )
+            GalleryTab.Settings -> SettingsPage(
+                scrollState = tabScrollStates.getValue(GalleryTab.Settings),
+                hazeState = pageHazeState,
+                bottomInset = bottomInset,
+            )
         }
-        Spacer(Modifier.height(GalleryCategorySpacing))
-        GalleryFooter()
-        Spacer(Modifier.height(GalleryCategorySpacing))
     }
 }
