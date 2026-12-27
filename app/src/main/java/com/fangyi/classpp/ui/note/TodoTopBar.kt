@@ -72,6 +72,7 @@ import com.fangyi.freshui.component.PopupMenuPopup
 import com.fangyi.freshui.component.PopupMenuSection
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.topBarBlurOverhang
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.LocalPageOverlayTransform
 import com.fangyi.freshui.motion.Motion
@@ -387,28 +388,34 @@ internal fun TodoTopBar(
                     } else {
                         Modifier
                     },
-                )
-                // 纯渐变模糊：不叠同色实底遮罩——静止在顶部（不挂 Haze）时整条顶栏透明、
-                // 背后就是页面底色（观感与实底一致），内容滚入后只由模糊层随进度渐显收边
-                .then(
-                    if (hazeState != null) {
-                        if (hazeActive) {
+                ),
+        ) {
+            // 背景层单独成层：纯渐变模糊、不叠同色实底遮罩——静止在顶部（不挂 Haze）时
+            // 整条顶栏透明、背后就是页面底色（观感与实底一致），内容滚入后只由模糊层随
+            // 进度渐显收边；绘制层向下多画 TopBarBlurOverhang（不占布局、不顶起内容）
+            if (hazeState != null) {
+                if (hazeActive) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .topBarBlurOverhang()
                             // 设置页顶栏同款渐变模糊：18dp + 下采样档（Balanced = Fixed(0.5)）
                             // ——整页覆盖层转场逐帧重合成毛玻璃，模糊预算必须收紧
-                            Modifier.hazeBlur(
+                            .hazeBlur(
                                 input = hazeSources(hazeState),
                                 style = hazeTopBarStyle(opacity = blurProgress),
                                 performanceMode = HazePerformanceMode.Balanced,
-                            )
-                        } else {
-                            Modifier
-                        }
-                    } else {
-                        // 无采样源（预览等不挂顶栏模糊的场景）：维持同色不透明底
-                        Modifier.background(MaterialTheme.colorScheme.background)
-                    },
-                ),
-        ) {
+                            ),
+                    )
+                }
+            } else {
+                // 无采样源（预览等不挂顶栏模糊的场景）：维持同色不透明底
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(MaterialTheme.colorScheme.background),
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

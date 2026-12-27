@@ -59,7 +59,8 @@
 - 顶栏渐进模糊（设置页 / 待办 / 日程 / `OverlaySheet` 顶栏，课表页除外）默认不挂载：
   内容滚入顶栏下方才挂 `hazeBlur` 并随滚动进度渐显（`topBarBlurProgress` /
   `TopBarBlurFadeDistance`），静止在顶部不产生模糊开销；只画模糊、不叠任何实色或渐变遮罩，
-  不受材质模式与开关门控。
+  不受材质模式与开关门控。模糊绘制层统一向下多画 `TopBarBlurOverhang`（`topBarBlurOverhang`）
+  但保持布局高度不变，不顶起、不影响内容内缩与手势区。
 - 禁用 `HazeSourceSelection.All`。所有 `HazeInput.Sources` 一律使用 `HazeSourceSelection.Behind`
   （Haze 2 默认值）：只采样 z 序位于最近祖先 hazeSource 之后的源（无匹配祖先时回退为全部源），
   避免无视 z 序把前景 / 效果自身内容采进模糊。

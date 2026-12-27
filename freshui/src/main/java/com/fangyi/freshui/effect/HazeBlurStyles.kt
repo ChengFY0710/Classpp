@@ -9,9 +9,11 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fangyi.freshui.theme.freshColors
@@ -124,6 +126,42 @@ fun hazeTopBarStyle(
  * 各页顶栏共用同一档（课表页顶栏按自己的日期带高度渐显，不取本值）。
  */
 val TopBarBlurFadeDistance: Dp = 24.dp
+
+/**
+ * 顶栏渐进模糊向下多画的延伸量：模糊绘制节点比顶栏布局高度多向下延伸这么多，
+ * 只在绘制层多模糊一截（渐变随之延长、底缘仍有少量残余强度并在这段内渐隐到 0），
+ * 不占位、不顶起内容、不改原有布局与手势区（课表页顶栏不取本值）。
+ */
+val TopBarBlurOverhang: Dp = 12.dp
+
+/**
+ * 顶栏模糊绘制节点向下扩展 [overhang]（默认 [TopBarBlurOverhang]）但保持布局高度不变：
+ * 节点尺寸须由父约束给定（`matchParentSize` / 固定高度容器），内部按「父给高度 + 下探」
+ * 测量并绘制（[hazeBlur] 与冻结层都量到扩展后的高度），对外仍上报原高度——父容器不裁剪
+ * 时多出的部分画到顶栏下方内容上。必须挂在 `hazeBlur` 之外（同一条修饰符链的左侧），
+ * 模糊节点本身才量到扩展高度；无界高度时退化为不改尺寸。
+ */
+fun Modifier.topBarBlurOverhang(overhang: Dp = TopBarBlurOverhang): Modifier =
+    layout { measurable, constraints ->
+        if (!constraints.hasBoundedHeight || !constraints.hasBoundedWidth) {
+            val placeable = measurable.measure(constraints)
+            return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val extraPx = overhang.roundToPx()
+        val placeable = if (extraPx > 0) {
+            measurable.measure(
+                constraints.copy(
+                    minHeight = height + extraPx,
+                    maxHeight = height + extraPx,
+                ),
+            )
+        } else {
+            measurable.measure(constraints)
+        }
+        layout(width, height) { placeable.place(0, 0) }
+    }
 
 /**
  * 顶栏渐进模糊的滚动进度（0..1，纯函数供单测与各宿主共用）：

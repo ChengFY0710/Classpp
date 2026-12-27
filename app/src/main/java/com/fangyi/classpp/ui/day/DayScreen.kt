@@ -141,6 +141,7 @@ import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.effect.TopBarBlurFadeDistance
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.topBarBlurOverhang
 import com.fangyi.freshui.effect.topBarBlurProgress
 
 import com.fangyi.freshui.motion.BlurText
@@ -2631,10 +2632,11 @@ private fun DayTopBar(
     ) {
         // 背景层固定在顶栏位置，只做透明度：晚于内容出现、早于内容消失，不参与位移。
         // 只画渐变模糊、不叠同色实底遮罩：静止在顶部 / 02 预挂载态不画任何东西，
-        // 内容滚入后由模糊层随进度渐显收边
+        // 内容滚入后由模糊层随进度渐显收边；绘制层向下多画 TopBarBlurOverhang（不占布局、不顶起内容）
         Box(
             Modifier
-                .fillMaxSize()
+                .matchParentSize()
+                .topBarBlurOverhang()
                 .graphicsLayer { alpha = backgroundAlpha() }
                 .then(
                     if (hazeActive) {

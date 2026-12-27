@@ -1,6 +1,7 @@
 package com.fangyi.classpp.ui.note
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import com.fangyi.classpp.data.calendar.CalendarEventPlanner
 import com.fangyi.classpp.data.model.Todo
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.topBarBlurOverhang
 import com.fangyi.freshui.icon.FreshIcons
 import com.fangyi.freshui.motion.pressClickable
 import com.fangyi.freshui.theme.FreshTextTokens
@@ -97,100 +99,107 @@ internal fun TodoEditBar(
     val hazeActive by remember(blurProgress) {
         derivedStateOf { (blurProgress?.value ?: 0f) > 0f }
     }
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            // 纯渐变模糊：不叠同色实底遮罩——静止在顶部（不挂 Haze）时整条顶栏透明、
-            // 背后就是页面底色（观感与实底一致），内容滚入后只由模糊层随进度渐显收边
             .then(
-                if (hazeState != null) {
-                    if (hazeActive) {
-                        // TodoTopBar 同款渐变模糊：18dp + 下采样档（Balanced = Fixed(0.5)）
-                        Modifier.hazeBlur(
-                            input = hazeSources(hazeState),
-                            style = hazeTopBarStyle(opacity = blurProgress),
-                            performanceMode = HazePerformanceMode.Balanced,
-                        )
-                    } else {
-                        Modifier
-                    }
-                } else {
+                if (hazeState == null) {
                     // 无采样源（预览等不挂顶栏模糊的场景）：维持同色不透明底
                     Modifier.background(MaterialTheme.colorScheme.background)
+                } else {
+                    Modifier
                 },
             )
             .windowInsetsPadding(LocalStatusBarInsets.current),
     ) {
-        Spacer(modifier = Modifier.fillMaxWidth().height(EditBarTopPadding))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(EditActionBarHeight),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            EditAction(
-                text = stringResource(R.string.todo_edit_delete),
-                icon = FreshIcons.Delete,
-                color = MaterialTheme.colorScheme.error,
-                onClick = onDelete,
+        // 背景层单独成层：纯渐变模糊、不叠同色实底遮罩——静止在顶部（不挂 Haze）时
+        // 整条顶栏透明、背后就是页面底色（观感与实底一致），内容滚入后只由模糊层随
+        // 进度渐显收边；绘制层向下多画 TopBarBlurOverhang（不占布局、不顶起内容）
+        if (hazeState != null && hazeActive) {
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .wrapContentWidth(Alignment.CenterHorizontally),
+                    .matchParentSize()
+                    .topBarBlurOverhang()
+                    // TodoTopBar 同款渐变模糊：18dp + 下采样档（Balanced = Fixed(0.5)）
+                    .hazeBlur(
+                        input = hazeSources(hazeState),
+                        style = hazeTopBarStyle(opacity = blurProgress),
+                        performanceMode = HazePerformanceMode.Balanced,
+                    ),
             )
-            EditAction(
-                // 移动：唤起选择分组浮层（GroupPickSheet），点选分组即整批移动——
-                // 未选中任何待办时置灰不可点（与置顶同款置灰语义）
-                text = stringResource(R.string.todo_edit_move),
-                icon = FreshIcons.FolderArrowRight,
-                color = if (moveEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.freshColors.negative,
-                onClick = { if (moveEnabled) onMove() },
+        }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Spacer(modifier = Modifier.fillMaxWidth().height(EditBarTopPadding))
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .wrapContentWidth(Alignment.CenterHorizontally),
-            )
-            EditAction(
-                // 同步：所选待办整批写入系统日历（所有条目都可写，候选判定见
-                // todoSyncCandidates）；没有选中待办时与「移动」同款置灰不可点
-                text = stringResource(R.string.todo_edit_sync),
-                icon = FreshIcons.CalendarRegular,
-                color = if (syncEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.freshColors.negative,
-                onClick = { if (syncEnabled) onSync() },
-                modifier = Modifier
-                    .weight(1f)
-                    .wrapContentWidth(Alignment.CenterHorizontally),
-            )
-            EditAction(
-                // 置顶 / 取消置顶同一块：所选全部已置顶时切「取消」+ ic_pin_off，
-                // 其余可点情形统一显示「置顶」（混合选择把未置顶的一并置顶）
-                text = stringResource(
-                    if (pinAction == PinAction.Unpin) R.string.todo_edit_unpin else R.string.todo_edit_pin,
-                ),
-                icon = if (pinAction == PinAction.Unpin) FreshIcons.PinOff else FreshIcons.Pin,
-                color = if (pinAction != PinAction.Disabled) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.freshColors.negative
-                },
-                onClick = {
-                    when (pinAction) {
-                        PinAction.Pin -> onPin()
-                        PinAction.Unpin -> onUnpin()
-                        PinAction.Disabled -> Unit
-                    }
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .wrapContentWidth(Alignment.CenterHorizontally),
-            )
-            EditAction(
-                text = stringResource(R.string.todo_edit_confirm),
-                icon = FreshIcons.CheckmarkCircleRegular,
-                color = MaterialTheme.colorScheme.primary,
-                onClick = onConfirm,
-                modifier = Modifier
-                    .weight(1f)
-                    .wrapContentWidth(Alignment.CenterHorizontally),
-            )
+                    .fillMaxWidth()
+                    .height(EditActionBarHeight),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                EditAction(
+                    text = stringResource(R.string.todo_edit_delete),
+                    icon = FreshIcons.Delete,
+                    color = MaterialTheme.colorScheme.error,
+                    onClick = onDelete,
+                    modifier = Modifier
+                        .weight(1f)
+                        .wrapContentWidth(Alignment.CenterHorizontally),
+                )
+                EditAction(
+                    // 移动：唤起选择分组浮层（GroupPickSheet），点选分组即整批移动——
+                    // 未选中任何待办时置灰不可点（与置顶同款置灰语义）
+                    text = stringResource(R.string.todo_edit_move),
+                    icon = FreshIcons.FolderArrowRight,
+                    color = if (moveEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.freshColors.negative,
+                    onClick = { if (moveEnabled) onMove() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .wrapContentWidth(Alignment.CenterHorizontally),
+                )
+                EditAction(
+                    // 同步：所选待办整批写入系统日历（所有条目都可写，候选判定见
+                    // todoSyncCandidates）；没有选中待办时与「移动」同款置灰不可点
+                    text = stringResource(R.string.todo_edit_sync),
+                    icon = FreshIcons.CalendarRegular,
+                    color = if (syncEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.freshColors.negative,
+                    onClick = { if (syncEnabled) onSync() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .wrapContentWidth(Alignment.CenterHorizontally),
+                )
+                EditAction(
+                    // 置顶 / 取消置顶同一块：所选全部已置顶时切「取消」+ ic_pin_off，
+                    // 其余可点情形统一显示「置顶」（混合选择把未置顶的一并置顶）
+                    text = stringResource(
+                        if (pinAction == PinAction.Unpin) R.string.todo_edit_unpin else R.string.todo_edit_pin,
+                    ),
+                    icon = if (pinAction == PinAction.Unpin) FreshIcons.PinOff else FreshIcons.Pin,
+                    color = if (pinAction != PinAction.Disabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.freshColors.negative
+                    },
+                    onClick = {
+                        when (pinAction) {
+                            PinAction.Pin -> onPin()
+                            PinAction.Unpin -> onUnpin()
+                            PinAction.Disabled -> Unit
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .wrapContentWidth(Alignment.CenterHorizontally),
+                )
+                EditAction(
+                    text = stringResource(R.string.todo_edit_confirm),
+                    icon = FreshIcons.CheckmarkCircleRegular,
+                    color = MaterialTheme.colorScheme.primary,
+                    onClick = onConfirm,
+                    modifier = Modifier
+                        .weight(1f)
+                        .wrapContentWidth(Alignment.CenterHorizontally),
+                )
+            }
         }
     }
 }

@@ -49,6 +49,7 @@ import com.fangyi.freshui.component.SettingsCardItem
 import com.fangyi.freshui.effect.TopBarBlurFadeDistance
 import com.fangyi.freshui.effect.hazeSources
 import com.fangyi.freshui.effect.hazeTopBarStyle
+import com.fangyi.freshui.effect.topBarBlurOverhang
 import com.fangyi.freshui.effect.topBarBlurProgress
 import com.fangyi.freshui.motion.FreezeFrame
 import com.fangyi.freshui.motion.OffsetOverscrollEffect
@@ -247,6 +248,9 @@ internal fun SettingsTopBar(
         Box(
             modifier = Modifier
                 .matchParentSize()
+                // 模糊路径：绘制层向下多画 TopBarBlurOverhang（不占布局、不顶起内容），
+                // 冻结层包在扩展后的高度内，录到的冻结帧同样带下探；无采样源维持原高度
+                .then(if (hazeState != null) Modifier.topBarBlurOverhang() else Modifier)
                 .then(
                     if (freezeKey != null) {
                         Modifier.transitionFreeze(
