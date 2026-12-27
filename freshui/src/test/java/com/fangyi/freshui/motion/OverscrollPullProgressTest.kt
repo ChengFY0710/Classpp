@@ -55,6 +55,34 @@ class OverscrollPullProgressTest {
     }
 
     @Test
+    fun minPullYReportsTheActiveUpwardOverscroll() {
+        // 与 maxPullY 对称：向上过滚动为负，多实例并存时取最小即当前活跃实例的拉出量
+        // （列表可滚时活跃的是容器内部实例，调用方自己持有的实例收不到过滚动）
+        val progress = OverscrollPullProgress()
+        val first = effect()
+        val second = effect()
+        progress.register(first)
+        progress.register(second)
+
+        // 未拉动时恒为 0
+        assertEquals(0f, progress.minPullY(), 0.001f)
+
+        // 只有活跃实例为负，另一个空闲实例的 0 不会把它盖掉
+        pull(first, -120f)
+        assertEquals(-120f, progress.minPullY(), 0.001f)
+
+        pull(second, -40f)
+        assertEquals(-120f, progress.minPullY(), 0.001f)
+
+        first.reset()
+        assertEquals(-40f, progress.minPullY(), 0.001f)
+
+        // 注销后不再参与取最小（切页卸载旧实例后不会残留拉距）
+        progress.unregister(second)
+        assertEquals(0f, progress.minPullY(), 0.001f)
+    }
+
+    @Test
     fun registerIsIdempotentSoOneUnregisterClearsIt() {
         val progress = OverscrollPullProgress()
         val effect = effect()

@@ -568,6 +568,20 @@ class OverscrollPullProgress {
         if (effects.isEmpty()) return 0f
         return effects.maxOfOrNull { it.currentOffset.y } ?: 0f
     }
+
+    /**
+     * 当前最小的原始过滚动偏移（px，未阻尼；向上过滚动为负）。无活跃实例 / 静止时为 0。
+     *
+     * 与 [maxPullY] 对称、同一份登记表：多实例并存时只有活跃实例非零，取最小即当前
+     * 向上过滚动的拉出量。供顶栏渐进模糊把「内容被上推进顶栏下方」的过滚动位移并入口径——
+     * 列表可滚时 [RubberBandLazyColumn] 用内部实例派发过滚动，调用方自己持有的实例
+     * 只在兜底路径（内容不足一屏）生效，只读自己的实例会漏掉可滚短列表上推的过滚动。
+     */
+    fun minPullY(): Float {
+        // 空表也要读一次登记表（快照读），理由同 [maxPullY]
+        if (effects.isEmpty()) return 0f
+        return effects.minOfOrNull { it.currentOffset.y } ?: 0f
+    }
 }
 
 private object NoOpShape : Shape {

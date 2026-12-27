@@ -2235,6 +2235,9 @@ private fun TodoInboxContent(
     // 顶栏渐进模糊：内容进入顶栏底缘（滚动量扣掉 ListTopSpacing 空隙）才开始渐显；
     // 内容不足一屏时网格滚不动，向上拉动走橡皮筋过滚动（currentOffset.y 为负）把整块
     // 内容拉进顶栏下方，用「滚动量 − 过滚动偏移」并入口径（向下过滚动为正会抵消）。
+    // 过滚动取登记表里活跃实例的偏移：网格可滚时 RubberBandLazyVerticalStaggeredGrid 用
+    // 内部实例派发，传入的 overscrollEffect 只在兜底路径生效——只读它会让可滚短网格
+    // 上推的过滚动丢失（口径同 TodoList）
     // 只在当前页上报，snapshotFlow 只在进度值变化时写宿主 State（饱和后零发射）
     val density = LocalDensity.current
     val blurGapPx = with(density) { ListTopSpacing.toPx() }
@@ -2243,6 +2246,7 @@ private fun TodoInboxContent(
     LaunchedEffect(
         gridState,
         overscrollEffect,
+        pullProgress,
         topBarBlurActive,
         topBarBlurState,
         blurGapPx,
@@ -2250,7 +2254,7 @@ private fun TodoInboxContent(
     ) {
         if (!topBarBlurActive || topBarBlurState == null) return@LaunchedEffect
         snapshotFlow {
-            val overscrollPx = overscrollEffect.currentOffset.y
+            val overscrollPx = pullProgress?.minPullY() ?: overscrollEffect.currentOffset.y
             if (gridState.firstVisibleItemIndex == 0) {
                 topBarBlurProgress(
                     gridState.firstVisibleItemScrollOffset - overscrollPx - blurGapPx,
@@ -2767,6 +2771,9 @@ private fun TodoList(
     // 顶栏渐进模糊：内容进入顶栏底缘（滚动量扣掉 ListTopSpacing 空隙）才开始渐显；
     // 内容不足一屏时列表滚不动，向上拉动走橡皮筋过滚动（currentOffset.y 为负）把整块
     // 内容拉进顶栏下方，用「滚动量 − 过滚动偏移」并入口径（向下过滚动为正会抵消）。
+    // 过滚动取登记表里活跃实例的偏移：列表可滚时 RubberBandLazyColumn 用内部实例派发，
+    // 传入的 overscrollEffect 只在兜底路径（内容不足一屏）生效——只读它会让可滚短列表
+    // 上推的过滚动丢失（顶栏收起时短列表上推也不出模糊）
     // 只在当前页上报，snapshotFlow 只在进度值变化时写宿主 State（饱和后零发射）
     val density = LocalDensity.current
     val blurGapPx = with(density) { ListTopSpacing.toPx() }
@@ -2775,6 +2782,7 @@ private fun TodoList(
     LaunchedEffect(
         listState,
         overscrollEffect,
+        pullProgress,
         topBarBlurActive,
         topBarBlurState,
         blurGapPx,
@@ -2782,7 +2790,7 @@ private fun TodoList(
     ) {
         if (!topBarBlurActive || topBarBlurState == null) return@LaunchedEffect
         snapshotFlow {
-            val overscrollPx = overscrollEffect.currentOffset.y
+            val overscrollPx = pullProgress?.minPullY() ?: overscrollEffect.currentOffset.y
             if (listState.firstVisibleItemIndex == 0) {
                 topBarBlurProgress(
                     listState.firstVisibleItemScrollOffset - overscrollPx - blurGapPx,
